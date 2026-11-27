@@ -10,7 +10,8 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 5. `window.LEVICE_SOUNDTRACK` – 8-bit slučka (wav base64)
 6. `window.LEVICE_DEM` – terén DMR 5.0, mriežka 8 m, ±1600 m
 7. `window.LEVICE_TREES` – ~36 tis. stromov z DMP 1.0 (vysoká vegetácia): Int16 x, Int16 z (0,5 m), Uint8 polomer koruny (0,1 m), base64
-8. hlavný skript hry (`'use strict'`, ~3800 riadkov)
+8. `window.LEVICE_LIDAR_BLD` – ~9 tis. častí striech z LLS ÚGKK SR (obrys, výška, tvar/výška/smer strechy; Int16 prúd, base64)
+9. hlavný skript hry (`'use strict'`, ~3800 riadkov)
 
 ## Dôležité časti hlavného skriptu
 - súradnice: `project(lat,lon)`, x = východ, z = juh; auto: smer `h`, dopredu (cos h, sin h), vpravo (−sin h, cos h); modely majú predok +z, `rotation.y = π/2 − h`
@@ -22,6 +23,8 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 - autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
 - stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
   - pregenerovanie: `tools/dmp_fetch.py <dir>` (export ZBGIS `LLS_DMP1_cache`, zelená = vegetácia) → `tools/dmp_mask.py <dir>` → `tools/dmp_trees.py <dir>` → `tools/dmp_encode.py <dir>/trees.json` (vypíše nový `<script>` blok – vlož ho namiesto starého `LEVICE_TREES`)
+- budovy z LLS: `lidarBuildings()` dekóduje `LEVICE_LIDAR_BLD`; pri čítaní OSM sa každá časť priradí OSM budove, v ktorej leží jej stred (`b.lid` = výška, strecha, veže = výrazne vyššie časti), časti mimo OSM budov sa doplnia ako nové budovy; `buildBuildings()` podľa `b.lid` nastaví odkvap, počet podlaží a strechu (tvar 'unknown' = zložitá strecha, výška je jej vrchol → odhadnutá šikmá strecha)
+  - pregenerovanie: stiahni štvorce `.osm` z https://download.freemap.sk/lidar-budovy/ (Levice: `-480000_-1300000`, `-480000_-1280000`) → `tools/lidar_buildings.py out.json *.osm` → `tools/lidar_encode.py out.json` (vypíše nový `<script>` blok)
 - polícia: po 10 zrazených chodcoch (`addHit()` → `startPolice()`) naháňa hráča `CAR_MODELS.police` (npc, nedá sa naň prepnúť); `updatePolice()` – A* po grafe ciest (`buildRoadGraph()`, križovatky bez spoločného bodu sa dopájajú priemetom), pure pursuit `followPath()`, zblízka priamo; zatknutie = stojíš pri nej 2,5 s → `arrestSequence()` (scény #arrest: zatknutý → facka → prepustenie; stav `state='arrest'`), `releaseAtChurch()` postaví hráča na cestu pri Kostole sv. Michala a za neho odstavenú políciu (`updateParkedPolice()`), počítadlo na 0, útek = > 450 m 6 s (ďalšia po +10); siréna, maják, bodka na minimape, HUD `#chase`
 - chodci: `buildWalkways()`, `updatePeds()` – cez ulicu len po zebrách (`WORLD.xings`)
 
