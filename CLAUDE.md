@@ -9,7 +9,8 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 4. `window.LEVICE_OSM` – OSM dáta v kompaktnom tvare `{w:[[id,tags,delty mikrostupňov…]]}`; okrem ciest/budov aj POI (`poi`), trasy liniek MHD (`busline`, `to`, zastávky `st`) a priechody (`xing`)
 5. `window.LEVICE_SOUNDTRACK` – 8-bit slučka (wav base64)
 6. `window.LEVICE_DEM` – terén DMR 5.0, mriežka 8 m, ±1600 m
-7. hlavný skript hry (`'use strict'`, ~3700 riadkov)
+7. `window.LEVICE_TREES` – ~36 tis. stromov z DMP 1.0 (vysoká vegetácia): Int16 x, Int16 z (0,5 m), Uint8 polomer koruny (0,1 m), base64
+8. hlavný skript hry (`'use strict'`, ~3800 riadkov)
 
 ## Dôležité časti hlavného skriptu
 - súradnice: `project(lat,lon)`, x = východ, z = juh; auto: smer `h`, dopredu (cos h, sin h), vpravo (−sin h, cos h); modely majú predok +z, `rotation.y = π/2 − h`
@@ -18,6 +19,8 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 - autá: `CAR_MODELS` (p307, m5: výkon, maximálka, nitro, otáčky), `loadCarKit()`, `useCar()`, kláves V = `nextCar()`
 - fyzika: `physics(dt)` – arkádový bicyklový model z testovacej plochy (claude.ai artefakt „Peugeot 307 a BMW M5 – jazda“), volaná 2× za snímku; pruženie karosérie v `updateCarMesh()`
 - autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
+- stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
+  - pregenerovanie: `tools/dmp_fetch.py <dir>` (export ZBGIS `LLS_DMP1_cache`, zelená = vegetácia) → `tools/dmp_mask.py <dir>` → `tools/dmp_trees.py <dir>` → `tools/dmp_encode.py <dir>/trees.json` (vypíše nový `<script>` blok – vlož ho namiesto starého `LEVICE_TREES`)
 - chodci: `buildWalkways()`, `updatePeds()` – cez ulicu len po zebrách (`WORLD.xings`)
 
 ## Postup pri úpravách
