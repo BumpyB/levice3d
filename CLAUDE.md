@@ -17,6 +17,7 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 - výšky: `groundH(x,z)` terén, `surfaceH(x,z,refY)` mostovka/nájazd/terén s kontinuitou
 - mosty: `prepareBridges()` → `rampChains()` (most + 45 m nájazdy = jeden hladký profil, cesty sa na konci nájazdu delia), `shapeTerrain()` (zarovná DEM), `reindexRoads()`
 - autá: `CAR_MODELS` (p307, m5: výkon, maximálka, nitro, otáčky), `loadCarKit()`, `useCar()`, kláves V = `nextCar()`
+- zvuk motora: `EngineGen` + `ENGINE_PROFILES` (diesel = Peugeot, v10 = BMW) – syntéza zo zážihov valcov do rezonátorov výfuku, beží v AudioWorklet (na file:// cez data: URL, záložne ScriptProcessor); `updateEngine()` posiela otáčky a záťaž
 - fyzika: `physics(dt)` – arkádový bicyklový model z testovacej plochy (claude.ai artefakt „Peugeot 307 a BMW M5 – jazda“), volaná 2× za snímku; pruženie karosérie v `updateCarMesh()`
 - autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
 - stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
