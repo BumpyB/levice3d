@@ -7270,7 +7270,7 @@ function stopPolice(){
 function sirenStart(){
   if(!audio.ctx || POLICE.siren) return;
   const c=audio.ctx, o=c.createOscillator(), f=c.createBiquadFilter(), g=c.createGain(), pn=c.createStereoPanner? c.createStereoPanner() : null;
-  o.type='sawtooth'; o.frequency.value=440; f.type='lowpass'; f.frequency.value=2400; g.gain.value=0;
+  o.type='sawtooth'; o.frequency.value=440; f.type='lowpass'; f.frequency.value=1500; g.gain.value=0;
   o.connect(f); f.connect(g); if(pn){ g.connect(pn); pn.connect(audio.master); } else g.connect(audio.master); o.start();
   POLICE.siren={ o, g, pn, t:0, hi:false };
 }
@@ -7328,7 +7328,9 @@ function updatePolice(dt, live){
   // siréna
   const S=P.siren; if(S){ const t=audio.ctx.currentTime; S.t-=dt;
     if(S.t<=0){ S.t=.55; S.hi=!S.hi; S.o.frequency.setTargetAtTime(S.hi?587:440,t,.01); }
-    const vol= state==='drive'&&!audio.muted? .09*Math.min(1,35/(dist+12)) : 0; S.g.gain.setTargetAtTime(vol,t,.1);
+    // tichšia zblízka a pri plyne ustúpi, aby bolo počuť vlastný motor
+    const gas=keys['ArrowUp']||keys['KeyW']||TOUCH.up||NITRO.active;
+    const vol= state==='drive'&&!audio.muted? .032*Math.min(1,22/(dist+8))*(gas? .6 : 1) : 0; S.g.gain.setTargetAtTime(vol,t,.1);
     if(S.pn){ const rx=Math.cos(car.h+Math.PI/2), rz=Math.sin(car.h+Math.PI/2); S.pn.pan.setTargetAtTime(Math.max(-1,Math.min(1,-(dx*rx+dz*rz)/(dist+1)*.8)),t,.1); } }
 }
 
