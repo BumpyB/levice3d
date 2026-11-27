@@ -2,7 +2,7 @@
 <html lang="sk">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
 <title>Levice 3D – voľná jazda · Peugeot 307</title>
 <style>
   * { margin:0; padding:0; box-sizing:border-box; }
@@ -104,6 +104,44 @@
   #loadbar { width:100%; height:10px; background:#232c38; border-radius:6px; margin-top:18px; overflow:hidden; }
   #loadfill { height:100%; width:5%; background:linear-gradient(90deg,#ffd23f,#ff9d3f); transition:width .4s; border-radius:6px; }
   #loadstatus { margin-top:12px; font-size:13.5px; color:#c8d2de; min-height:20px; }
+  /* ---------- dotykové ovládanie (telefón / tablet) ---------- */
+  #touch { display:none; position:fixed; inset:0; z-index:6; pointer-events:none; }
+  body.touch #touch.on { display:block; }
+  #joy { position:absolute; left:calc(22px + env(safe-area-inset-left)); bottom:calc(22px + env(safe-area-inset-bottom));
+    width:150px; height:150px; border-radius:50%; pointer-events:auto; touch-action:none;
+    background:radial-gradient(circle, rgba(255,255,255,.10), rgba(10,14,20,.45)); border:2px solid rgba(255,255,255,.28); }
+  #joy::before, #joy::after { content:''; position:absolute; background:rgba(255,255,255,.12); }
+  #joy::before { left:50%; top:12px; bottom:12px; width:2px; margin-left:-1px; }
+  #joy::after { top:50%; left:12px; right:12px; height:2px; margin-top:-1px; }
+  #knob { position:absolute; left:50%; top:50%; width:62px; height:62px; margin:-31px 0 0 -31px; border-radius:50%;
+    background:radial-gradient(circle at 40% 35%, #fff3b8, #ffd23f 55%, #c99a12); box-shadow:0 4px 14px rgba(0,0,0,.5); }
+  .tbtn { position:absolute; pointer-events:auto; touch-action:none; border-radius:50%; display:flex; align-items:center;
+    justify-content:center; flex-direction:column; color:#fff; font-weight:800; font-size:13px; letter-spacing:.5px;
+    background:rgba(10,14,20,.6); border:2px solid rgba(255,255,255,.3); -webkit-tap-highlight-color:transparent; }
+  .tbtn span { font-size:24px; line-height:1; }
+  .tbtn.down { background:rgba(255,210,63,.55); border-color:#ffd23f; }
+  #tNitro { right:calc(22px + env(safe-area-inset-right)); bottom:calc(110px + env(safe-area-inset-bottom)); width:84px; height:84px; border-color:#5aa8ff; }
+  #tHand { right:calc(118px + env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom)); width:84px; height:84px; }
+  .tsmall { position:absolute; right:calc(10px + env(safe-area-inset-right)); top:8px;
+    display:flex; gap:8px; pointer-events:none; }
+  .tsmall .tbtn { position:static; width:46px; height:46px; font-size:20px; }
+  body.touch #hint { display:none; }
+  body.touch #logo { display:none; }
+  body.touch #panel { left:auto; right:50%; transform:translateX(50%); bottom:auto; top:8px; min-width:0; padding:6px 12px;
+    border-left-width:1px; border-top:3px solid #ffd23f; display:flex; align-items:center; gap:12px; }
+  body.touch #panel .speed { font-size:22px; }
+  body.touch #panel .rows { display:none; }
+  body.touch #panel .nitro { margin-top:0; width:120px; }
+  body.touch #panel .nitro > span { display:none; }
+  body.touch #miniWrap { right:auto; left:calc(10px + env(safe-area-inset-left)); top:8px; transform:scale(.62); transform-origin:top left; }
+  body.touch #miniWrap .cap { display:none; }
+  body.touch #topmsg { top:62px; font-size:14px; padding:7px 16px; }
+  body.touch #street { top:100px; font-size:16px; }
+  body.touch .card { max-height:94vh; overflow-y:auto; padding:18px 20px; }
+  body.touch .card h1 { font-size:26px; }
+  body.touch .card .keys, body.touch .card .spots, body.touch .card .foot { display:none; }
+  .card .tkeys { display:none; }
+  body.touch .card .tkeys { display:block; margin-top:12px; font-size:13px; color:#cfd8e3; line-height:1.7; }
   #loaderr { margin-top:10px; font-size:12.5px; color:#ff9d9d; display:none; line-height:1.5; }
 </style>
 </head>
@@ -134,6 +172,19 @@
   </div>
 </div>
 
+<div id="touch">
+  <div id="joy"><div id="knob"></div></div>
+  <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
+  <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
+  <div class="tsmall">
+    <div class="tbtn" data-key="KeyH" title="klaksón">📯</div>
+    <div class="tbtn" data-key="KeyV" title="iné auto">🚗</div>
+    <div class="tbtn" data-key="KeyR" title="späť na cestu">↩️</div>
+    <div class="tbtn" data-key="KeyM" title="zvuk">🔊</div>
+    <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>
+  </div>
+</div>
+
 <div id="overlayStart" class="overlay">
   <div class="card">
     <h1>🦁 LEVICE 3D</h1>
@@ -149,6 +200,9 @@
       <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
       <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Zvuk</b> <kbd>M</kbd></div>
     </div>
+    <div class="tkeys"><b>Joystick</b> vľavo – hore plyn, dole brzda/cúvanie, do strán riadenie<br>
+      <b>🔥 Nitro</b> · <b>⛔ Ručná brzda</b> (drift) · ťahaj prstom po obrazovke – rozhliadanie, dvoma prstami priblíženie<br>
+      Najlepšie na šírku 📱↔️</div>
     <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
     <div class="music">🎵 Soundtrack: <b id="stName">Lava Ruka – Z levických ulíc (feat. Navyk)</b></div>
     <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta © OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0 © ÚGKK SR, CC BY 4.0.</div>
@@ -4281,7 +4335,7 @@ let groundTex=null;
 
 function initThree(){
   renderer=new THREE.WebGLRenderer({ canvas:document.getElementById('game'), antialias:true });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH? 1.5 : 2));
   renderer.setSize(innerWidth,innerHeight);
   renderer.shadowMap.enabled=true;
   renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -6097,7 +6151,7 @@ function nearestRoad(x,z){
   return best;
 }
 function physics(dt){
-  const up=keys['ArrowUp']||keys['KeyW'], down=keys['ArrowDown']||keys['KeyS'];
+  const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, down=keys['ArrowDown']||keys['KeyS']||TOUCH.down;
   const left=keys['ArrowLeft']||keys['KeyA'], right=keys['ArrowRight']||keys['KeyD'];
   const hb=keys['Space']||keys['KeyB'];
 
@@ -6122,13 +6176,13 @@ function physics(dt){
   if(NITRO.active){ NITRO.tank=Math.max(0,NITRO.tank-dt/NITRO.dur); acc+=CP.nitro*grass;
     if(NITRO.tank<=0){ NITRO.locked=true; showMsg('Nitro minuté – dobíja sa 10 s',1500); } }
   else{ NITRO.tank=Math.min(1,NITRO.tank+dt/NITRO.recharge);
-    if(NITRO.locked && NITRO.tank>=1){ NITRO.locked=false; showMsg('🔥 Nitro pripravené (ľavý Shift)',1300); } }
+    if(NITRO.locked && NITRO.tank>=1){ NITRO.locked=false; showMsg(IS_TOUCH?'🔥 Nitro pripravené':'🔥 Nitro pripravené (ľavý Shift)',1300); } }
   if(hb){ acc-=Math.sign(f)*Math.min(Math.abs(f)/dt,5); braking=true; }                    // ručná brzda
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
   acc -= .00108*f*Math.abs(f) + (up||down? 0 : Math.sign(f)*Math.min(Math.abs(f)/dt,.6)) + (onR? 0 : Math.sign(f)*Math.min(Math.abs(f)/dt,1.2+.03*Math.abs(f)));   // tráva: ~70 km/h
   f += acc*dt;
   // volant: plynulé natáčanie, v rýchlosti menší uhol; zatáčanie podľa rázvoru (v·tan δ / L)
-  const steerIn=(right?1:0)-(left?1:0);
+  const steerIn=(left||right)? (right?1:0)-(left?1:0) : TOUCH.steer;   // joystick: plynulé riadenie
   const steerMax=.58*(1-Math.min(.72,Math.abs(f)/45));
   car.steer += (steerIn*steerMax-car.steer)*Math.min(1, dt*(steerIn?5:7));
   // bočný šmyk tlmí priľnavosť pneumatík (ručná brzda = drift, na tráve menej)
@@ -7129,7 +7183,7 @@ function engineRpm(v){
 function updateEngine(){
   if(!audio.ctx) return;
   const CP=CAR.phys||CAR_MODELS.p307, r0=engineRpm(Math.hypot(car.vx,car.vz)*52/CP.maxSpeed);
-  const rpm=850+(r0-850)*(CP.rpmMax-850)/(6400-850), up=keys['ArrowUp']||keys['KeyW'];
+  const rpm=850+(r0-850)*(CP.rpmMax-850)/(6400-850), up=keys['ArrowUp']||keys['KeyW']||TOUCH.up;
   let g=0;
   if(state==='drive'&&!audio.muted) g=.014+.03*Math.min(1,rpm/6200)+(up?.008:0);
   audio.engGain.gain.setTargetAtTime(g,audio.ctx.currentTime,.08);
@@ -7352,6 +7406,47 @@ function stStop(){
 let state='loading';   // loading | menu | drive | paused
 let odo=0, driveT=0;
 const keys={};
+// dotykové ovládanie: joystick (plyn/brzda + plynulé riadenie) a tlačidlá, ktoré „stláčajú“ klávesy
+const IS_TOUCH=('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+const TOUCH={ steer:0, up:false, down:false };
+function initTouch(){
+  if(!IS_TOUCH) return;
+  document.body.classList.add('touch');
+  document.getElementById('startbtn').textContent='ŤUKNI A JAZDI';
+  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{ code }));
+  for(const b of document.querySelectorAll('#touch .tbtn')){
+    let id=null;
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); if(id!==null) return; id=e.pointerId; b.setPointerCapture(id); b.classList.add('down'); key(b.dataset.key,true); });
+    const up=e=>{ if(e.pointerId!==id) return; id=null; b.classList.remove('down'); key(b.dataset.key,false); };
+    b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up);
+  }
+  const joy=document.getElementById('joy'), knob=document.getElementById('knob');
+  let jid=null;
+  const move=e=>{
+    const r=joy.getBoundingClientRect(), R=r.width/2;
+    let x=(e.clientX-r.left-R)/R, y=(e.clientY-r.top-R)/R; const l=Math.hypot(x,y); if(l>1){ x/=l; y/=l; }
+    knob.style.transform='translate('+(x*R*.62)+'px,'+(y*R*.62)+'px)';
+    const ax=Math.abs(x)<.12? 0 : (x-Math.sign(x)*.12)/.88;          // mŕtva zóna
+    TOUCH.steer=Math.sign(ax)*Math.min(1,Math.abs(ax)**1.4*1.15);    // jemne pri strede, naplno na okraji
+    TOUCH.up=y<-.28; TOUCH.down=y>.32;
+  };
+  const end=e=>{ if(e.pointerId!==jid) return; jid=null; knob.style.transform=''; TOUCH.steer=0; TOUCH.up=TOUCH.down=false; };
+  joy.addEventListener('pointerdown',e=>{ e.preventDefault(); if(jid!==null) return; jid=e.pointerId; joy.setPointerCapture(jid); move(e); });
+  joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) move(e); });
+  joy.addEventListener('pointerup',end); joy.addEventListener('pointercancel',end);
+  // rozhliadanie prstom po obrazovke, dvoma prstami priblíženie
+  const cv=document.getElementById('game'), pts=new Map(); let pinch=0;
+  cv.style.touchAction='none';
+  cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||(state!=='drive'&&state!=='paused')) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); look.drag=true; look.idle=0;
+    if(pts.size===2){ const [a,b]=[...pts.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y); } });
+  cv.addEventListener('pointermove',e=>{ const p=pts.get(e.pointerId); if(!p) return;
+    if(pts.size===1){ look.yaw+=(e.clientX-p.x)*.008; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+(e.clientY-p.y)*.005)); }
+    p.x=e.clientX; p.y=e.clientY;
+    if(pts.size===2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch>0) look.zoom=Math.max(.55,Math.min(2.2,look.zoom*pinch/d)); pinch=d; } });
+  const lend=e=>{ if(!pts.delete(e.pointerId)) return; pinch=0; if(!pts.size){ look.drag=false; look.idle=0; } };
+  cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
+}
 window.addEventListener('keydown', e=>{
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code]=true;
@@ -7373,6 +7468,7 @@ window.addEventListener('keydown', e=>{
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
 window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOff(); });
+initTouch();
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
@@ -7382,6 +7478,11 @@ function startDrive(){
   Music.start();
   document.getElementById('overlayStart').style.display='none';
   keys['Space']=false;
+  if(IS_TOUCH){
+    document.getElementById('touch').classList.add('on');
+    const de=document.documentElement, fs=de.requestFullscreen||de.webkitRequestFullscreen;   // celá obrazovka + na šírku (kde sa dá)
+    if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
+  }
   state='drive';
   showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
@@ -7496,7 +7597,7 @@ function updateHUD(){
   if(DEM.ok) elAlt.textContent='≈ '+Math.round(car.y+DEM.base-GEOID_N)+' m';   // aj na moste
   elNitro.style.width=(NITRO.tank*100).toFixed(1)+'%';
   elNitro.classList.toggle('charging',NITRO.locked); elNitro.classList.toggle('active',NITRO.active);
-  elNitroTxt.textContent= NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? 'L-Shift' : 'pripravené';
+  elNitroTxt.textContent= NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? (IS_TOUCH?'':'L-Shift') : 'pripravené';
 }
 const elNitro=document.getElementById('nitroFill'), elNitroTxt=document.getElementById('nitroTxt');
 
