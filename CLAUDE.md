@@ -5,7 +5,7 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 ## Štruktúra súboru (bloky `<script>` v poradí)
 1. Three.js r128 (minifikované, globálne `THREE`)
 2. `THREE.GLTFLoader` z three@0.128.0 (examples/js) – na modely áut
-3. `window.LEVICE_CAR_GLB_M5`, `window.LEVICE_CAR_GLB` – modely BMW M5 a Peugeot 307 (GLB → gzip → base64; normály kvantované na int8, KHR_mesh_quantization)
+3. `window.LEVICE_CAR_GLB_M5`, `window.LEVICE_CAR_GLB`, `window.LEVICE_CAR_GLB_POLICE` – modely BMW M5, Peugeot 307 a policajnej Škody Felicia (z SketchUp DAE cez `tools/felicia/convert.js`: biela + zelený pás + POLÍCIA na textúre laku, maják `beaconL/R`) (GLB → gzip → base64; normály kvantované na int8, KHR_mesh_quantization)
 4. `window.LEVICE_OSM` – OSM dáta v kompaktnom tvare `{w:[[id,tags,delty mikrostupňov…]]}`; okrem ciest/budov aj POI (`poi`), trasy liniek MHD (`busline`, `to`, zastávky `st`) a priechody (`xing`)
 5. `window.LEVICE_SOUNDTRACK` – 8-bit slučka (wav base64)
 6. `window.LEVICE_DEM` – terén DMR 5.0, mriežka 8 m, ±1600 m
@@ -22,6 +22,7 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 - autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
 - stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
   - pregenerovanie: `tools/dmp_fetch.py <dir>` (export ZBGIS `LLS_DMP1_cache`, zelená = vegetácia) → `tools/dmp_mask.py <dir>` → `tools/dmp_trees.py <dir>` → `tools/dmp_encode.py <dir>/trees.json` (vypíše nový `<script>` blok – vlož ho namiesto starého `LEVICE_TREES`)
+- polícia: po 10 zrazených chodcoch (`addHit()` → `startPolice()`) naháňa hráča `CAR_MODELS.police` (npc, nedá sa naň prepnúť); `updatePolice()` – A* po grafe ciest (`buildRoadGraph()`, križovatky bez spoločného bodu sa dopájajú priemetom), pure pursuit `followPath()`, zblízka priamo; zatknutie = stojíš pri nej 2,5 s → `arrestSequence()` (scény #arrest: zatknutý → facka → prepustenie; stav `state='arrest'`), `releaseAtChurch()` postaví hráča na cestu pri Kostole sv. Michala a za neho odstavenú políciu (`updateParkedPolice()`), počítadlo na 0, útek = > 450 m 6 s (ďalšia po +10); siréna, maják, bodka na minimape, HUD `#chase`
 - chodci: `buildWalkways()`, `updatePeds()` – cez ulicu len po zebrách (`WORLD.xings`)
 
 ## Postup pri úpravách
