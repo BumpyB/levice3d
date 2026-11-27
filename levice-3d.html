@@ -5794,6 +5794,26 @@ function carEnvMap(){
   const t=new THREE.CubeTexture([side,side,face('#86b6e0','#9cc6e8','#b4d4ec'),face('#56604f','#56604f','#56604f'),side,side]);
   t.needsUpdate=true; return t;
 }
+// text slovenskej ŠPZ do obdĺžnika (cx,cy = stred textovej časti, h = výška tabuľky): LV + znak + 543BO
+function drawPlateText(g, cx, cy, h, maxW, text){
+  const a=text.slice(0,2), b=text.slice(2), fs=h*.62, sw=h*.36, gap=h*.07;
+  g.font='700 '+fs+'px "DIN Alternate", "Arial Narrow", Arial, sans-serif'; g.textBaseline='middle'; g.textAlign='left';
+  const wa=g.measureText(a).width, wb=g.measureText(b).width, tot=wa+wb+sw+2*gap, k=Math.min(1,maxW/tot);
+  g.save(); g.translate(cx,cy); g.scale(k,1); let x=-tot/2;
+  g.fillStyle='#111'; g.fillText(a,x,h*.03); x+=wa+gap;
+  // štátny znak: červený štít, biely dvojkríž, modré trojvršie
+  const sh=h*.46, y0=-sh/2;
+  g.beginPath(); g.moveTo(x,y0); g.lineTo(x+sw,y0); g.lineTo(x+sw,y0+sh*.62); g.quadraticCurveTo(x+sw,y0+sh*.92,x+sw/2,y0+sh); g.quadraticCurveTo(x,y0+sh*.92,x,y0+sh*.62); g.closePath();
+  g.fillStyle='#d21f26'; g.fill();
+  g.save(); g.clip();
+  g.fillStyle='#1d3f9c'; for(const [dx,r] of [[.5,.27],[.2,.22],[.8,.22]]){ g.beginPath(); g.arc(x+sw*dx,y0+sh*1.02,sw*r*1.25,0,7); g.fill(); }
+  g.restore();
+  g.fillStyle='#fff'; const cxs=x+sw/2, lw=sw*.14;
+  g.fillRect(cxs-lw/2,y0+sh*.1,lw,sh*.62);
+  g.fillRect(cxs-sw*.3,y0+sh*.24,sw*.6,lw); g.fillRect(cxs-sw*.36,y0+sh*.42,sw*.72,lw);
+  x+=sw+gap; g.fillStyle='#111'; g.fillText(b,x,h*.03);
+  g.restore();
+}
 function plateTexture(text){
   const cv=document.createElement('canvas'); cv.width=520; cv.height=112; const g=cv.getContext('2d');
   g.fillStyle='#fbfbf7'; g.fillRect(0,0,520,112);
@@ -5801,8 +5821,7 @@ function plateTexture(text){
   g.fillStyle='#ffd23f'; for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; g.beginPath(); g.arc(29+Math.cos(a)*17,38+Math.sin(a)*17,2.6,0,7); g.fill(); }
   g.fillStyle='#fff'; g.font='700 30px Segoe UI, sans-serif'; g.textAlign='center'; g.fillText('SK',29,96);
   g.strokeStyle='#222'; g.lineWidth=5; g.strokeRect(2.5,2.5,515,107);
-  g.fillStyle='#111'; g.font='700 74px "DIN Alternate", "Arial Narrow", Arial, sans-serif'; g.textBaseline='middle';
-  g.fillText(text,290,60);
+  drawPlateText(g, 290, 56, 112, 440, text);
   const tex=new THREE.CanvasTexture(cv); tex.anisotropy=4; return tex;
 }
 function buildWheel(side, front){
@@ -5836,9 +5855,11 @@ function buildWheel(side, front){
    Ak sa model nedá načítať (starý prehliadač bez DecompressionStream), použije sa procedurálne auto. */
 const CAR_MODELS={
   p307:{ name:'Peugeot 307', label:'PEUGEOT 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
-         rpmMax:6400, fire:2, paintEnv:.85, exhausts:[[.52,.33,-2.0]], info:'1.6 16V · 80 kW · max. 187 km/h' },
+         rpmMax:6400, fire:2, paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 16V · 80 kW · max. 187 km/h' },
   m5:  { name:'BMW M5', label:'BMW M5', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
-         rpmMax:8250, fire:2.5, paintEnv:1, backfire:true, exhausts:[[.5,.28,-2.17],[-.5,.28,-2.17]], info:'V10 5.0 · 373 kW · max. 306 km/h' }
+         rpmMax:8250, fire:2.5, paintEnv:1, backfire:true, plate:'LV826EM',
+         plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],   // ŠPZ: stred a normála (model má len 3D text)
+         exhausts:[[.5,.28,-2.17],[-.5,.28,-2.17]], info:'V10 5.0 · 373 kW · max. 306 km/h' }
 };
 let carKey='p307';
 async function gunzipB64(b64){
@@ -5848,6 +5869,35 @@ async function gunzipB64(b64){
   return await new Response(st).arrayBuffer();
 }
 let carLights=null;
+// vlastné ŠPZ (okres Levice): Peugeot má textúru s dvomi tabuľkami (prekreslí sa text),
+// BMW má číslo ako 3D text – skryje sa a na jeho miesto príde tabuľka s textúrou
+function setCarPlates(M, body, bodyP, mats){
+  const pm=mats.plate;
+  if(pm && pm.map && pm.map.image){
+    const im=pm.map.image, cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height;
+    const g=cv.getContext('2d'); g.drawImage(im,0,0);
+    const W=cv.width, H=cv.height, bg=g.getImageData(W*.5|0, H*.06|0, 1, 1).data;
+    // obrázok je uložený hore nohami: dve tabuľky pod sebou, text v bielej časti napravo od modrého pásu
+    for(const [y0,y1] of [[.035,.37],[.545,.88]]){
+      const x0=W*.1, x1=W*.978, ya=H*y0, yb=H*y1;
+      g.fillStyle='rgb('+bg[0]+','+bg[1]+','+bg[2]+')'; g.fillRect(x0,ya,x1-x0,yb-ya);
+      g.save(); g.translate(0,ya+yb); g.scale(1,-1);
+      drawPlateText(g, (x0+x1)/2, (ya+yb)/2, (yb-ya)*1.06, (x1-x0)*.92, M.plate); g.restore();
+    }
+    const t=new THREE.CanvasTexture(cv); t.flipY=pm.map.flipY; t.encoding=pm.map.encoding; t.anisotropy=4;
+    pm.map=t; pm.needsUpdate=true;
+  }
+  if(mats.plateWhite && M.plates){
+    body.traverse(o=>{ if(o.isMesh && o.material===mats.plateWhite) o.visible=false; });
+    const mat=new THREE.MeshLambertMaterial({ map:plateTexture(M.plate) }), up=new THREE.Vector3(0,1,0);
+    for(const q of M.plates){
+      const z=new THREE.Vector3(q[3],q[4],q[5]).normalize(), x=new THREE.Vector3().crossVectors(up,z).normalize(), y=new THREE.Vector3().crossVectors(z,x);
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.112), mat);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      m.position.set(q[0],q[1],q[2]).addScaledVector(z,.004); bodyP.add(m);
+    }
+  }
+}
 async function loadCarKit(key, env){
   const M=CAR_MODELS[key], b64=M.b64();
   if(!b64) throw new Error('model '+M.name+' chýba');
@@ -5874,6 +5924,7 @@ async function loadCarKit(key, env){
     if(!m.isMeshBasicMaterial){ m.envMap=env; m.envMapIntensity=m.name==='paint'? M.paintEnv : 1; }
     m.needsUpdate=true;
   });
+  if(M.plate) setCarPlates(M, body, bodyP, mats);
   if(mats.headLens) mats.headLens.depthWrite=false;
   if(mats.glass) mats.glass.depthWrite=true;
   // plamene nitra: modré kužele pri každej koncovke výfuku (+ iskry z modelu BMW)
@@ -6006,7 +6057,7 @@ function buildCar(){
   const intake=carEndFrame(0,.40,true);
   bodyGroup.add(carBlob(trim, intake, X, .40,.085,.10,.008,28));
   // ŠPZ vpredu a vzadu (fiktívne číslo, okres Levice)
-  const plateMat=new THREE.MeshLambertMaterial({ map:plateTexture('LV307PG') });
+  const plateMat=new THREE.MeshLambertMaterial({ map:plateTexture('LV543BO') });
   const plate=(fr,front)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.112), plateMat);
     m.position.copy(fr.p).addScaledVector(fr.n,.022); m.lookAt(m.position.clone().add(fr.n)); bodyGroup.add(m);
     const bk=new THREE.Mesh(new THREE.BoxGeometry(.54,.125,.02), trim); bk.position.copy(fr.p).addScaledVector(fr.n,.01);
