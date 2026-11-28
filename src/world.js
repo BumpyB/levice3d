@@ -187,7 +187,7 @@ function buildWorld(roadsData, restData){
   }
 
   // --- Levický hrad: skutočné pôdorysy z OSM (areál, zrúcaniny horného hradu, rotunda, kaštieľ) ---
-  // zrúcaniny a rotundu kreslí buildCastle(), kaštieľ a kapitánsky dom buildBuildings() ako renesančné budovy
+  // zrúcaniny a rotundu kreslí buildCastle(), kaštieľ a kapitánsky dom bldEmit() ako renesančné budovy
   let castle=null;
   const cl=landmarks.find(l=>l.kind==='castle') || landmarks.find(l=>/hrad|zámok/i.test(l.name||''))
         || buildings.find(b=>b.historic==='castle' || /hrad|zámok/i.test(b.name||''));

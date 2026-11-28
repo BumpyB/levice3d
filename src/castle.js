@@ -2,7 +2,7 @@
 // Levice 3D – Levický hrad, fontána, popisky
 function buildCastle(){
   // Levický hrad: zakonzervované zrúcaniny gotického hradu na brale (výšky terénu z DMR),
-  // rotunda, hradby s bránou na juhu; renesančný Dobóovský kaštieľ kreslí buildBuildings()
+  // rotunda, hradby s bránou na juhu; renesančný Dobóovský kaštieľ kreslí bldEmit()
   const c=WORLD.castle; if(!c || !c.pts) return;
   const stone=new THREE.MeshLambertMaterial({ map:BLD_TEX[13], color:0xe2dbcf });
   const tile=new THREE.MeshLambertMaterial({ map:BLD_TEX[10], color:0xa9553d });

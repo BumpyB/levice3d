@@ -99,6 +99,7 @@ function startDrive(){
   showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
+  if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0;
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
@@ -146,7 +147,6 @@ function updateCamera(dt){
   const f=Math.max(0,Math.cos(look.yaw));            // pri pohľade spredu/zboku mierime na auto
   lookPos.set(car.x+dx*5*f,cy+1.2,car.z+dz*5*f);
   camera.lookAt(lookPos);
-  updateTreeChunks();
   // FOV podľa rýchlosti
   const targetFov=58+Math.min(14,sp*.27)+(NITRO.active?7:0);
   camera.fov+=(targetFov-camera.fov)*.05; camera.updateProjectionMatrix();
@@ -242,6 +242,7 @@ function loop(tms){
   updateEngine();
   updateCarMesh(dt);
   updateCamera(dt);
+  updateTiles(car.x, car.z, IS_TOUCH? 2 : 3);   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
   updateSky(dt);
   updateSkids();
@@ -288,18 +289,19 @@ async function boot(){
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
-    buildGroundTexture();
-    buildGround();
-    buildBuildings();
+    bldInit();
+    prepCrossings();
+    buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
+    tilesInit();
+    for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
+    for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
     buildStation();
     buildPool();
     buildPoliklinika();
     buildDruzba();
     buildTowerBlocks();
-    buildTrees();
     buildCastle();
     buildFountain();
-    buildRoads3D();
     buildBridges();
     buildTrains();
     buildBusStation();
@@ -316,6 +318,8 @@ async function boot(){
     initPeds();
     initCyclists();
     createSafeHouseMarkers();
+    setLoad(96,'Staviam mesto okolo auta…');
+    await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
     spawnAllPeds();
     initBuses();

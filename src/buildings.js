@@ -163,7 +163,7 @@ function buildingStyle(b, cen){
   if(A>700) return dc<450 ? ['town',lv||3] : ['ind',lv||1];        // veľká budova v centre = obchodný / kultúrny dom
   return dc<550 ? ['town',lv||3] : ['house',lv||2];
 }
-function buildBuildings(){
+function bldInit(){
   // železničná stanica: malý objekt z lidaru tesne pri budove = presklený vstup (kreslí ho buildStation na jeho mieste)
   const stB=WORLD.buildings.find(b=>b.kind==='train_station' && /Levice/.test(b.name||''));
   if(stB) for(const b of WORLD.buildings){ if(b===stB || !/^lls/.test(String(b.id)) || b.area>80) continue;
@@ -175,27 +175,67 @@ function buildBuildings(){
   { const A=project(48.220695,18.607799);
     for(const b of WORLD.buildings) if(!b.noRender && Math.hypot(b.cx-A.x,b.cz-A.z)<24 && (/^lls/.test(String(b.id)) || b.area<120)) b.druzba=true;
     let bd=110; for(const l of WORLD.landmarks) if(l.kind==='memorial'){ const c=centroid(l.pts), d=Math.hypot(c.x-A.x,c.z-A.z); if(d<bd){ bd=d; WORLD.squareC=c; } } }
-  const list=WORLD.buildings.filter(b=>!b.noRender && !b.ruin && !b.rotunda && !b.pool && !b.vez && !b.poli && !b.druzba);   // zrúcaniny a rotundu kreslí buildCastle(), plaváreň a vežiaky vlastné funkcie
-  const TEX=BLD_TEX=buildingTextures();
-  if(!list.length) return;
-  const mats=TEX.map(t=>new THREE.MeshLambertMaterial({ map:t, vertexColors:true }));
-  const cen=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
-  const palette=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
-  const panelPal=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
-  const roofs=[0xa4503a,0x8e4636,0x7c4f40,0xb05c42,0x6f5e58,0x5e5a58];
-  const chunks=new Map(), CH=400;
-  const bucket=(b,m)=>{ const key=Math.floor((b.cx-WORLD.minX)/CH)+','+Math.floor((b.cz-WORLD.minZ)/CH);
-    let c=chunks.get(key); if(!c){ c=TEX.map(()=>({pos:[],nrm:[],uv:[],col:[]})); chunks.set(key,c); } return c[m]; };
-  const tri=(B,p,q,r,n,uvp,uvq,uvr,C)=>{ B.pos.push(...p,...q,...r); B.uv.push(...uvp,...uvq,...uvr);
-    for(let k=0;k<3;k++){ B.nrm.push(n[0],n[1],n[2]); B.col.push(C.r,C.g,C.b); } };
-  // stena a→c medzi výškami ya–yb s mapovaním textúry u0..u1, va..vb
-  const wallQuad=(B,a,c,ya,yb,u1,va,vb,n,C)=>{
-    const a0=[a.x,ya,a.z], a1=[a.x,yb,a.z], c0=[c.x,ya,c.z], c1=[c.x,yb,c.z];
-    tri(B,a0,c1,c0,n,[0,va],[u1,vb],[u1,va],C); tri(B,a0,a1,c1,n,[0,va],[0,vb],[u1,vb],C); };
-  const wall=new THREE.Color(), roof=new THREE.Color();
-  for(const b of list){
+  BLD_TEX=buildingTextures();
+  BLD_MATS=BLD_TEX.map(t=>{ const m=new THREE.MeshLambertMaterial({ map:t, vertexColors:true }); m.userData.shared=true; return m; });
+  BLD_CEN=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
+  for(const b of WORLD.buildings){
+    if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
+      b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
+    if(!bldListed(b) || b.canopy) continue;
+    // budova pod nadjazdom: len po spodok mostovky, príliš nízku vynechaj (aj kolízie ju potom vynechajú)
+    let g1=-1e9; for(const p of b.pts) g1=Math.max(g1,groundH(p.x,p.z));
+    b.ceil=bridgeCeiling(b.pts,b.cx,b.cz);
+    if(b.ceil<g1+2.4) b.ghost=true;
+  }
+}
+// budovy, ktoré kreslí všeobecný kód (zrúcaniny a rotundu kreslí buildCastle(), plaváreň, vežiaky… vlastné funkcie)
+function bldListed(b){ return !b.noRender && !b.ruin && !b.rotunda && !b.pool && !b.vez && !b.poli && !b.druzba; }
+let BLD_MATS=null, BLD_CEN=null;
+const BLD_PAL=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
+const BLD_PANEL_PAL=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
+const BLD_ROOFS=[0xa4503a,0x8e4636,0x7c4f40,0xb05c42,0x6f5e58,0x5e5a58];
+const _bWall=new THREE.Color(), _bRoof=new THREE.Color();
+function bTri(B,p,q,r,n,uvp,uvq,uvr,C){ B.pos.push(...p,...q,...r); B.uv.push(...uvp,...uvq,...uvr);
+  for(let k=0;k<3;k++){ B.nrm.push(n[0],n[1],n[2]); B.col.push(C.r,C.g,C.b); } }
+// stena a→c medzi výškami ya–yb s mapovaním textúry u0..u1, va..vb
+function bWallQuad(B,a,c,ya,yb,u1,va,vb,n,C){
+  const a0=[a.x,ya,a.z], a1=[a.x,yb,a.z], c0=[c.x,ya,c.z], c1=[c.x,yb,c.z];
+  bTri(B,a0,c1,c0,n,[0,va],[u1,vb],[u1,va],C); bTri(B,a0,a1,c1,n,[0,va],[0,vb],[u1,vb],C); }
+// „výlevka" – geometria sa zahodí (bldProps len dopočíta výšky budovy)
+const BLD_SINK=(()=>{ const nop={ push(){} }; return { pos:nop, nrm:nop, uv:nop, col:nop }; })();
+// výšky budovy (yT, yG, canopyY…) aj keď jej dlaždica ešte nie je postavená (obchody, stanica)
+function bldProps(b){ if(b._props || !bldListed(b)) return; bldEmit(b, ()=>BLD_SINK); b._props=true; }
+// geometria budov jednej dlaždice → siete s materiálom na každú textúru; po ~40 tis. vrcholoch nová sieť
+// (menšie nahrávanie do grafiky naraz → bez zásekov počas jazdy)
+function* buildBuildingsTile(t){
+  const fresh=()=>BLD_TEX.map(()=>({pos:[],nrm:[],uv:[],col:[]}));
+  let parts=fresh(), n=0;
+  const bucket=(b,m)=>parts[m];
+  const flush=()=>{
+    const total=parts.reduce((s,B)=>s+B.pos.length/3,0); if(!total) return;
+    const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3);
+    let start=0;
+    parts.forEach((B,m)=>{ const cnt=B.pos.length/3; if(!cnt) return;
+      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); geo.addGroup(start,cnt,m); start+=cnt; });
+    geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(U,2)); geo.setAttribute('color',new THREE.BufferAttribute(C,3));
+    geo.computeBoundingSphere();
+    const mesh=new THREE.Mesh(geo,BLD_MATS); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
+    parts=fresh();
+  };
+  for(const b of t.blds){
+    bldEmit(b,bucket); b._props=true;
+    if(parts.reduce((s,B)=>s+B.pos.length,0)>120000){ flush(); yield; }
+    else if(++n%4===0) yield;
+  }
+  flush();
+}
+// jedna budova: steny, strecha, veže, prejazdy (bucket(b, materiál) = kam pridať trojuholníky)
+function bldEmit(b, bucket){
+  const tri=bTri, wallQuad=bWallQuad, wall=_bWall, roof=_bRoof, cen=BLD_CEN, palette=BLD_PAL, panelPal=BLD_PANEL_PAL, roofs=BLD_ROOFS, dry=bucket(b,0)===BLD_SINK;
+  {
     const pts=b.pts, hs=hashStr(String(b.id));
-    b.obb=footprintOBB(pts,b.area);
+    if(!b.obb) b.obb=footprintOBB(pts,b.area);
     if(b.canopy){   // prístrešok (napr. nad čerpacou stanicou) / lávka: doska na stĺpikoch, pod ňou voľno
       let gl=1e9, gh=-1e9; for(const p of pts){ const h=groundH(p.x,p.z); gl=Math.min(gl,h); gh=Math.max(gh,h); }
       const y1=gh+(b.kind==='bridge'?5.2:4.6), y2=y1+.45; roof.setHex(0xcfd2d4); wall.setHex(0xe9e9e6); b.canopyY=y1-.2;
@@ -211,15 +251,13 @@ function buildBuildings(){
         for(const [nx,nz] of [[1,0],[-1,0],[0,1],[0,-1]]){ const fx=px+nx*.15, fz=pz+nz*.15;   // 4 steny stĺpika 0,3 × 0,3 m
           wallQuad(Wb,{x:fx+nz*.15,z:fz-nx*.15},{x:fx-nz*.15,z:fz+nx*.15},g-.3,y1,.05,.95,.99,[nx,0,nz],wall); }
       }
-      continue;
+      return;
     }
     let [st,lv]=buildingStyle(b,cen); const S=BSTY[st];
-    if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
-      b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
     let g0=groundH(b.cx,b.cz), g1=g0; for(const p of pts){ const gh=groundH(p.x,p.z); if(gh<g0) g0=gh; if(gh>g1) g1=gh; }
-    // budova pod nadjazdom: len po spodok mostovky, príliš nízku vynechaj
-    const ceil=bridgeCeiling(pts,b.cx,b.cz);
-    if(ceil<g1+2.4){ b.ghost=true; continue; }
+    // budova pod nadjazdom: len po spodok mostovky, príliš nízku vynechaj (b.ghost určí bldInit)
+    const ceil=b.ceil!==undefined? b.ceil : bridgeCeiling(pts,b.cx,b.cz);
+    if(b.ghost) return;
     let gf=Math.min(st==='ind' && b.area>1500 ? 7 : S.gf, ceil-g1-S.par);
     if(ceil<Infinity) lv=Math.max(1, Math.min(lv, 1+Math.floor((ceil-g1-gf-S.par)/S.fh)));
     // LLS: odkvap vo výške z lidaru (výška hrebeňa nad najnižším terénom − výška strechy), počet podlaží podľa nej
@@ -284,7 +322,7 @@ function buildBuildings(){
       wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,wall);
     }
     // klenutý tunel prejazdu (pri hrade z lomového kameňa)
-    for(const q of b.passages||[]){
+    for(const q of dry? [] : b.passages||[]){
       const L=Math.hypot(q.bx-q.ax,q.bz-q.az), ux=(q.bx-q.ax)/L, uz=(q.bz-q.az)/L, w=q.hw, arch=w<=2.6;
       const sh=new THREE.Shape(), W=w+.65, H=Math.min(yG-g0+1.5, 6.2);
       sh.moveTo(-W,-1.2); sh.lineTo(-w,-1.2);
@@ -295,7 +333,7 @@ function buildBuildings(){
       const m=new THREE.Mesh(geo, b.manor||b.ruin? new THREE.MeshLambertMaterial({ map:BLD_TEX[13], color:0xd8d1c4 }) : new THREE.MeshLambertMaterial({ color:0xd9d4ca }));
       m.matrixAutoUpdate=false;
       m.matrix.makeBasis(new THREE.Vector3(uz,0,-ux), new THREE.Vector3(0,1,0), new THREE.Vector3(ux,0,uz)).setPosition(q.ax-ux*.2, gy, q.az-uz*.2);
-      m.castShadow=true; m.receiveShadow=true; scene.add(m);
+      m.castShadow=true; m.receiveShadow=true; sceneAdd(m);
     }
     if(pitchedF){
       // šikmá strecha nad obdĺžnikom pôdorysu (s presahom): valbová alebo sedlová
@@ -375,18 +413,6 @@ function buildBuildings(){
       }
     }
   }
-  // jedna sieť na diel 400×400 m (kamera aj tieň kreslia len diely v zábere)
-  for(const parts of chunks.values()){
-    const total=parts.reduce((s,B)=>s+B.pos.length/3,0); if(!total) continue;
-    const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3);
-    let start=0;
-    parts.forEach((B,m)=>{ const cnt=B.pos.length/3; if(!cnt) return;
-      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); geo.addGroup(start,cnt,m); start+=cnt; });
-    geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
-    geo.setAttribute('uv',new THREE.BufferAttribute(U,2)); geo.setAttribute('color',new THREE.BufferAttribute(C,3));
-    geo.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geo,mats); mesh.castShadow=true; mesh.receiveShadow=true; scene.add(mesh);
-  }
 }
 
 // stromy z leteckého laserového skenovania (DMP 1.0 – vysoká vegetácia): skutočná poloha a veľkosť koruny;
@@ -442,7 +468,11 @@ function buildTrees(){
   }
   w.treeGrid=makeGrid(20);
   for(const t of spots) if(t.r) w.treeGrid.add(t.x,t.z,t);
-  if(!spots.length) return;
+  // vzhľad každého stromu sa určí raz (dlaždica postavená znova vyzerá rovnako)
+  for(const t of spots){ t.rot=Math.random()*6.28; t.sy=.92+Math.random()*.22;
+    t.col= t.type==='leaf'||t.type==='fruit'? [.24+Math.random()*.08,.42+Math.random()*.1,.27+Math.random()*.1]
+      : t.type==='conifer'? [.3+Math.random()*.06,.38,.2+Math.random()*.07] : [.25+Math.random()*.07,.4,.28+Math.random()*.08]; }
+  w.treeSpots=spots;
   // modely (metre): kmeň, guľatá koruna listnáča, ihličnan, ovocný strom, krík
   const trunkGeo=new THREE.CylinderGeometry(.16,.26,3.4,5,1,true); trunkGeo.translate(0,1.7,0);
   const crownGeo=new THREE.IcosahedronGeometry(2.8,0); crownGeo.scale(1,.85,1); crownGeo.translate(0,5.5,0);
@@ -450,39 +480,34 @@ function buildTrees(){
   const bushGeo=new THREE.IcosahedronGeometry(1.15,0); bushGeo.scale(1,.75,1); bushGeo.translate(0,.75,0);
   const trunkMat=new THREE.MeshLambertMaterial({ color:0x6f4c2e });
   const leafMat=new THREE.MeshPhongMaterial({ color:0xffffff, flatShading:true, shininess:4 });
-  // štvorce 400 m: každý má vlastné InstancedMesh-e, aby sa kreslilo len to, čo je v zábere a pred hmlou
-  const CH=400, RAD=CH*.75+20, chunks=new Map();
-  const sph=g=>{ const c=g.clone(); c.boundingSphere=new THREE.Sphere(new THREE.Vector3(), RAD); return c; };
-  const G={ trunk:sph(trunkGeo), crown:sph(crownGeo), cone:sph(coneGeo), bush:sph(bushGeo) };
-  for(const t of spots){ const key=Math.floor(t.x/CH)+','+Math.floor(t.z/CH); if(!chunks.has(key)) chunks.set(key,[]); chunks.get(key).push(t); }
-  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
-  w.treeChunks=[];
-  for(const [key,list] of chunks){
-    const [ix,iz]=key.split(',').map(Number), cx=(ix+.5)*CH, cz=(iz+.5)*CH, cy=groundH(cx,cz);
-    const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
-    const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };
-    const trunks=mk(G.trunk,trunkMat,cnt(t=>t.type!=='bush')), crowns=mk(G.crown,leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
-          cones=mk(G.cone,leafMat,cnt(t=>t.type==='conifer')), bushes=mk(G.bush,leafMat,cnt(t=>t.type==='bush'));
-    const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); };
-    for(const t of list){
-      const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s;
-      q.setFromAxisAngle(up,Math.random()*6.28); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*(.92+Math.random()*.22),k); m4.compose(p,q,s);
-      if(t.type!=='bush') put(trunks);
-      if(t.type==='leaf'||t.type==='fruit'){ col.setHSL(.24+Math.random()*.08,.42+Math.random()*.1,.27+Math.random()*.1); put(crowns,col); }
-      else if(t.type==='conifer'){ col.setHSL(.3+Math.random()*.06,.38,.2+Math.random()*.07); put(cones,col); }
-      else { col.setHSL(.25+Math.random()*.07,.4,.28+Math.random()*.08); put(bushes,col); }
-    }
-    for(const im of [trunks,crowns,cones,bushes]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
-    scene.add(grp); w.treeChunks.push(grp);
-  }
+  // guľa obaľujúca celú dlaždicu (InstancedMesh sa orezáva podľa nej)
+  const RAD=TILE_SIZE*.75+20;
+  const sph=g=>{ const c=g.clone(); c.boundingSphere=new THREE.Sphere(new THREE.Vector3(), RAD); c.userData.shared=true; return c; };
+  trunkMat.userData.shared=leafMat.userData.shared=true;
+  TREE_KIT={ trunk:sph(trunkGeo), crown:sph(crownGeo), cone:sph(coneGeo), bush:sph(bushGeo), trunkMat, leafMat };
   const n=t=>spots.filter(s=>s.type===t).length;
-  console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+spots.length+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+n(t)).join(', ')+'), '+chunks.size+' štvorcov');
+  console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+spots.length+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+n(t)).join(', ')+')');
 }
-// štvorce stromov za hmlou sa nekreslia (ani do tieňov)
-function updateTreeChunks(){
-  const ch=WORLD&&WORLD.treeChunks; if(!ch) return;
-  const far=IS_TOUCH? 800 : (scene.fog?scene.fog.far:950)+300;   // na mobile kratší dohľad (výkon)
-  for(const g of ch) g.visible=Math.hypot(g.position.x-camera.position.x, g.position.z-camera.position.z)<far;
+let TREE_KIT=null;
+// stromy jednej dlaždice: InstancedMesh-e v skupine so stredom v strede dlaždice
+function buildTreesTile(t){
+  const list=t.trees; if(!list || !list.length || !TREE_KIT) return;
+  const K=TREE_KIT, cx=t.x0+TILE_SIZE/2, cz=t.z0+TILE_SIZE/2, cy=groundH(cx,cz);
+  const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
+  const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };
+  const trunks=mk(K.trunk,K.trunkMat,cnt(t=>t.type!=='bush')), crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
+        cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush'));
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
+  const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); };
+  for(const t of list){
+    const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s;
+    q.setFromAxisAngle(up,t.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*t.sy,k); m4.compose(p,q,s);
+    if(t.type!=='bush') put(trunks);
+    col.setHSL(t.col[0],t.col[1],t.col[2]);
+    put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : bushes, col);
+  }
+  for(const im of [trunks,crowns,cones,bushes]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
+  t.group.add(grp);
 }
 
 /* --- obchody a benzínky: vzhľad podľa značky (farby a nápis, nie logá) --- */

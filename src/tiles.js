@@ -1,0 +1,95 @@
+'use strict';
+// Levice 3D – svet po dlaždiciach 400 × 400 m: terén, cesty, budovy a stromy sa stavajú okolo auta
+// (časovo rozložené na viac snímok), vzdialené dlaždice sa uvoľnia. Kolízie, graf ciest a ostatné
+// dáta (WORLD) sú pre celú mapu naraz; jedinečné stavby (stanica, hrad, mosty…) sa stavajú raz pri štarte.
+const TILE_SIZE=400;
+const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, frame:0, built:0 };
+let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
+function sceneAdd(o){ (TILE_PARENT||scene).add(o); }
+
+function tileAt(x,z){
+  const T=TILES, i=Math.max(0,Math.min(T.nx-1,Math.floor((x-T.x0)/TILE_SIZE))), j=Math.max(0,Math.min(T.nz-1,Math.floor((z-T.z0)/TILE_SIZE)));
+  return T.list[j*T.nx+i];
+}
+// vzdialenosť bodu od obdĺžnika dlaždice
+function tileDist(t,x,z){
+  const dx=Math.max(t.x0-x,0,x-t.x0-TILE_SIZE), dz=Math.max(t.z0-z,0,z-t.z0-TILE_SIZE);
+  return Math.hypot(dx,dz);
+}
+// dlaždice, ktoré pretína obdĺžnik [x0,x1]×[z0,z1]
+function tilesInRect(x0,x1,z0,z1,fn){
+  const T=TILES, i0=Math.max(0,Math.floor((x0-T.x0)/TILE_SIZE)), i1=Math.min(T.nx-1,Math.floor((x1-T.x0)/TILE_SIZE));
+  const j0=Math.max(0,Math.floor((z0-T.z0)/TILE_SIZE)), j1=Math.min(T.nz-1,Math.floor((z1-T.z0)/TILE_SIZE));
+  for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++) fn(T.list[j*T.nx+i]);
+}
+
+// rozdelí obsah mapy do dlaždíc (len zoznamy – nič sa ešte nestavia)
+function tilesInit(){
+  const W=WORLD, T=TILES;
+  T.x0=W.minX; T.z0=W.minZ;
+  T.nx=Math.max(1,Math.ceil((W.maxX-W.minX)/TILE_SIZE-1e-6)); T.nz=Math.max(1,Math.ceil((W.maxZ-W.minZ)/TILE_SIZE-1e-6));
+  T.list=[];
+  for(let j=0;j<T.nz;j++) for(let i=0;i<T.nx;i++)
+    T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:[], state:0, group:null, gen:null });
+  for(const b of W.buildings) if(bldListed(b) && !b.ghost) tileAt(b.cx,b.cz).blds.push(b);
+  for(const r of W.roads){ const m=(HW_CLASS[r.hw]||3)+3, bb=bboxOf(r,m); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.roads.push(r)); }
+  for(const r of W.rails){ const bb=bboxOf(r,3); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.rails.push(r)); }
+  for(const t of W.treeSpots||[]) tileAt(t.x,t.z).trees.push(t);
+  if(IS_TOUCH){ T.R_LOAD=900; T.R_KEEP=1150; }      // mobil: kratší dohľad (výkon, pamäť)
+}
+
+// stavba dlaždice po krokoch (generátor – každé yield = kúsok práce na jednu snímku)
+function* tileJobs(t){
+  yield* buildGroundTile(t); yield;
+  yield* buildRoadsTile(t); yield;
+  yield* buildBuildingsTile(t); yield;
+  buildTreesTile(t);
+}
+// skupina je v scéne hneď – siete pribúdajú postupne a grafika ich nahráva po jednej (dlaždica sa stavia ďaleko v hmle)
+function tileStart(t){ t.group=new THREE.Group(); t.group.name='tile '+t.key; scene.add(t.group); t.gen=tileJobs(t); t.state=1; }
+function tileStep(t){
+  TILE_PARENT=t.group;
+  try{ if(t.gen.next().done){ t.gen=null; t.state=2; TILES.built++; } }
+  finally{ TILE_PARENT=null; }
+}
+function tileFinish(t){ if(t.state===2) return; if(t.state===0) tileStart(t); while(t.state===1) tileStep(t); }
+function tileUnload(t){
+  if(t.state===0) return;
+  if(t.gen){ t.gen.return(); t.gen=null; }
+  const g=t.group; scene.remove(g);
+  g.traverse(o=>{
+    if(o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if(o.isInstancedMesh && o.dispose) o.dispose();
+    const ms=o.material? (Array.isArray(o.material)? o.material : [o.material]) : [];
+    for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
+  });
+  t.group=null; t.state=0; if(TILES.cur===t) TILES.cur=null;
+}
+// hneď postav všetko do vzdialenosti r (štart, presun auta)
+function tilesEnsure(x,z,r){
+  for(const t of TILES.list) if(tileDist(t,x,z)<r) tileFinish(t);
+}
+// pri štarte: dlaždice v dohľade od najbližšej, s priebehom na načítavacej lište
+async function tilesBoot(x,z,onProgress){
+  const need=TILES.list.filter(t=>tileDist(t,x,z)<TILES.R_LOAD).sort((a,b)=>tileDist(a,x,z)-tileDist(b,x,z));
+  let t0=performance.now();
+  for(let k=0;k<need.length;k++){
+    tileFinish(need[k]);
+    if(performance.now()-t0>60){ onProgress && onProgress(k+1,need.length); await new Promise(r=>requestAnimationFrame(()=>r())); t0=performance.now(); }
+  }
+}
+// každú snímku: dostav najbližšiu chýbajúcu dlaždicu (kúsky práce, kým neminie `budget` ms), vzdialené uvoľni
+function updateTiles(x,z,budget){
+  const T=TILES;
+  if(++T.frame%20===0) for(const t of T.list) if(t.state && tileDist(t,x,z)>T.R_KEEP) tileUnload(t);
+  const t0=performance.now();
+  do{
+    if(!T.cur || T.cur.state!==1){
+      let best=null, bd=T.R_LOAD;
+      for(const t of T.list){ if(t.state===2) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
+      T.cur=best; if(!best) return;
+      if(best.state===0) tileStart(best);
+    }
+    tileStep(T.cur);
+  }while(performance.now()-t0<budget);
+}

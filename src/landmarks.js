@@ -3,7 +3,7 @@
 /* --- Železničná stanica Levice: predná fasáda podľa fotografie (kreslená, nie fotka) –
    hnedé okná v dvoch podlažiach, modrý nápis ŽELEZNIČNÁ STANICA s logom, Bufet Perón,
    presklený vstup so strieškou a schodmi, klimatizácia, anténa na streche ---
-   Budovu (obrys, výška, valbová strecha) kreslí buildBuildings(); tu sa na predné steny
+   Budovu (obrys, výška, valbová strecha) kreslí bldEmit(); tu sa na predné steny
    (smerom k autobusovej stanici) prilepí fasáda a pridajú sa 3D detaily. */
 function buildStation(){
   const b=WORLD.buildings.find(q=>q.station); if(!b || b.yT===undefined) return;

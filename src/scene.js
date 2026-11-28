@@ -3,7 +3,6 @@
 /* ---------------- 5. Three.js scéna ---------------- */
 let renderer, scene, camera, sun, carGroup, bodyGroup, wheels=[], skidMat;
 const SKIDS=[]; const MAX_SKIDS=900;
-let groundTex=null;
 
 function initThree(){
   renderer=new THREE.WebGLRenderer({ canvas:document.getElementById('game'), antialias:true });
@@ -27,86 +26,106 @@ function initThree(){
   });
 }
 
-function buildGroundTexture(){
-  const w=WORLD;
-  const maxTex=Math.min(4096, renderer.capabilities.maxTextureSize||2048);
-  const ppm=Math.min(maxTex/Math.max(w.maxX-w.minX,w.maxZ-w.minZ), 2);
-  const cw=Math.round((w.maxX-w.minX)*ppm), ch=Math.round((w.maxZ-w.minZ)*ppm);
+// zem po dlaždiciach: každá má vlastnú textúru (OSM plochy, voda, dvory, tieňovaný reliéf) a sieť terénu
+const GROUND_PPM=1.28;            // pixelov na meter (dlaždica 400 m = 512 px)
+const GROUND_GC={ park:'#7dac5a', garden:'#84b05f', village_green:'#86b35f', recreation_ground:'#88b462', grass:'#8bb866', meadow:'#9cbd71',
+  cemetery:'#8da37b', allotments:'#98b26a', farmland:'#c8bd84', vineyard:'#a8ae6e', plant_nursery:'#8fb062' };
+let GROUND_SHADE=null;
+// obdĺžnik obaľujúci body (s rezervou m), uložený na objekte
+function bboxOf(o, m){
+  if(!o._bb){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of o.pts){ if(p.x<x0)x0=p.x; if(p.x>x1)x1=p.x; if(p.z<z0)z0=p.z; if(p.z>z1)z1=p.z; } o._bb=[x0,x1,z0,z1]; }
+  const b=o._bb; m=m||0; return [b[0]-m,b[1]+m,b[2]-m,b[3]+m];
+}
+function bbHitsTile(o, t, m){ const b=bboxOf(o,m); return b[1]>=t.x0 && b[0]<=t.x0+TILE_SIZE && b[3]>=t.z0 && b[2]<=t.z0+TILE_SIZE; }
+// jednoduchý generátor náhodných čísel so semienkom (dlaždica sa vždy nakreslí rovnako)
+function seededRnd(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+function* groundTileTexture(t){
+  const w=WORLD, T=TILE_SIZE, ppm=GROUND_PPM, cw=Math.round(T*ppm), ch=cw;
   const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
-  const g=cv.getContext('2d');
-  const X=x=>(x-w.minX)*ppm, Z=z=>(z-w.minZ)*ppm;
+  const g=cv.getContext('2d'), rnd=seededRnd(hashStr(t.key)+7);
+  const X=x=>(x-t.x0)*ppm, Z=z=>(z-t.z0)*ppm;
   const path=(pts,close)=>{ g.beginPath(); pts.forEach((pt,i)=> i? g.lineTo(X(pt.x),Z(pt.z)) : g.moveTo(X(pt.x),Z(pt.z))); if(close) g.closePath(); };
+  const hit=(o,m)=>bbHitsTile(o,t,m);
   // tráva + jemný šum
   g.fillStyle='#8fae6e'; g.fillRect(0,0,cw,ch);
   for(let i=0;i<cw*ch/90;i++){
-    g.fillStyle=Math.random()<.5?'rgba(80,110,60,.10)':'rgba(220,230,180,.10)';
-    g.fillRect(Math.random()*cw, Math.random()*ch, 2+Math.random()*4, 2+Math.random()*4);
+    g.fillStyle=rnd()<.5?'rgba(80,110,60,.10)':'rgba(220,230,180,.10)';
+    g.fillRect(rnd()*cw, rnd()*ch, 2+rnd()*4, 2+rnd()*4);
   }
-  // tieňovanie reliéfu
-  if(DEM.ok){ g.save(); g.globalCompositeOperation='multiply'; g.imageSmoothingEnabled=true; g.drawImage(demShade(1.6),0,0,cw,ch); g.restore(); }
+  yield;
+  // tieňovanie reliéfu (výrez z tieňovaného DMR celej mapy)
+  if(DEM.ok){
+    if(!GROUND_SHADE) GROUND_SHADE=demShade(1.6);
+    const n=DEM.n, sx=(t.x0-w.minX)/(w.maxX-w.minX)*n, sz=(t.z0-w.minZ)/(w.maxZ-w.minZ)*n, sw=T/(w.maxX-w.minX)*n, sh=T/(w.maxZ-w.minZ)*n;
+    g.save(); g.globalCompositeOperation='multiply'; g.imageSmoothingEnabled=true; g.drawImage(GROUND_SHADE,sx,sz,sw,sh,0,0,cw,ch); g.restore(); }
+  yield;
   // polia, parky, trávniky, cintoríny, záhradky, lesíky, ihriská, parkoviská (OSM)
-  const GC={ park:'#7dac5a', garden:'#84b05f', village_green:'#86b35f', recreation_ground:'#88b462', grass:'#8bb866', meadow:'#9cbd71',
-    cemetery:'#8da37b', allotments:'#98b26a', farmland:'#c8bd84', vineyard:'#a8ae6e', plant_nursery:'#8fb062' };
-  for(const p of w.parks){
-    g.fillStyle=GC[p.kind]||'#86b260'; path(p.pts,true); g.fill();
+  for(const p of w.parks){ if(!hit(p,2)) continue;
+    g.fillStyle=GROUND_GC[p.kind]||'#86b260'; path(p.pts,true); g.fill();
     if(p.kind==='cemetery'){                     // hroby: malé sivé obdĺžniky v riadkoch (bez orezávania – rýchle)
-      let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const q of p.pts){ x0=Math.min(x0,q.x); x1=Math.max(x1,q.x); z0=Math.min(z0,q.z); z1=Math.max(z1,q.z); }
+      const [x0,x1,z0,z1]=bboxOf(p);
       g.fillStyle='#b9b4aa';
-      for(let z=z0;z<z1;z+=3.2) for(let x=x0+(Math.round(z)%2);x<x1;x+=2.2) if(pointInPoly(x,z,p.pts)) g.fillRect(X(x),Z(z),1*ppm,1.9*ppm);
+      for(let z=z0;z<z1;z+=3.2){ if(z<t.z0-3||z>t.z0+T+3) continue;
+        for(let x=x0+(Math.round(z)%2);x<x1;x+=2.2) if(x>t.x0-3 && x<t.x0+T+3 && pointInPoly(x,z,p.pts)) g.fillRect(X(x),Z(z),1*ppm,1.9*ppm); }
     }
   }
-  for(const wd of w.woods){ g.fillStyle=wd.kind==='scrub'||wd.kind==='heath'?'#6f9851':'#5d8946'; path(wd.pts,true); g.fill(); }
-  for(const sp of w.sports){
+  yield;
+  for(const wd of w.woods){ if(!hit(wd,2)) continue; g.fillStyle=wd.kind==='scrub'||wd.kind==='heath'?'#6f9851':'#5d8946'; path(wd.pts,true); g.fill(); }
+  for(const sp of w.sports){ if(!hit(sp,2)) continue;
     g.fillStyle=sp.kind==='playground'?'#d7c79e':sp.kind==='pitch'?'#5c9c4b':'#78a658'; path(sp.pts,true); g.fill();
     if(sp.kind==='pitch'){ g.strokeStyle='rgba(255,255,255,.75)'; g.lineWidth=Math.max(1,.12*ppm); path(sp.pts,true); g.stroke(); }
   }
-  g.fillStyle='#9a9a97'; for(const pv of w.paved){ path(pv.pts,true); g.fill(); }
+  g.fillStyle='#9a9a97'; for(const pv of w.paved){ if(hit(pv,2)){ path(pv.pts,true); g.fill(); } }
+  yield;
   // dvory / chodníky okolo budov
   g.fillStyle='#c9c3b3'; g.strokeStyle='#c9c3b3'; g.lineWidth=4*ppm; g.lineJoin='round';
-  for(const b of w.buildings){ if(b.noRender) continue; path(b.pts,true); g.fill(); g.stroke(); }
+  for(const b of w.buildings){ if(b.noRender || !hit(b,4)) continue; path(b.pts,true); g.fill(); g.stroke(); }
+  yield;
   // voda
   g.lineCap='round'; g.lineJoin='round';
   for(const wtr of w.waters){
+    const hw=(WATER_HW[wtr.kind]||4)+4; if(!hit(wtr,hw)) continue;
     const wd=(WATER_HW[wtr.kind]||4)*2*ppm;
     g.strokeStyle='#6b9a6a'; g.lineWidth=wd+5*ppm; path(wtr.pts); g.stroke();
     g.strokeStyle='#5f9fc6'; g.lineWidth=wd; path(wtr.pts); g.stroke();
   }
   // štrkové lôžko železnice
-  for(const r of w.rails){ g.strokeStyle='#8d8780'; g.lineWidth=Math.max(2,3.6*ppm); path(r.pts); g.stroke(); }
-  groundTex=new THREE.CanvasTexture(cv);
-  groundTex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  for(const r of w.rails){ if(!hit(r,4)) continue; g.strokeStyle='#8d8780'; g.lineWidth=Math.max(2,3.6*ppm); path(r.pts); g.stroke(); }
+  const tex=new THREE.CanvasTexture(cv);
+  tex.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+  return tex;
 }
 
-function buildGround(){
-  const w=WORLD, mat=new THREE.MeshLambertMaterial({ map:groundTex });
-  let ground;
-  if(DEM.ok){   // zvlnený terén: vrchol v každom bode mriežky DMR, v dieloch 40×40 polí (kreslia sa len viditeľné)
-    const n=DEM.n, H=DEM.H, S=DEM.step, C=40;
+function* buildGroundTile(t){
+  const T=TILE_SIZE, mat=new THREE.MeshLambertMaterial({ map:yield* groundTileTexture(t) });
+  yield;
+  if(DEM.ok){   // zvlnený terén: vrchol v každom bode mriežky DMR
+    const n=DEM.n, H=DEM.H, S=DEM.step;
     const hAt=(i,j)=>H[Math.max(0,Math.min(n-1,j))*n+Math.max(0,Math.min(n-1,i))];
-    for(let cj=0;cj<n-1;cj+=C) for(let ci=0;ci<n-1;ci+=C){
-      const ni=Math.min(C,n-1-ci)+1, nj=Math.min(C,n-1-cj)+1;
-      const pos=new Float32Array(ni*nj*3), nrm=new Float32Array(ni*nj*3), uv=new Float32Array(ni*nj*2), idx=[];
-      for(let j=0;j<nj;j++) for(let i=0;i<ni;i++){
-        const gi=ci+i, gj=cj+j, k=j*ni+i, x=DEM.x0+gi*S, z=DEM.z0+gj*S;
-        pos[3*k]=x; pos[3*k+1]=H[gj*n+gi]; pos[3*k+2]=z;
-        const hx=(hAt(gi+1,gj)-hAt(gi-1,gj))/(2*S), hz=(hAt(gi,gj+1)-hAt(gi,gj-1))/(2*S), l=Math.hypot(hx,1,hz);
-        nrm[3*k]=-hx/l; nrm[3*k+1]=1/l; nrm[3*k+2]=-hz/l;          // normála zo spoločnej mriežky → bez švov medzi dielmi
-        uv[2*k]=(x-w.minX)/(w.maxX-w.minX); uv[2*k+1]=1-(z-w.minZ)/(w.maxZ-w.minZ);
-      }
-      for(let j=0;j<nj-1;j++) for(let i=0;i<ni-1;i++){ const a=j*ni+i, b=a+1, c=a+ni, d=c+1; idx.push(a,c,b, b,c,d); }   // uhlopriečka b–c ako v groundH()
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));
-      geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeBoundingSphere();
-      const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; scene.add(m);
+    const ci=Math.max(0,Math.round((t.x0-DEM.x0)/S)), cj=Math.max(0,Math.round((t.z0-DEM.z0)/S));
+    const ci1=Math.min(n-1,Math.round((t.x0+T-DEM.x0)/S)), cj1=Math.min(n-1,Math.round((t.z0+T-DEM.z0)/S));
+    const ni=ci1-ci+1, nj=cj1-cj+1; if(ni<2||nj<2) return;
+    const pos=new Float32Array(ni*nj*3), nrm=new Float32Array(ni*nj*3), uv=new Float32Array(ni*nj*2), idx=[];
+    for(let j=0;j<nj;j++) for(let i=0;i<ni;i++){
+      const gi=ci+i, gj=cj+j, k=j*ni+i, x=DEM.x0+gi*S, z=DEM.z0+gj*S;
+      pos[3*k]=x; pos[3*k+1]=H[gj*n+gi]; pos[3*k+2]=z;
+      const hx=(hAt(gi+1,gj)-hAt(gi-1,gj))/(2*S), hz=(hAt(gi,gj+1)-hAt(gi,gj-1))/(2*S), l=Math.hypot(hx,1,hz);
+      nrm[3*k]=-hx/l; nrm[3*k+1]=1/l; nrm[3*k+2]=-hz/l;          // normála zo spoločnej mriežky → bez švov medzi dielmi
+      uv[2*k]=(x-t.x0)/T; uv[2*k+1]=1-(z-t.z0)/T;
     }
+    for(let j=0;j<nj-1;j++) for(let i=0;i<ni-1;i++){ const a=j*ni+i, b=a+1, c=a+ni, d=c+1; idx.push(a,c,b, b,c,d); }   // uhlopriečka b–c ako v groundH()
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('normal',new THREE.BufferAttribute(nrm,3));
+    geo.setAttribute('uv',new THREE.BufferAttribute(uv,2)); geo.setIndex(idx); geo.computeBoundingSphere();
+    const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; sceneAdd(m);
     return;
-  }else{
-    ground=new THREE.Mesh(new THREE.PlaneGeometry(w.maxX-w.minX, w.maxZ-w.minZ), mat);
-    ground.rotation.x=-Math.PI/2;
-    ground.position.set((w.minX+w.maxX)/2, 0, (w.minZ+w.maxZ)/2);
   }
+  const ground=new THREE.Mesh(new THREE.PlaneGeometry(T,T), mat);
+  ground.rotation.x=-Math.PI/2;
+  ground.position.set(t.x0+T/2, 0, t.z0+T/2);
   ground.receiveShadow=true;
-  scene.add(ground);
+  sceneAdd(ground);
 }
 
 /* --- 3D pásy (cesty, čiary, koľajnice) položené na teréne --- */
@@ -126,7 +145,8 @@ function densify(pts, hw){
   return out;
 }
 function newBuilder(){ return { pos:[], idx:[] }; }
-function addRibbon(B, pts, hw, y, hf){
+// prev/next = susedné body mimo pásu (úsek cesty v dlaždici) – spoj na hranici dlaždice má rovnaký uhol ako celá cesta
+function addRibbon(B, pts, hw, y, hf, prev, next){
   hf=hf||groundH;
   const n=pts.length; if(n<2) return;
   const base=B.pos.length/3, V=[]; let need3=false;
@@ -134,7 +154,8 @@ function addRibbon(B, pts, hw, y, hf){
     let dx0=0,dz0=0,dx1=0,dz1=0;
     if(i>0){ dx0=pts[i].x-pts[i-1].x; dz0=pts[i].z-pts[i-1].z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; }
     if(i<n-1){ dx1=pts[i+1].x-pts[i].x; dz1=pts[i+1].z-pts[i].z; const l=Math.hypot(dx1,dz1)||1; dx1/=l; dz1/=l; }
-    if(i===0){ dx0=dx1; dz0=dz1; } if(i===n-1){ dx1=dx0; dz1=dz0; }
+    if(i===0){ if(prev){ dx0=pts[0].x-prev.x; dz0=pts[0].z-prev.z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; } else { dx0=dx1; dz0=dz1; } }
+    if(i===n-1){ if(next){ dx1=next.x-pts[i].x; dz1=next.z-pts[i].z; const l=Math.hypot(dx1,dz1)||1; dx1/=l; dz1/=l; } else { dx1=dx0; dz1=dz0; } }
     let mx=-dz0-dz1, mz=dx0+dx1; const ml=Math.hypot(mx,mz);
     let sc=1;
     if(ml<1e-3){ mx=-dz0; mz=dx0; } else { mx/=ml; mz/=ml; sc=1/Math.max(.5, mx*-dz0+mz*dx0); }
@@ -168,16 +189,19 @@ function addQuad(B, x,z, dx,dz, hl,hw, y, hf){   // obdĺžnik so stredom x,z, s
     B.pos.push(px,hf(px,pz)+y,pz);
   B.idx.push(c,c+2,c+1, c+1,c+2,c+3);
 }
+const BUILDER_MATS=new Map();
 function builderMesh(B, color, order, opts){
   if(!B.idx.length) return null;
   const geo=new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(B.pos,3));
   geo.setIndex(B.pos.length/3>65535 ? new THREE.Uint32BufferAttribute(B.idx,1) : new THREE.Uint16BufferAttribute(B.idx,1));
   geo.computeVertexNormals(); geo.computeBoundingSphere();
-  // vrstvy ciest sa kreslia v poradí (renderOrder), so zdvihnutím hĺbky nad terén
-  const mat=new THREE.MeshLambertMaterial(Object.assign({ color, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }, opts||{}));
+  // vrstvy ciest sa kreslia v poradí (renderOrder), so zdvihnutím hĺbky nad terén; materiál spoločný pre všetky dlaždice
+  const key=color+'|'+JSON.stringify(opts||{});
+  let mat=BUILDER_MATS.get(key);
+  if(!mat){ mat=new THREE.MeshLambertMaterial(Object.assign({ color, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }, opts||{})); mat.userData.shared=true; BUILDER_MATS.set(key,mat); }
   const m=new THREE.Mesh(geo,mat); m.renderOrder=order; m.receiveShadow=true;
-  scene.add(m); return m;
+  sceneAdd(m); return m;
 }
 // po polyline každých `step` m zavolá fn(x,z,dx,dz)
 function walkPolyline(pts, step, offset, fn){
@@ -202,52 +226,70 @@ function prepCrossings(){
   }
   W.xings=out; W.xingGrid=makeGrid(30); for(const c of out) W.xingGrid.add(c.x,c.z,c);
 }
-function buildRoads3D(){
+// úseky polyline, ktorých stred segmentu leží v dlaždici t: [{pts, prev, next}]
+function tileRuns(pts, t){
+  const out=[]; let cur=null;
+  for(let i=1;i<pts.length;i++){
+    const a=pts[i-1], b=pts[i];
+    if(tileAt((a.x+b.x)/2,(a.z+b.z)/2)===t){
+      if(!cur){ cur={ pts:[a], prev:pts[i-2]||null, next:null }; out.push(cur); }
+      cur.pts.push(b);
+    }else if(cur){ cur.next=b; cur=null; }
+  }
+  return out;
+}
+// cesty, čiary, zebry a koľajnice jednej dlaždice
+function* buildRoadsTile(t){
   const w=WORLD;
   const curb=newBuilder(), minor=newBuilder(), resid=newBuilder(), main=newBuilder(), marks=newBuilder();
-  prepCrossings();
   const nearXing=(x,z,r)=>w.xingGrid.query(x,z,[]).some(c=>Math.hypot(c.x-x,c.z-z)<r);
-  for(const r of w.roads){
+  const inT=(x,z)=>tileAt(x,z)===t;
+  let k=0;
+  for(const r of t.roads){
     const hw=HW_CLASS[r.hw]||3, rank=RANK[r.hw]??5;
     const B= rank<=4? main : (rank<=6? resid : minor);
     const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : groundH;          // most: výška mostovky
-    const dp=r.deckH? r.pts : densify(r.pts, hw+1.3);
-    addRibbon(curb, dp, hw+1.3, ROAD_Y, hf);
-    addRibbon(B, dp, hw, ROAD_Y, hf);
+    const dp=r._dp||(r._dp= r.deckH? r.pts : densify(r.pts, hw+1.3));
+    for(const run of tileRuns(dp,t)){
+      addRibbon(curb, run.pts, hw+1.3, ROAD_Y, hf, run.prev, run.next);
+      addRibbon(B, run.pts, hw, ROAD_Y, hf, run.prev, run.next);
+    }
     // zaoblené konce a ostré zákruty (križovatky)
     const n=r.pts.length;
-    addDisc(curb, r.pts[0].x, r.pts[0].z, hw+1.3, ROAD_Y, 0, hf); addDisc(curb, r.pts[n-1].x, r.pts[n-1].z, hw+1.3, ROAD_Y, 0, hf);
-    addDisc(B, r.pts[0].x, r.pts[0].z, hw, ROAD_Y, 0, hf);         addDisc(B, r.pts[n-1].x, r.pts[n-1].z, hw, ROAD_Y, 0, hf);
+    for(const p of [r.pts[0], r.pts[n-1]]) if(inT(p.x,p.z)){ addDisc(curb, p.x, p.z, hw+1.3, ROAD_Y, 0, hf); addDisc(B, p.x, p.z, hw, ROAD_Y, 0, hf); }
     for(let i=1;i<n-1;i++){
-      const a=r.pts[i-1], p=r.pts[i], b=r.pts[i+1];
+      const a=r.pts[i-1], p=r.pts[i], b=r.pts[i+1]; if(!inT(p.x,p.z)) continue;
       const d0x=p.x-a.x, d0z=p.z-a.z, d1x=b.x-p.x, d1z=b.z-p.z;
       const cos=(d0x*d1x+d0z*d1z)/((Math.hypot(d0x,d0z)*Math.hypot(d1x,d1z))||1);
       if(cos<0.3){ addDisc(curb,p.x,p.z,hw+1.3,ROAD_Y,0,hf); addDisc(B,p.x,p.z,hw,ROAD_Y,0,hf); }
     }
     // prerušovaná stredová čiara na hlavných cestách
-    if(rank<=4 && (r.len>60 || r.ramp)) walkPolyline(r.pts, 9, 4, (x,z,dx,dz)=>{ if(!nearXing(x+dx*1.5,z+dz*1.5,3.6)) addQuad(marks, x+dx*1.5, z+dz*1.5, dx,dz, 1.5,.1, ROAD_Y, hf); });
+    if(rank<=4 && (r.len>60 || r.ramp)) walkPolyline(r.pts, 9, 4, (x,z,dx,dz)=>{ const mx=x+dx*1.5, mz=z+dz*1.5; if(inT(mx,mz) && !nearXing(mx,mz,3.6)) addQuad(marks, mx, mz, dx,dz, 1.5,.1, ROAD_Y, hf); });
+    if(++k%4===0) yield;
   }
   // zebry: biele pásy (0,5 m) rovnobežné so smerom jazdy, cez celú šírku vozovky
   for(const c of w.xings){
+    if(!inT(c.x,c.z)) continue;
     const hf=c.road.deckH? (x,z)=>deckAtRoad(c.road,x,z) : groundH, nx=-c.dz, nz=c.dx;
     const n=Math.max(2, Math.floor(2*c.hw-.2));
     for(let k=0;k<n;k++){ const o=k-(n-1)/2; addQuad(marks, c.x+nx*o, c.z+nz*o, c.dx, c.dz, 1.6, .25, ROAD_Y, hf); }
   }
+  yield;
   builderMesh(curb, 0xbdb8ae, 1);
   builderMesh(minor, 0x7a7d82, 2);
   builderMesh(resid, 0x65686e, 3);
   builderMesh(main, 0x56595f, 4);
   builderMesh(marks, 0xf4f4f0, 5);
 
-  // koľajnice
+  yield;
+  // koľajnice (dve, posunuté o ±0,75 m od osi)
   const rails=newBuilder();
-  for(const r0 of w.rails){
-    const r={ pts:r0.deckH? r0.pts : densify(r0.pts,1.5) }, hfr=r0.deckH? (x,z)=>deckAtRoad(r0,x,z) : groundH;
-    for(const off of [-.75,.75]){
-      const sh=r.pts.map((p,i)=>{ const a=r.pts[Math.max(0,i-1)], b=r.pts[Math.min(r.pts.length-1,i+1)];
-        const L=Math.hypot(b.x-a.x,b.z-a.z)||1; return { x:p.x-(b.z-a.z)/L*off, z:p.z+(b.x-a.x)/L*off }; });
-      addRibbon(rails, sh, .07, ROAD_Y, hfr);
-    }
+  for(const r0 of t.rails){
+    if(!r0._sh){ const pts=r0.deckH? r0.pts : densify(r0.pts,1.5);
+      r0._sh=[-.75,.75].map(off=>pts.map((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
+        const L=Math.hypot(b.x-a.x,b.z-a.z)||1; return { x:p.x-(b.z-a.z)/L*off, z:p.z+(b.x-a.x)/L*off }; })); }
+    const hfr=r0.deckH? (x,z)=>deckAtRoad(r0,x,z) : groundH;
+    for(const sh of r0._sh) for(const run of tileRuns(sh,t)) addRibbon(rails, run.pts, .07, ROAD_Y, hfr, run.prev, run.next);
   }
   builderMesh(rails, 0x3d3a38, 6);
 }
