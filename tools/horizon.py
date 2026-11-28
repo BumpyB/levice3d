@@ -33,11 +33,15 @@ for bi in range(3):
 for az in range(0,360,30): ai=int(az*NA/360); print(az, [round(prof[b,ai],2) for b in range(3)])
 json.dump({'na':NA,'prof':[[round(v,3) for v in prof[b]] for b in range(3)],'dist':[[int(v) for v in dist[b]] for b in range(3)],'h0':h0},open(sys.argv[2],'w'))
 # dátový blok pre hru: uhly v stotinách stupňa, typická vzdialenosť pásma, veže Mochoviec (azimut, vzdialenosť, uhol päty)
-TW=[(48.253042,18.455842),(48.253114,18.457803),(48.251711,18.456067),(48.251806,18.458039)]
+# blok 1+2: štvorica (OSM, height 125); blok 3+4: rad štyroch veží ~1,6 km severnejšie (odčítané z ortofotosnímky,
+# mierka podľa rozostupu štvorice ≈ 145 m: 3,2 m/px, juh štvorice y=660 px, x=147 px)
+TW=[(48.253042,18.455842,0),(48.253114,18.457803,0),(48.251711,18.456067,0),(48.251806,18.458039,0)]
+for px,py in [(220,80),(238,122),(250,163),(255,205)]:
+  TW.append((48.2524+(660-py)*3.2/111320, 18.457+(px-147)*3.2/74196, 1))
 tw=[]
-for la,lo in TW:
+for la,lo,grp in TW:
   e=(lo-lon0)*M_LON; nn=(la-lat0)*M_LAT; r=math.hypot(e,nn); az=math.degrees(math.atan2(e,nn))%360; h=elev(la,lo)
-  tw.append([round(az,3),int(r),round(math.degrees(math.atan((h-eye-r*r*(1-k)/(2*Re))/r)),3)])
+  tw.append([round(az,3),int(r),round(math.degrees(math.atan((h-eye-r*r*(1-k)/(2*Re))/r)),3),grp])
 print('Mochovce',tw)
 blk={'na':NA,'p':[[int(round(max(v,-.3)*100)) for v in prof[b]] for b in range(3)],'d':[int(np.median(dist[b])) for b in range(3)],'tw':tw}
 open(sys.argv[3],'w').write('window.LEVICE_HORIZON='+json.dumps(blk,separators=(',',':'))+';'); print('blok',len(json.dumps(blk)),'B', blk['d'])
