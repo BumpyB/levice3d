@@ -10,15 +10,18 @@ Celá hra je jeden súbor `levice-3d.html` (~7 MB), funguje offline (nič sa nes
 5. `window.LEVICE_SOUNDTRACK` – 8-bit slučka (wav base64); `window.LEVICE_ARREST_MUSIC` (Yaku, Esko – Predohra, hrá pri zatknutí) a `window.LEVICE_CHASE_MUSIC` (L.U.Z.A. – Idú po mne, hrá pri naháňačke; `loopStart/loopEnd` = slučka beatu po úvode) – 8-bit wav 11 kHz
 6. `window.LEVICE_DEM` – terén DMR 5.0, mriežka 8 m, ±1600 m
 7. `window.LEVICE_TREES` – ~36 tis. stromov z DMP 1.0 (vysoká vegetácia): Int16 x, Int16 z (0,5 m), Uint8 polomer koruny (0,1 m), base64
-8. `window.LEVICE_LIDAR_BLD` – ~9 tis. častí striech z LLS ÚGKK SR (obrys, výška, tvar/výška/smer strechy; Int16 prúd, base64)
-9. hlavný skript hry (`'use strict'`, ~3800 riadkov)
+8. `window.LEVICE_ENGINE_M5` – zvuk BMW M5 E60: 69 tabuliek pracovného cyklu (720° kľuky, `L`=1024 vzoriek, Int16 base64) pre otáčky `rpm` (voľnobeh 1434, 1600 … 8300), vyrezané z nahrávky ťahu na valcoch v uhle kľuky
+9. `window.LEVICE_LIDAR_BLD` – ~9 tis. častí striech z LLS ÚGKK SR (obrys, výška, tvar/výška/smer strechy; Int16 prúd, base64)
+10. hlavný skript hry (`'use strict'`, ~3800 riadkov)
 
 ## Dôležité časti hlavného skriptu
 - súradnice: `project(lat,lon)`, x = východ, z = juh; auto: smer `h`, dopredu (cos h, sin h), vpravo (−sin h, cos h); modely majú predok +z, `rotation.y = π/2 − h`
 - výšky: `groundH(x,z)` terén, `surfaceH(x,z,refY)` mostovka/nájazd/terén s kontinuitou
 - mosty: `prepareBridges()` → `rampChains()` (most + 45 m nájazdy = jeden hladký profil, cesty sa na konci nájazdu delia), `shapeTerrain()` (zarovná DEM), `reindexRoads()`
 - autá: `CAR_MODELS` (p307, m5: výkon, maximálka, nitro, otáčky), `loadCarKit()`, `useCar()`, kláves V = `nextCar()`
-- zvuk motora: `EngineGen` + `ENGINE_PROFILES` (diesel = Peugeot, v10 = BMW) – syntéza zo zážihov valcov do rezonátorov výfuku, beží v AudioWorklet (na file:// cez data: URL, záložne ScriptProcessor); `updateEngine()` posiela otáčky a záťaž
+- zvuk motora: `EngineGen` + `ENGINE_PROFILES` (diesel = Peugeot – znie ako naftový traktor: `rpmScale` zhustí otáčky zvuku, silné klepanie aj pod plynom `knockLoad/knockRpm`, tikanie vstrekovačov `tick`; v10 = BMW) – syntéza zo zážihov valcov do rezonátorov výfuku, beží v AudioWorklet (na file:// cez data: URL, záložne ScriptProcessor); `updateEngine()` posiela otáčky a záťaž
+  - BMW (profil `v10`, `sample:'m5'`): `EngineGen.renderW()` – virtuálna kľuka prehráva tabuľky cyklu, prelína dve susedné podľa otáčok (sú zarovnané v uhle kľuky → plynulé); kolísanie sily zážihov, bez plynu dolná priepusť a tichšie, hukot sania (pásmový šum pulzujúci so zážihmi), prskanie výfuku po pustení plynu z vysokých otáčok (`pops`, `popVol`); `engineTables()` dekóduje a pošle do workletu; bez dát syntéza
+  - pregenerovanie (nahrávka „BMW M5 E60 - Koza Bobkov Dyno + Custom Exhaust“): `python3 tools/engine/dec.py in.mp3 in.npy` → `tools/engine/rpm.py in.npy rpm.json` (hrubá stopa otáčok) → `tools/engine/phase.py in.npy rpm.json 0.2 12.65 theta.npy` (presná fáza kľuky demoduláciou rádu 2,5/5/7,5) → `tools/engine/tables.py in.npy theta.npy m5.js 2.6 1024` (cykly v uhle kľuky, priemer po 100 ot/min, čistenie harmonických, krivka hlasitosti; vypíše blok `<script>`)
 - fyzika: `physics(dt)` – arkádový bicyklový model z testovacej plochy (claude.ai artefakt „Peugeot 307 a BMW M5 – jazda“), volaná 2× za snímku; pruženie karosérie v `updateCarMesh()`
 - autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
 - stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
