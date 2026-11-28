@@ -339,6 +339,7 @@ async function boot(){
     buildHorizon();
     buildSky();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
+    buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
     initSkids();
     setLoad(95,'Púšťam chodcov na chodníky…');
     await new Promise(r=>requestAnimationFrame(()=>r()));

@@ -146,28 +146,36 @@ function lineProject(L,x,z){
 // a vidieckych obslužných ciest; na tabuli len konečná (bez čísla linky); spiatočný smer = opačné poradie
 // v Leviciach na Tureckom rade: smer von z mesta pri vežiakoch, smer do mesta pri zastávke „Turecký rad“ (bližšie k AS)
 const REGION_TR_OUT=[48.219023,18.59964], REGION_TR_IN=[48.218036,18.598943];
+const REGION_BUS_MAX=3;
 const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Tlmače', stops:[   // cez dediny: Hronské Kľačany – Starý Tekov – Veľké Kozmálovce – Tlmače
-    [48.2426131,18.5762368],[48.2405406,18.5705761],[48.2431925,18.5635148],                       // Hr. Kľačany: ul. M. Kukučína, nám., č. d. 530
+    [48.2426131,18.5762368],[48.2405406,18.5705761],[48.2431925,18.5635148],                       // Hr. Kľačany: ul. M. Kukučína, nám. (záliv), č. d. 530
     [48.2441901,18.5412226],[48.2451624,18.5356582],[48.2485039,18.5303007],                       // Starý Tekov: Nová ulica, námestie, horný most
     [48.2688656,18.5394933],[48.2722734,18.5383161],                                               // Veľké Kozmálovce: dolný a horný koniec
-    [48.2849034,18.5306379],[48.2898205,18.5306156] ] },                                           // Tlmače: Tekovská ul., MsKS
+    [48.2849034,18.5306379],[48.2898205,18.5306156] ],                                             // Tlmače: Tekovská ul., MsKS
+    // záliv zastávky nám. namiesto hlavnej cesty, jazda vpravo: do Tlmáč (na západ) severne od prístrešku, do Levíc južne
+    force:[[-2155,-2685],[-2163,-2690],[-2172,-2695.4],[-2190,-2695.6],[-2208,-2695.4],[-2219,-2691],[-2227,-2688]],
+    forceBack:[[-2227,-2688],[-2215,-2688.2],[-2190,-2688],[-2168,-2687.6],[-2161,-2686.5],[-2155,-2685]] },
   { from:'Levice', to:'Tlmače', stops:[   // po Tlmačskej ceste bez zachádzania do dedín
     [48.2468954,18.5822060],[48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // Hr. Kľačany ŽST (bod zastavenia na ceste), V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
 function regionBusLines(){
   const out=[], AS=WORLD.busStation; if(!AS) return out;
   const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch
   for(const R of REGION_BUS_ROUTES){
-    const wp=[{ x:AS.x, z:AS.z }].concat(R.stops.map(([la,lo])=>project(la,lo)));
+    const wp=[{ x:AS.x, z:AS.z }].concat(R.stops.map(q=>Array.isArray(q)? project(q[0],q[1]) : q));   // { x, z, via:true } = len prejazdový bod (nie zastávka)
     let nodes=[], ok=true;
     for(let i=1;i<wp.length;i++){ const a=nearestNode(wp[i-1].x,wp[i-1].z,G), b=nearestNode(wp[i].x,wp[i].z,G), path=a>=0&&b>=0? roadPath(a,b,G,400000) : null;
       if(!path){ ok=false; console.log('Prímestská linka: úsek '+i+' sa nenašiel'); break; }
       nodes=nodes.concat(nodes.length? path.slice(1) : path); }
     if(!ok) continue;
-    const pts=[]; for(const i of nodes){ const p={ x:G.X[i], z:G.Z[i] }; const q=pts[pts.length-1]; if(!q || Math.hypot(q.x-p.x,q.z-p.z)>.5) pts.push(p); }
-    const stops=wp.slice(1), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
+    let pts=[]; for(const i of nodes){ const p={ x:G.X[i], z:G.Z[i] }; const q=pts[pts.length-1]; if(!q || Math.hypot(q.x-p.x,q.z-p.z)>.5) pts.push(p); }
+    // úsek trasy medzi koncami vynútenej čiary (v poradí jazdy) ňou nahradí (záliv)
+    const force=(P,FF)=>{ if(!FF) return P; const F=FF.map(([x,z])=>({ x, z })), near=f=>{ let bi=-1, bd=20; P.forEach((p,i)=>{ const d=Math.hypot(p.x-f.x,p.z-f.z); if(d<bd){ bd=d; bi=i; } }); return bi; };
+      const ia=near(F[0]), ib=near(F[F.length-1]); return ia>=0 && ib>ia? P.slice(0,ia).concat(F, P.slice(ib+1)) : P; };
+    const back=force(pts.slice().reverse(), R.forceBack); pts=force(pts, R.force);
+    const stops=wp.slice(1).filter(q=>!q.via), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
     out.push({ ref:'', to:R.to, pts, stops:stops.concat([tOut]), region:true, shelter:[tOut] },
-             { ref:'', to:R.from, pts:pts.slice().reverse(), stops:stops.concat([tIn]), region:true, shelter:[tIn] });
+             { ref:'', to:R.from, pts:back, stops:stops.concat([tIn]), region:true, shelter:[tIn] });
   }
   return out;
 }
@@ -231,6 +239,8 @@ function busSpawn(B, nearCar){
     const s=Math.random()*Math.max(1,L.len-40), p=lineAt(L,s), d=Math.hypot(p.x-car.x,p.z-car.z);
     if(nearCar && (d<220 || d>650)) continue;
     if(BUSES.some(o=>o!==B && o.active && Math.hypot(o.x-p.x,o.z-p.z)<45)) continue;
+    // prímestské linky premávajú zriedka: na každom smere linky najviac 1 autobus, spolu najviac REGION_BUS_MAX
+    if(L.region && (BUSES.some(o=>o!==B && o.active && o.L===L) || BUSES.filter(o=>o!==B && o.active && o.L && o.L.region).length>=REGION_BUS_MAX)) continue;
     busSetLine(B,L);
     const nr=nearestRoad(p.x,p.z), rd=nr && nr.d<9 && nr.seg.road;
     Object.assign(B,{ s, v:0, active:true, stopT:0, layT:0, trail:[], y:rd && rd.deckH? deckAtRoad(rd,p.x,p.z) : groundH(p.x,p.z) });
@@ -310,7 +320,9 @@ function updateBuses(dt, live){
       B.honkT=byCar? (B.honkT||0)+dt : 0;
       if(B.honkT>3){ B.honkT=-2; if(Math.hypot(B.x-car.x,B.z-car.z)<40) busHonk(); }
       for(const p of PEDS){ if(!p.active || Math.abs(p.x-B.x)>22 || Math.abs(p.z-B.z)>22) continue; const a=ahead(p.x,p.z,1.55,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.2); }   // len chodci vo vozovke (nie na chodníku vedľa)
-      for(const o of BUSES){ if(o===B || !o.active || Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30) continue; const a=ahead(o.x,o.z,2.2,1,28); if(a!==null) blk=Math.min(blk,a-BUS_L-2); }
+      for(const o of BUSES){ if(o===B || !o.active || Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30) continue;
+        if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.3) continue;              // protiidúci (zákruta, úzky záliv) – minú sa, nečakajú na seba
+        const a=ahead(o.x,o.z,2.2,1,28); if(a!==null) blk=Math.min(blk,a-BUS_L-2); }
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));

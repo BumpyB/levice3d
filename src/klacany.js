@@ -459,7 +459,8 @@ function plechBuda(x, z, rot, w, d, h, opt){
   const dark=new THREE.MeshLambertMaterial({ color:0x4a4038 }), bx=(a,b2,c,px,py,pz,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(a,b2,c),m||dark); o.position.set(px,py,pz); o.castShadow=true; grp.add(o); return o; };
   wall(w,0,-d/2,Math.PI);
   if(opt.open){   // čakáreň: bočné steny len po spodok, vpredu rám, v rohoch drevené lavičky
-    wall(d,w/2,0,Math.PI/2,h-.35,.05); wall(d,-w/2,0,-Math.PI/2,h-.35,.05);
+    const gw=wall(d,w/2,0,Math.PI/2,h-.35,.05); wall(d,-w/2,0,-Math.PI/2,h-.35,.05);
+    if(opt.graffiti) gw.material=plechGraffiti(d,h-.35);
     for(const sx of [-1,1]){ bx(.1,h,.1,sx*(w/2-.05),h/2,d/2-.05); bx(.1,h,.1,sx*(w/2-.05),h/2,-d/2+.05);
       bx(w*.32,.05,.38,sx*(w/2-w*.18),.48,-d/2+.25,new THREE.MeshLambertMaterial({ color:0x6b5139 }));
       bx(.05,.45,.05,sx*(w/2-w*.3),.24,-d/2+.3); }
@@ -508,6 +509,17 @@ function betonLavicka(x, z, rot, len){
   for(const sx of [-1,1]){ const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.42,.5),conc); m.position.set(sx*(len/2-.3),.21,0); m.castShadow=true; grp.add(m); }
   const t=new THREE.Mesh(new THREE.BoxGeometry(len,.08,.52),wood); t.position.set(0,.46,0); t.castShadow=true; grp.add(t);
   scene.add(grp);
+}
+// bočná stena čakárne s grafitom (ružové bublinkové písmená s bielymi bodkami, čierny obrys) na vlnitom plechu
+function plechGraffiti(len, hh){
+  const W=256, H=Math.round(256*hh/len), cv=texCanvas(W,H,g=>{
+    for(let x=0;x<W;x++){ const t=(x%(W*1.2/len/16*16/16*16))/16, v=Math.round(150+55*Math.sin((x%16)/16*Math.PI*2)); g.fillStyle=`rgb(${v},${v+3},${v+6})`; g.fillRect(x,0,1,H); }
+    g.lineJoin='round'; const letters=['R','T','B']; g.font=`900 ${H*.42}px Arial Black, Arial`; g.textBaseline='middle';
+    letters.forEach((c,i)=>{ const x=W*.1+i*W*.27, y=H*.5+(i%2? -H*.05 : H*.04);
+      g.lineWidth=H*.06; g.strokeStyle='#1a1a1a'; g.strokeText(c,x,y); g.fillStyle='#d77fc4'; g.fillText(c,x,y); });
+    g.fillStyle='rgba(255,255,255,.9)'; for(let k=0;k<26;k++){ g.beginPath(); g.arc(W*.1+Math.random()*W*.8,H*.32+Math.random()*H*.38,H*.018,0,7); g.fill(); }
+    g.strokeStyle='#1a1a1a'; g.lineWidth=2; g.beginPath(); g.moveTo(W*.12,H*.2); for(let k=0;k<10;k++) g.lineTo(W*(.14+k*.05),H*(.17+Math.random()*.06)); g.stroke(); });
+  return new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv), side:THREE.DoubleSide });
 }
 // reklamný stĺp (betónový valec s plagátmi a grafitmi)
 function plagatStlp(x, z, r, h){
@@ -574,7 +586,7 @@ function buildKlcBusStop(){
   { const p1=W(-len/2-.6,-.9), p2=W(-len/2-.6,.9); plagatStlp(p1.x,p1.z,.45,2.3); plagatStlp(p2.x,p2.z,.45,2.3); }
   // za prístreškom (sever) plechová čakáreň s menom obce, čelom k zálivu, a betónová lavička
   { const p={ x:-2197.5, z:-2699.6 }, face=0; plechBuda(p.x,p.z,face,3.6,1.6,2.3,{ open:true, sign:'Hronské Kľačany', erb:true });
-    betonLavicka(p.x+.3,p.z+2.0,face,2.0); }
+    betonLavicka(p.x+3.4,p.z+.2,face,2.0); }   // vedľa čakárne (severným pruhom zálivu jazdia autobusy do Tlmáč)
   for(const sd of [-1,1]){ const p=W(sd*(len/2+.6),sd*1.6); klcStopSign(p.x,p.z,rot+Math.PI/2*sd); }
   // kolízia: ostrovček
   const pb={ pts:[W(-len/2-1.2,-2.1),W(len/2+1.2,-2.1),W(len/2+1.2,2.1),W(-len/2-1.2,2.1)], cx:C.x, cz:C.z, area:len*4, levels:0, type:'busstop', noRender:true, id:-7900, rad:len/2+3 };
@@ -651,8 +663,52 @@ function buildKlcStation(b){
       const head=new THREE.Mesh(new THREE.BoxGeometry(.25,.15,.7),lampM); head.position.set(p.x-K.F.x*.3,g+6,p.z-K.F.z*.3); head.rotation.y=Math.atan2(K.F.x,K.F.z); scene.add(head); } }
 }
 
+// zastávka ŽST na Tlmačskej ceste (smer Levice): plechová čakáreň s grafitom, chlapík v červenom tričku pri jej stene
+// a zaparkovaný strieborný Peugeot 307 (podľa fotky) – auto pridá buildKlcParkedCar() po načítaní modelov áut
+function buildKlcZstStop(){
+  const st={ x:-1336, z:-3405 }; let best=null;
+  for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta') continue;
+    for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], q=segClosest(st.x,st.z,a.x,a.z,b.x,b.z); if(!best || q.d<best.d) best={ ...q, a, b, hw:HW_CLASS[r.hw]||4 }; } }
+  if(!best || best.d>120) return;
+  const L=Math.hypot(best.b.x-best.a.x,best.b.z-best.a.z)||1; let ux=(best.b.x-best.a.x)/L, uz=(best.b.z-best.a.z)/L;
+  const AS=WORLD.busStation||{ x:0, z:0 }; if((AS.x-best.x)*ux+(AS.z-best.z)*uz<0){ ux=-ux; uz=-uz; }      // smer do Levíc
+  const rx=-uz, rz=ux, hw=best.hw, d=hw+2.6, cx=best.x+rx*d, cz=best.z+rz*d, face=Math.atan2(-rx,-rz);
+  plechBuda(cx,cz,face,3.6,1.6,2.3,{ open:true, sign:'Hronské Kľačany', erb:true, graffiti:true });
+  klcStopSign(best.x+rx*(hw+.8)-ux*2.8, best.z+rz*(hw+.8)-uz*2.8, face);
+  // chlapík pri bočnej stene s grafitom (lokálne +x čakárne = bok so stenou plechGraffiti), čelom k stene
+  const c=Math.cos(face), sn=Math.sin(face), lx=1.8+.55, lz=.25, gx=cx+lx*c+lz*sn, gz=cz-lx*sn+lz*c;
+  klcPeeGuy(gx, gz, Math.atan2(-c, sn));
+  WORLD.klcParked={ x:best.x+rx*(hw+.5)-ux*7, z:best.z+rz*(hw+.5)-uz*7, h:Math.atan2(uz,ux) };   // napoly na krajnici, v smere do Levíc
+}
+// postavička z kvádrov: džínsy, červené tričko, holá hlava; ruky vpred – čurá na stenu (tenký žltý prúd)
+function klcPeeGuy(x, z, rot){
+  const g0=groundH(x,z), grp=new THREE.Group(); grp.position.set(x,g0,z); grp.rotation.y=rot;
+  const M=c=>new THREE.MeshLambertMaterial({ color:c }), skin=M(0xe6b996), red=M(0xd8282a), jeans=M(0x34466e), shoe=M(0x222222);
+  const bx=(w,h,d,x2,y,z2,m,rxa)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x2,y,z2); if(rxa) o.rotation.x=rxa; o.castShadow=true; grp.add(o); return o; };
+  for(const sx of [-.11,.11]){ bx(.15,.84,.17,sx,.44,0,jeans); bx(.15,.08,.26,sx,.04,.04,shoe); }
+  bx(.46,.62,.27,0,1.17,0,red); bx(.48,.16,.28,0,.92,0,red);
+  for(const sx of [-.27,.27]){ bx(.12,.24,.13,sx,1.33,0,red); bx(.09,.3,.09,sx*.95,1.1,.06,skin,-.35); bx(.085,.3,.085,sx*.45,.96,.24,skin,-1.25); }   // rukávy, ramená a predlaktia vpred k pásu
+  const head=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),skin); head.position.set(0,1.62,0); head.castShadow=true; grp.add(head);
+  bx(.11,.08,.1,0,1.5,0,skin);
+  const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.9,.25), new THREE.Vector3(0,1.0,.45), new THREE.Vector3(0,.3,.53));   // zlatý prúd od pása k stene
+  grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve,16,.018,6,false), new THREE.MeshBasicMaterial({ color:0xf2c218, transparent:true, opacity:.85 })));
+  const wet=new THREE.Mesh(new THREE.CircleGeometry(.22,14), new THREE.MeshBasicMaterial({ color:0x6b6146, transparent:true, opacity:.45 })); wet.rotation.x=-Math.PI/2; wet.position.set(0,.03,.45); grp.add(wet);
+  scene.add(grp);
+  const pb={ pts:[[-.3,-.25],[.3,-.25],[.3,.25],[-.3,.25]].map(([u,v])=>({ x:x+u*Math.cos(rot)+v*Math.sin(rot), z:z-u*Math.sin(rot)+v*Math.cos(rot) })), cx:x, cz:z, area:.3, levels:0, type:'npc', noRender:true, id:'cikac', rad:2 };
+  if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb);
+}
+// zaparkovaný strieborný Peugeot 307 (kópia modelu z hry) pri zastávke ŽST
+function buildKlcParkedCar(){
+  const P=WORLD.klcParked, M=CAR_MODELS.p307; if(!P || !M || !M.kit) return;
+  const g=M.kit.group.clone(true); g.traverse(o=>{ if(o.isSprite || o.isLight) o.visible=false; });
+  g.visible=true; g.position.set(P.x,groundH(P.x,P.z),P.z); g.rotation.set(0,Math.PI/2-P.h,0); scene.add(g);
+  const hl=M.kit.hl||2.2, hw=M.kit.hw||.9, c=Math.cos(P.h), sn=Math.sin(P.h);
+  const pb={ pts:[[-hl,-hw],[hl,-hw],[hl,hw],[-hl,hw]].map(([a,b])=>({ x:P.x+a*c-b*sn, z:P.z+a*sn+b*c })), cx:P.x, cz:P.z, area:4*hl*hw, levels:0, type:'parked', noRender:true, id:'pezo', rad:4 };
+  if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(P.x,P.z,pb);
+}
 function buildKlacanyLandmarks(){
   const map={ duo:buildKlcDuo, coop:buildKlcCoop, school:buildKlcSchool, urad:buildKlcUrad, zst:buildKlcStation };
   for(const b of WORLD.buildings){ const f=map[(b.custom||'').replace('klc-','')]; if(f) f(b); }
   buildKlcBusStop();
+  buildKlcZstStop();
 }
