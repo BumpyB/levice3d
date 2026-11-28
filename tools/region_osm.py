@@ -29,7 +29,7 @@ if len(sys.argv)<4:
   print('uložené',raw,os.path.getsize(raw)//1024,'kB'); sys.exit()
 
 D=json.load(open(raw,encoding='utf-8'))
-KEEP=('highway','railway','waterway','natural','landuse','name','bridge','tunnel','layer','water','surface','tracktype')
+KEEP=('highway','railway','waterway','natural','landuse','name','bridge','tunnel','layer','water','surface','tracktype','electrified','usage','service')
 lat0=48.21632; ML=111320; MO=111320*math.cos(math.radians(lat0))
 def rdp(pts,eps):
   if len(pts)<3: return pts

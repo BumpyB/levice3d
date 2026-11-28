@@ -181,7 +181,7 @@ function bldInit(){
   // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
   { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
   // ďalšie stavby v Kľačanoch podľa fotiek (buildKlacanyLandmarks): OSM id, obecný úrad = časť z LLS (v OSM nie je)
-  { const ids={ 58793854:'klc-duo', 58793622:'klc-coop', 58793570:'klc-school' };
+  { const ids={ 58793854:'klc-duo', 58793622:'klc-coop', 58793570:'klc-school', 754903571:'klc-zst' };
     for(const b of WORLD.buildings) if(ids[b.id]) b.custom=ids[b.id];
     const U=project(48.240927,18.569618); let ub=null, ud=8;
     for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id)) || b.area<300) continue; const d=Math.hypot(b.cx-U.x,b.cz-U.z); if(d<ud){ ud=d; ub=b; } }

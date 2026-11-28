@@ -83,10 +83,12 @@ function splitOsm(data){
 function mergeRegionOsm(data){
   const R=window.LEVICE_REGION_OSM; if(!R || !R.w) return data;
   const RB=window.LEVICE_REGION_BLD, W=RB && RB.w? R.w.concat(RB.w) : R.w;
-  const have=new Set(data.elements.map(e=>e.id)), out=data.elements.slice(), H=WORLD_HALF;
+  const have=new Map(data.elements.map(e=>[e.id,e])), out=data.elements.slice(), H=WORLD_HALF;
   let n=0;
   for(const [id,tags,g] of W){
-    if(have.has(id)) continue;
+    if(have.has(id)){ const ce=have.get(id);   // mestské dáta nemajú značky elektrifikácie – prevezmi ich z dát okolia
+      if(ce.tags && tags.electrified && !ce.tags.electrified) ce.tags=Object.assign({}, ce.tags, { electrified:tags.electrified, usage:tags.usage, service:tags.service });
+      continue; }
     const geometry=[]; let la=0, lo=0, inside=true;
     for(let i=0;i<g.length;i+=2){ la+=g[i]; lo+=g[i+1]; const q={ lat:la/1e6, lon:lo/1e6 }; geometry.push(q);
       if(inside){ const p=project(q.lat,q.lon); if(Math.abs(p.x)>H || Math.abs(p.z)>H) inside=false; } }
@@ -97,6 +99,7 @@ function mergeRegionOsm(data){
       let la=0, lo=0; for(const q of geometry){ la+=q.lat; lo+=q.lon; } la/=geometry.length; lo/=geometry.length;
       out.push({ type:'way', id:'poi'+id, tags:{ poi:tags.amenity||'convenience', name:tags.name }, geometry:[{ lat:la, lon:lo }], region:true }); }
   }
+  if(typeof KLC_OSM_PATCH!=='undefined') for(const e of out) if(KLC_OSM_PATCH[e.id]){ e.geometry=e.geometry.map(q=>({ ...q })); KLC_OSM_PATCH[e.id](e.geometry); }   // ručné opravy OSM
   console.log('Okolie: '+n+' prvkov OSM');
   return { elements:out, bounds:R.bounds };
 }

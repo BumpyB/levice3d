@@ -189,6 +189,7 @@ function buildCatenary(G, sx, sz){
   const onW=(x,z)=>{ for(let i=0;i<WR.C.length;i+=2){ const p=WR.C[i]; if(Math.abs(p.x-x)<4 && Math.abs(p.z-z)<4) return true; } return false; };
   // elektrifikované úseky koľají: v staničnom obvode alebo priamo na trati na Šurany (po úsekoch – odbočky bez drôtu)
   const elec=p=>Math.hypot(p.x-sx,p.z-sz)<RAD || onW(p.x,p.z);
+  TRAINS.catCovered=elec;                                   // zvyšok elektrifikovaných koľají: buildRailCatenary (rail-extras.js)
   const segs=[], wp=[];
   for(const L of G.lines) for(let i=1;i<L.pts.length;i++){ const a=L.pts[i-1], b=L.pts[i]; if(!elec(a) || !elec(b)) continue;
     const ya=G.Y[L.ids[i-1]], yb=G.Y[L.ids[i]]; segs.push([a,b]);

@@ -9,32 +9,33 @@
 // x, z, h, parkT = odstavená Felicia po prepustení (model jednotky 0)
 const POLICE={ on:false, next:5, start:5, units:[], addT:0, MAX:5, EVERY:10, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
 let ROADG=null;
-function buildRoadGraph(){
-  const idx=new Map(), X=[], Z=[], adj=[];
+// filter (voliteľný) = ktoré cesty patria do grafu; vtedy sa graf len vráti (ROADG ostáva celý)
+function buildRoadGraph(filter){
+  const idx=new Map(), X=[], Z=[], adj=[], RS=filter? WORLD.roads.filter(filter) : WORLD.roads, inG=filter? new Set(RS) : null;
   const id=p=>{ const k=Math.round(p.x*2)+','+Math.round(p.z*2); let i=idx.get(k);
     if(i===undefined){ i=X.length; idx.set(k,i); X.push(p.x); Z.push(p.z); adj.push([]); } return i; };
   const link=(a,b)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b]); adj[a].push(b,d); adj[b].push(a,d); };
-  for(const r of WORLD.roads){ let prev=-1;
+  for(const r of RS){ let prev=-1;
     for(const p of r.pts){ const i=id(p); if(prev>=0) link(prev,i); prev=i; } }
   // križovatky bez spoločného bodu (zjednodušené OSM línie): koniec cesty do 8 m, vnútorný bod do 2 m
   // sa pripojí na najbližší úsek inej cesty cez nový uzol v mieste priemetu
   const segs=[];
-  for(const r of WORLD.roads) r.pts.forEach((p,k)=>{ const end=k===0||k===r.pts.length-1;
+  for(const r of RS) r.pts.forEach((p,k)=>{ const end=k===0||k===r.pts.length-1;
     const out=[]; WORLD.roadGrid.query(p.x,p.z,out); let best=null, bd=end? 8 : 2;
-    for(const sg of out){ if(sg.road===r) continue; const d=pointSegDist(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz); if(d<bd){ bd=d; best=sg; } }
+    for(const sg of out){ if(sg.road===r || (inG && !inG.has(sg.road))) continue; const d=pointSegDist(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz); if(d<bd){ bd=d; best=sg; } }
     if(best) segs.push([p,best]); });
   for(const [p,sg] of segs){
     const i=id(p), a=id({x:sg.ax,z:sg.az}), b=id({x:sg.bx,z:sg.bz}), c=segClosest(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz);
     const q=id({x:c.x,z:c.z}); link(i,q); link(q,a); link(q,b); }
   const grid=makeGrid(50); for(let i=0;i<X.length;i++) grid.add(X[i],Z[i],i);
-  ROADG={ X, Z, adj, grid };
+  const G={ X, Z, adj, grid }; if(!filter) ROADG=G; return G;
 }
-function nearestNode(x,z){
-  const G=ROADG, out=[]; G.grid.query(x,z,out); let best=-1, bd=1e18;
+function nearestNode(x,z,G=ROADG){
+  const out=[]; G.grid.query(x,z,out); let best=-1, bd=1e18;
   const scan=list=>{ for(const i of list){ const d=(G.X[i]-x)**2+(G.Z[i]-z)**2; if(d<bd){ bd=d; best=i; } } };
   scan(out); if(best<0) scan(G.X.keys()); return best;
 }
-function roadPath(a,b,G=ROADG){   // A* po grafe (ciest, alebo iný graf v rovnakom tvare) → zoznam uzlov
+function roadPath(a,b,G=ROADG,maxIt=40000){   // A* po grafe (ciest, alebo iný graf v rovnakom tvare) → zoznam uzlov
   const n=G.X.length, g=new Float64Array(n).fill(Infinity), came=new Int32Array(n).fill(-1), done=new Uint8Array(n);
   const hp=[], hf=[], h=i=>Math.hypot(G.X[i]-G.X[b],G.Z[i]-G.Z[b]);
   const push=(i,f)=>{ hp.push(i); hf.push(f); let k=hp.length-1; while(k>0){ const q=(k-1)>>1; if(hf[q]<=hf[k]) break; [hp[q],hp[k]]=[hp[k],hp[q]]; [hf[q],hf[k]]=[hf[k],hf[q]]; k=q; } };
@@ -42,7 +43,7 @@ function roadPath(a,b,G=ROADG){   // A* po grafe (ciest, alebo iný graf v rovna
       for(;;){ const l=2*k+1, r=l+1; let m=k; if(l<hp.length&&hf[l]<hf[m]) m=l; if(r<hp.length&&hf[r]<hf[m]) m=r; if(m===k) break; [hp[m],hp[k]]=[hp[k],hp[m]]; [hf[m],hf[k]]=[hf[k],hf[m]]; k=m; } }
     return top; };
   g[a]=0; push(a,h(a)); let it=0;
-  while(hp.length && it++<40000){
+  while(hp.length && it++<maxIt){
     const u=pop(); if(done[u]) continue; done[u]=1; if(u===b) break;
     const A=G.adj[u]; for(let k=0;k<A.length;k+=2){ const v=A[k], nd=g[u]+A[k+1]; if(nd<g[v]){ g[v]=nd; came[v]=u; push(v,nd+h(v)); } }
   }

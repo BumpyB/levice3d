@@ -8,24 +8,31 @@ const BUS_N=10, BUS_L=12.1, BUS_W=2.55, BUS_H=3.05, BUS_AXF=3.4, BUS_AXR=-2.72, 
 const BUSES=[];
 let busNet=null, busGeo=null;
 const BUS_TEAL='#13a6c6', BUS_TEAL_D='#0e8fb0', BUS_GLASS='#16222b';
-function busTextures(){
+// farebné schémy: 'city' = mestské elektrobusy (svetlomodré, čierna predná maska, batérie na streche),
+// 'region' = prímestské (krémové čelo, tyrkysové boky s oblúkom a žltou linkou) – model je rovnaký, mení sa len farba
+const BUS_SCHEMES={
+  city:  { body:'#2fa8de', roof:0x6cc3ea, unit:0xeef2f4, unitL:5.2, stripe:'#f2c230', mask:'#16191c', logo:'#ffffff', cream:null },
+  region:{ body:'#127f8a', roof:0x1a8f9a, unit:0x1a8f9a, unitL:3.4, stripe:'#e6a817', mask:null, logo:'#2b3138', cream:'#ece6d3' } };
+function busTextures(kind){
+  const S=BUS_SCHEMES[kind];
   const mk=(w,h,f)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; f(cv.getContext('2d'),w,h);
     const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; };
   const PXM=1024/BUS_L, PYM=256/BUS_H;                     // px na meter (bok)
   const X=m=>m*PXM, Y=m=>256-m*PYM;                         // m od zadku / od spodku
   const side=(g,right)=>{
     const fx=m=> right? X(m) : 1024-X(m);                   // pravý bok: predok vpravo; ľavý bok: predok vľavo
-    g.fillStyle=BUS_TEAL; g.fillRect(0,0,1024,256);
+    g.fillStyle=S.body; g.fillRect(0,0,1024,256);
     g.fillStyle='rgba(255,255,255,.08)'; g.fillRect(0,0,1024,Y(2.85));                      // svetlejšia strecha
+    if(S.cream){   // prímestský: krémový predok boku s oblúkom (ako čelo), biely lem
+      g.fillStyle='#ffffff'; g.beginPath(); g.moveTo(fx(BUS_L),Y(3.1)); g.lineTo(fx(BUS_L-2.6),Y(3.1)); g.bezierCurveTo(fx(BUS_L-1.4),Y(2.2),fx(BUS_L-1.9),Y(1.1),fx(BUS_L-.3),Y(.35)); g.lineTo(fx(BUS_L),Y(.35)); g.fill();
+      g.fillStyle=S.cream; g.beginPath(); g.moveTo(fx(BUS_L),Y(3.1)); g.lineTo(fx(BUS_L-2.35),Y(3.1)); g.bezierCurveTo(fx(BUS_L-1.2),Y(2.2),fx(BUS_L-1.65),Y(1.1),fx(BUS_L-.15),Y(.35)); g.lineTo(fx(BUS_L),Y(.35)); g.fill(); }
     // pás okien
     g.fillStyle=BUS_GLASS; g.fillRect(Math.min(fx(.25),fx(BUS_L-.9)),Y(2.78),Math.abs(fx(BUS_L-.9)-fx(.25)),Y(1.05)-Y(2.78));
     g.fillStyle='rgba(120,170,200,.18)'; for(let k=0;k<7;k++){ const m=1+k*1.55; g.fillRect(Math.min(fx(m),fx(m+.7)),Y(2.7),Math.abs(fx(m+.7)-fx(m)),Y(1.2)-Y(2.7)); }
     g.fillStyle='rgba(0,0,0,.45)'; for(let k=1;k<7;k++){ const m=.25+k*1.55; g.fillRect(fx(m)-2,Y(2.78),4,Y(1.05)-Y(2.78)); }   // stĺpiky
-    // žltá linka pod oknami
-    g.fillStyle='#e0a91c'; g.fillRect(0,Y(1.0)-3,1024,5);
-    // biely a svetlý šikmý pruh za prednou nápravou
-    const sw=(a,b,c,col)=>{ g.fillStyle=col; g.beginPath(); g.moveTo(fx(a),Y(.35)); g.lineTo(fx(a+.55),Y(.35)); g.lineTo(fx(b+.55),Y(c)); g.lineTo(fx(b),Y(c)); g.fill(); };
-    sw(BUS_L-4.3,BUS_L-3.1,2.78,'rgba(255,255,255,.95)'); sw(BUS_L-3.6,BUS_L-2.5,2.78,'rgba(120,220,235,.55)');
+    // žltá linka (elektrobus pod oknami, prímestský nižšie nad podbehmi)
+    g.fillStyle=S.stripe; const ys=S.cream? .82 : 1.0, xe=S.cream? BUS_L-1.7 : BUS_L, xa=Math.min(fx(0),fx(xe)), xb=Math.max(fx(0),fx(xe));
+    g.fillRect(xa,Y(ys)-3,xb-xa,5);
     // podbehy
     g.fillStyle='#1a2026'; for(const ax of [BUS_L/2+BUS_AXF, BUS_L/2+BUS_AXR]){ g.beginPath(); g.arc(fx(ax),Y(.45),X(.72),Math.PI,0); g.fill(); g.fillRect(fx(ax)-X(.72),Y(.45),X(1.44),Y(0)-Y(.45)); }
     // dvere (len pravý bok): predné pred prednou nápravou, stredné medzi nápravami
@@ -33,64 +40,75 @@ function busTextures(){
       g.fillStyle='#0b1116'; g.fillRect(fx(a),Y(2.82),fx(b)-fx(a),Y(.32)-Y(2.82));
       g.fillStyle='rgba(120,170,200,.25)'; g.fillRect(fx(a)+4,Y(2.7),(fx(b)-fx(a))/2-6,Y(.5)-Y(2.7)); g.fillRect(fx((a+b)/2)+2,Y(2.7),(fx(b)-fx(a))/2-6,Y(.5)-Y(2.7)); }
     // nápis
-    g.fillStyle='#ffffff'; g.font='700 30px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
-    g.fillText('arriva', fx(BUS_L-6.4), Y(.68));
+    g.fillStyle=S.cream? '#ffffff' : S.logo; g.font='700 30px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(S.cream? 'ARRIVA' : 'arriva', fx(BUS_L-6.4), Y(S.cream? 1.45 : .68));
     // spodná hrana a svetlá
     g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(0,Y(.42),1024,3);
     g.fillStyle='#ff8c1a'; for(const m of [2,6,9.5]) g.fillRect(fx(m)-3,Y(.62),6,5);
   };
   const front=mk(256,320,(g,w,h)=>{ const PX=256/BUS_W, PY=320/BUS_H, Y2=m=>320-m*PY;
-    g.fillStyle=BUS_TEAL; g.fillRect(0,0,w,h);
+    g.fillStyle=S.cream||S.body; g.fillRect(0,0,w,h);
+    if(S.mask){ g.fillStyle=S.mask; g.fillRect(0,Y2(3.0),w,Y2(1.0)-Y2(3.0)); g.fillRect(0,Y2(.62),w,h-Y2(.62)); }   // elektrobus: čierna maska okolo skla a dole
+    else{ g.fillStyle=S.body; g.beginPath(); g.moveTo(0,Y2(.75)); g.quadraticCurveTo(w/2,Y2(.3),w,Y2(.75)); g.lineTo(w,h); g.lineTo(0,h); g.fill(); }   // prímestský: tyrkysový nárazník
     g.fillStyle=BUS_GLASS; g.fillRect(10,Y2(2.95),w-20,Y2(1.15)-Y2(2.95));
     g.fillStyle='#05080b'; g.fillRect(18,Y2(2.9),w-36,Y2(2.55)-Y2(2.9));                           // tabuľa s cieľom
-    g.fillStyle='#ffb21a'; g.font='700 26px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
-    g.fillText('LEVICE  AS', w/2, Y2(2.72));
     g.fillStyle='rgba(140,190,220,.18)'; g.beginPath(); g.moveTo(30,Y2(2.5)); g.lineTo(120,Y2(2.5)); g.lineTo(60,Y2(1.25)); g.lineTo(20,Y2(1.25)); g.fill();
-    g.fillStyle='#ffffff'; g.font='700 30px "Segoe UI", Arial, sans-serif'; g.fillText('arriva', w/2, Y2(.95));
-    g.fillStyle='#55606a'; g.fillRect(70,Y2(.72),w-140,Y2(.52)-Y2(.72));                          // maska
+    g.fillStyle=S.mask? '#ffffff' : S.logo; g.font='700 28px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText(S.mask? 'arriva' : 'ARRIVA', w/2, Y2(S.mask? 1.08 : .98));
+    if(S.mask){ g.fillStyle=S.body; g.fillRect(0,Y2(.95),w,Y2(.62)-Y2(.95)); g.fillStyle='#ffffff'; g.font='800 22px Arial'; g.fillText('IVECO',w/2,Y2(.78)); }
+    else{ g.fillStyle='#a9adb0'; g.fillRect(70,Y2(.72),w-140,Y2(.55)-Y2(.72)); }                   // maska
     g.fillStyle='#e8eef2'; g.fillRect(16,Y2(.68),46,Y2(.45)-Y2(.68)); g.fillRect(w-62,Y2(.68),46,Y2(.45)-Y2(.68));   // svetlomety
     g.fillStyle='#1b2026'; g.fillRect(0,Y2(.34),w,h-Y2(.34)); });
   const rear=mk(256,320,(g,w,h)=>{ const PY=320/BUS_H, Y2=m=>320-m*PY;
-    g.fillStyle=BUS_TEAL; g.fillRect(0,0,w,h);
+    g.fillStyle=S.body; g.fillRect(0,0,w,h);
     g.fillStyle=BUS_GLASS; g.fillRect(24,Y2(2.85),w-48,Y2(1.7)-Y2(2.85));
-    g.fillStyle='#2a3036'; g.fillRect(40,Y2(1.4),w-80,Y2(.75)-Y2(1.4)); g.fillStyle='rgba(0,0,0,.35)'; for(let y=Y2(1.35);y<Y2(.8);y+=8) g.fillRect(44,y,w-88,3);   // mriežka motora
+    g.fillStyle='#2a3036'; g.fillRect(40,Y2(1.4),w-80,Y2(.75)-Y2(1.4)); g.fillStyle='rgba(0,0,0,.35)'; for(let y=Y2(1.35);y<Y2(.8);y+=8) g.fillRect(44,y,w-88,3);   // mriežka
     g.fillStyle='#d01f26'; g.fillRect(8,Y2(1.6),20,Y2(.6)-Y2(1.6)); g.fillRect(w-28,Y2(1.6),20,Y2(.6)-Y2(1.6));
     g.fillStyle='#1b2026'; g.fillRect(0,Y2(.34),w,h-Y2(.34)); });
   return { right:mk(1024,256,(g)=>side(g,true)), left:mk(1024,256,(g)=>side(g,false)), front, rear };
 }
+// materiály karosérie podľa schémy (poradie ako busGeo.parts: pravý, ľavý, predok, zadok, strecha + strešná jednotka)
+function busSchemeMats(kind){
+  const T=busTextures(kind), S=BUS_SCHEMES[kind], mat=t=>new THREE.MeshLambertMaterial({ map:t });
+  return { body:[mat(T.right),mat(T.left),mat(T.front),mat(T.rear),new THREE.MeshLambertMaterial({ color:S.roof })], unit:new THREE.MeshLambertMaterial({ color:S.unit }), unitL:S.unitL };
+}
 function buildBusGeometry(){
-  const T=busTextures();
-  const mat=t=>new THREE.MeshLambertMaterial({ map:t });
-  const teal=new THREE.MeshLambertMaterial({ color:0x2bb6d3 }), dark=new THREE.MeshLambertMaterial({ color:0x1b1f24 });
+  const dark=new THREE.MeshLambertMaterial({ color:0x1b1f24 });
   // telo: 4 boky + strecha, vlastné UV (pravý bok = −x, predok = +z)
   const hw=BUS_W/2, hl=BUS_L/2, y0=.32, y1=BUS_H;
   const quad=(p0,p1,p2,p3)=>{ const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute([...p0,...p1,...p2, ...p0,...p2,...p3],3));
     g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1, 0,0,1,1,0,1],2)); g.computeVertexNormals(); return g; };
-  const parts=[
-    [quad([-hw,y0,-hl],[-hw,y0,hl],[-hw,y1,hl],[-hw,y1,-hl]), mat(T.right)],     // pravý bok (pohľad zvonku: predok vpravo)
-    [quad([hw,y0,hl],[hw,y0,-hl],[hw,y1,-hl],[hw,y1,hl]), mat(T.left)],          // ľavý bok
-    [quad([-hw,y0,hl],[hw,y0,hl],[hw,y1,hl],[-hw,y1,hl]), mat(T.front)],        // predok (+z): pohľad spredu má +x vpravo
-    [quad([hw,y0,-hl],[-hw,y0,-hl],[-hw,y1,-hl],[hw,y1,-hl]), mat(T.rear)],      // zadok (−z): pohľad zozadu má −x vpravo
-    [quad([-hw,y1,-hl],[-hw,y1,hl],[hw,y1,hl],[hw,y1,-hl]), teal],               // strecha
-  ];
-  const roofUnit=new THREE.BoxGeometry(1.7,.32,3.4); roofUnit.translate(0,BUS_H+.16,2.2);
+  const geos=[
+    quad([-hw,y0,-hl],[-hw,y0,hl],[-hw,y1,hl],[-hw,y1,-hl]),     // pravý bok (pohľad zvonku: predok vpravo)
+    quad([hw,y0,hl],[hw,y0,-hl],[hw,y1,-hl],[hw,y1,hl]),          // ľavý bok
+    quad([-hw,y0,hl],[hw,y0,hl],[hw,y1,hl],[-hw,y1,hl]),          // predok (+z): pohľad spredu má +x vpravo
+    quad([hw,y0,-hl],[-hw,y0,-hl],[-hw,y1,-hl],[hw,y1,-hl]),      // zadok (−z): pohľad zozadu má −x vpravo
+    quad([-hw,y1,-hl],[-hw,y1,hl],[hw,y1,hl],[hw,y1,-hl]) ];      // strecha
+  const roofUnit=new THREE.BoxGeometry(1.7,.32,1); roofUnit.translate(0,BUS_H+.16,0);
   const ears=new THREE.BoxGeometry(.08,.5,.16);
   const wheel=new THREE.CylinderGeometry(.5,.5,.32,14); wheel.rotateZ(Math.PI/2);
   const hub=new THREE.CylinderGeometry(.24,.24,.34,10); hub.rotateZ(Math.PI/2);
-  return { parts, roofUnit, ears, wheel, hub, teal, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }) };
+  return { geos, roofUnit, ears, wheel, hub, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }), schemes:{ city:busSchemeMats('city'), region:busSchemeMats('region') } };
 }
 function makeBusMesh(){
   const G=busGeo, grp=new THREE.Group(), body=new THREE.Group(); grp.add(body);
-  for(const [g,m] of G.parts){ const me=new THREE.Mesh(g,m); me.castShadow=true; body.add(me); }
-  const ru=new THREE.Mesh(G.roofUnit,G.teal); ru.castShadow=true; body.add(ru);
+  const C=G.schemes.city, parts=G.geos.map((g,i)=>{ const me=new THREE.Mesh(g,C.body[i]); me.castShadow=true; body.add(me); return me; });
+  const ru=new THREE.Mesh(G.roofUnit,C.unit); ru.castShadow=true; body.add(ru);
   for(const sx of [-1,1]){   // „uši" – spätné zrkadlá pred čelným sklom
     const e=new THREE.Mesh(G.ears,G.dark); e.position.set(sx*(BUS_W/2+.12),2.55,BUS_L/2+.18); e.rotation.z=sx*.25; body.add(e);
     const arm=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.35),G.dark); arm.position.set(sx*(BUS_W/2+.06),2.85,BUS_L/2+.05); body.add(arm); }
   for(const z of [BUS_AXF,BUS_AXR]) for(const sx of [-1,1]){
     const w=new THREE.Mesh(G.wheel,G.dark); w.position.set(sx*(BUS_W/2-.2),.5,z); grp.add(w);
     const h=new THREE.Mesh(G.hub,G.hubMat); h.position.set(sx*(BUS_W/2-.19),.5,z); grp.add(h); }
+  grp.userData={ parts, ru }; busScheme(grp,'city');
   scene.add(grp); return grp;
+}
+// prefarbenie autobusu podľa linky (mestská = elektrobus, prímestská = staršia Arriva); strešná jednotka: batérie / klimatizácia
+function busScheme(mesh, kind){
+  const U=mesh.userData; if(U.kind===kind) return; U.kind=kind;
+  const S=busGeo.schemes[kind]; U.parts.forEach((m,i)=>m.material=S.body[i]);
+  U.ru.material=S.unit; U.ru.scale.z=S.unitL; U.ru.position.z= kind==='city'? 0 : 2.2;
 }
 
 /* --- linky MHD: trasy zo skutočných OSM relácií (route=bus) → jazdný pruh vpravo od osi cesty --- */
@@ -124,8 +142,37 @@ function lineProject(L,x,z){
   }
   return best;
 }
+// prímestské linky (OSM ich pri dedinách nemá): zastávky v poradí (lat, lon); trasa medzi nimi A* po cestách bez poľných
+// a vidieckych obslužných ciest; na tabuli len konečná (bez čísla linky); spiatočný smer = opačné poradie
+// v Leviciach na Tureckom rade: smer von z mesta pri vežiakoch, smer do mesta pri zastávke „Turecký rad“ (bližšie k AS)
+const REGION_TR_OUT=[48.219023,18.59964], REGION_TR_IN=[48.218036,18.598943];
+const REGION_BUS_ROUTES=[
+  { from:'Levice', to:'Tlmače', stops:[   // cez dediny: Hronské Kľačany – Starý Tekov – Veľké Kozmálovce – Tlmače
+    [48.2426131,18.5762368],[48.2405406,18.5705761],[48.2431925,18.5635148],                       // Hr. Kľačany: ul. M. Kukučína, nám., č. d. 530
+    [48.2441901,18.5412226],[48.2451624,18.5356582],[48.2485039,18.5303007],                       // Starý Tekov: Nová ulica, námestie, horný most
+    [48.2688656,18.5394933],[48.2722734,18.5383161],                                               // Veľké Kozmálovce: dolný a horný koniec
+    [48.2849034,18.5306379],[48.2898205,18.5306156] ] },                                           // Tlmače: Tekovská ul., MsKS
+  { from:'Levice', to:'Tlmače', stops:[   // po Tlmačskej ceste bez zachádzania do dedín
+    [48.2468954,18.5822060],[48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // Hr. Kľačany ŽST (bod zastavenia na ceste), V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
+function regionBusLines(){
+  const out=[], AS=WORLD.busStation; if(!AS) return out;
+  const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch
+  for(const R of REGION_BUS_ROUTES){
+    const wp=[{ x:AS.x, z:AS.z }].concat(R.stops.map(([la,lo])=>project(la,lo)));
+    let nodes=[], ok=true;
+    for(let i=1;i<wp.length;i++){ const a=nearestNode(wp[i-1].x,wp[i-1].z,G), b=nearestNode(wp[i].x,wp[i].z,G), path=a>=0&&b>=0? roadPath(a,b,G,400000) : null;
+      if(!path){ ok=false; console.log('Prímestská linka: úsek '+i+' sa nenašiel'); break; }
+      nodes=nodes.concat(nodes.length? path.slice(1) : path); }
+    if(!ok) continue;
+    const pts=[]; for(const i of nodes){ const p={ x:G.X[i], z:G.Z[i] }; const q=pts[pts.length-1]; if(!q || Math.hypot(q.x-p.x,q.z-p.z)>.5) pts.push(p); }
+    const stops=wp.slice(1), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
+    out.push({ ref:'', to:R.to, pts, stops:stops.concat([tOut]), region:true, shelter:[tOut] },
+             { ref:'', to:R.from, pts:pts.slice().reverse(), stops:stops.concat([tIn]), region:true, shelter:[tIn] });
+  }
+  return out;
+}
 function buildBusLines(){
-  const raw=WORLD.busLines||[]; if(!raw.length) return null;
+  const raw=(WORLD.busLines||[]).concat(regionBusLines()); if(!raw.length) return null;
   const lines=[];
   for(const bl of raw){
     // odsadenie pruhu podľa šírky ulice pod trasou (vyhladené, aby autobus neskákal)
@@ -134,7 +181,7 @@ function buildBusLines(){
     for(let k=0;k<2;k++) off=off.map((o,i)=>(off[Math.max(0,i-1)]+o*2+off[Math.min(off.length-1,i+1)])/4);
     const pts=offsetVar(c, off), cum=[0];
     for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
-    const L={ ref:bl.ref, to:bl.to, pts, cum, len:cum[cum.length-1], stops:[], next:[] };
+    const L={ ref:bl.ref, to:bl.to, pts, cum, len:cum[cum.length-1], stops:[], next:[], region:!!bl.region };
     if(L.len<150) continue;
     // najvyššia rýchlosť pri každom vrchole: trieda cesty + ostrosť zákruty (zmena smeru na ±8 m)
     L.vmax=new Float32Array(pts.length); L.vcls=new Float32Array(pts.length);
@@ -142,11 +189,13 @@ function buildBusLines(){
       const nr=nearestRoad(c[i].x,c[i].z), main=nr && nr.d<9 && nr.seg.rank<=4;
       const p0=lineAt(L,cum[i]-8), p1=lineAt(L,cum[i]), p2=lineAt(L,cum[i]+8);
       const th=Math.abs(angWrap(Math.atan2(p2.z-p1.z,p2.x-p1.x)-Math.atan2(p1.z-p0.z,p1.x-p0.x)));
-      L.vcls[i]=main? 12.5 : 8.5;
+      const rural=nr && nr.d<9 && nr.seg.road && nr.seg.road.rural;
+      L.vcls[i]=main? (rural? 19 : 12.5) : (rural? 11 : 8.5);                       // mimo mesta rýchlejšie (~70 km/h po hlavnej)
       L.vmax[i]=Math.min(L.vcls[i], th<.1? 99 : Math.max(3.6, Math.sqrt(22/th)));
     }
     // zastávky linky (nástupištia z relácie): predné dvere pri tabuli
-    for(const st of bl.stops){ const q=lineProject(L,st.x,st.z); if(q && q.d<30 && q.s>12 && q.s<L.len-4) L.stops.push(q.s-1.2); }
+    for(const st of bl.stops){ const q=lineProject(L,st.x,st.z); if(q && q.d<(bl.region? 60 : 30) && q.s>12 && q.s<L.len-4) L.stops.push(q.s-1.2); }   // prímestské: bod zastávky môže byť pri ceste (napr. ŽST)
+    L.shelter=bl.shelter||null;
     L.stops.sort((a,b)=>a-b);
     lines.push(L);
   }
@@ -163,7 +212,7 @@ function busSignMat(ref,to){
   const cv=document.createElement('canvas'); cv.width=512; cv.height=80; const g=cv.getContext('2d');
   g.fillStyle='#05080b'; g.fillRect(0,0,512,80);
   g.fillStyle='#ffb21a'; g.textBaseline='middle'; g.font='700 58px "Segoe UI", Arial, sans-serif'; g.textAlign='left';
-  g.fillText(ref,14,42); const nw=g.measureText(ref).width+34;
+  g.fillText(ref,14,42); const nw= ref? g.measureText(ref).width+34 : 12;   // prímestská linka: len konečná
   const dest=to.replace(/^Levice,\s*/,''); let fs=40; g.font='600 '+fs+'px "Segoe UI", Arial, sans-serif';
   while(fs>18 && g.measureText(dest).width>512-nw-12){ fs-=2; g.font='600 '+fs+'px "Segoe UI", Arial, sans-serif'; }
   g.textAlign='center'; g.fillText(dest, nw+(512-nw)/2, 42);
@@ -171,7 +220,7 @@ function busSignMat(ref,to){
   m=new THREE.MeshBasicMaterial({ map:t }); busSignCache.set(key,m); return m;
 }
 function busSetLine(B,L){
-  B.L=L; B.ns=0;
+  B.L=L; B.ns=0; busScheme(B.mesh, L.region? 'region' : 'city');
   if(!B.sign){ B.sign=new THREE.Mesh(new THREE.PlaneGeometry(BUS_W-.36,.34)); B.sign.position.set(0,2.725,BUS_L/2+.015); B.mesh.children[0].add(B.sign); }
   B.sign.material=busSignMat(L.ref,L.to);
 }
@@ -197,9 +246,22 @@ function initBuses(){
   busNet=buildBusLines(); if(!busNet || !busNet.lines.length){ busNet=null; return; }
   busGeo=buildBusGeometry();
   buildBusStops();
+  regionStopShelters();
   for(let k=0;k<BUS_N;k++){ const B={ id:k, mesh:makeBusMesh() }; BUSES.push(B); busSpawn(B, k<4); }
   console.log('Autobusy: '+BUSES.filter(b=>b.active).length+' na '+busNet.lines.length+' trasách liniek ('+[...new Set(busNet.lines.map(L=>L.ref))].join(', ')+'), '+
     Math.round(busNet.total/1000)+' km, zastávok '+(WORLD.busStops||[]).length);
+}
+// plechové búdy na zastávkach prímestských liniek v Leviciach (Turecký rad): vpravo od trasy v smere jazdy, čelom k ceste
+function regionStopShelters(){
+  const done=[];
+  for(const L of busNet.lines){ if(!L.shelter) continue;
+    for(const st of L.shelter){ if(done.some(d=>Math.hypot(d.x-st.x,d.z-st.z)<5)) continue; done.push(st);
+      const q=lineProject(L,st.x,st.z); if(!q) continue;
+      const p=lineAt(L,q.s), rx=-p.dz, rz=p.dx, nr=nearestRoad(p.x,p.z), hw=nr&&nr.d<9? nr.seg.hw : 3.5;
+      const c=nr&&nr.d<9? { x:nr.x, z:nr.z } : p, off=hw+2.6+(hw-Math.hypot(p.x-c.x,p.z-c.z))*0;
+      const x=c.x+rx*off, z=c.z+rz*off;
+      plechBuda(x, z, Math.atan2(-rx,-rz), 3.6, 1.6, 2.3, { open:true });
+      klcStopSign(c.x+rx*(hw+.8)+p.dx*2.6, c.z+rz*(hw+.8)+p.dz*2.6, Math.atan2(-rx,-rz)); } }
 }
 // značky zastávok: stĺp + modro-biela tabuľa so symbolom autobusu + tabuľka s názvom
 function buildBusStops(){

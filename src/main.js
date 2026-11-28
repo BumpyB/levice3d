@@ -253,6 +253,7 @@ function loop(tms){
   updatePeds(dt, state!=='paused');   // chodci chodia už aj v menu
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky
+  updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
   if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
   updateHelicopter(dt, state==='drive');
@@ -327,6 +328,8 @@ async function boot(){
     buildFountain();
     buildBridges();
     buildTrains();
+    buildCrossingBarriers();   // závory na všetkých priecestiach
+    buildRailCatenary();       // trakčné vedenie elektrifikovaných tratí mimo staničného obvodu
     buildBusStation();
     buildShopDetails();
     buildTescoPylon();

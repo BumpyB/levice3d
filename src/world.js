@@ -118,7 +118,8 @@ function buildWorld(roadsData, restData, boundsLL){
       }
     } else if(t.railway==='rail'){
       for(const run of clip(all)) for(const piece of splitCity(run)){
-        const pts=rdp(piece.pts,1.0); if(pts.length>=2) rails.push({ pts, bridge:piece.city && isBridge(t), city:piece.city });   // vlaky jazdia len po koľajach v meste
+        const pts=rdp(piece.pts,1.0); if(pts.length>=2) rails.push({ pts, bridge:piece.city && isBridge(t), city:piece.city,   // vlaky jazdia len po koľajach v meste
+          elec:!!t.electrified && t.electrified!=='no', usage:t.usage||t.service||null });
       }
     } else if(t.natural==='tree'){
       const p=all[0]; if(p && inBox(p,0)) trees.push({ x:p.x, z:p.z });
