@@ -180,6 +180,12 @@ function bldInit(){
   BLD_CEN=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
   // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
   { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
+  // ďalšie stavby v Kľačanoch podľa fotiek (buildKlacanyLandmarks): OSM id, obecný úrad = časť z LLS (v OSM nie je)
+  { const ids={ 58793854:'klc-duo', 58793622:'klc-coop', 58793570:'klc-school' };
+    for(const b of WORLD.buildings) if(ids[b.id]) b.custom=ids[b.id];
+    const U=project(48.240927,18.569618); let ub=null, ud=8;
+    for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id)) || b.area<300) continue; const d=Math.hypot(b.cx-U.x,b.cz-U.z); if(d<ud){ ud=d; ub=b; } }
+    if(ub) ub.custom='klc-urad'; }
   for(const b of WORLD.buildings){
     if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
       b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
@@ -432,12 +438,15 @@ function bldEmit(b, bucket){
 
 // stromy z leteckého laserového skenovania (DMP 1.0 – vysoká vegetácia): skutočná poloha a veľkosť koruny;
 // bez dát (LEVICE_TREES) náhradné rozmiestnenie podľa OSM (stromy, stromoradia, lesy, parky…)
+// + stromy dedín okolia (LEVICE_REGION_TREES, súradnice od ox,oz; v meste platia mestské)
 function lidarTrees(){
-  const d=window.LEVICE_TREES; if(!d||!d.b64) return null;
-  const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
-  const n=d.n, xs=new Int16Array(u.buffer,0,n), zs=new Int16Array(u.buffer.slice(2*n,4*n)), rs=u.subarray(4*n,5*n), out=[];
-  for(let i=0;i<n;i++) out.push({ x:xs[i]*d.unit, z:zs[i]*d.unit, r:rs[i]/10 });
-  return out;
+  const dec=(d,city)=>{ if(!d||!d.b64) return [];
+    const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
+    const n=d.n, xs=new Int16Array(u.buffer.slice(0,2*n)), zs=new Int16Array(u.buffer.slice(2*n,4*n)), rs=u.subarray(4*n,5*n), out=[], ox=d.ox||0, oz=d.oz||0;
+    for(let i=0;i<n;i++){ const x=ox+xs[i]*d.unit, z=oz+zs[i]*d.unit; if(city || !inCity(x,z)) out.push({ x, z, r:rs[i]/10 }); }
+    return out; };
+  if(!window.LEVICE_TREES || !window.LEVICE_TREES.b64) return null;
+  return dec(window.LEVICE_TREES,true).concat(dec(window.LEVICE_REGION_TREES,false));
 }
 function buildTrees(){
   const w=WORLD, spots=[];

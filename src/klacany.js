@@ -243,3 +243,320 @@ function klacanySpawn(){
   const nr=nearestRoad(x,z), p= nr && nr.d<12? { x:nr.x, z:nr.z } : { x:best.x, z:best.z };
   return { x:p.x, z:p.z, h:Math.atan2(dz,dx) };
 }
+
+/* ---------------- ďalšie stavby pri kostole (podľa fotiek): DUO, COOP Jednota, škola, obecný úrad, zastávka ---------------- */
+// budova ako kváder v smere priečelia F (vonkajšia normála čela); rozmery z pôdorysu (priemet bodov)
+function klcFrame(b, F){
+  const fl=Math.hypot(F.x,F.z); F={ x:F.x/fl, z:F.z/fl }; const S={ x:-F.z, z:F.x };
+  let f0=1e9,f1=-1e9,s0=1e9,s1=-1e9;
+  for(const p of b.pts){ const f=p.x*F.x+p.z*F.z, s=p.x*S.x+p.z*S.z; f0=Math.min(f0,f); f1=Math.max(f1,f); s0=Math.min(s0,s); s1=Math.max(s1,s); }
+  const fm=(f0+f1)/2, sm=(s0+s1)/2, c={ x:F.x*fm+S.x*sm, z:F.z*fm+S.z*sm };
+  let g0=1e9; for(const p of b.pts) g0=Math.min(g0,groundH(p.x,p.z));
+  // P(f,s): f dopredu od stredu, s doprava pri pohľade na čelo zvonka = −S
+  return { F, S, c, d:(f1-f0)/2, w:(s1-s0)/2, g0, P:(f,s)=>({ x:c.x+F.x*f-S.x*s, z:c.z+F.z*f-S.z*s }) };
+}
+// 4 steny kvádra: painters = { front, back, left, right } (g,W,H,sx,R,L) – ľavá/pravá pri pohľade na čelo
+function klcBoxWalls(K, y0, y1, pt, PX){
+  const { d, w, P }=K;
+  klcWall(P(d,w), P(d,-w), y0, y1, PX||30, pt.front);            // čelo: zľava (s=−w) doprava (s=+w)
+  klcWall(P(-d,-w), P(-d,w), y0, y1, PX||30, pt.back||pt.side);
+  klcWall(P(d,-w), P(-d,-w), y0, y1, PX||30, pt.left||pt.side);
+  klcWall(P(-d,w), P(d,w), y0, y1, PX||30, pt.right||pt.side);
+}
+function klcFlatTop(K, y, color, ov){ ov=ov||0; const { d, w, P }=K;
+  return flatRoof([P(d+ov,-w-ov),P(d+ov,w+ov),P(-d-ov,w+ov),P(-d-ov,-w-ov)], y, color); }
+function klcBox3(K, f, s, y, bf, bs, h, mat){   // 3D kváder v osiach budovy (stred f,s; spodok y; hĺbka bf, šírka bs)
+  const p=K.P(f,s), m=new THREE.Mesh(new THREE.BoxGeometry(bs,h,bf), mat); m.position.set(p.x,y+h/2,p.z);
+  m.rotation.y=Math.atan2(K.F.x,K.F.z); m.castShadow=true; m.receiveShadow=true; scene.add(m); return m; }
+// plátno s nápisom na tabuľu (mesh = rovina pred stenou)
+function klcSign(K, f, s, y, wdt, hgt, draw, PX){
+  PX=PX||80; const W=Math.round(wdt*PX), H=Math.round(hgt*PX), cv=texCanvas(W,H,g=>draw(g,W,H));
+  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(wdt,hgt), new THREE.MeshLambertMaterial({ map:tex, side:THREE.DoubleSide, transparent:true, alphaTest:.1 }));
+  const p=K.P(f,s); m.position.set(p.x,y+hgt/2,p.z); m.rotation.y=Math.atan2(K.F.x,K.F.z); scene.add(m); return m; }
+function klcPaint(col){ return (g,W,H)=>{ g.fillStyle=col; g.fillRect(0,0,W,H);
+  for(let i=0;i<W*H/40;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.03)':'rgba(255,255,255,.05)'; g.fillRect(Math.random()*W,Math.random()*H,2,2); } }; }
+function klcGlass(g,x,y,w,h,frame,cols,rows){
+  const gr=g.createLinearGradient(x,y,x+w,y+h); gr.addColorStop(0,'#5d7383'); gr.addColorStop(.45,'#9fb4c2'); gr.addColorStop(1,'#3f4d58');
+  g.fillStyle=gr; g.fillRect(x,y,w,h); g.fillStyle=frame; const f=Math.max(2,Math.min(w,h)*.04);
+  for(let k=0;k<=cols;k++) g.fillRect(Math.min(x+w-f,x+k*w/cols-f/2),y,f,h);
+  for(let k=0;k<=rows;k++) g.fillRect(x,Math.min(y+h-f,y+k*h/rows-f/2),w,f);
+}
+// erb Hronských Kľačian: zelený štít, hore dve strieborné vlnité brvná (Hron), pod nimi zlatý list rozdelený úzkou zelenou
+// stopkou s háčikom (ľavá časť úzka kosáková, pravá široká oblá so zárezom hore vľavo); w = šírka štítu, výška 1,2·w
+function klcErb(g, x, y, w){
+  const h=w*1.2, X=u=>x+u*w, Y=v=>y+v*h;
+  const shield=()=>{ g.beginPath(); g.moveTo(X(0),Y(0)); g.lineTo(X(1),Y(0)); g.lineTo(X(1),Y(.55)); g.bezierCurveTo(X(1),Y(.85),X(.7),Y(.93),X(.5),Y(1)); g.bezierCurveTo(X(.3),Y(.93),X(0),Y(.85),X(0),Y(.55)); g.closePath(); };
+  g.save(); shield(); g.fillStyle='#2f9a3e'; g.fill(); g.clip();
+  // dve vlnité brvná
+  for(const v0 of [.07,.19]){ g.beginPath(); const th=.06;
+    g.moveTo(X(-.05),Y(v0+.03)); for(let k=0;k<=20;k++){ const u=-.05+k*1.1/20; g.lineTo(X(u),Y(v0+.03*Math.sin(u*Math.PI*2.4))); }
+    for(let k=20;k>=0;k--){ const u=-.05+k*1.1/20; g.lineTo(X(u),Y(v0+th+.03*Math.sin(u*Math.PI*2.4))); } g.closePath();
+    g.fillStyle='#ffffff'; g.fill(); g.strokeStyle='#1d5a26'; g.lineWidth=Math.max(1,w*.012); g.stroke(); }
+  // zlatý list: ľavá úzka časť a pravá široká, medzi nimi zelená stopka s háčikom
+  g.fillStyle='#f2e600'; g.strokeStyle='#1d5a26'; g.lineWidth=Math.max(1,w*.012);
+  g.beginPath(); g.moveTo(X(.27),Y(.33)); g.bezierCurveTo(X(.1),Y(.5),X(.12),Y(.8),X(.36),Y(.95)); g.lineTo(X(.34),Y(.5)); g.bezierCurveTo(X(.34),Y(.43),X(.31),Y(.37),X(.27),Y(.33)); g.closePath(); g.fill(); g.stroke();
+  g.beginPath(); g.moveTo(X(.41),Y(.4)); g.lineTo(X(.45),Y(.39)); g.lineTo(X(.45),Y(.47)); g.lineTo(X(.51),Y(.47)); g.lineTo(X(.51),Y(.37));
+  g.bezierCurveTo(X(.76),Y(.29),X(.93),Y(.4),X(.88),Y(.6)); g.bezierCurveTo(X(.82),Y(.8),X(.6),Y(.9),X(.42),Y(.96)); g.closePath(); g.fill(); g.stroke();
+  g.restore(); shield(); g.strokeStyle='#1d3a22'; g.lineWidth=Math.max(1,w*.02); g.stroke();
+}
+function klcFind(id){ return WORLD.buildings.find(q=>q.id===id); }
+
+// DUO Podsedník – potraviny: biela prízemná budova so zelenými rohmi, zelený vstupný blok s veľkou tabuľou, výklady s fóliou
+function buildKlcDuo(b){
+  const K=klcFrame(b,{x:-.5,z:-.87}), Y=h=>K.g0+h, H=4.4, Wm=2*K.w, ent=5.6;
+  const side=(g,W,H2,sx,R,L)=>{ klcPaint('#f1f1ee')(g,W,H2);
+    g.fillStyle='#4a2f26'; g.fillRect(0,R(Y(.45)),W,R(Y(-.6))-R(Y(.45)));                         // hnedý sokel
+    g.fillStyle='#2e8b3e'; g.fillRect(0,0,.5*sx,H2); g.fillRect(W-.5*sx,0,.5*sx,H2); };              // zelené rohy
+  klcBoxWalls(K, Y(-.6), Y(H), { side, front:(g,W,H2,sx,R)=>{ side(g,W,H2,sx,R);
+    const s=x=>x*sx, mid=Wm/2;
+    for(const [a,bw,txt] of [[mid-ent/2-8.2,7.4,false],[mid+ent/2+.8,6.4,true]]){
+      klcGlass(g,s(a),R(Y(2.9)),s(bw),R(Y(1.15))-R(Y(2.9)),'#e8e8e4',4,2);
+      g.fillStyle='rgba(150,200,60,.85)'; g.beginPath(); g.moveTo(s(a),R(Y(1.15))); g.lineTo(s(a+bw),R(Y(1.15))); g.lineTo(s(a+bw),R(Y(2.1))); g.quadraticCurveTo(s(a+bw/2),R(Y(1.4)),s(a),R(Y(2.0))); g.fill();
+      if(txt){ g.fillStyle='#2e8b3e'; g.fillRect(s(a+bw*.45),R(Y(1.95)),s(bw*.5),s(.5)); g.fillStyle='#fff'; g.font=`800 ${s(.36)}px Arial`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('POTRAVINY',s(a+bw*.7),R(Y(1.7))); } }
+    // vchod: presklené dvere pod strieškou
+    klcGlass(g,s(mid-ent/2+.3),R(Y(2.75)),s(ent-.6),R(Y(0))-R(Y(2.75)),'#f4f4f2',4,2); } }, 34);
+  klcFlatTop(K, Y(H), 0x8a8c8e, .05);
+  const green=new THREE.MeshLambertMaterial({ color:0x2e8b3e });
+  // zelený vstupný blok nad strechou a pred čelom
+  klcBox3(K, K.d-.2, 0, Y(3.0), 1.2, ent, 4.2, green);
+  klcBox3(K, K.d-2.5, 0, Y(H-.1), 4.0, ent, 2.8, green);
+  // strieška nad vchodom (zelená)
+  klcBox3(K, K.d+.55, 0, Y(2.85), 1.3, ent+1.2, .18, green);
+  // tabuľa DUO
+  klcSign(K, K.d+.43, 0, Y(4.1), ent-.8, 2.3, (g,W,H2)=>{
+    const gr=g.createLinearGradient(0,0,W,0); gr.addColorStop(0,'#f6f37a'); gr.addColorStop(.5,'#eaf06a'); gr.addColorStop(1,'#d7e85a');
+    g.fillStyle='#ffffff'; g.fillRect(0,0,W,H2); g.fillStyle=gr; g.fillRect(6,6,W-12,H2-12);
+    g.strokeStyle='#2e8b3e'; g.lineWidth=H2*.05; g.beginPath(); g.ellipse(W/2,H2*.36,W*.16,H2*.2,0,0,Math.PI*2); g.stroke();
+    g.fillStyle='#24713a'; g.textAlign='center'; g.textBaseline='middle';
+    g.font=`900 ${H2*.26}px Georgia, serif`; g.fillText('DUO',W/2,H2*.37);
+    g.font=`700 ${H2*.07}px Arial`; g.fillText('PODSEDNÍK s.r.o.',W/2,H2*.6);
+    g.font=`800 ${H2*.12}px Arial`; g.fillText('POTRAVINY - ROZLIČNÝ TOVAR',W/2,H2*.82); });
+}
+
+// COOP Jednota – potraviny: dlhá prízemná budova s nízkou valbovou plechovou strechou, okná v rade, vstup so štítkom z dreva
+function buildKlcCoop(b){
+  const K=klcFrame(b,{x:.88,z:.48}), Y=h=>K.g0+h, H=3.6, Wm=2*K.w;
+  const wall=(g,W,H2,sx,R,L)=>{ klcPaint('#ece9e1')(g,W,H2); g.fillStyle='#c9c4ba'; g.fillRect(0,R(Y(.35)),W,R(Y(-.6))-R(Y(.35)));
+    g.fillStyle='#d9d6cf'; g.fillRect(0,R(Y(H)),W,R(Y(H-.35))-R(Y(H)));
+    const n=Math.max(1,Math.floor((W/sx-1)/2.4)), st=(W/sx)/n;
+    for(let k=0;k<n;k++){ const x=(k+.5)*st-.65; klcGlass(g,x*sx,R(Y(2.75)),1.3*sx,R(Y(.95))-R(Y(2.75)),'#f6f6f3',1,2); } };
+  klcBoxWalls(K, Y(-.6), Y(H), { side:wall, front:(g,W,H2,sx,R)=>{ klcPaint('#ece9e1')(g,W,H2); const s=x=>x*sx, mid=Wm/2;
+    g.fillStyle='#c9c4ba'; g.fillRect(0,R(Y(.35)),W,R(Y(-.6))-R(Y(.35))); g.fillStyle='#d9d6cf'; g.fillRect(0,R(Y(H)),W,R(Y(H-.35))-R(Y(H)));
+    for(let x=1.2; x<Wm-1.4; x+=2.35){ if(Math.abs(x+.6-mid)<3.2) continue;
+      klcGlass(g,s(x),R(Y(2.75)),s(1.3),R(Y(.95))-R(Y(2.75)),'#f6f6f3',1,2);
+      if(((x/2.35)|0)%3===1){ g.fillStyle='#fff'; g.fillRect(s(x+.4),R(Y(2.55)),s(.5),s(.25)); g.fillStyle='#e2001a'; g.font=`800 ${s(.18)}px Arial`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('coop',s(x+.65),R(Y(2.43))); } }
+    g.fillStyle='#4a4f55'; g.fillRect(s(mid-1),R(Y(2.3)),s(2),R(Y(0))-R(Y(2.3))); klcGlass(g,s(mid-.95),R(Y(2.25)),s(1.9),R(Y(0))-R(Y(2.25)),'#e9e9e6',2,1); } }, 30);
+  // nízka valbová strecha z plechu
+  { const { d, w, P }=K, ov=.5, rh=1.1, y0=Y(H), pos=[], A=[P(d+ov,-w-ov),P(d+ov,w+ov),P(-d-ov,w+ov),P(-d-ov,-w-ov)], r1=P(0,-w+d), r2=P(0,w-d);
+    const t=(a,b2,c,ya,yb,yc)=>pos.push(a.x,ya,a.z,b2.x,yb,b2.z,c.x,yc,c.z);
+    t(A[0],A[1],r2,y0,y0,y0+rh); t(A[0],r2,r1,y0,y0+rh,y0+rh); t(A[2],A[3],r1,y0,y0,y0+rh); t(A[2],r1,r2,y0,y0+rh,y0+rh); t(A[1],A[2],r2,y0,y0,y0+rh); t(A[3],A[0],r1,y0,y0,y0+rh);
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals();
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0x5f6469, side:THREE.DoubleSide })); m.castShadow=true; m.receiveShadow=true; scene.add(m); }
+  // vstup: prístrešok so sedlovou strieškou a dreveným štítom
+  { const { d }=K, wd=new THREE.MeshLambertMaterial({ color:0x7a4a2a }), wh=new THREE.MeshLambertMaterial({ color:0xeeeeea });
+    klcBox3(K, d+1.2, -1.35, Y(0), .25, .25, 2.9, wh); klcBox3(K, d+1.2, 1.35, Y(0), .25, .25, 2.9, wh);
+    const ya=Y(2.9), yb=Y(4.0), p=(f,s)=>K.P(f,s), pos=[];
+    for(const [f0,f1] of [[d-.2,d+1.6]]){ const L0=p(f0,-1.7), L1=p(f1,-1.7), R0=p(f0,1.7), R1=p(f1,1.7), T0=p(f0,0), T1=p(f1,0);
+      pos.push(L0.x,ya,L0.z, L1.x,ya,L1.z, T1.x,yb,T1.z, L0.x,ya,L0.z, T1.x,yb,T1.z, T0.x,yb,T0.z,
+               R1.x,ya,R1.z, R0.x,ya,R0.z, T0.x,yb,T0.z, R1.x,ya,R1.z, T0.x,yb,T0.z, T1.x,yb,T1.z); }
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals();
+    const rf=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0x4e5358, side:THREE.DoubleSide })); rf.castShadow=true; scene.add(rf);
+    const a=p(d+1.62,-1.6), c=p(d+1.62,1.6), tri=new THREE.BufferGeometry();
+    tri.setAttribute('position',new THREE.Float32BufferAttribute([a.x,ya,a.z, c.x,ya,c.z, (a.x+c.x)/2,yb-.05,(a.z+c.z)/2],3)); tri.computeVertexNormals();
+    scene.add(new THREE.Mesh(tri,new THREE.MeshLambertMaterial({ color:0x7a4a2a, side:THREE.DoubleSide })));
+    klcBox3(K, d+1.6, 0, Y(2.75), .2, 3.4, .18, wd); }
+  // tabuľa coop POTRAVINY
+  klcSign(K, K.d+.08, -4.6, Y(2.95), 4.2, .62, (g,W,H2)=>{ g.fillStyle='#e2001a'; g.fillRect(0,0,W,H2); g.fillStyle='#fff'; g.fillRect(4,4,H2*1.6,H2-8);
+    g.fillStyle='#e2001a'; g.font=`800 ${H2*.45}px Arial`; g.textAlign='center'; g.textBaseline='middle'; g.fillText('coop',4+H2*.8,H2/2);
+    g.fillStyle='#fff'; g.font=`800 ${H2*.5}px Arial`; g.fillText('POTRAVINY',H2*1.6+(W-H2*1.6)/2,H2/2); });
+}
+
+// základná škola: trojpodlažná, biela s ružovými piliermi medzi oknami, tmavá plechová mansarda, vpredu prístrešok na stĺpoch
+function buildKlcSchool(b){
+  const K=klcFrame(b,{x:.52,z:-.85}), Y=h=>K.g0+h, FH=3.3, H=3*FH+.6;
+  const facade=(g,W,H2,sx,R,L)=>{ klcPaint('#f2f1ee')(g,W,H2); const Lm=W/sx, n=Math.max(2,Math.round((Lm-1.6)/3.05)), st=(Lm-1.6)/n;
+    g.fillStyle='#d9d7d2'; g.fillRect(0,R(Y(.4)),W,R(Y(-.6))-R(Y(.4)));
+    for(let k=0;k<=n;k++){ g.fillStyle='#ef9fbf'; g.fillRect((.8+k*st-.35)*sx, R(Y(3*FH-.3)), .7*sx, R(Y(.4))-R(Y(3*FH-.3))); }   // ružové piliere
+    for(let f=0;f<3;f++) for(let k=0;k<n;k++){ const x=.8+k*st+.4, ww=st-.8, y0=Y(f*FH+.95), y1=Y(f*FH+2.75);
+      g.fillStyle='#e8e8e8'; g.fillRect(x*sx-2,R(y1)-2,ww*sx+4,R(y0)-R(y1)+4);
+      g.fillStyle='#5f646a'; g.fillRect(x*sx,R(y1),ww*sx,R(y0)-R(y1));                 // žalúzie
+      g.fillStyle='#7c8288'; for(let y=y1-.12;y>y0;y-=.16) g.fillRect(x*sx,R(y),ww*sx,Math.max(1,.04*sx)); } };
+  klcBoxWalls(K, Y(-.6), Y(H), { side:facade, front:(g,W,H2,sx,R,L)=>{ facade(g,W,H2,sx,R,L); g.fillStyle='#34495e'; g.fillRect(W/2-.8*sx,R(Y(2.4)),1.6*sx,R(Y(0))-R(Y(2.4))); } }, 26);
+  // mansarda z tmavého plechu
+  { const { d, w, P }=K, ov=.35, y0=Y(H), y1=Y(H+1.4), inn=1.1;
+    const outer=[P(d+ov,-w-ov),P(d+ov,w+ov),P(-d-ov,w+ov),P(-d-ov,-w-ov)], inner=[P(d-inn,-w+inn),P(d-inn,w-inn),P(-d+inn,w-inn),P(-d+inn,-w+inn)];
+    slopedRim(outer,inner,y0,y1,0x3c4246); flatRoof(inner,y1,0x4a5055); klcFlatTop(K,Y(H)-.02,0xdcdcdc,.3); }
+  // prístrešok pred vchodom na stĺpoch
+  { const gray=new THREE.MeshLambertMaterial({ color:0xc4c6c8 }), wh=new THREE.MeshLambertMaterial({ color:0xf0f0ee }), d=K.d, ext=4.2, wd=Math.min(2*K.w-2,16);
+    klcBox3(K, d+ext/2, 0, Y(3.05), ext, wd, .45, wh);
+    for(let k=0;k<5;k++) klcBox3(K, d+ext-.4, -wd/2+.4+k*(wd-.8)/4, Y(0), .5, .5, 3.05, gray); }
+}
+
+// obecný úrad: dvojpodlažný sivý, prízemie s presklením, poschodie s bielymi piliermi; na konci pri ceste vyšší biely blok,
+// na jeho čele k ceste nápis OBECNÝ ÚRAD HRONSKÉ KĽAČANY s erbom SR a obce; vchod so strieškou a zástavy na dlhej strane
+function buildKlcUrad(b){
+  const K=klcFrame(b,{x:-.53,z:.85}), Y=h=>K.g0+h, H=8.6, Wm=2*K.w, WB=8, gray='#a6abaf';   // biely blok vľavo (s = −w, pri ceste)
+  const upper=(g,sx,R,x0,x1)=>{ for(let x=x0; x<x1-1; x+=1.45){ g.fillStyle='#f4f4f2'; g.fillRect(x*sx,R(Y(7.6)),.35*sx,R(Y(4.6))-R(Y(7.6)));
+      klcGlass(g,(x+.35)*sx,R(Y(7.4)),1.1*sx,R(Y(4.8))-R(Y(7.4)),'#f4f4f2',1,2); } };
+  const bands=(g,sx,R,x0,x1)=>{ g.fillStyle='#bfc3c6'; g.fillRect(x0*sx,R(Y(4.3)),(x1-x0)*sx,R(Y(3.8))-R(Y(4.3))); g.fillRect(x0*sx,R(Y(H)),(x1-x0)*sx,R(Y(H-.5))-R(Y(H))); };
+  const white=(g,sx,R,x0,x1,H2)=>{ g.fillStyle='#f3f3f1'; g.fillRect(x0*sx,0,(x1-x0)*sx,H2); g.fillStyle='#d8d8d6'; g.fillRect(x0*sx,R(Y(.4)),(x1-x0)*sx,R(Y(-.6))-R(Y(.4))); };
+  const front=(g,W,H2,sx,R)=>{ klcPaint(gray)(g,W,H2); const s=x=>x*sx;
+    white(g,sx,R,0,WB,H2); for(let f=0;f<2;f++) klcGlass(g,s(WB/2-.5),R(Y(3.0+f*3.6)),s(1),R(Y(1.6+f*3.6))-R(Y(3.0+f*3.6)),'#eeeeec',1,1);
+    bands(g,sx,R,WB,Wm); upper(g,sx,R,WB+1,Wm);
+    g.fillStyle='#4b5157'; g.fillRect(s(WB+1.2),R(Y(2.6)),s(1.8),R(Y(0))-R(Y(2.6))); klcGlass(g,s(WB+1.3),R(Y(2.5)),s(1.6),R(Y(0))-R(Y(2.5)),'#e8e8e6',2,1);   // vchod
+    for(let x=WB+4; x<WB+11; x+=2.3) klcGlass(g,s(x),R(Y(2.8)),s(1.3),R(Y(1))-R(Y(2.8)),'#eeeeec',1,2);
+    klcGlass(g,s(WB+12),R(Y(3.6)),s(Wm-WB-13),R(Y(.4))-R(Y(3.6)),'#eeeeec',Math.round((Wm-WB-13)/1.6),3); };   // presklené prízemie
+  const back=(g,W,H2,sx,R)=>{ klcPaint(gray)(g,W,H2); white(g,sx,R,Wm-WB,Wm,H2); bands(g,sx,R,0,Wm-WB); upper(g,sx,R,1,Wm-WB);
+    for(let x=1.5; x<Wm-WB-1.5; x+=2.6) klcGlass(g,x*sx,R(Y(2.8)),1.3*sx,R(Y(1))-R(Y(2.8)),'#eeeeec',1,2); };
+  const endRoad=(g,W,H2,sx,R)=>{ klcPaint('#f3f3f1')(g,W,H2); const s=x=>x*sx, Lm=W/sx;
+    g.fillStyle='#d8d8d6'; g.fillRect(0,R(Y(.4)),W,R(Y(-.6))-R(Y(.4)));
+    const ex=s(Lm*.5-4.4), ey=R(Y(5.3)), eh=s(1.0);
+    g.fillStyle='#ee1c25'; g.beginPath(); g.moveTo(ex,ey); g.lineTo(ex+eh*.8,ey); g.lineTo(ex+eh*.8,ey+eh*.6); g.quadraticCurveTo(ex+eh*.4,ey+eh*1.05,ex,ey+eh*.6); g.closePath(); g.fill();
+    g.fillStyle='#fff'; g.fillRect(ex+eh*.36,ey+eh*.1,eh*.08,eh*.55); g.fillRect(ex+eh*.22,ey+eh*.22,eh*.36,eh*.07); g.fillRect(ex+eh*.26,ey+eh*.36,eh*.28,eh*.07);
+    g.fillStyle='#0b4ea2'; g.beginPath(); g.arc(ex+eh*.4,ey+eh*.85,eh*.22,Math.PI,0); g.fill();
+    g.fillStyle='#4a5058'; g.textAlign='left'; g.textBaseline='middle'; g.font=`700 ${s(.36)}px Arial`;
+    g.fillText('OBECNÝ ÚRAD',ex+eh*1.1,R(Y(5.0))); g.fillText('HRONSKÉ KĽAČANY',ex+eh*1.1,R(Y(4.5)));
+    klcErb(g, ex+eh*1.1+s(4.4), ey, eh*.82);
+    for(const x of [Lm-2.4,Lm-1.3]) klcGlass(g,s(x),R(Y(2.4)),s(.8),R(Y(1.4))-R(Y(2.4)),'#eeeeec',1,1); };
+  klcBoxWalls(K, Y(-.6), Y(H), { front, back, left:endRoad, right:(g,W,H2,sx,R)=>{ klcPaint(gray)(g,W,H2); } }, 30);
+  klcFlatTop(K, Y(H), 0x8d9295, .1);
+  klcBox3(K, 0, -K.w+WB/2, Y(H), 2*K.d+.2, WB+.1, .9, new THREE.MeshLambertMaterial({ color:0xf3f3f1 }));   // biely blok o kúsok vyšší
+  // vstupná strieška a stožiare so zástavami (EÚ, SR)
+  const wh=new THREE.MeshLambertMaterial({ color:0xeeeeec });
+  klcBox3(K, K.d+1.3, -K.w+WB+2.1, Y(2.9), 2.6, 3.4, .35, wh);
+  for(const [s,cols] of [[-K.w+WB+5,['#0b3d91']],[-K.w+WB+6.3,['#ffffff','#0b4ea2','#ee1c25']]]){
+    klcBox3(K, K.d+3.5, s, Y(0), .08, .08, 7.5, new THREE.MeshLambertMaterial({ color:0xd0d0d0 }));
+    const fl=klcSign(K, K.d+3.5, s+.62, Y(5.6), 1.2, 1.5, (g,W,H2)=>{ if(cols.length===1){ g.fillStyle=cols[0]; g.fillRect(0,0,W,H2); g.fillStyle='#ffd700';
+        for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; g.beginPath(); g.arc(W/2+Math.cos(a)*W*.28,H2/2+Math.sin(a)*W*.28,W*.035,0,Math.PI*2); g.fill(); } }
+      else cols.forEach((c,i)=>{ g.fillStyle=c; g.fillRect(0,i*H2/3,W,H2/3); }); }, 60);
+  }
+}
+
+// textúra vlnitého plechu (zvislé vlny, šmuhy hrdze a špiny) – spoločná pre všetky plechové búdy
+let PLECH_TEX=null;
+function plechTexture(){
+  if(PLECH_TEX) return PLECH_TEX;
+  const cv=texCanvas(256,256,g=>{
+    for(let x=0;x<256;x++){ const t=(x%16)/16, v=Math.round(150+55*Math.sin(t*Math.PI*2)); g.fillStyle=`rgb(${v},${v+3},${v+6})`; g.fillRect(x,0,1,256); }
+    for(let i=0;i<60;i++){ g.fillStyle=Math.random()<.5? 'rgba(120,80,50,.10)' : 'rgba(40,40,40,.08)'; g.fillRect(Math.random()*256,Math.random()*256,2+Math.random()*10,6+Math.random()*50); }
+    const gr=g.createLinearGradient(0,180,0,256); gr.addColorStop(0,'rgba(90,70,50,0)'); gr.addColorStop(1,'rgba(90,70,50,.35)'); g.fillStyle=gr; g.fillRect(0,180,256,76); });
+  PLECH_TEX=new THREE.CanvasTexture(cv); PLECH_TEX.wrapS=PLECH_TEX.wrapT=THREE.RepeatWrapping;
+  return PLECH_TEX;
+}
+// plechová búda z vlnitého plechu (čakáreň na zastávke, kôlňa, garáž…): stred x,z, natočenie rot (ako rotation.y; čelo = lokálne +z),
+// šírka w (lokálne x), hĺbka d (lokálne z), výška h
+// opt: { open:true (čelo otvorené – čakáreň, s rámom a lavičkami v rohoch), door:true (tmavý otvor v čele), roof:farba, tint:farba plechu,
+//        sign:'text' (žltá tabuľa na hrane strechy, napr. meno obce), erb:true (erby obce na koncoch tabule – klcErb) }
+function plechBuda(x, z, rot, w, d, h, opt){
+  opt=opt||{};
+  const g0=Math.min(groundH(x,z), groundH(x+w/2,z+d/2), groundH(x-w/2,z-d/2)), grp=new THREE.Group();
+  grp.position.set(x,g0,z); grp.rotation.y=rot;
+  const tex=plechTexture(), mat=new THREE.MeshLambertMaterial({ map:tex, color:opt.tint||0xd6dadd, side:THREE.DoubleSide });
+  const wall=(len,cx,cz,ry,hh,y0)=>{ hh=hh||h+.3; y0=y0===undefined? -.3 : y0; const geo=new THREE.PlaneGeometry(len,hh), uv=geo.attributes.uv;
+    for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*len/1.2,uv.getY(i)*hh/1.2);   // vlny po ~7,5 cm
+    const m=new THREE.Mesh(geo,mat); m.position.set(cx,y0+hh/2,cz); m.rotation.y=ry; m.castShadow=true; m.receiveShadow=true; grp.add(m); return m; };
+  const dark=new THREE.MeshLambertMaterial({ color:0x4a4038 }), bx=(a,b2,c,px,py,pz,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(a,b2,c),m||dark); o.position.set(px,py,pz); o.castShadow=true; grp.add(o); return o; };
+  wall(w,0,-d/2,Math.PI);
+  if(opt.open){   // čakáreň: bočné steny len po spodok, vpredu rám, v rohoch drevené lavičky
+    wall(d,w/2,0,Math.PI/2,h-.35,.05); wall(d,-w/2,0,-Math.PI/2,h-.35,.05);
+    for(const sx of [-1,1]){ bx(.1,h,.1,sx*(w/2-.05),h/2,d/2-.05); bx(.1,h,.1,sx*(w/2-.05),h/2,-d/2+.05);
+      bx(w*.32,.05,.38,sx*(w/2-w*.18),.48,-d/2+.25,new THREE.MeshLambertMaterial({ color:0x6b5139 }));
+      bx(.05,.45,.05,sx*(w/2-w*.3),.24,-d/2+.3); }
+    bx(w,.12,.1,0,h-.06,d/2-.05);
+  }else{ wall(w,0,d/2,0); wall(d,w/2,0,Math.PI/2); wall(d,-w/2,0,-Math.PI/2); }
+  // strecha z vlnitého plechu, mierne spádovaná dozadu, s bielou hranou
+  { const rg=new THREE.PlaneGeometry(w+.35,d+.45), uv=rg.attributes.uv; for(let i=0;i<uv.count;i++) uv.setXY(i,uv.getX(i)*(w+.35)/1.2,uv.getY(i)*(d+.45)/1.2);
+    const rm=new THREE.Mesh(rg,new THREE.MeshLambertMaterial({ map:tex, color:opt.roof||0x6c7176, side:THREE.DoubleSide })); rm.rotation.x=-Math.PI/2+.08; rm.position.set(0,h+.06,0); rm.castShadow=true; grp.add(rm);
+    bx(w+.4,.06,.05,0,h+.1+(d+.45)/2*.08,d/2+.22,new THREE.MeshLambertMaterial({ color:0xe8e8e8 })); }
+  if(opt.door){ const dm=new THREE.Mesh(new THREE.PlaneGeometry(Math.min(1,w*.4),Math.min(2,h-.2)), new THREE.MeshLambertMaterial({ color:0x2a2c2e }));
+    dm.position.set(w*.22,Math.min(2,h-.2)/2,d/2+.01); grp.add(dm); }
+  if(opt.sign){ const sw=Math.min(w-.3,Math.max(1.6,opt.sign.length*.19)), cw=Math.round(sw*120), ch=48;
+    const cv=texCanvas(cw,ch,g=>{ g.fillStyle='#f2e21c'; g.fillRect(0,0,cw,ch); g.strokeStyle='#3a3a3a'; g.lineWidth=3; g.strokeRect(1.5,1.5,cw-3,ch-3);
+      if(opt.erb) for(const ex of [8,cw-8-ch*.62]) klcErb(g,ex,ch*.12,ch*.62);
+      const room=cw-(opt.erb? 2*(ch*.62+16) : 16); let fs=ch*.52; g.font=`800 ${fs}px Arial`;
+      while(g.measureText(opt.sign.toUpperCase()).width>room && fs>10){ fs-=1; g.font=`800 ${fs}px Arial`; }
+      g.fillStyle='#2a2a2a'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(opt.sign.toUpperCase(),cw/2,ch*.54); });
+    const sm=new THREE.Mesh(new THREE.PlaneGeometry(sw,.4), new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }));
+    sm.position.set(-(w-sw)/2+.15,h-.2,d/2+.04); grp.add(sm); }
+  scene.add(grp);
+  // kolízia (pri otvorenej čakárni len zadná a bočné steny)
+  const c=Math.cos(rot), sn=Math.sin(rot), P=(u,v)=>({ x:x+u*c+v*sn, z:z-u*sn+v*c });
+  const add=(pts,id)=>{ const pb={ pts, cx:x, cz:z, area:w*d, levels:0, type:'shed', noRender:true, id, rad:Math.hypot(w,d)/2+2 }; if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb); };
+  const key='plech'+Math.round(x)+'_'+Math.round(z);
+  if(opt.open){ add([P(-w/2,-d/2),P(w/2,-d/2),P(w/2,-d/2+.15),P(-w/2,-d/2+.15)],key+'b'); add([P(-w/2,-d/2),P(-w/2+.15,-d/2),P(-w/2+.15,d/2),P(-w/2,d/2)],key+'l'); add([P(w/2-.15,-d/2),P(w/2,-d/2),P(w/2,d/2),P(w/2-.15,d/2)],key+'r'); }
+  else add([P(-w/2,-d/2),P(w/2,-d/2),P(w/2,d/2),P(-w/2,d/2)],key);
+  return grp;
+}
+// betónová lavička s drevenou doskou
+function betonLavicka(x, z, rot, len){
+  const g0=groundH(x,z), grp=new THREE.Group(); grp.position.set(x,g0,z); grp.rotation.y=rot;
+  const cv=texCanvas(64,64,g=>{ g.fillStyle='#bdb8ad'; g.fillRect(0,0,64,64); for(let i=0;i<500;i++){ const v=150+Math.random()*80|0; g.fillStyle=`rgb(${v},${v-4},${v-12})`; g.fillRect(Math.random()*64,Math.random()*64,2,2); } });
+  const conc=new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }), wood=new THREE.MeshLambertMaterial({ color:0x9a7650 });
+  for(const sx of [-1,1]){ const m=new THREE.Mesh(new THREE.BoxGeometry(.4,.42,.5),conc); m.position.set(sx*(len/2-.3),.21,0); m.castShadow=true; grp.add(m); }
+  const t=new THREE.Mesh(new THREE.BoxGeometry(len,.08,.52),wood); t.position.set(0,.46,0); t.castShadow=true; grp.add(t);
+  scene.add(grp);
+}
+// reklamný stĺp (betónový valec s plagátmi a grafitmi)
+function plagatStlp(x, z, r, h){
+  const cv=texCanvas(256,128,g=>{ g.fillStyle='#e9e7e1'; g.fillRect(0,0,256,128);
+    for(let i=0;i<14;i++){ g.fillStyle=['#f2d23c','#ffffff','#e7a23a','#d9d9d9','#f5e7a1','#c9d9e8'][i%6]; const w=14+Math.random()*26, hh=18+Math.random()*30; g.fillRect(Math.random()*(256-w),10+Math.random()*60,w,hh);
+      g.fillStyle='rgba(40,40,40,.6)'; for(let k=0;k<3;k++) g.fillRect(Math.random()*240,30+Math.random()*50,8+Math.random()*12,2); }
+    g.strokeStyle='#222'; g.lineWidth=2.5; for(let k=0;k<3;k++){ g.beginPath(); let px=Math.random()*230, py=95+Math.random()*20; g.moveTo(px,py);
+      for(let j=0;j<8;j++){ px+=3+Math.random()*5; py+=(Math.random()-.5)*14; g.lineTo(px,py); } g.stroke(); }   // grafity
+    g.fillStyle='rgba(0,0,0,.08)'; g.fillRect(0,118,256,10); });
+  const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,18), [new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }), new THREE.MeshLambertMaterial({ color:0xdedcd6 }), new THREE.MeshLambertMaterial({ color:0xdedcd6 })]);
+  const g0=groundH(x,z); m.position.set(x,g0+h/2,z); m.castShadow=true; m.receiveShadow=true; scene.add(m);
+  const pb={ pts:[0,1,2,3,4,5].map(k=>({ x:x+Math.cos(k/6*Math.PI*2)*r, z:z+Math.sin(k/6*Math.PI*2)*r })), cx:x, cz:z, area:3*r*r, levels:0, type:'column', noRender:true, id:'stlp'+Math.round(x)+'_'+Math.round(z), rad:r+2 };
+  WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb);
+}
+// autobusová zastávka „Hronské Kľačany, nám.“ (podľa fotky): dlhý prístrešok so zaoblenou zelenou plechovou strechou na zelených rúrkach,
+// lavičky, betónový obrubník, dva reklamné stĺpy, plechová búda; asfaltová plocha pri ceste
+function buildKlcBusStop(){
+  const S=project(48.2405406,18.5705761), nr=nearestRoad(S.x,S.z); if(!nr) return;
+  const sg=nr.seg, L=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, ux=(sg.bx-sg.ax)/L, uz=(sg.bz-sg.az)/L;
+  let nx=-uz, nz=ux; if((S.x-nr.x)*nx+(S.z-nr.z)*nz<0){ nx=-nx; nz=-nz; }        // na tú stranu cesty, kde je zastávka
+  const off=sg.hw+4.2, cx=nr.x+nx*off, cz=nr.z+nz*off, h=Math.atan2(uz,ux), rot=Math.PI/2-h, len=12;
+  const W=(u,v)=>({ x:cx+ux*u+nx*v, z:cz+uz*u+nz*v });
+  // asfaltová plocha medzi cestou a zastávkou (mriežka po 2 m kopíruje terén)
+  { const U0=-len/2-9, U1=len/2+4, V0=-off+sg.hw-.5, V1=3, nu=Math.ceil((U1-U0)/2), nv=Math.ceil((V1-V0)/2), pos=[], idx=[];
+    for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){ const p=W(U0+(U1-U0)*i/nu, V0+(V1-V0)*j/nv); pos.push(p.x,groundH(p.x,p.z)+.045,p.z); }
+    for(let j=0;j<nv;j++) for(let i=0;i<nu;i++){ const a=j*(nu+1)+i, b2=a+1, c=a+nu+1, d=c+1; idx.push(a,c,b2, b2,c,d); }
+    const gg=new THREE.BufferGeometry(); gg.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); gg.setIndex(idx); gg.computeVertexNormals();
+    if(gg.attributes.normal.array[1]<0){ gg.setIndex(idx.map((_,k)=>idx[k-k%3+[0,2,1][k%3]])); gg.computeVertexNormals(); }
+    const ap=new THREE.Mesh(gg,new THREE.MeshLambertMaterial({ color:0x7d7f82, polygonOffset:true, polygonOffsetFactor:-1 })); ap.receiveShadow=true; scene.add(ap); }
+  const green=new THREE.MeshLambertMaterial({ color:0x4f7a4e }), conc=new THREE.MeshLambertMaterial({ color:0xb8b4aa });
+  const box=(u,v,y,a,b2,d,mat)=>{ const p=W(u,v), m=new THREE.Mesh(new THREE.BoxGeometry(a,b2,d),mat); m.position.set(p.x,y,p.z); m.rotation.y=rot; m.castShadow=true; m.receiveShadow=true; scene.add(m); return m; };
+  const gy=groundH(cx,cz);
+  box(0,-.2,gy+.12,1.6,.24,len+1,conc);                                                   // obrubník / nástupište
+  // rúrky: rad stĺpikov v strede, rámy priečok s lavičkami
+  const pipe=new THREE.CylinderGeometry(.05,.05,1,8);
+  const tube=(u,v,y0,y1)=>{ const p=W(u,v), m=new THREE.Mesh(pipe,green); m.scale.y=y1-y0; m.position.set(p.x,(y0+y1)/2,p.z); m.castShadow=true; scene.add(m); };
+  for(let k=0;k<=4;k++){ const u=-len/2+.4+k*(len-.8)/4; tube(u,.7,gy,gy+2.95);
+    if(k>0 && k<4){ tube(u,.1,gy,gy+2.1); tube(u,1.3,gy,gy+2.1); box(u,.7,gy+2.1,1.2,.05,.05,green); box(u,.7,gy+.45,.4,.06,.05,green); }
+    if(k<4) box(u+(len-.8)/8,.75,gy+.45,.4,.06,(len-.8)/4-.3,new THREE.MeshLambertMaterial({ color:0x6b5a45 })); }       // lavička
+  // zaoblená strecha: časť valca pozdĺž zastávky
+  { const R=4.2, th=.75, geo=new THREE.CylinderGeometry(R,R,len+.6,24,1,true,Math.PI-th/2,th), p=W(0,.7);   // oblúk hore (po otočení o 90° okolo x)
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0x5f8a5c, side:THREE.DoubleSide }));
+    m.quaternion.setFromEuler(new THREE.Euler(0,rot,0)).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)));
+    m.position.set(p.x,gy+3.0-R,p.z); m.castShadow=true; m.receiveShadow=true; scene.add(m);
+    box(0,.7,gy+2.92,.12,.12,len+.6,green); }                                             // pozdĺžny nosník
+  // reklamné stĺpy a plechová búda (vľavo za zastávkou)
+  { const p1=W(-len/2-2.2,.2), p2=W(-len/2-3.3,.4); plagatStlp(p1.x,p1.z,.48,2.3); plagatStlp(p2.x,p2.z,.48,2.3); }
+  // čakáreň z vlnitého plechu s tabuľou obce, čelom k ceste, a betónová lavička pred ňou
+  { const p=W(-len/2-8.5,2.0), face=Math.atan2(-nx,-nz); plechBuda(p.x,p.z,face,3.6,1.6,2.3,{ open:true, sign:'Hronské Kľačany', erb:true });
+    const q=W(-len/2-8.9,-.4); betonLavicka(q.x,q.z,face,2.0); }
+  // značka zastávky
+  { const p=W(len/2+.8,-.6), pole=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,2.6,8),new THREE.MeshLambertMaterial({ color:0x9a9a9a })); pole.position.set(p.x,gy+1.3,p.z); scene.add(pole);
+    const cv=texCanvas(128,128,g2=>{ g2.fillStyle='#f5c400'; g2.fillRect(0,0,128,128); g2.fillStyle='#1d3f8f'; g2.fillRect(8,8,112,112); g2.fillStyle='#fff'; g2.font='900 80px Arial'; g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText('A',64,68); });
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(.55,.55),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv), side:THREE.DoubleSide })); sign.position.set(p.x,gy+2.45,p.z); sign.rotation.y=rot; scene.add(sign); }
+  // kolízia: rad stĺpikov
+  const a=W(-len/2,.55), c=W(len/2,.55), a2=W(len/2,.85), c2=W(-len/2,.85);
+  const pb={ pts:[a,c,a2,c2], cx, cz, area:len*.3, levels:0, type:'busstop', noRender:true, id:-7900, rad:len/2+2 }; if(polyArea(pb.pts)<0) pb.pts.reverse();
+  WORLD.buildings.push(pb); WORLD.bldGrid.add(cx,cz,pb);
+}
+function buildKlacanyLandmarks(){
+  const map={ duo:buildKlcDuo, coop:buildKlcCoop, school:buildKlcSchool, urad:buildKlcUrad };
+  for(const b of WORLD.buildings){ const f=map[(b.custom||'').replace('klc-','')]; if(f) f(b); }
+  buildKlcBusStop();
+}

@@ -1,8 +1,9 @@
 # z masky vysokej vegetácie (DMP 1.0) vyberie jednotlivé koruny: [x, z, polomer] v herných metroch
-import numpy as np, json, sys
+import numpy as np, json, sys, os
 from scipy import ndimage as ndi
 d=sys.argv[1]; veg=np.load(d+'/veg.npy')
-PX=0.5; HALF=1620
+M=json.load(open(d+'/meta.json')) if os.path.exists(d+'/meta.json') else {'cx':0,'cz':0,'half':1620}
+PX=0.5; HALF=M['half']; CX=M['cx']; CZ=M['cz']
 veg=ndi.binary_opening(veg, iterations=1)
 lab,n=ndi.label(veg); sz=ndi.sum(veg,lab,range(1,n+1))
 veg=np.isin(lab, np.nonzero(sz>=12)[0]+1)          # aspoň 3 m²
@@ -16,9 +17,9 @@ o=np.argsort(-r); cand=cand[o]; r=r[o]
 CELL=10; grid={}; out=[]
 K=float(sys.argv[3]) if len(sys.argv)>3 else .8
 for (py,px),ri in zip(cand,r):
-    x=-HALF+(px+.5)*PX; z=-HALF+(py+.5)*PX
-    if abs(x)>1598 or abs(z)>1598: continue
-    gx,gz=int((x+2000)//CELL),int((z+2000)//CELL); ok=True
+    x=CX-HALF+(px+.5)*PX; z=CZ-HALF+(py+.5)*PX
+    if abs(x-CX)>HALF-22 or abs(z-CZ)>HALF-22: continue
+    gx,gz=int((x+40000)//CELL),int((z+40000)//CELL); ok=True
     for a in range(gx-1,gx+2):
         for b in range(gz-1,gz+2):
             for (tx,tz,tr) in grid.get((a,b),()):

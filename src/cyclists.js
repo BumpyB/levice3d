@@ -32,6 +32,7 @@ function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v o
     if(!nr || !nr.seg.road || !CYC_HW.has(nr.seg.road.hw) || nr.seg.road.bridge) continue;
     const r=nr.seg.road, i=r.pts.findIndex((p,k)=>k<r.pts.length-1 && Math.abs(p.x-nr.seg.ax)<1e-6 && Math.abs(p.z-nr.seg.az)<1e-6); if(i<0) continue;
     if(x0===undefined) Object.assign(c,{ dir:Math.random()<.5? 1 : -1, wrong:Math.random()<.2, v:3.5+Math.random()*3 });   // asi každý piaty v protismere
+    if(x0===undefined){ const vil=!inCity(x,z); if(c.P.village!==vil){ c.P.village=vil; colorPed(c.P); } c.P.lang= vil? 'sk' : pick(SAY_LANGS); }   // na vidieku domáci (ako chodci)
     Object.assign(c,{ r, i, t:nr.t, st:'ride', fall:null }); c.P.st='ride'; cycReset(c); c.mesh.visible=true; return true;
   }
   if(x0===undefined){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }

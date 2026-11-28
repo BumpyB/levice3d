@@ -332,6 +332,7 @@ async function boot(){
     buildTescoPylon();
     buildSquare();
     buildKlacanyChurch();
+    buildKlacanyLandmarks();
     buildHorizon();
     buildSky();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }

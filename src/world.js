@@ -24,17 +24,20 @@ function centroid(pts){ let x=0,z=0; for(const p of pts){x+=p.x;z+=p.z;} return 
 // časti striech z LLS ÚGKK SR (window.LEVICE_LIDAR_BLD, tools/lidar_encode.py): obrys, výška hrebeňa nad terénom, tvar a výška strechy
 // (tvar 'unknown' = zložitá strecha, výška je jej najvyšší bod)
 let WORLD_LIDAR_INFO=null;
+// + časti striech dedín okolia (LEVICE_REGION_LIDAR_BLD, súradnice od ox,oz; v meste platia mestské)
 function lidarBuildings(){
-  const D=window.LEVICE_LIDAR_BLD; if(!D || !D.b64) return [];
-  const bin=atob(D.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
-  const a=new Int16Array(u.buffer, 0, u.length>>1), SH=['flat','gabled','hipped','pyramidal','skillion','unknown'], out=[];
-  for(let i=0;i+6<=a.length;){
-    const n=a[i], h=a[i+1]/10, f=a[i+2], rh=a[i+3]/10; let x=a[i+4]/10, z=a[i+5]/10; i+=6;
-    const pts=[{x,z}]; for(let k=1;k<n;k++){ x+=a[i]/10; z+=a[i+1]/10; i+=2; pts.push({x,z}); }
-    let A=polyArea(pts); if(A<0){ pts.reverse(); A=-A; }
-    const c=centroid(pts); out.push({ pts, h, rs:SH[f&7]||'flat', across:!!(f&8), rh, area:A, cx:c.x, cz:c.z });
-  }
-  return out;
+  const dec=(D,city)=>{ if(!D || !D.b64) return [];
+    const bin=atob(D.b64), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+    const a=new Int16Array(u.buffer, 0, u.length>>1), SH=['flat','gabled','hipped','pyramidal','skillion','unknown'], out=[], ox=D.ox||0, oz=D.oz||0;
+    for(let i=0;i+6<=a.length;){
+      const n=a[i], h=a[i+1]/10, f=a[i+2], rh=a[i+3]/10; let x=a[i+4]/10, z=a[i+5]/10; i+=6;
+      const pts=[{x:ox+x,z:oz+z}]; for(let k=1;k<n;k++){ x+=a[i]/10; z+=a[i+1]/10; i+=2; pts.push({x:ox+x,z:oz+z}); }
+      let A=polyArea(pts); if(A<0){ pts.reverse(); A=-A; }
+      const c=centroid(pts); if(!city && inCity(c.x,c.z)) continue;
+      out.push({ pts, h, rs:SH[f&7]||'flat', across:!!(f&8), rh, area:A, cx:c.x, cz:c.z });
+    }
+    return out; };
+  return dec(window.LEVICE_LIDAR_BLD,true).concat(dec(window.LEVICE_REGION_LIDAR_BLD,false));
 }
 function toPts(w){ return (w.geometry||[]).filter(Boolean).map(g=>project(g.lat,g.lon)); }
 function openRing(pts){ // OSM uzavretý polygón má prvý bod = posledný

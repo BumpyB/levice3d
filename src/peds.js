@@ -156,6 +156,8 @@ const SAY={
            'Te őrült!'] }               // Ty blázon!
 };
 const SAY_LANGS=['rom','sk','hu'];
+// dediny okolia (Hronské Kľačany): domáci Slováci – svetlá pleť, bežné farby oblečenia, hovoria po slovensky
+const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c], SHIRTS_VILLAGE=SHIRTS.slice(0,14);
 let pedIM=null;
 function initPeds(){
   const mat=()=>new THREE.MeshLambertMaterial({ color:0xffffff });
@@ -178,12 +180,12 @@ function initPeds(){
   initBubble();
 }
 function colorPed(p){
-  const c=new THREE.Color(), k=p.k;
-  c.setHex(pick(SHIRTS)); pedIM.torso.setColorAt(k,c);
-  const sleeve=Math.random()<.6? c.clone() : new THREE.Color(pick(SKIN));
+  const c=new THREE.Color(), k=p.k, V=p.village, skin=pick(V? SKIN_VILLAGE : SKIN);
+  c.setHex(pick(V? SHIRTS_VILLAGE : SHIRTS)); pedIM.torso.setColorAt(k,c);
+  const sleeve=Math.random()<.6? c.clone() : new THREE.Color(skin);
   pedIM.arm.setColorAt(2*k,sleeve); pedIM.arm.setColorAt(2*k+1,sleeve);
   c.setHex(pick(PANTS)); pedIM.leg.setColorAt(2*k,c); pedIM.leg.setColorAt(2*k+1,c);
-  c.setHex(pick(SKIN)); pedIM.head.setColorAt(k,c);
+  c.setHex(skin); pedIM.head.setColorAt(k,c);
   c.setHex(pick(HAIR)); pedIM.hair.setColorAt(k,c);
   for(const m of Object.values(pedIM)) m.instanceColor.needsUpdate=true;
 }
@@ -200,7 +202,8 @@ function spawnPed(p, rMin, rMax){
     Object.assign(p,{ active:true, x:q.x, z:q.z, y:0, vy:0, vx:0, vz:0, w, i, dir:Math.random()<.5?1:-1,
       gy:w.deck&&w.deck.deckH? deckAtRoad(w.deck,q.x,q.z) : groundH(q.x,q.z),
       h:Math.random()*7, spd:rnd(1.05,1.55), st:'walk', t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0,
-      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, lang:pick(SAY_LANGS) });
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, village:!inCity(q.x,q.z) });
+    p.lang= p.village? 'sk' : pick(SAY_LANGS);
     colorPed(p);
     return true;
   }
@@ -226,8 +229,9 @@ function pedTarget(){
   }
   return pedTarget.n=Math.min(PED_N, Math.round(len/PED_PER_M));
 }
-function spawnAllPeds(){
-  for(const p of PEDS) spawnPed(p, 6, PED_R);
+function spawnAllPeds(){   // len toľko, koľko patrí k okoliu auta (pedTarget), ostatní sa skryjú
+  pedTarget.at=0; const nT=pedTarget();
+  PEDS.forEach((p,i)=>{ if(i<nT) spawnPed(p, 6, PED_R); else { p.active=false; if(pedIM) hidePed(p.k); } });
 }
 // najbližší bod chodníka na tej istej strane ulice (po páde / úskoku sa chodec vráti na chodník, cez cestu nejde)
 function resnap(p){

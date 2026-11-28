@@ -1,7 +1,7 @@
 # zloží dlaždice z dmp_fetch.py do mozaiky a vyberie zelené pixely (vrstva „DMP 1.0 – Vysoká vegetácia“)
-import numpy as np, sys
+import numpy as np, sys, json, os
 from PIL import Image
-d=sys.argv[1]; N=4; T=1620
+d=sys.argv[1]; M=json.load(open(d+'/meta.json')) if os.path.exists(d+'/meta.json') else {'N':4,'T':1620}; N=M['N']; T=M['T']
 A=np.zeros((N*T,N*T,3),np.uint8)
 for j in range(N):
   for i in range(N):
