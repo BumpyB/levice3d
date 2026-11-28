@@ -250,6 +250,7 @@ function loop(tms){
     // stopy
     for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
   }
+  document.body.classList.toggle('paused', state==='paused');   // trvalý nápis PAUZA
   updatePeds(dt, state!=='paused');   // chodci chodia už aj v menu
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky

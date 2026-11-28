@@ -44,6 +44,12 @@
     opacity:0; transition:opacity .25s; white-space:nowrap;
   }
   #topmsg.show { opacity:1; }
+  #pauseBanner { display:none; position:fixed; left:50%; top:38%; transform:translate(-50%,-50%); z-index:30; pointer-events:none;
+    padding:18px 38px; border-radius:18px; background:rgba(12,18,28,.78); color:#ffd23f; font:800 44px "Segoe UI",Arial,sans-serif;
+    letter-spacing:4px; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.35); }
+  #pauseBanner span { display:block; margin-top:6px; color:#dbe6f5; font-size:15px; font-weight:600; letter-spacing:1px; }
+  body.paused #pauseBanner { display:block; }
+  body.touch #pauseBanner span { display:none; }
   #chase { position:absolute; top:122px; left:50%; transform:translateX(-50%); display:none; white-space:nowrap;
     background:rgba(150,10,16,.85); border:2px solid #ff4a4a; color:#fff; font-weight:800; font-size:16px; letter-spacing:.5px;
     padding:6px 18px; border-radius:24px; animation:chaseBlink .5s infinite alternate; }
@@ -201,6 +207,7 @@
     <div class="nitro"><span>Nitro</span><div id="nitroBar"><div id="nitroFill"></div></div><em id="nitroTxt">L-Shift</em></div>
   </div>
   <div id="topmsg"></div>
+  <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie</span></div>
   <div id="chase"></div>
   <div id="street"></div>
   <div id="miniWrap"><canvas id="mini" width="216" height="170"></canvas><div class="cap">Minimapa – reálna sieť ulíc · <b>S</b> = sever</div></div>

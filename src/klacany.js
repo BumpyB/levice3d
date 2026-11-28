@@ -237,9 +237,9 @@ function klacanySpawn(){
   for(const s of WORLD.roadGrid.query(K.front.x,K.front.z,[])){ const q=segClosest(K.front.x,K.front.z,s.ax,s.az,s.bx,s.bz); if(!best || q.d<best.d) best={ ...q, s }; }
   if(!best) return null;
   const s=best.s, L=Math.hypot(s.bx-s.ax,s.bz-s.az)||1; let dx=(s.bx-s.ax)/L, dz=(s.bz-s.az)/L;
-  // pozdĺž cesty tak, aby bol kostol vpredu (a na boku)
-  if((K.c.x-best.x)*dx+(K.c.z-best.z)*dz<0){ dx=-dx; dz=-dz; }
-  const back=28, x=best.x-dx*back, z=best.z-dz*back;
+  // auto stojí pred kostolom a pozerá od neho (kostol za autom)
+  if((K.c.x-best.x)*dx+(K.c.z-best.z)*dz>0){ dx=-dx; dz=-dz; }
+  const back=-28, x=best.x-dx*back, z=best.z-dz*back;
   const nr=nearestRoad(x,z), p= nr && nr.d<12? { x:nr.x, z:nr.z } : { x:best.x, z:best.z };
   return { x:p.x, z:p.z, h:Math.atan2(dz,dx) };
 }
