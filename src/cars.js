@@ -1,0 +1,513 @@
+'use strict';
+// Levice 3D – modely áut (Peugeot 307, BMW M5, polícia), prepínanie
+/* --- auto: Peugeot 307 (5-dverový hatchback) – hladká karoséria z priečnych rezov ---
+   Rozmery podľa skutočného auta: dĺžka 4,20 m · šírka 1,75 m · výška 1,51 m · rázvor 2,61 m ·
+   pneumatiky 195/65 R15. Lokálne súradnice: +z = dopredu, y = hore, stred auta v 0. */
+const BACKFIRE={ gear:-1, t:0, cd:0 };   // stav plameňov pri podraďovaní (updateBackfire)
+const CAR={ zF:2.13, zR:-2.13, wz:[1.22,-1.39], wr:.315, wx:.755, archR:.385, color:0xb8bec6 };   // strieborná metalíza
+let steerWheels=[], nitroFlame=null;
+// monotónny kubický spline (Fritsch–Carlson) – hladké profily bez prekmitov
+function mspline(pts){
+  const n=pts.length, X=pts.map(p=>p[0]), Y=pts.map(p=>p[1]), d=[], m=new Array(n);
+  for(let i=0;i<n-1;i++) d.push((Y[i+1]-Y[i])/(X[i+1]-X[i]));
+  m[0]=d[0]; m[n-1]=d[n-2];
+  for(let i=1;i<n-1;i++) m[i]= d[i-1]*d[i]<=0 ? 0 : (d[i-1]+d[i])/2;
+  for(let i=0;i<n-1;i++){
+    if(d[i]===0){ m[i]=m[i+1]=0; continue; }
+    const a=m[i]/d[i], b=m[i+1]/d[i], s=a*a+b*b;
+    if(s>9){ const t=3/Math.sqrt(s); m[i]=t*a*d[i]; m[i+1]=t*b*d[i]; }
+  }
+  return x=>{
+    if(x<=X[0]) return Y[0]; if(x>=X[n-1]) return Y[n-1];
+    let i=0; while(x>X[i+1]) i++;
+    const h=X[i+1]-X[i], t=(x-X[i])/h, t2=t*t, t3=t2*t;
+    return (2*t3-3*t2+1)*Y[i]+(t3-2*t2+t)*h*m[i]+(-2*t3+3*t2)*Y[i+1]+(t3-t2)*h*m[i+1];
+  };
+}
+// profily karosérie v závislosti od z (zozadu dopredu)
+const CP={
+  yb: mspline([[-2.13,.40],[-2.08,.33],[-2.0,.29],[-1.75,.23],[-1.2,.2],[1.0,.2],[1.6,.22],[1.95,.25],[2.06,.28],[2.13,.33]]),   // spodok
+  yB: mspline([[-2.13,.86],[-2.08,.97],[-2.03,1.04],[-1.9,1.07],[-1.5,1.055],[-.8,1.02],[0,.995],[.5,.98],[1.0,.965],[1.3,.92],
+               [1.6,.86],[1.9,.785],[2.03,.73],[2.13,.6]]),                                                                         // línia okien / kapota
+  yt: mspline([[-2.13,.88],[-2.08,1.0],[-2.04,1.07],[-1.98,1.165],[-1.92,1.255],[-1.86,1.33],[-1.8,1.375],[-1.65,1.42],[-1.4,1.455],[-.9,1.5],
+               [-.45,1.51],[-.1,1.48],[.2,1.36],[.6,1.17],[.98,1.0],[1.3,.95],[1.6,.885],[1.9,.81],[2.03,.76],[2.13,.62]]),        // strecha / kapota v strede
+  w:  mspline([[-2.13,.55],[-2.09,.72],[-2.04,.80],[-1.95,.845],[-1.8,.866],[-1.4,.873],[1.2,.873],[1.6,.862],[1.85,.83],
+               [1.97,.78],[2.05,.70],[2.13,.52]]),                                                                                    // polovičná šírka
+  wr: mspline([[-2.13,.42],[-2.0,.55],[-1.86,.575],[-1.2,.605],[-.1,.605],[.5,.665],[.98,.715],[1.6,.73],[1.95,.68],[2.13,.45]])   // šírka strechy
+};
+const CAR_SV=.70;   // parameter s: 0 = stred spodku, .5 = línia okien, .70 = horná hrana bočných okien, 1 = stred strechy
+function carEndK(z){
+  if(z>2.07) return Math.sqrt(Math.max(0,1-((z-2.07)/.06)**2));
+  if(z<-2.07) return Math.sqrt(Math.max(0,1-((-2.07-z)/.06)**2));
+  return 1;
+}
+// bod pravej polovice rezu v polohe z, parameter s∈[0,1]
+function carPt(z,s,o){
+  const yb=CP.yb(z), yB=CP.yB(z), yt=CP.yt(z), w=CP.w(z), wr=CP.wr(z), rb=.12;
+  let x,y;
+  if(s<=.18){ const f=s/.18*Math.PI/2; x=w*.96*Math.pow(Math.sin(f),.5); y=yb+rb-rb*Math.pow(Math.cos(f),.5); }
+  else if(s<=.5){ const t=(s-.18)/.32; y=yb+rb+t*(yB-yb-rb);
+    x=w*(t<.55? 1-.04*((.55-t)/.55)**2 : 1-.06*((t-.55)/.45)**2); }
+  else{
+    const xb=w*.94, rc=Math.min(.11, Math.max(.004, yt-yB)), yr=yt-rc;
+    if(s<=CAR_SV){ const t=(s-.5)/(CAR_SV-.5); x=xb+(wr-xb)*t; y=yB+(yr-yB)*t; }
+    else{ const f=(s-CAR_SV)/(1-CAR_SV)*Math.PI/2; x=wr*Math.pow(Math.cos(f),2/3); y=yr+rc*Math.pow(Math.sin(f),2/3); }
+  }
+  const k=carEndK(z);
+  if(k<1){ const yc=(yb+yt)/2; y=yc+(y-yc)*k; x*=.35+.65*k; }
+  o.x=x; o.y=y; o.z=z; return o;
+}
+// podbehy kolies: body bočnice vnútri kružnice sa zapustia dovnútra, okrajové body sa posunú presne na kružnicu
+function archDist(z,y){ let best=null;
+  for(const wz of CAR.wz){ const d=Math.hypot(z-wz,y-CAR.wr); if(!best||d<best.d) best={d,wz}; } return best; }
+const CAR_S=(()=>{ const S=[];
+  for(let i=0;i<=8;i++) S.push(.18*i/8);
+  for(let i=1;i<=28;i++) S.push(.18+.32*i/28);
+  S.push(.2312,.2504);                                   // ochranná lišta na dverách
+  for(let i=1;i<=6;i++) S.push(.5+(CAR_SV-.5)*i/6);
+  S.push(CAR_SV+.03);                                    // A-stĺpik / rám strechy
+  for(let i=1;i<=12;i++) S.push(CAR_SV+(1-CAR_SV)*i/12);
+  S.sort((a,b)=>a-b); return S.filter((v,i)=>!i||v-S[i-1]>1e-4); })();
+function carStations(){
+  const zs=[]; let z=CAR.zR;
+  while(z<CAR.zF){ zs.push(z);
+    const nearArch=CAR.wz.some(w=>Math.abs(z-w)<CAR.archR+.04), nearEnd=z<-1.95||z>1.9;
+    z+= nearEnd? .012 : nearArch? .016 : .06; }
+  zs.push(CAR.zF);
+  // hrany okien, stĺpikov, škár dverí a lišty
+  zs.push(.975,-.08,-1.83,-2.03,-1.58,-.20,-.30,-1.17,-1.21,.60,.625,.881,.889,-.246,-.254,-1.186,-1.194,-1.05,.82,-1.86);
+  zs.sort((a,b)=>a-b); return zs.filter((v,i)=>!i||v-zs[i-1]>.004);
+}
+const PAINT=0, GLASS=1, TRIM=2;
+function carFaceMat(zc,sc,rec){
+  if(rec>.5) return TRIM;                                            // vnútro podbehu
+  if(sc>.5){
+    if(sc<CAR_SV){                                                   // bočné okná
+      if(zc<.975 && zc>-1.58){
+        if((zc>-.30&&zc<-.20)||(zc>-1.21&&zc<-1.17)||(zc>.60&&zc<.625)) return TRIM;   // B-stĺpik, rám zadných dverí, trojuholníkové okienko
+        return GLASS; }
+      return PAINT;
+    }
+    if(sc>CAR_SV+.03){
+      if(zc<.975 && zc>-.08) return GLASS;                           // čelné sklo
+      if(zc<-1.83 && zc>-2.03) return GLASS;                         // zadné sklo
+    }
+    return PAINT;
+  }
+  if(sc>.2 && (Math.abs(zc-.885)<.004 || Math.abs(zc+.25)<.004 || Math.abs(zc+1.19)<.004)) return TRIM;   // škáry dverí
+  if(sc>.2312 && sc<.2504 && zc>-1.05 && zc<.82) return TRIM;        // ochranná lišta
+  return PAINT;
+}
+function buildCarBody(mats){
+  const zs=carStations(), S=CAR_S, M=S.length, R=2*M-2;
+  const pos=new Float32Array(zs.length*R*3), rec=new Float32Array(zs.length*R), sOf=[];
+  for(let k=0;k<R;k++) sOf.push(k<M? S[k] : S[2*M-2-k]);
+  // pravá polovica: body + vzdialenosť od stredu podbehu
+  const P=zs.map((z,i)=>S.map((s,j)=>{ const q=carPt(z,s,{}); q.i=i; q.j=j; const a=archDist(z,q.y); q.side=q.x>.62 && s<.5; q.ad=a; q.in=q.side && a.d<CAR.archR; return q; }));
+  const NI=zs.length;
+  // okrajové body (vonkajšie aj vnútorné) presne na kružnicu → stena podbehu je hladký valec
+  const snap=[];
+  for(let i=0;i<NI;i++) for(let j=0;j<M;j++){
+    const q=P[i][j]; if(!q.side) continue;
+    let nb=false;
+    for(let di=-1;di<=1&&!nb;di++) for(let dj=-1;dj<=1;dj++){ const a=i+di, b=j+dj;
+      if((di||dj) && a>=0&&a<NI&&b>=0&&b<M && P[a][b].side && P[a][b].in!==q.in){ nb=true; break; } }
+    if(nb) snap.push(q);
+  }
+  for(const q of snap){ const k=CAR.archR/q.ad.d; q.z=q.ad.wz+(q.z-q.ad.wz)*k; q.y=CAR.wr+(q.y-CAR.wr)*k; }
+  for(let i=0;i<NI;i++) for(let j=0;j<M;j++){
+    const q=P[i][j], f=q.in?1:0; if(f) q.x=.60;
+    const a=i*R+j; pos[a*3]=q.x; pos[a*3+1]=q.y; pos[a*3+2]=q.z; rec[a]=f;
+    if(j>0 && j<M-1){ const b=i*R+(2*M-2-j); pos[b*3]=-q.x; pos[b*3+1]=q.y; pos[b*3+2]=q.z; rec[b]=f; }
+  }
+  const groups=[[],[],[]];
+  for(let i=0;i<zs.length-1;i++) for(let k=0;k<R;k++){
+    const k1=(k+1)%R, a=i*R+k, b=i*R+k1, c=(i+1)*R+k, d=(i+1)*R+k1;
+    const zc=(zs[i]+zs[i+1])/2, sc=(sOf[k]+sOf[k1])/2, m=carFaceMat(zc,sc,0);
+    // prstenec ide dookola → toto poradie smeruje von na celom obvode; čo sa dotýka vnútra podbehu, je čierne
+    groups[(rec[a]||rec[b]||rec[c])?TRIM:m].push(a,b,c);
+    groups[(rec[b]||rec[d]||rec[c])?TRIM:m].push(b,d,c);
+  }
+  const geo=new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos,3));
+  const idx=[]; let start=0;
+  groups.forEach((g,m)=>{ for(const v of g) idx.push(v); geo.addGroup(start,g.length,m); start+=g.length; });
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+  // okraj podbehu: normála samotnej karosérie (bez vplyvu kolmej steny) → čistá hrana bez zúbkov
+  const N=geo.attributes.normal.array;
+  for(const q of snap){ if(q.in) continue;
+    const n=carFrame(zs[q.i],S[q.j],false).n, a=q.i*R+q.j, b=q.i*R+(2*M-2-q.j);
+    N[a*3]=n.x; N[a*3+1]=n.y; N[a*3+2]=n.z; N[b*3]=-n.x; N[b*3+1]=n.y; N[b*3+2]=n.z; }
+  for(const m of mats) m.shadowSide=THREE.FrontSide;   // tieň z prednej strany (karoséria sama tiene neprijíma)
+  const mesh=new THREE.Mesh(geo,mats); mesh.castShadow=true;
+  return mesh;
+}
+// lokálny rám na povrchu (bod, normála, dotyčnice) – pre svetlá, zrkadlá, kľučky
+function carFrame(z,s,mirror){
+  const p=carPt(z,s,{}), a=carPt(z+.01,s,{}), b=carPt(z,s+.006,{});
+  const V=(q)=>new THREE.Vector3(mirror?-q.x:q.x,q.y,q.z);
+  const P=V(p), tz=V(a).sub(P).normalize(), ts=V(b).sub(P).normalize();
+  const n=mirror? new THREE.Vector3().crossVectors(tz,ts).normalize() : new THREE.Vector3().crossVectors(ts,tz).normalize();
+  return { p:P, n, tz, ts };
+}
+// bod na prednej (front=true) / zadnej ploche so zadaným x,y + normála
+function carEndFrame(x,y,front){
+  const inside=(x,y,z)=>{ let prev=carPt(z,CAR_S[0],{}), xm=-1; const q={};
+    for(const s of CAR_S){ carPt(z,s,q); if(q.y!==prev.y && (q.y-y)*(prev.y-y)<=0){ const t=(y-prev.y)/(q.y-prev.y); xm=Math.max(xm, prev.x+(q.x-prev.x)*t); }
+      prev={x:q.x,y:q.y}; }
+    return Math.abs(x)<xm; };
+  const zAt=(x,y)=>{ let lo=front?1.6:CAR.zR, hi=front?CAR.zF:-1.6;
+    for(let i=0;i<24;i++){ const mid=(lo+hi)/2, ins=inside(x,y,mid); if(front===ins) lo=mid; else hi=mid; }
+    return front?lo:hi; };
+  const z0=zAt(x,y), zx=zAt(x+.01,y), zy=zAt(x,y+.01);
+  const n= front? new THREE.Vector3(-(zx-z0)/.01, -(zy-z0)/.01, 1) : new THREE.Vector3((zx-z0)/.01, (zy-z0)/.01, -1);
+  return { p:new THREE.Vector3(x,y,z0), n:n.normalize() };
+}
+// elipsoid zapustený do karosérie – z povrchu vytŕča len o `out` (svetlá, maska, logo…)
+const _blobGeo={};
+function carBlob(mat, fr, along, ra, rb, rc, out, seg){
+  seg=seg||20; const geo=_blobGeo[seg]||(_blobGeo[seg]=new THREE.SphereGeometry(1,seg,Math.round(seg*.6)));
+  const n=fr.n, t=along.clone().addScaledVector(n,-along.dot(n)).normalize(), b=new THREE.Vector3().crossVectors(n,t);
+  const m=new THREE.Mesh(geo,mat);
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(t,b,n));
+  m.scale.set(ra,rb,rc);
+  m.position.copy(fr.p).addScaledVector(n, out-rc);
+  return m;
+}
+// „nálepka" priamo na povrchu karosérie: tvar v súradniciach (u,v), map(u,v) → [z,s], off(f) = výška nad plechom (f: 0 stred … 1 okraj)
+function carDecal(mat, map, boundary, off, mirror, N){
+  N=N||40; const K=5, pos=[], idx=[];
+  const put=(u,v,f)=>{ const [z,s]=map(u,v), fr=carFrame(z,s,mirror), o=off(f);
+    pos.push(fr.p.x+fr.n.x*o, fr.p.y+fr.n.y*o, fr.p.z+fr.n.z*o); return fr.n; };
+  const n0=put(0,0,0);
+  for(let k=1;k<=K;k++){ const f=k/K; for(let i=0;i<N;i++){ const [u,v]=boundary(i/N); put(u*f,v*f,f); } }
+  for(let i=0;i<N;i++) idx.push(0,1+i,1+(i+1)%N);
+  for(let k=1;k<K;k++) for(let i=0;i<N;i++){ const a=1+(k-1)*N+i, b=1+(k-1)*N+(i+1)%N, c=1+k*N+i, d=1+k*N+(i+1)%N; idx.push(a,c,b, b,c,d); }
+  // poradie vrcholov tak, aby plocha smerovala von z karosérie
+  const P=i=>new THREE.Vector3(pos[3*i],pos[3*i+1],pos[3*i+2]);
+  const t=new THREE.Vector3().crossVectors(P(idx[1]).sub(P(0)), P(idx[2]).sub(P(0)));
+  if(t.dot(n0)<0) for(let i=0;i<idx.length;i+=3){ const x=idx[i+1]; idx[i+1]=idx[i+2]; idx[i+2]=x; }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals();
+  return new THREE.Mesh(g,mat);
+}
+const teardrop=(head,tail)=>t=>{ const a=t*Math.PI*2, u=Math.cos(a); return [u, Math.sin(a)*(tail+(head-tail)*Math.pow((1-u)/2,.8))]; };
+const ellipse=t=>[Math.cos(t*Math.PI*2), Math.sin(t*Math.PI*2)];
+const roundRect=(p)=>t=>{ const a=t*Math.PI*2, c=Math.cos(a), s=Math.sin(a);
+  return [Math.sign(c)*Math.pow(Math.abs(c),2/p), Math.sign(s)*Math.pow(Math.abs(s),2/p)]; };
+function carEnvMap(){
+  const face=(a,b,c)=>{ const cv=document.createElement('canvas'); cv.width=cv.height=64; const g=cv.getContext('2d');
+    const gr=g.createLinearGradient(0,0,0,64); gr.addColorStop(0,a); gr.addColorStop(.5,b); gr.addColorStop(1,c);
+    g.fillStyle=gr; g.fillRect(0,0,64,64); return cv; };
+  const side=face('#8fbde3','#eef3f6','#6d7766');
+  const t=new THREE.CubeTexture([side,side,face('#86b6e0','#9cc6e8','#b4d4ec'),face('#56604f','#56604f','#56604f'),side,side]);
+  t.needsUpdate=true; return t;
+}
+// text slovenskej ŠPZ do obdĺžnika (cx,cy = stred textovej časti, h = výška tabuľky): LV + znak + 543BO
+function drawPlateText(g, cx, cy, h, maxW, text){
+  const a=text.slice(0,2), b=text.slice(2), fs=h*.62, sw=h*.36, gap=h*.07;
+  g.font='700 '+fs+'px "DIN Alternate", "Arial Narrow", Arial, sans-serif'; g.textBaseline='middle'; g.textAlign='left';
+  const wa=g.measureText(a).width, wb=g.measureText(b).width, tot=wa+wb+sw+2*gap, k=Math.min(1,maxW/tot);
+  g.save(); g.translate(cx,cy); g.scale(k,1); let x=-tot/2;
+  g.fillStyle='#111'; g.fillText(a,x,h*.03); x+=wa+gap;
+  // štátny znak: červený štít, biely dvojkríž, modré trojvršie
+  const sh=h*.46, y0=-sh/2;
+  g.beginPath(); g.moveTo(x,y0); g.lineTo(x+sw,y0); g.lineTo(x+sw,y0+sh*.62); g.quadraticCurveTo(x+sw,y0+sh*.92,x+sw/2,y0+sh); g.quadraticCurveTo(x,y0+sh*.92,x,y0+sh*.62); g.closePath();
+  g.fillStyle='#d21f26'; g.fill();
+  g.save(); g.clip();
+  g.fillStyle='#1d3f9c'; for(const [dx,r] of [[.5,.27],[.2,.22],[.8,.22]]){ g.beginPath(); g.arc(x+sw*dx,y0+sh*1.02,sw*r*1.25,0,7); g.fill(); }
+  g.restore();
+  g.fillStyle='#fff'; const cxs=x+sw/2, lw=sw*.14;
+  g.fillRect(cxs-lw/2,y0+sh*.1,lw,sh*.62);
+  g.fillRect(cxs-sw*.3,y0+sh*.24,sw*.6,lw); g.fillRect(cxs-sw*.36,y0+sh*.42,sw*.72,lw);
+  x+=sw+gap; g.fillStyle='#111'; g.fillText(b,x,h*.03);
+  g.restore();
+}
+function plateTexture(text){
+  const cv=document.createElement('canvas'); cv.width=520; cv.height=112; const g=cv.getContext('2d');
+  g.fillStyle='#fbfbf7'; g.fillRect(0,0,520,112);
+  g.fillStyle='#1d3f9c'; g.fillRect(0,0,58,112);
+  g.fillStyle='#ffd23f'; for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; g.beginPath(); g.arc(29+Math.cos(a)*17,38+Math.sin(a)*17,2.6,0,7); g.fill(); }
+  g.fillStyle='#fff'; g.font='700 30px Segoe UI, sans-serif'; g.textAlign='center'; g.fillText('SK',29,96);
+  g.strokeStyle='#222'; g.lineWidth=5; g.strokeRect(2.5,2.5,515,107);
+  drawPlateText(g, 290, 56, 112, 440, text);
+  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=4; return tex;
+}
+function buildWheel(side, front){
+  const steer=new THREE.Group(), spin=new THREE.Group(); steer.add(spin);
+  const R=CAR.wr, W=.098, rr=.045, rin=.19;
+  // pneumatika: zaoblený profil otočený okolo osi
+  const prof=[], arc=(cx,cy,a0,a1)=>{ for(let i=0;i<=5;i++){ const a=a0+(a1-a0)*i/5; prof.push(new THREE.Vector2(cx+Math.cos(a)*rr, cy+Math.sin(a)*rr)); } };
+  prof.push(new THREE.Vector2(rin,-W*.92));
+  arc(R-rr,-W+rr,-Math.PI/2,0); arc(R-rr,W-rr,0,Math.PI/2);
+  prof.push(new THREE.Vector2(rin,W*.92));
+  const tg=new THREE.LatheGeometry(prof,28); tg.rotateZ(Math.PI/2);
+  const tyre=new THREE.Mesh(tg, new THREE.MeshLambertMaterial({ color:0x1d1e20, side:THREE.DoubleSide }));
+  tyre.castShadow=true; spin.add(tyre);
+  const silver=new THREE.MeshPhongMaterial({ color:0xc9cdd2, specular:0xffffff, shininess:90, envMap:CAR.env, reflectivity:.35, combine:THREE.MixOperation });
+  const dark=new THREE.MeshLambertMaterial({ color:0x2b2d31 });
+  const ox=side*(W-.035);
+  const back=new THREE.Mesh(new THREE.CylinderGeometry(.188,.188,.02,24), dark); back.rotation.z=Math.PI/2; back.position.x=side*(W-.09); spin.add(back);
+  const lip=new THREE.Mesh(new THREE.TorusGeometry(.178,.016,6,32), silver); lip.rotation.y=Math.PI/2; lip.position.x=ox; spin.add(lip);
+  for(let k=0;k<5;k++){   // 5-lúčový disk
+    const sp=new THREE.Mesh(new THREE.BoxGeometry(.03,.15,.052), silver);
+    const a=k/5*Math.PI*2; sp.position.set(ox, Math.cos(a)*.1, Math.sin(a)*.1); sp.rotation.x=a; spin.add(sp);
+  }
+  const cap=new THREE.Mesh(new THREE.CylinderGeometry(.045,.05,.035,16), silver); cap.rotation.z=Math.PI/2; cap.position.x=ox+side*.005; spin.add(cap);
+  steer.position.set(side*CAR.wx, R, front?CAR.wz[0]:CAR.wz[1]);
+  wheels.push(spin); if(front) steerWheels.push(steer);
+  return steer;
+}
+/* --- autá: modely Peugeot 307 a BMW M5 (glTF, vložené v súbore ako gzip/base64), prepínanie klávesom V ---
+   Model: metre, y hore, predok +z, kolesá ako uzly wheel_* (natáčanie) → spin_* (otáčanie).
+   Jazdné parametre podľa testovacej plochy: výkon (m/s² pri štarte) a maximálka (m/s).
+   Ak sa model nedá načítať (starý prehliadač bez DecompressionStream), použije sa procedurálne auto. */
+const CAR_MODELS={
+  p307:{ name:'Peugeot 307', label:'PEUGEOT 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
+         rpmMax:4600, engine:'diesel', paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 HDi diesel · 80 kW · max. 187 km/h' },
+  m5:  { name:'BMW M5', label:'BMW M5', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
+         rpmMax:8250, engine:'v10', paintEnv:1, backfire:true, plate:'LV826EM',
+         gears:[19.5,29.4,43,56,67,80,115],   // SMG7 (m/s pri 8250 ot.); 7. predĺžený, nech na maximálke netočí cez ~6100
+         plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],   // ŠPZ: stred a normála (model má len 3D text)
+         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h' },
+  // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
+  police:{ name:'Škoda Felicia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
+         rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
+         exhausts:[[-.45,.3,-1.95]], info:'' }
+};
+let carKey='p307';
+async function gunzipB64(b64){
+  const bin=atob(b64), u=new Uint8Array(bin.length);
+  for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  const st=new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'));
+  return await new Response(st).arrayBuffer();
+}
+let carLights=null;
+// vlastné ŠPZ (okres Levice): Peugeot má textúru s dvomi tabuľkami (prekreslí sa text),
+// BMW má číslo ako 3D text – skryje sa a na jeho miesto príde tabuľka s textúrou
+function setCarPlates(M, body, bodyP, mats){
+  const pm=mats.plate;
+  if(pm && pm.map && pm.map.image){
+    const im=pm.map.image, cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height;
+    const g=cv.getContext('2d'); g.drawImage(im,0,0);
+    const W=cv.width, H=cv.height, bg=g.getImageData(W*.5|0, H*.06|0, 1, 1).data;
+    // obrázok je uložený hore nohami: dve tabuľky pod sebou, text v bielej časti napravo od modrého pásu
+    for(const [y0,y1] of [[.035,.37],[.545,.88]]){
+      const x0=W*.1, x1=W*.978, ya=H*y0, yb=H*y1;
+      g.fillStyle='rgb('+bg[0]+','+bg[1]+','+bg[2]+')'; g.fillRect(x0,ya,x1-x0,yb-ya);
+      g.save(); g.translate(0,ya+yb); g.scale(1,-1);
+      drawPlateText(g, (x0+x1)/2, (ya+yb)/2, (yb-ya)*1.06, (x1-x0)*.92, M.plate); g.restore();
+    }
+    const t=new THREE.CanvasTexture(cv); t.flipY=pm.map.flipY; t.encoding=pm.map.encoding; t.anisotropy=4;
+    pm.map=t; pm.needsUpdate=true;
+  }
+  if(M.plates){
+    if(mats.plateWhite) body.traverse(o=>{ if(o.isMesh && o.material===mats.plateWhite) o.visible=false; });
+    const mat=new THREE.MeshLambertMaterial({ map:plateTexture(M.plate) }), up=new THREE.Vector3(0,1,0);
+    for(const q of M.plates){
+      const z=new THREE.Vector3(q[3],q[4],q[5]).normalize(), x=new THREE.Vector3().crossVectors(up,z).normalize(), y=new THREE.Vector3().crossVectors(z,x);
+      const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.112), mat);
+      m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
+      m.position.set(q[0],q[1],q[2]).addScaledVector(z,.004); bodyP.add(m);
+    }
+  }
+}
+async function loadCarKit(key, env){
+  const M=CAR_MODELS[key], b64=M.b64();
+  if(!b64) throw new Error('model '+M.name+' chýba');
+  const buf=await gunzipB64(b64);
+  const gltf=await new Promise((res,rej)=>new THREE.GLTFLoader().parse(buf,'',res,rej));
+  const body=gltf.scene.getObjectByName('body'), model=body.parent;
+  const group=new THREE.Group(); group.name=key;
+  // karoséria v pivote nad zemou → prirodzené nakláňanie pri zatáčaní a brzdení
+  const bodyP=new THREE.Group(); bodyP.position.y=.55; body.position.y=-.55; bodyP.add(body); group.add(bodyP);
+  const wheelsK=[], steerK=[], W={};
+  for(const n of ['frontLeft','frontRight','rearLeft','rearRight']){
+    const s=model.getObjectByName('wheel_'+n), sp=model.getObjectByName('spin_'+n);
+    W[n]=s; group.add(s); wheelsK.push(sp); if(n.startsWith('front')) steerK.push(s);
+  }
+  // materiály: glTF farby sú lineárne, hra kreslí bez prevodu → prepočet do sRGB; lesk a odrazy oblohy (PMREM)
+  const mats={}, seen=new Set();
+  group.traverse(o=>{
+    if(!o.isMesh) return;
+    o.castShadow=true; o.receiveShadow=false;
+    const m=o.material; if(seen.has(m)) return; seen.add(m); mats[m.name]=m;
+    if(m.color) m.color.convertLinearToSRGB();
+    if(m.emissive) m.emissive.convertLinearToSRGB();
+    for(const k of ['map','emissiveMap']) if(m[k]) m[k].encoding=THREE.LinearEncoding;
+    if(!m.isMeshBasicMaterial){ m.envMap=env; m.envMapIntensity=m.name==='paint'? M.paintEnv : 1; }
+    m.needsUpdate=true;
+  });
+  if(M.plate) setCarPlates(M, body, bodyP, mats);
+  if(mats.headLens) mats.headLens.depthWrite=false;
+  if(mats.glass) mats.glass.depthWrite=true;
+  // plamene nitra: modré kužele pri každej koncovke výfuku (+ iskry z modelu BMW)
+  const modelFlame=body.getObjectByName('flames');
+  if(modelFlame){
+    modelFlame.visible=false;
+    modelFlame.traverse(o=>{ if(o.isMesh){ o.castShadow=false; Object.assign(o.material,{ blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, side:THREE.DoubleSide }); } });
+  }
+  const flame=new THREE.Group(); flame.visible=false; bodyP.add(flame); flame.userData.jets=[];
+  for(const e of M.exhausts||[[.45,.3,-2.1]]){
+    const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.exhausts&&M.exhausts.length>2? .7 : 1; flame.add(jet); flame.userData.jets.push(jet);   // pri 4 koncovkách užšie
+    for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
+      const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
+      jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
+    }
+  }
+  // plamene pri podraďovaní (backfire): oranžové šľahnutia z koncoviek
+  let pops=null;
+  if(M.backfire){
+    pops=new THREE.Group(); pops.visible=false; bodyP.add(pops); pops.userData.jets=[];
+    for(const e of M.exhausts){
+      const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.exhausts.length>2? .7 : 1; pops.add(jet); pops.userData.jets.push(jet);
+      for(const [r,l,c,o] of [[.2,1.1,0xff4a0a,.5],[.13,.75,0xff9a20,.75],[.065,.42,0xfff2b0,.95]]){
+        const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
+        jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
+      }
+    }
+  }
+  // rozmery: kolesá z uzlov, dĺžka/šírka z laku (bez zrkadiel a plameňov)
+  const fl=W.frontLeft.position, rl=W.rearLeft.position, bb=new THREE.Box3();
+  group.updateMatrixWorld(true);
+  group.traverse(o=>{ if(o.isMesh && o.material.name==='paint') bb.expandByObject(o); });
+  const size=bb.isEmpty()? new THREE.Vector3(1.8,1.5,4.3) : bb.getSize(new THREE.Vector3());
+  // svetlá: brzdové pri brzdení, koncové slabo
+  const lights=brake=>{
+    if(lights.last===brake) return; lights.last=brake;
+    if(mats.headReflector) mats.headReflector.emissiveIntensity=0;
+    if(mats.amber) mats.amber.emissiveIntensity=.05;
+    if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12;
+    if(mats.brake3) mats.brake3.emissiveIntensity=brake? 3 : .05;
+  };
+  lights(false);
+  group.visible=false; scene.add(group);
+  return { group, body:bodyP, wheels:wheelsK, steer:steerK, mats, flame, modelFlame, pops, lights,
+           wr:fl.y, wx:Math.abs(fl.x), wz:[fl.z, rl.z], hl:size.z/2, hw:Math.min(size.x/2,.95) };
+}
+async function buildCarModel(){
+  if(!THREE.GLTFLoader || typeof DecompressionStream==='undefined') throw new Error('prehliadač nevie načítať model');
+  CAR.env=carEnvMap();
+  const pm=new THREE.PMREMGenerator(renderer), env=pm.fromCubemap(CAR.env).texture; pm.dispose();
+  for(const key of Object.keys(CAR_MODELS)){
+    try{ CAR_MODELS[key].kit=await loadCarKit(key, env); }
+    catch(e){ console.log('Model '+CAR_MODELS[key].name+' sa nenačítal: '+e.message); }
+  }
+  const first=Object.keys(CAR_MODELS).find(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc);
+  if(!first) throw new Error('žiadny model auta');
+  useCar(first, true);
+  initCarPick();
+  console.log('Autá: '+Object.values(CAR_MODELS).filter(m=>m.kit&&!m.npc).map(m=>m.name).join(', ')+' (glTF)');
+}
+// výber auta v úvodnom menu (tlačidlá, ← → alebo A D); štítok s názvom auta sa vtedy skryje
+function initCarPick(){
+  const box=document.getElementById('carPick'); if(!box) return;
+  const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc); if(ks.length<2) return;
+  box.innerHTML='';
+  for(const k of ks){ const M=CAR_MODELS[k], bt=document.createElement('button');
+    bt.dataset.car=k; bt.innerHTML='<b>'+M.label+'</b><span>'+M.info+'</span>';
+    bt.addEventListener('click', e=>{ e.stopPropagation(); useCar(k, true); });
+    if(k===carKey) bt.classList.add('sel'); box.appendChild(bt); }
+  const h=document.createElement('div'); h.className='pickHint'; h.textContent= IS_TOUCH? 'Vyber si auto – ťukni naň' : 'Vyber si auto – klikni alebo ← →';
+  box.after(h);
+  const cl=document.querySelector('.card .car'); if(cl) cl.style.display='none';
+}
+// prepne auto (model, rozmery aj jazdné vlastnosti); poloha a rýchlosť ostávajú
+function useCar(key, quiet){
+  const M=CAR_MODELS[key]; if(!M || !M.kit) return false;
+  if(carGroup) carGroup.visible=false;
+  if(nitroFlame) nitroFlame.visible=false;
+  const k=M.kit; carKey=key;
+  carGroup=k.group; bodyGroup=k.body; wheels=k.wheels; steerWheels=k.steer; nitroFlame=k.flame; carLights=k.lights; k.lights.last=undefined;
+  if(CAR.modelFlame) CAR.modelFlame.visible=false;
+  if(CAR.pops) CAR.pops.visible=false;
+  Object.assign(CAR, { wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
+  BACKFIRE.gear=-1; BACKFIRE.t=0;
+  CAR_HL=k.hl; CAR_HW=k.hw;
+  carGroup.visible=true;
+  const t2=document.querySelector('#logo .t2'); if(t2) t2.textContent='Voľná jazda po Leviciach · '+M.name+' · mapa © OpenStreetMap contributors · terén DMR 5.0, stromy DMP 1.0, budovy LLS © ÚGKK SR';
+  const cl=document.querySelector('.card .car'); if(cl) cl.textContent=M.label;
+  for(const bt of document.querySelectorAll('#carPick button')) bt.classList.toggle('sel', bt.dataset.car===key);
+  if(!quiet) showMsg('🚗 '+M.name+' – '+M.info, 2200);
+  return true;
+}
+function nextCar(){
+  const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc); if(ks.length<2) return;
+  useCar(ks[(ks.indexOf(carKey)+1)%ks.length]);
+}
+// náhradné procedurálne auto (keď sa model nedá načítať)
+function buildCar(){
+  carGroup=new THREE.Group(); bodyGroup=new THREE.Group(); carGroup.add(bodyGroup);
+  CAR.env=carEnvMap();
+  const paint=new THREE.MeshPhongMaterial({ color:CAR.color, specular:0xe6e9ee, shininess:95, envMap:CAR.env, reflectivity:.34, combine:THREE.MixOperation });   // metalíza: výrazný lesk a odraz oblohy
+  const glass=new THREE.MeshPhongMaterial({ color:0x18222c, specular:0xd0d8e0, shininess:120, envMap:CAR.env, reflectivity:.42, combine:THREE.MixOperation });
+  const trim=new THREE.MeshPhongMaterial({ color:0x131416, specular:0x222222, shininess:20 });
+  const lens=new THREE.MeshPhongMaterial({ color:0xeef4fa, specular:0xffffff, shininess:140, envMap:CAR.env, reflectivity:.5, combine:THREE.MixOperation,
+    transparent:true, opacity:.28, depthWrite:false });
+  const lamp=new THREE.MeshPhongMaterial({ color:0x20252c, specular:0xffffff, shininess:90, envMap:CAR.env, reflectivity:.55, combine:THREE.MixOperation });
+  const fog=new THREE.MeshPhongMaterial({ color:0xd9e0e8, specular:0xffffff, shininess:120, envMap:CAR.env, reflectivity:.45, combine:THREE.MixOperation, emissive:0x202020 });
+  const chrome=new THREE.MeshPhongMaterial({ color:0xb8bec6, specular:0xffffff, shininess:120, envMap:CAR.env, reflectivity:.6, combine:THREE.MixOperation });
+  const red=new THREE.MeshPhongMaterial({ color:0xb3121c, specular:0xff9a9a, shininess:100, envMap:CAR.env, reflectivity:.2, combine:THREE.MixOperation, emissive:0x2a0003 });
+  const amber=new THREE.MeshPhongMaterial({ color:0xe08a1e, specular:0xffffff, shininess:100, emissive:0x2a1400 });
+  bodyGroup.add(buildCarBody([paint,glass,trim]));
+  const X=new THREE.Vector3(1,0,0), Y=new THREE.Vector3(0,1,0);
+  for(const mir of [false,true]){
+    const sx=mir?-1:1;
+    // svetlomety – veľká „kvapka" od rohu pri maske dozadu a nahor po blatníku: tmavé vnútro, reflektory, vypuklé čiré sklo
+    const hlMap=(u,v)=>[1.81-.25*u, .45+.05*u+.10*v];
+    const hlShape=teardrop(.68,.14);
+    bodyGroup.add(carDecal(lamp, hlMap, t=>hlShape(t).map(x=>x*1.05), f=>.003, mir, 48));
+    bodyGroup.add(carDecal(chrome, (u,v)=>[2.0+.055*u, .425+.036*v], ellipse, f=>.005+.004*(1-f), mir, 24));
+    bodyGroup.add(carDecal(chrome, (u,v)=>[1.87+.045*u, .452+.028*v], ellipse, f=>.005+.004*(1-f), mir, 24));
+    bodyGroup.add(carDecal(amber, (u,v)=>[1.73+.04*u, .478+.012*v], ellipse, f=>.005, mir, 20));
+    bodyGroup.add(carDecal(lens, hlMap, hlShape, f=>.004+.012*(1-f*f), mir, 48));
+    // smerovka na boku blatníka
+    bodyGroup.add(carDecal(amber, (u,v)=>[1.60+.035*u, .405+.008*v], ellipse, f=>.004, mir, 20));
+    // zadné svetlá: vysoké, v horných rohoch piatych dverí, pretiahnuté cez roh na bok
+    const tlMap=(u,v)=>[-2.035+.055*v-.02*u, .45+.07*u];
+    bodyGroup.add(carDecal(red, tlMap, roundRect(3), f=>.004+.006*(1-f*f), mir, 40));
+    bodyGroup.add(carDecal(fog, (u,v)=>[-2.04+.025*v, .395+.018*u], roundRect(3), f=>.006, mir, 24));
+    // spätné zrkadlá
+    const mf=carFrame(.70,.53,mir);
+    const base=carBlob(trim, mf, new THREE.Vector3(0,0,1), .07,.05,.03,.02,12); bodyGroup.add(base);
+    const hous=new THREE.Mesh(_blobGeo[20]||new THREE.SphereGeometry(1,20,12), paint);
+    hous.scale.set(.10,.062,.065); hous.position.copy(mf.p).addScaledVector(mf.n,.062).add(new THREE.Vector3(0,.03,-.035));
+    hous.castShadow=true; bodyGroup.add(hous);
+    const mg=new THREE.Mesh(new THREE.CircleGeometry(1,16), glass); mg.scale.set(.085,.05,1);
+    mg.position.copy(hous.position).add(new THREE.Vector3(0,0,-.062)); mg.rotation.y=Math.PI; bodyGroup.add(mg);
+    // kľučky dverí
+    for(const z of [.10,-.92]) bodyGroup.add(carBlob(trim, carFrame(z,.452,mir), new THREE.Vector3(0,0,1), .07,.017,.02,.007,10));
+    // hmlovky
+    bodyGroup.add(carBlob(fog, carEndFrame(sx*.53,.37,true), X, .055,.042,.03,.012,12));
+  }
+  // predná maska: úzka horná mriežka, logo s levom, veľký spodný otvor
+  bodyGroup.add(carBlob(trim, carEndFrame(0,.60,true), X, .27,.026,.06,.008));
+  bodyGroup.add(carBlob(chrome, carEndFrame(0,.655,true), X, .045,.05,.03,.012,14));
+  const intake=carEndFrame(0,.40,true);
+  bodyGroup.add(carBlob(trim, intake, X, .40,.085,.10,.008,28));
+  // ŠPZ vpredu a vzadu (fiktívne číslo, okres Levice)
+  const plateMat=new THREE.MeshLambertMaterial({ map:plateTexture('LV543BO') });
+  const plate=(fr,front)=>{ const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.112), plateMat);
+    m.position.copy(fr.p).addScaledVector(fr.n,.022); m.lookAt(m.position.clone().add(fr.n)); bodyGroup.add(m);
+    const bk=new THREE.Mesh(new THREE.BoxGeometry(.54,.125,.02), trim); bk.position.copy(fr.p).addScaledVector(fr.n,.01);
+    bk.lookAt(bk.position.clone().add(fr.n)); bodyGroup.add(bk); };
+  plate(carEndFrame(0,.385,true),true);
+  plate(carEndFrame(0,.80,false),false);
+  // zadné logo + madlo piatych dverí
+  bodyGroup.add(carBlob(chrome, carEndFrame(0,.93,false), X, .042,.048,.03,.012,14));
+  // výfuk
+  const ex=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.18,12), chrome); ex.rotation.x=Math.PI/2; ex.position.set(.45,.27,-2.03); bodyGroup.add(ex);
+  // plameň nitra (viditeľný len počas nitra)
+  nitroFlame=new THREE.Group(); nitroFlame.position.set(.45,.27,-2.12); nitroFlame.visible=false; bodyGroup.add(nitroFlame);
+  for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
+    const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);   // špička smeruje dozadu
+    nitroFlame.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
+  }
+  // anténa
+  const ant=new THREE.Mesh(new THREE.CylinderGeometry(.006,.012,.32,6), trim);
+  const ap=carPt(-1.55,1,{}); ant.position.set(0,ap.y+.13,ap.z-.06); ant.rotation.x=-.5; bodyGroup.add(ant);
+  // kolesá
+  for(const front of [true,false]) for(const side of [1,-1]) carGroup.add(buildWheel(side,front));
+  scene.add(carGroup);
+  CAR.phys=CAR_MODELS.p307; CAR.wb=CAR.wz[0]-CAR.wz[1];
+}

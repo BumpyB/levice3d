@@ -1,0 +1,144 @@
+'use strict';
+// Levice 3D – fyzika auta a kolízie
+/* ---------------- 6. fyzika a kolízie ---------------- */
+const car={ x:0, z:0, h:0, vx:0, vz:0, y:0, bridge:null, steer:0, fwd:0, yaw:0, acc:0 };
+const NITRO={ tank:1, locked:false, active:false, dur:2, recharge:10, boost:4.5 };
+let offRoad=false, curRoad=null;
+function nearestRoad(x,z){
+  const out=[]; WORLD.roadGrid.query(x,z,out);
+  let best=null;
+  for(const s of out){
+    const c=segClosest(x,z,s.ax,s.az,s.bx,s.bz);
+    if(!best||c.d<best.d) best={...c, seg:s};
+  }
+  return best;
+}
+function physics(dt){
+  const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, down=keys['ArrowDown']||keys['KeyS']||TOUCH.down;
+  const left=keys['ArrowLeft']||keys['KeyA'], right=keys['ArrowRight']||keys['KeyD'];
+  const hb=keys['Space']||keys['KeyB'];
+
+  const nr=nearestRoad(car.x,car.z); curRoad=nr;
+  offRoad = !nr || nr.d > (nr.seg?nr.seg.hw:3)+1.4;
+  const onR=!offRoad;
+
+  let dx=Math.cos(car.h), dz=Math.sin(car.h);      // dopredu (+x smer)
+  let rx=-dz, ry=dx;                                 // vpravo
+  let f=car.vx*dx+car.vz*dz, l=car.vx*rx+car.vz*ry;
+  // svah: zložka tiaže v smere jazdy (do kopca brzdí, z kopca zrýchľuje)
+  const slope=(surfaceH(car.x+dx*1.3,car.z+dz*1.3,car.y).h-surfaceH(car.x-dx*1.3,car.z-dz*1.3,car.y).h)/2.6;
+  f -= 9.81*slope*dt;
+
+  // jazdný model z testovacej plochy (arkádový bicyklový model): výkon klesá s rýchlosťou až po maximálku
+  const CP=CAR.phys||CAR_MODELS.p307, grass=onR?1:.75;
+  let acc=0, braking=false;
+  if(up) acc += f>=-.5 ? (CP.power*(1-Math.max(0,f)/CP.maxSpeed)+.4)*grass : 9;          // z cúvania najprv zabrzdí
+  if(down){ if(f>.5){ acc-=9.5; braking=true; } else if(f>-9) acc-=3; }                   // brzda, potom cúvanie
+  // nitro (ľavý Shift): nádrž vydrží 2 s, z prázdnej sa 10 s dobíja (počas toho sa nedá použiť)
+  NITRO.active = !!keys['ShiftLeft'] && !NITRO.locked && NITRO.tank>0 && f>-.5;
+  if(NITRO.active){ NITRO.tank=Math.max(0,NITRO.tank-dt/NITRO.dur); acc+=CP.nitro*grass;
+    if(NITRO.tank<=0){ NITRO.locked=true; showMsg('Nitro minuté – dobíja sa 10 s',1500); } }
+  else{ NITRO.tank=Math.min(1,NITRO.tank+dt/NITRO.recharge);
+    if(NITRO.locked && NITRO.tank>=1){ NITRO.locked=false; showMsg(IS_TOUCH?'🔥 Nitro pripravené':'🔥 Nitro pripravené (ľavý Shift)',1300); } }
+  if(hb){ acc-=Math.sign(f)*Math.min(Math.abs(f)/dt,5); braking=true; }                    // ručná brzda
+  // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
+  // odpor vzduchu podľa auta: rovnováha s výkonom pri ~97 % maximálky (BMW ~297 km/h, Peugeot ~182 km/h)
+  const drag=CP.drag || (CP.drag=(CP.power*.03+.4)/((CP.maxSpeed*.97)**2));
+  acc -= drag*f*Math.abs(f) + (up||down? 0 : Math.sign(f)*Math.min(Math.abs(f)/dt,.6)) + (onR? 0 : Math.sign(f)*Math.min(Math.abs(f)/dt,1.2+.03*Math.abs(f)));   // tráva: ~70 km/h
+  f += acc*dt;
+  // volant: plynulé natáčanie, v rýchlosti menší uhol; zatáčanie podľa rázvoru (v·tan δ / L)
+  const steerIn=(left||right)? (right?1:0)-(left?1:0) : TOUCH.steer;   // joystick: plynulé riadenie
+  const steerMax=.58*(1-Math.min(.72,Math.abs(f)/45));
+  car.steer += (steerIn*steerMax-car.steer)*Math.min(1, dt*(steerIn?5:7));
+  // bočný šmyk tlmí priľnavosť pneumatík (ručná brzda = drift, na tráve menej)
+  l *= Math.exp(-(hb? 1.6 : onR? 9 : 4)*dt);
+  const yaw=f*Math.tan(car.steer)/(CAR.wb||2.7)*(hb?1.25:1);
+  car.h += yaw*dt;
+  // rýchlosť ostáva v pôvodnom smere – auto sa za natočením „dotiahne" priľnavosťou (prirodzený šmyk)
+  car.vx=dx*f+rx*l; car.vz=dz*f+ry*l;
+  car.x+=car.vx*dt; car.z+=car.vz*dt;
+  car.fwd=f; car.yaw=yaw; car.acc=acc; car.braking=braking; car.hb=hb;
+  dx=Math.cos(car.h); dz=Math.sin(car.h); rx=-dz; ry=dx;
+
+  // stopy pneumatík (drift)
+  const sp=Math.hypot(car.vx,car.vz);
+  if((hb&&sp>5)||Math.abs(l)>4){
+    for(const s of [-1,1]){
+      const sx=car.x-dx*1.35+rx*s*.8, sz=car.z-dz*1.35+ry*s*.8;
+      SKIDS.push({x:sx, z:sz, y:groundH(sx,sz), a:.3});
+      if(SKIDS.length>MAX_SKIDS) SKIDS.shift();
+    }
+  }
+
+  // most: zábradlie drží auto na mostovke (okrem koncov), pod mostom sa jazdí normálne
+  const sb=surfaceH(car.x,car.z,car.y);
+  car.bridge=sb.seg && !sb.seg.ramp? sb.seg.B : null;
+  if(sb.seg && !sb.seg.rail && !sb.seg.ramp && sb.d>1e-6 && sb.seg.B.ends.every(e=>Math.hypot(car.x-e.x,car.z-e.z)>4)){
+    const lim=sb.seg.hw+1.35-.95;
+    if(sb.d>lim){ const nx=sb.ox/sb.d, nz=sb.oz/sb.d, push=sb.d-lim; car.x-=nx*push; car.z-=nz*push;
+      const vn=car.vx*nx+car.vz*nz; if(vn>0){ car.vx-=vn*1.4*nx; car.vz-=vn*1.4*nz; } }
+  }
+  // zrážky s budovami (kruh vs polygón)
+  const out=[]; WORLD.bldGrid.query(car.x,car.z,out);
+  for(const b of out){
+    if(Math.hypot(b.cx-car.x,b.cz-car.z)>b.rad+2) continue;
+    if(b.canopy || b.ghost) continue;                        // prístrešok / lávka / vynechaná budova pod mostom
+    if(b.type==='pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
+    if(b.yT!==undefined && b.yT<car.y+.2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
+    if(b.passages){                                          // prejazd budovou: auto drží v tuneli
+      let inP=false;
+      for(const q of b.passages){
+        const L=Math.hypot(q.bx-q.ax,q.bz-q.az)||1, ux=(q.bx-q.ax)/L, uz=(q.bz-q.az)/L;
+        const t=(car.x-q.ax)*ux+(car.z-q.az)*uz, o=-(car.x-q.ax)*uz+(car.z-q.az)*ux;
+        if(t>-1.5 && t<L+1.5 && Math.abs(o)<q.hw+.4){
+          inP=true; const lim=Math.max(.2,q.hw-.95);
+          if(t>0 && t<L && Math.abs(o)>lim){ const sh=Math.sign(o)*(Math.abs(o)-lim); car.x+=uz*sh; car.z-=ux*sh;
+            const vn=-car.vx*uz+car.vz*ux; if(vn*Math.sign(o)>0){ car.vx+=uz*vn; car.vz-=ux*vn; } }
+        }
+      }
+      if(inP) continue;
+    }
+    // najbližší bod na polygónovom obvode
+    let md=1e9, mx=0, mz=0;
+    for(let i=0;i<b.pts.length;i++){
+      const a=b.pts[i], c=b.pts[(i+1)%b.pts.length];
+      const q=segClosest(car.x,car.z,a.x,a.z,c.x,c.z);
+      if(q.d<md){ md=q.d; mx=q.x; mz=q.z; }
+    }
+    const inside=pointInPoly(car.x,car.z,b.pts);
+    if(inside || md<1.35){
+      let nx=car.x-mx, nz=car.z-mz; const L=Math.hypot(nx,nz);
+      if(L>1e-6){ nx/=L; nz/=L; } else { nx=0; nz=1; }
+      if(inside){ nx=-nx; nz=-nz; car.x=mx+nx*1.35; car.z=mz+nz*1.35; }
+      else { const push=1.35-md; car.x+=nx*push; car.z+=nz*push; }
+      const vn=car.vx*nx+car.vz*nz;
+      if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; }
+    }
+  }
+  busCollide();                                              // autobusy Arriva
+  // stromy (kmeň = kruh)
+  if(WORLD.treeGrid){
+    const tr=[]; WORLD.treeGrid.query(car.x,car.z,tr);
+    for(const t of tr){
+      let nx=car.x-t.x, nz=car.z-t.z; const d=Math.hypot(nx,nz), R=1.35+t.r;
+      if(d<R && d>1e-6){ nx/=d; nz/=d; car.x=t.x+nx*R; car.z=t.z+nz*R;
+        const vn=car.vx*nx+car.vz*nz; if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; } }
+    }
+  }
+  // rieka / voda
+  if(!onR) for(const s of WORLD.riverSegs){
+    const c=segClosest(car.x,car.z,s.ax,s.az,s.bx,s.bz);
+    if(c.d < s.hw+1.2){
+      let nx=car.x-c.x, nz=car.z-c.z; const L=Math.hypot(nx,nz)||1; nx/=L; nz/=L;
+      car.x=c.x+nx*(s.hw+1.2); car.z=c.z+nz*(s.hw+1.2);
+      const vn=car.vx*nx+car.vz*nz;
+      if(vn<0){ car.vx-=vn*1.3*nx; car.vz-=vn*1.3*nz; }
+    }
+  }
+  // hranice sveta
+  const M=20;
+  if(car.x<WORLD.minX+M){car.x=WORLD.minX+M;car.vx=Math.abs(car.vx)*.4;}
+  if(car.x>WORLD.maxX-M){car.x=WORLD.maxX-M;car.vx=-Math.abs(car.vx)*.4;}
+  if(car.z<WORLD.minZ+M){car.z=WORLD.minZ+M;car.vz=Math.abs(car.vz)*.4;}
+  if(car.z>WORLD.maxZ-M){car.z=WORLD.maxZ-M;car.vz=-Math.abs(car.vz)*.4;}
+}

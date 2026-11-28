@@ -1,6 +1,6 @@
 # Levice 3D – poznámky pre pokračovanie
 
-Hra je rozdelená na HTML stránku, kód hry a dátové súbory; funguje offline aj otvorená zo súboru (`file://`) – všetko sa načíta cez `<script src>` (nič sa nesťahuje cez `fetch`). Komentáre a texty v hre sú po slovensky. Jednosúborovú verziu poskladá `python3 tools/bundle.py` (→ `dist/levice-3d-jeden-subor.html`); posledná jednosúborová verzia pred rozdelením je v zamknutej vetve `singlefile`.
+Hra je rozdelená na HTML stránku, kód hry v `src/` a dátové súbory; funguje offline aj otvorená zo súboru (`file://`) – všetko sa načíta cez `<script src>` (nič sa nesťahuje cez `fetch`). Komentáre a texty v hre sú po slovensky. Jednosúborovú verziu poskladá `python3 tools/bundle.py` (→ `dist/levice-3d-jeden-subor.html`); posledná jednosúborová verzia pred rozdelením je v zamknutej vetve `singlefile`.
 
 ## Súbory (načítajú sa v tomto poradí, `levice-3d.html` ich vymenúva cez `<script src>`)
 1. `levice-3d.html` – HTML a CSS (menu, HUD, dotykové ovládanie), na konci zoznam skriptov
@@ -13,11 +13,35 @@ Hra je rozdelená na HTML stránku, kód hry a dátové súbory; funguje offline
 8. `data/lidar-buildings.js` – `window.LEVICE_LIDAR_BLD` – ~9 tis. častí striech z LLS ÚGKK SR (obrys, výška, tvar/výška/smer strechy; Int16 prúd, base64)
 9. `data/engine-m5.js` – `window.LEVICE_ENGINE_M5` – zvuk BMW M5 E60: 69 tabuliek pracovného cyklu (720° kľuky, `L`=1024 vzoriek, Int16 base64) pre otáčky `rpm` (voľnobeh 1434, 1600 … 8300), vyrezané z nahrávky ťahu na valcoch v uhle kľuky
 10. `data/horizon.js` – `window.LEVICE_HORIZON` – profil horizontu okolia (výškový uhol terénu po 0,5° v 3 pásmach vzdialenosti 1,7–7 / 7–20 / 20–60 km, v stotinách stupňa) + veže Mochoviec `tw` (azimut, vzdialenosť, uhol päty, skupina)
-11. `game.js` – hlavný skript hry (`'use strict'`)
+11. `src/*.js` – kód hry, 21 súborov v pevnom poradí (každý `'use strict'`, spoločný globálny rozsah – funkcie a `const`/`let` z jedného súboru vidno v ostatných):
+
+| súbor | čo obsahuje |
+|---|---|
+| `src/util.js` | pomocné funkcie (`project`, `rdp`, `pointInPoly`, mriežky…), načítanie vložených mapových dát |
+| `src/world.js` | `buildWorld()` – OSM → cesty, budovy, POI, linky MHD, lidar časti; záložný svet; terén `groundH()` |
+| `src/scene.js` | Three.js scéna, svetlá, hmla, zem, 3D pásy ciest/čiar/koľají |
+| `src/buildings.js` | `buildBuildings()` (fasády, strechy, lidar), obchody a benzínky (`buildShopDetails`) |
+| `src/bridges.js` | mosty a nadjazdy (`prepareBridges`, `rampChains`, `shapeTerrain`, `surfaceH`) |
+| `src/landmarks.js` | železničná stanica, `facadeWall()` a spol., plaváreň, vežiaky, Tesco, poliklinika, Družba, Námestie hrdinov |
+| `src/sky.js` | horizont s Mochovcami (`buildHorizon`), detská obloha (`buildSky`) |
+| `src/castle.js` | Levický hrad, fontána, popisky |
+| `src/cars.js` | modely áut, `CAR_MODELS`, `loadCarKit()`, `useCar()`, `nextCar()` |
+| `src/physics.js` | `physics(dt)`, kolízie |
+| `src/peds.js` | chodci (`PEDS`, `pedIM`, `drawPed`, `knock`), bubliny `say()` |
+| `src/buses.js` | autobusy Arriva, `busHits()`, `busCollide()` |
+| `src/trains.js` | vlaky, trakčné vedenie, cestujúci `PAX` |
+| `src/police.js` | `POLICE`, graf ciest `ROADG`, A* `roadPath`, `arrestSequence()`, hudba naháňačky/zatknutia |
+| `src/helicopter.js` | vrtuľník MI-8 (`HELI`, zvuk, zatýkanie) |
+| `src/safehouses.js` | bezpečné domy (`hiddenSpot`, `updateSafeHouses`) |
+| `src/cyclists.js` | cyklisti (`CYCLISTS`, `drawRider`, `cycKnock`) |
+| `src/police-units.js` | hliadky: `spawnPoliceUnit`, `startPolice/stopPolice`, `updatePolice`, `driveUnit`, siréna, `releaseAtChurch` |
+| `src/hud.js` | HUD a minimapa |
+| `src/audio.js` | `EngineGen` + `ENGINE_PROFILES`, `updateTransmission`, `updateEngine`, klaksón, soundtrack `Music` |
+| `src/main.js` | stav hry, klávesy a dotykové ovládanie, slučka `loop()`, štart `boot()` |
 
 GitHub Pages (`.github/workflows/pages.yml`) pri nasadení doplní ku každému `<script src>` verziu podľa obsahu (`?v=` sha1), takže prehliadač po zmene stiahne len zmenené súbory; v repozitári sú odkazy bez verzie. `.gitattributes`: `data/**` a `lib/**` bez textových rozdielov (riadky po megabajtoch).
 
-## Dôležité časti hlavného skriptu (`game.js`)
+## Dôležité časti kódu (`src/`, v ktorom súbore čo je – pozri tabuľku vyššie)
 - súradnice: `project(lat,lon)`, x = východ, z = juh; auto: smer `h`, dopredu (cos h, sin h), vpravo (−sin h, cos h); modely majú predok +z, `rotation.y = π/2 − h`
 - výšky: `groundH(x,z)` terén, `surfaceH(x,z,refY)` mostovka/nájazd/terén s kontinuitou
 - mosty: `prepareBridges()` → `rampChains()` (most + 45 m nájazdy = jeden hladký profil, cesty sa na konci nájazdu delia), `shapeTerrain()` (zarovná DEM), `reindexRoads()`
@@ -28,7 +52,7 @@ GitHub Pages (`.github/workflows/pages.yml`) pri nasadení doplní ku každému 
   - BMW (profil `v10`, `sample:'m5'`): `EngineGen.renderW()` – virtuálna kľuka prehráva tabuľky cyklu, prelína dve susedné podľa otáčok (sú zarovnané v uhle kľuky → plynulé); kolísanie sily zážihov, bez plynu dolná priepusť a tichšie, hukot sania (pásmový šum pulzujúci so zážihmi), prskanie výfuku po pustení plynu z vysokých otáčok (`pops`, `popVol`); `engineTables()` dekóduje a pošle do workletu; bez dát syntéza
   - pregenerovanie (nahrávka „BMW M5 E60 - Koza Bobkov Dyno + Custom Exhaust“): `python3 tools/engine/dec.py in.mp3 in.npy` → `tools/engine/rpm.py in.npy rpm.json` (hrubá stopa otáčok) → `tools/engine/phase.py in.npy rpm.json 0.2 12.65 theta.npy` (presná fáza kľuky demoduláciou rádu 2,5/5/7,5) → `tools/engine/tables.py in.npy theta.npy data/engine-m5.js 2.6 1024` (cykly v uhle kľuky, priemer po 100 ot/min, čistenie harmonických, krivka hlasitosti)
 - fyzika: `physics(dt)` – arkádový bicyklový model z testovacej plochy (claude.ai artefakt „Peugeot 307 a BMW M5 – jazda“), volaná 2× za snímku; pruženie karosérie v `updateCarMesh()`
-- autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD
+- autobusy Arriva: `buildBusLines()` / `updateBuses()` – jazdia po skutočných trasách liniek MHD; brzdia pred hráčom, chodcami vo vozovke, inými autobusmi, policajnými autami a cyklistami; `busHits()` – chodca/cyklistu pred predkom zrazí (`busKnockPed`, `cycKnock(c,sp,src)` so zdrojom autobus; nerátajú sa do zrazených ani nitra), policajné auto odstrčí a pribrzdí; hráčovo auto odtláča `busCollide()`
 - stromy: `buildTrees()` – z `LEVICE_TREES` (skutočná poloha a veľkosť koruny; druh podľa OSM plochy), bez dát náhradne podľa OSM; štvorce 400 m s vlastnými InstancedMesh, `updateTreeChunks()` skrýva vzdialené
   - pregenerovanie: `tools/dmp_fetch.py <dir>` (export ZBGIS `LLS_DMP1_cache`, zelená = vegetácia) → `tools/dmp_mask.py <dir>` → `tools/dmp_trees.py <dir>` → `python3 tools/dmp_encode.py <dir>/trees.json > data/trees.js`
 - budovy z LLS: `lidarBuildings()` dekóduje `LEVICE_LIDAR_BLD`; pri čítaní OSM sa každá časť priradí OSM budove, v ktorej leží jej stred (`b.lid` = výška, strecha, veže = výrazne vyššie časti), časti mimo OSM budov sa doplnia ako nové budovy; `buildBuildings()` podľa `b.lid` nastaví odkvap, počet podlaží a strechu (tvar 'unknown' = zložitá strecha, výška je jej vrchol → odhadnutá šikmá strecha)
@@ -50,13 +74,14 @@ GitHub Pages (`.github/workflows/pages.yml`) pri nasadení doplní ku každému 
 - autobusová stanica: OSM bod `bus_station` → `WORLD.busStation`; `buildBusStation()` – rady stojísk (zastávky „Levice, AS“) → nástupištia s tyrkysovými prístreškami a asfaltová plocha
 - polícia: po 5 zrazených chodcoch (`POLICE.next`, `addHit()` → `startPolice()`, `POLICE.start` = počet pri začiatku) naháňa hráča `CAR_MODELS.police` (npc, nedá sa naň prepnúť); každých 10 s pribudne ďalšia hliadka, najviac 5 (`POLICE.units`, `spawnPoliceUnit()` – na ceste 250–450 m od hráča (prvá 150–300 m) z ľubovoľného smeru, len kde ju hráč nevidí (za budovou, inak > 380 m v hmle), najradšej zo smeru bez inej hliadky; modely = kópie cez `policeUnitKit(i)`, jazda `driveUnit()`); `updatePolice()` – A* po grafe ciest (`buildRoadGraph()`, križovatky bez spoločného bodu sa dopájajú priemetom), pure pursuit `followPath()`, zblízka priamo; hliadky mimo výhľadu (`unitVisible()`) nenarážajú do budov, sú rýchlejšie; neteleportujú sa (keď im ujdeš, ostanú pozadu), zaseknutú mimo výhľadu `unstickUnit()` len posunie na najbližší uzol cesty do 25 m od nej (`warpUnit()` sa už nepoužíva); zatknutie = hliadka do 10 m (aj za jazdy) spolu 2,5 s → `arrestSequence()` (scény #arrest: zatknutý → facka → prepustenie; stav `state='arrest'`), `releaseAtChurch()` postaví hráča na cestu pri Kostole sv. Michala a za neho odstavenú políciu (`updateParkedPolice()`), počítadlo na 0, útek = > 450 m 6 s (ďalšia po +5); siréna, maják, bodka na minimape, HUD `#chase`
 - chodci (`PED_N`=280, aj pestré farby oblečenia – rómska komunita): `buildWalkways()`, `updatePeds()` – cez ulicu len po zebrách (`WORLD.xings`)
-- podľa vetvy linca (lalovgadzo): vrtuľník MI-8 `spawnHelicopter()`/`updateHelicopter()` – pri naháňačke po ďalších `HELI_AT` (5) zrazených od jej začiatku, prvý raz teda po 10, letí za hráčom (60 m/s), zvuk vrtule `heliSoundStart/Update/Stop` (údery listov 16×/s, šum, turbína; hlasitosť, farba a smer podľa polohy), nad ním klesne na 45 m, do 15 m 3 s = zatknutie (odpočet „STOJ! Vrtuľník ťa má“ v `#chase`, ak ťa nemá policajné auto); vzdialenosť v pruhu `#chase`; zmizne v `stopPolice()`/`arrestSequence()`
+- podľa vetvy linca (lalovgadzo): vrtuľník MI-8 `spawnHelicopter()`/`updateHelicopter()` – pri naháňačke po ďalších `HELI_AT` (5) zrazených od jej začiatku, prvý raz teda po 10, letí za hráčom (60 m/s), zvuk vrtule `heliSoundStart/Update/Stop` (údery listov 16×/s, šum, turbína; hlasitosť, farba a smer podľa polohy), nad ním klesne na 45 m, do 80 m (`HELI_R`) 3 s = zatknutie (odpočet „STOJ! Vrtuľník ťa má“ v `#chase`, ak ťa nemá policajné auto); vzdialenosť v pruhu `#chase`; zmizne v `stopPolice()`/`arrestSequence()`
 - bezpečné domy `SAFE_HOUSES` (kotva = ulica/zastávka, z nej `hiddenSpot()` vyberie zastrčené miesto do 250 m: obslužná cesta/dvor, ≥ 30 m od hlavných ulíc, výhľad na ne zakrýva budova, okolo ≥ 3 budovy, rozostup ≥ 300 m; názov „Dvor za domami – ulica“): žltý kruh + lúč, viditeľné len počas naháňačky (`POLICE.on`); v kruhu (`SAFE_R` 14 m) treba stáť `SAFE_HIDE.NEED` = 2 s (rýchlosť < 1,5 m/s, odpočet v `#chase`) → `stopPolice()`, počítadlo 0; `createSafeHouseMarkers()`, `updateSafeHouses()`
 - cyklisti `CYCLISTS` (30): stredom pruhu po cestách `CYC_HW` (asi každý piaty v protismere, `c.wrong`), na konci ulice pokračujú na nadväzujúcu (`cycEnds`), objavujú sa do 260 m od auta; jazdec = model chodca (inštancie `pedIM` za chodcami a cestujúcimi, `NT=PED_N+PAX_N+CYC_N`, `drawRider()` – sed, šliapanie, ruky na riadidlách), bicykel = `cycModel()`; zrazený (auto > 2 m/s) = nitro naplno (počet zrazených sa nemení), jazdec (`c.P`) letí/leží/vstáva ako chodec (`drawPed`), dôjde k bicyklu, zdvihne ho a pokračuje (`cycKnock`, `cycBike`, `cycRider`)
 
 ## Postup pri úpravách
-- kód hry je v `game.js`, HTML/CSS v `levice-3d.html`, dáta v `data/` (pri pregenerovaní sa vymení celý súbor); pred väčšou zmenou si urob zálohu
-- kontrola syntaxe: `node --check game.js`
+- kód hry je v `src/` (súbor nájdeš podľa tabuľky vyššie alebo `grep -n 'function meno' src/*.js`), HTML/CSS v `levice-3d.html`, dáta v `data/` (pri pregenerovaní sa vymení celý súbor); pred väčšou zmenou si urob zálohu
+- kontrola syntaxe: `for f in src/*.js; do node --check $f; done`
+- poradie súborov je dané zoznamom `<script src>` v `levice-3d.html`; kód, ktorý sa vykoná hneď pri načítaní súboru (nie vo funkcii), nesmie volať funkciu ani použiť `const` zo súboru, ktorý sa načíta neskôr – hra sa spúšťa až v `boot()` v `src/main.js`, vtedy je už načítané všetko; nový súbor pridaj do zoznamu v `levice-3d.html`
 - nové globálne pomocné funkcie pomenúvaj jedinečne (všetko je v jednom globálnom rozsahu, rovnaké meno funkcie potichu prepíše staršiu); pri vkladaní komentára za kód na tom istom riadku pozor, aby neskončil uprostred príkazu
 - testy v headless Chromiu (Playwright) s `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, sieť zablokovaná (`page.route(/^https?:/, r=>r.abort())`), stránku otvor cez `file:///…/levice-3d.html`; hra je pripravená, keď `state==='menu'`; swiftshader má ~3 fps, preto simuluj priamo volaniami `physics()`, `updatePeds()`, `updateBuses()`, `updateCarMesh()`
 - jeden súbor na posielanie: `python3 tools/bundle.py` → `dist/levice-3d-jeden-subor.html` (`dist/` je v `.gitignore`)

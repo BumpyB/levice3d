@@ -1,0 +1,335 @@
+'use strict';
+// Levice 3D – stav hry, ovládanie, slučka, štart
+/* ---------------- 10. stav hry, ovládanie, smyčka ---------------- */
+let state='loading';   // loading | menu | drive | paused
+let odo=0, driveT=0, hits=0;
+// počítadlo zrazených chodcov (HUD: riadok v paneli, na mobile 💥 vedľa rýchlosti)
+function addHit(){
+  hits++;
+  const t=String(hits); document.getElementById('hits').textContent=t; document.getElementById('hitsT').textContent=t;
+  showMsg('💥 Zrazený chodec – spolu '+hits, 1300);
+  if(hits>=POLICE.next && !POLICE.on) startPolice();
+}
+const keys={};
+// dotykové ovládanie: joystick (plyn/brzda + plynulé riadenie) a tlačidlá, ktoré „stláčajú“ klávesy
+const IS_TOUCH=('ontouchstart' in window) || (window.matchMedia && matchMedia('(pointer:coarse)').matches);
+const TOUCH={ steer:0, up:false, down:false };
+function initTouch(){
+  if(!IS_TOUCH) return;
+  document.body.classList.add('touch');
+  document.getElementById('startbtn').textContent='ŤUKNI A JAZDI';
+  const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{ code }));
+  // dlhé podržanie: bez výberu textu, lupy a kontextového menu
+  for(const el of [document.getElementById('touch'), document.getElementById('joy')])
+    el.addEventListener('touchstart',e=>{ if(e.target.closest('.tbtn,#joy')) e.preventDefault(); },{ passive:false });
+  document.addEventListener('selectstart',e=>e.preventDefault());
+  document.addEventListener('contextmenu',e=>e.preventDefault());
+  for(const b of document.querySelectorAll('#touch .tbtn')){
+    let id=null;
+    b.addEventListener('pointerdown',e=>{ e.preventDefault(); if(id!==null) return; id=e.pointerId; b.setPointerCapture(id); b.classList.add('down'); key(b.dataset.key,true); });
+    const up=e=>{ if(e.pointerId!==id) return; id=null; b.classList.remove('down'); key(b.dataset.key,false); };
+    b.addEventListener('pointerup',up); b.addEventListener('pointercancel',up);
+  }
+  const joy=document.getElementById('joy'), knob=document.getElementById('knob');
+  let jid=null;
+  const move=e=>{
+    const r=joy.getBoundingClientRect(), R=r.width/2;
+    let x=(e.clientX-r.left-R)/R, y=(e.clientY-r.top-R)/R; const l=Math.hypot(x,y); if(l>1){ x/=l; y/=l; }
+    knob.style.transform='translate('+(x*R*.62)+'px,'+(y*R*.62)+'px)';
+    const ax=Math.abs(x)<.12? 0 : (x-Math.sign(x)*.12)/.88;          // mŕtva zóna
+    TOUCH.steer=Math.sign(ax)*Math.min(1,Math.abs(ax)**1.4*1.15);    // jemne pri strede, naplno na okraji
+    TOUCH.up=y<-.28; TOUCH.down=y>.32;
+  };
+  const end=e=>{ if(e.pointerId!==jid) return; jid=null; knob.style.transform=''; TOUCH.steer=0; TOUCH.up=TOUCH.down=false; };
+  joy.addEventListener('pointerdown',e=>{ e.preventDefault(); if(jid!==null) return; jid=e.pointerId; joy.setPointerCapture(jid); move(e); });
+  joy.addEventListener('pointermove',e=>{ if(e.pointerId===jid) move(e); });
+  joy.addEventListener('pointerup',end); joy.addEventListener('pointercancel',end);
+  // rozhliadanie prstom po obrazovke, dvoma prstami priblíženie
+  const cv=document.getElementById('game'), pts=new Map(); let pinch=0;
+  cv.style.touchAction='none';
+  cv.addEventListener('pointerdown',e=>{ if(e.pointerType==='mouse'||(state!=='drive'&&state!=='paused')) return;
+    pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); look.drag=true; look.idle=0;
+    if(pts.size===2){ const [a,b]=[...pts.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y); } });
+  cv.addEventListener('pointermove',e=>{ const p=pts.get(e.pointerId); if(!p) return;
+    if(pts.size===1){ look.yaw+=(e.clientX-p.x)*.008; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+(e.clientY-p.y)*.005)); }
+    p.x=e.clientX; p.y=e.clientY;
+    if(pts.size===2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch>0) look.zoom=Math.max(.55,Math.min(2.2,look.zoom*pinch/d)); pinch=d; } });
+  const lend=e=>{ if(!pts.delete(e.pointerId)) return; pinch=0; if(!pts.size){ look.drag=false; look.idle=0; } };
+  cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
+}
+window.addEventListener('keydown', e=>{
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  keys[e.code]=true;
+  if(e.code==='Space' && state==='menu') startDrive();
+  if(state==='menu' && !e.repeat && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(e.code)){   // výber auta v menu
+    const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc), d=/Right|KeyD/.test(e.code)? 1 : -1;
+    if(ks.length>1) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
+  if(e.code==='KeyM'){
+    // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
+    audio.musicOff=!audio.musicOff;
+    bgMusic();                                                  // hlavná / naháňačka / zatknutie podľa situácie
+    showMsg(audio.musicOff?'Hudba vypnutá 🔇':'Hudba zapnutá 🎵',1200);
+  }
+  if(e.code==='KeyP' && (state==='drive'||state==='paused')){
+    if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
+    else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
+  }
+  if(e.code==='KeyR' && state==='drive') resetCar();
+  if(e.code==='KeyV' && !e.repeat) nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
+  if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
+});
+window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
+window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOff(); });
+initTouch();
+document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
+
+function startDrive(){
+  initAudio();
+  if(audio.ctx&&audio.ctx.state==='suspended') audio.ctx.resume();
+  Music.start();
+  document.getElementById('overlayStart').style.display='none';
+  keys['Space']=false;
+  if(IS_TOUCH){
+    document.getElementById('touch').classList.add('on');
+    const de=document.documentElement, fs=de.requestFullscreen||de.webkitRequestFullscreen;   // celá obrazovka + na šírku (kde sa dá)
+    if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
+  }
+  state='drive';
+  showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
+}
+function placeCar(x,z,h){
+  car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0;
+  camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
+}
+// R: späť na najbližšiu cestu, v smere čo najbližšom k doterajšiemu
+function resetCar(){
+  let nr=nearestRoad(car.x,car.z);
+  if(!nr){ for(const s of WORLD.roadSegs){ const c=segClosest(car.x,car.z,s.ax,s.az,s.bx,s.bz); if(!nr||c.d<nr.d) nr={...c,seg:s}; } }
+  if(!nr) return;
+  const s=nr.seg; let h=Math.atan2(s.bz-s.az, s.bx-s.ax);
+  if(Math.cos(h-car.h)<0) h+=Math.PI;
+  car.x=nr.x; car.z=nr.z; car.h=h; car.vx=car.vz=0; car.steer=0;
+  car.y= s.road&&s.road.deckH? deckAtRoad(s.road,car.x,car.z) : groundH(car.x,car.z);
+  showMsg('Auto je späť na ceste',1000);
+}
+
+let camPos=new THREE.Vector3(0,10,-18), lookPos=new THREE.Vector3();
+// rozhliadanie myšou: drž tlačidlo a ťahaj (kamera obieha okolo auta), koliesko = priblíženie;
+// po pustení sa kamera o chvíľu sama vráti za auto
+const look={ yaw:0, pitch:0, zoom:1, drag:false, idle:9 };
+(()=>{
+  const cv=document.getElementById('game');
+  cv.addEventListener('mousedown',e=>{ if(state!=='drive'&&state!=='paused') return; look.drag=true; look.idle=0; e.preventDefault(); });
+  window.addEventListener('mouseup',()=>{ if(look.drag){ look.drag=false; look.idle=0; } });
+  window.addEventListener('mousemove',e=>{ if(!look.drag) return;
+    look.yaw+=e.movementX*.006; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+e.movementY*.004)); });
+  cv.addEventListener('contextmenu',e=>e.preventDefault());
+  cv.addEventListener('wheel',e=>{ if(state!=='drive'&&state!=='paused') return; e.preventDefault();
+    look.zoom=Math.max(.55,Math.min(2.2,look.zoom*Math.exp(e.deltaY*.001))); },{ passive:false });
+})();
+function updateCamera(dt){
+  const sp=Math.hypot(car.vx,car.vz);
+  const dx=Math.cos(car.h), dz=Math.sin(car.h);
+  const sc=Math.min(sp,40), dist=12.5+sc*.12, hgt=6.2+sc*.04;
+  const cy=carGroup.position.y;
+  if(!look.drag){ look.idle+=dt;
+    if(look.idle>1.1){ look.yaw=((look.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;   // najkratšou cestou späť
+      const kk=1-Math.exp(-dt*2.5); look.yaw-=look.yaw*kk; look.pitch-=look.pitch*kk; } }
+  // poloha na guli okolo auta (bez rozhliadania presne za autom ako predtým)
+  const R=Math.hypot(dist,hgt)*look.zoom, el=Math.max(.05,Math.min(1.35,Math.atan2(hgt,dist)+look.pitch)), ang=car.h+Math.PI+look.yaw;
+  const tx=car.x+Math.cos(ang)*R*Math.cos(el), ty=cy+R*Math.sin(el), tz=car.z+Math.sin(ang)*R*Math.cos(el);
+  const k= look.drag? 1-Math.pow(1e-6,dt) : 1-Math.pow(.0018,dt);   // pri rozhliadaní hneď, inak hladké dobiehanie
+  camPos.x+=(tx-camPos.x)*k; camPos.y+=(ty-camPos.y)*k; camPos.z+=(tz-camPos.z)*k;
+  camPos.y=Math.max(camPos.y, groundH(camPos.x,camPos.z)+1.5);   // kamera sa nezaborí do kopca
+  camera.position.copy(camPos);
+  const f=Math.max(0,Math.cos(look.yaw));            // pri pohľade spredu/zboku mierime na auto
+  lookPos.set(car.x+dx*5*f,cy+1.2,car.z+dz*5*f);
+  camera.lookAt(lookPos);
+  updateTreeChunks();
+  // FOV podľa rýchlosti
+  const targetFov=58+Math.min(14,sp*.27)+(NITRO.active?7:0);
+  camera.fov+=(targetFov-camera.fov)*.05; camera.updateProjectionMatrix();
+  // slnko sleduje auto
+  sun.position.set(car.x+60,cy+90,car.z+40); sun.target.position.set(car.x,cy,car.z);
+}
+
+const carTilt={ p:0, r:0, br:0, bp:0, rv:0, pv:0, lon:0 };
+// plamene z výfuku pri podradení (len autá s backfire, t. j. BMW M5)
+function updateBackfire(dt, sp){
+  const P=CAR.pops; if(!P) return;
+  const g=TRANS.gear;
+  BACKFIRE.cd=Math.max(0,BACKFIRE.cd-dt);
+  if(BACKFIRE.gear>=0 && g<BACKFIRE.gear && state==='drive' && BACKFIRE.cd<=0){          // podradenie: dlhšia dávka
+    BACKFIRE.t=.3+Math.random()*.25; BACKFIRE.cd=.7;
+    backfirePops(2+(Math.random()*3|0));
+  }else if(BACKFIRE.gear>=0 && g>BACKFIRE.gear && state==='drive' && BACKFIRE.cd<=0){      // preradenie hore: krátky šľah pri prerušení plynu
+    BACKFIRE.t=.14+Math.random()*.12; BACKFIRE.cd=.5;
+    backfirePops(1+(Math.random()*2|0));
+  }
+  BACKFIRE.gear=g;
+  BACKFIRE.t=Math.max(0,BACKFIRE.t-dt);
+  P.visible=BACKFIRE.t>0;
+  if(P.visible) for(const j of P.userData.jets){
+    const on=Math.random()<.7, k=(.7+Math.random()*.6)*(j.userData.s||1);
+    j.visible=on; j.scale.set(k,k,.6+Math.random()*.9);
+  }
+}
+function updateCarMesh(dt){
+  const sp=Math.hypot(car.vx,car.vz);
+  updateBackfire(dt, sp);
+  if(CAR.modelFlame) CAR.modelFlame.visible=NITRO.active;
+  if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
+  // výška a náklon podľa terénu pod štyrmi kolesami
+  const ch=Math.cos(car.h), sh=Math.sin(car.h);
+  const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y).h;   // terén alebo mostovka
+  const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
+  const fl=gh(wx,wf), fr=gh(-wx,wf), rl=gh(wx,wr), rr=gh(-wx,wr);
+  const kt=Math.min(1,dt*12);
+  carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
+  carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
+  car.y=(fl+fr+rl+rr)/4;
+  carGroup.position.set(car.x, car.y+ROAD_Y, car.z);
+  carGroup.rotation.set(-carTilt.p, Math.PI/2-car.h, carTilt.r, 'YXZ');
+  // pruženie karosérie (pružina + tlmič): náklon von zo zákruty, predklon pri brzdení, záklon pri rozbehu
+  const latA=(car.fwd||0)*(car.yaw||0), kd=Math.min(dt,.033);
+  carTilt.lon+=((state==='drive'? car.acc||0 : 0)-carTilt.lon)*Math.min(1,dt*10);
+  const tRoll=Math.max(-.065,Math.min(.065,-latA*.0065)), tPitch=Math.max(-.04,Math.min(.04,-carTilt.lon*.0042));
+  carTilt.rv+=((tRoll-carTilt.br)*90-carTilt.rv*11)*kd; carTilt.br+=carTilt.rv*kd;
+  carTilt.pv+=((tPitch-carTilt.bp)*90-carTilt.pv*11)*kd; carTilt.bp+=carTilt.pv*kd;
+  bodyGroup.rotation.z=carTilt.br; bodyGroup.rotation.x=carTilt.bp;
+  const fwd=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h), dSpin=fwd/CAR.wr*dt;
+  wheels.forEach((w,i)=>{ if(!(car.hb && i>=2)) w.rotation.x+=dSpin; });   // kolesá sa točia podľa rýchlosti; ručná brzda blokuje zadné
+  for(const s of steerWheels) s.rotation.y=-(car.steer||0);                // predné kolesá podľa natočenia volantu
+  if(carLights) carLights(!!car.braking && sp>.3 && state==='drive');      // brzdové svetlá
+}
+
+function updateHUD(){
+  const sp=Math.hypot(car.vx,car.vz);
+  elKm.textContent=Math.round(sp*3.6);
+  elOdo.textContent=(odo/1000).toFixed(2).replace('.',',')+' km';
+  const t=Math.floor(driveT);
+  elDrvT.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
+  if(DEM.ok) elAlt.textContent='≈ '+Math.round(car.y+DEM.base-GEOID_N)+' m';   // aj na moste
+  elNitro.style.width=(NITRO.tank*100).toFixed(1)+'%';
+  elNitro.classList.toggle('charging',NITRO.locked); elNitro.classList.toggle('active',NITRO.active);
+  elNitroTxt.textContent= NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? (IS_TOUCH?'':'L-Shift') : 'pripravené';
+}
+const elNitro=document.getElementById('nitroFill'), elNitroTxt=document.getElementById('nitroTxt');
+
+let last=performance.now();
+function loop(tms){
+  let dt=Math.min((tms-last)/1000,.033); last=tms;
+
+  if(state==='drive'){
+    physics(dt/2); physics(dt/2);          // dva kroky fyziky na snímku (stabilnejší šmyk)
+    driveT+=dt; odo+=Math.hypot(car.vx,car.vz)*dt;
+    if(horn.nodes){ hornT-=dt; if(hornT<=0){ hornScare(); hornT=.6; } }
+    updatePlace(dt);
+    // stopy
+    for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
+  }
+  updatePeds(dt, state!=='paused');   // chodci chodia už aj v menu
+  updateBuses(dt, state!=='paused');  // autobusy tiež
+  updateTrains(dt, state!=='paused'); // vlaky
+  updatePolice(dt, state==='drive');
+  if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
+  updateHelicopter(dt, state==='drive');
+  updateCyclists(dt, state!=='paused');
+  updateSafeHouses(dt);
+
+  updateTransmission(dt);
+  updateEngine();
+  updateCarMesh(dt);
+  updateCamera(dt);
+  updateHorizon(dt);
+  updateSky(dt);
+  updateSkids();
+  renderer.render(scene,camera);
+  renderMini();
+  updateHUD();
+  requestAnimationFrame(loop);
+}
+// stopy pneumatík – InstancedMesh malých kruhov
+let skidIM=null;
+function initSkids(){
+  const geo=new THREE.CircleGeometry(.35,8); geo.rotateX(-Math.PI/2);
+  skidMat=new THREE.MeshBasicMaterial({color:0x1c1e22,transparent:true,opacity:.3,depthWrite:false});
+  skidIM=new THREE.InstancedMesh(geo,skidMat,MAX_SKIDS);
+  skidIM.count=0; skidIM.frustumCulled=false; skidIM.renderOrder=8; scene.add(skidIM);
+}
+function updateSkids(){
+  const im=skidIM; if(!im) return;
+  const m4=new THREE.Matrix4(); let n=0;
+  for(const s of SKIDS){
+    m4.makeTranslation(s.x,s.y+ROAD_Y+.02,s.z);
+    im.setMatrixAt(n++,m4);
+  }
+  im.count=n; im.instanceMatrix.needsUpdate=true;
+}
+
+/* ---------------- 11. štart aplikácie ---------------- */
+async function boot(){
+  try{
+    if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
+    initThree();
+    initSoundtrack();   // beží na pozadí
+    const got=await getOsmData();
+    if(got.offline){
+      WORLD=fallbackWorld();
+    }else{
+      setLoad(80,'Spracúvam ulice…');
+      await new Promise(r=>setTimeout(r,30));
+      const {roadsData,restData}=splitOsm(got.data);
+      WORLD=buildWorld(roadsData,restData);
+    }
+    initDEM();
+    prepareBridges();
+    document.getElementById('altRow').style.display=DEM.ok?'':'none';
+    setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
+    await new Promise(r=>requestAnimationFrame(()=>r()));
+    buildGroundTexture();
+    buildGround();
+    buildBuildings();
+    buildStation();
+    buildPool();
+    buildPoliklinika();
+    buildDruzba();
+    buildTowerBlocks();
+    buildTrees();
+    buildCastle();
+    buildFountain();
+    buildRoads3D();
+    buildBridges();
+    buildTrains();
+    buildBusStation();
+    buildShopDetails();
+    buildTescoPylon();
+    buildSquare();
+    buildHorizon();
+    buildSky();
+    try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
+    initSkids();
+    setLoad(95,'Púšťam chodcov na chodníky…');
+    await new Promise(r=>requestAnimationFrame(()=>r()));
+    buildWalkways();
+    initPeds();
+    initCyclists();
+    createSafeHouseMarkers();
+    placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
+    spawnAllPeds();
+    initBuses();
+    buildMiniMap();
+    setLoad(100,'Hotovo!');
+    await new Promise(r=>setTimeout(r,400));
+    document.getElementById('overlayLoad').style.display='none';
+    state='menu';
+    requestAnimationFrame(loop);
+  }catch(e){
+    console.error(e);
+    const err=document.getElementById('loaderr');
+    err.style.display='block';
+    err.textContent='Chyba pri spúšťaní: '+e.message;
+  }
+}
+boot();

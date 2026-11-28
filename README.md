@@ -36,7 +36,7 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 
 ## Technicky
 
-- hra = [`levice-3d.html`](levice-3d.html) (HTML a CSS) + [`game.js`](game.js) (kód) + [`lib/`](lib/) (Three.js) + [`data/`](data/) (mapa, terén, stromy, budovy, modely áut, hudba, zvuk motora); spolu ~10 MB
+- hra = [`levice-3d.html`](levice-3d.html) (HTML a CSS) + [`src/`](src/) (kód, rozdelený podľa častí hry) + [`lib/`](lib/) (Three.js) + [`data/`](data/) (mapa, terén, stromy, budovy, modely áut, hudba, zvuk motora); spolu ~10 MB
 - funguje aj offline – stačí stiahnuť repozitár a otvoriť `levice-3d.html` priamo zo súboru, nič sa nesťahuje z internetu
 - jeden súbor na posielanie poskladá `python3 tools/bundle.py` (→ `dist/levice-3d-jeden-subor.html`)
 - [Three.js](https://threejs.org/) r128, zvuk motora cez Web Audio (AudioWorklet)

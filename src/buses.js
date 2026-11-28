@@ -1,0 +1,343 @@
+'use strict';
+// Levice 3D – autobusy Arriva na linkách MHD
+/* ---------------- 7b. autobusy Arriva (NPC) ----------------
+   Model podľa medzimestského/mestského autobusu (12 m, 2 nápravy) v tyrkysovom laku dopravcu
+   (farby a nápis, nie logo). Jazdia vpravo po skutočných trasách liniek MHD Levice (OSM relácie route=bus),
+   zastavujú na zastávkach svojej linky, na konečnej postoja a brzdia pred autom, chodcami aj iným autobusom. */
+const BUS_N=10, BUS_L=12.1, BUS_W=2.55, BUS_H=3.05, BUS_AXF=3.4, BUS_AXR=-2.72, BUS_WB=6.12;
+const BUSES=[];
+let busNet=null, busGeo=null;
+const BUS_TEAL='#13a6c6', BUS_TEAL_D='#0e8fb0', BUS_GLASS='#16222b';
+function busTextures(){
+  const mk=(w,h,f)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; f(cv.getContext('2d'),w,h);
+    const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; };
+  const PXM=1024/BUS_L, PYM=256/BUS_H;                     // px na meter (bok)
+  const X=m=>m*PXM, Y=m=>256-m*PYM;                         // m od zadku / od spodku
+  const side=(g,right)=>{
+    const fx=m=> right? X(m) : 1024-X(m);                   // pravý bok: predok vpravo; ľavý bok: predok vľavo
+    g.fillStyle=BUS_TEAL; g.fillRect(0,0,1024,256);
+    g.fillStyle='rgba(255,255,255,.08)'; g.fillRect(0,0,1024,Y(2.85));                      // svetlejšia strecha
+    // pás okien
+    g.fillStyle=BUS_GLASS; g.fillRect(Math.min(fx(.25),fx(BUS_L-.9)),Y(2.78),Math.abs(fx(BUS_L-.9)-fx(.25)),Y(1.05)-Y(2.78));
+    g.fillStyle='rgba(120,170,200,.18)'; for(let k=0;k<7;k++){ const m=1+k*1.55; g.fillRect(Math.min(fx(m),fx(m+.7)),Y(2.7),Math.abs(fx(m+.7)-fx(m)),Y(1.2)-Y(2.7)); }
+    g.fillStyle='rgba(0,0,0,.45)'; for(let k=1;k<7;k++){ const m=.25+k*1.55; g.fillRect(fx(m)-2,Y(2.78),4,Y(1.05)-Y(2.78)); }   // stĺpiky
+    // žltá linka pod oknami
+    g.fillStyle='#e0a91c'; g.fillRect(0,Y(1.0)-3,1024,5);
+    // biely a svetlý šikmý pruh za prednou nápravou
+    const sw=(a,b,c,col)=>{ g.fillStyle=col; g.beginPath(); g.moveTo(fx(a),Y(.35)); g.lineTo(fx(a+.55),Y(.35)); g.lineTo(fx(b+.55),Y(c)); g.lineTo(fx(b),Y(c)); g.fill(); };
+    sw(BUS_L-4.3,BUS_L-3.1,2.78,'rgba(255,255,255,.95)'); sw(BUS_L-3.6,BUS_L-2.5,2.78,'rgba(120,220,235,.55)');
+    // podbehy
+    g.fillStyle='#1a2026'; for(const ax of [BUS_L/2+BUS_AXF, BUS_L/2+BUS_AXR]){ g.beginPath(); g.arc(fx(ax),Y(.45),X(.72),Math.PI,0); g.fill(); g.fillRect(fx(ax)-X(.72),Y(.45),X(1.44),Y(0)-Y(.45)); }
+    // dvere (len pravý bok): predné pred prednou nápravou, stredné medzi nápravami
+    if(right) for(const [a,b] of [[BUS_L-1.65,BUS_L-.45],[4.6,5.85]]){
+      g.fillStyle='#0b1116'; g.fillRect(fx(a),Y(2.82),fx(b)-fx(a),Y(.32)-Y(2.82));
+      g.fillStyle='rgba(120,170,200,.25)'; g.fillRect(fx(a)+4,Y(2.7),(fx(b)-fx(a))/2-6,Y(.5)-Y(2.7)); g.fillRect(fx((a+b)/2)+2,Y(2.7),(fx(b)-fx(a))/2-6,Y(.5)-Y(2.7)); }
+    // nápis
+    g.fillStyle='#ffffff'; g.font='700 30px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('arriva', fx(BUS_L-6.4), Y(.68));
+    // spodná hrana a svetlá
+    g.fillStyle='rgba(0,0,0,.35)'; g.fillRect(0,Y(.42),1024,3);
+    g.fillStyle='#ff8c1a'; for(const m of [2,6,9.5]) g.fillRect(fx(m)-3,Y(.62),6,5);
+  };
+  const front=mk(256,320,(g,w,h)=>{ const PX=256/BUS_W, PY=320/BUS_H, Y2=m=>320-m*PY;
+    g.fillStyle=BUS_TEAL; g.fillRect(0,0,w,h);
+    g.fillStyle=BUS_GLASS; g.fillRect(10,Y2(2.95),w-20,Y2(1.15)-Y2(2.95));
+    g.fillStyle='#05080b'; g.fillRect(18,Y2(2.9),w-36,Y2(2.55)-Y2(2.9));                           // tabuľa s cieľom
+    g.fillStyle='#ffb21a'; g.font='700 26px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+    g.fillText('LEVICE  AS', w/2, Y2(2.72));
+    g.fillStyle='rgba(140,190,220,.18)'; g.beginPath(); g.moveTo(30,Y2(2.5)); g.lineTo(120,Y2(2.5)); g.lineTo(60,Y2(1.25)); g.lineTo(20,Y2(1.25)); g.fill();
+    g.fillStyle='#ffffff'; g.font='700 30px "Segoe UI", Arial, sans-serif'; g.fillText('arriva', w/2, Y2(.95));
+    g.fillStyle='#55606a'; g.fillRect(70,Y2(.72),w-140,Y2(.52)-Y2(.72));                          // maska
+    g.fillStyle='#e8eef2'; g.fillRect(16,Y2(.68),46,Y2(.45)-Y2(.68)); g.fillRect(w-62,Y2(.68),46,Y2(.45)-Y2(.68));   // svetlomety
+    g.fillStyle='#1b2026'; g.fillRect(0,Y2(.34),w,h-Y2(.34)); });
+  const rear=mk(256,320,(g,w,h)=>{ const PY=320/BUS_H, Y2=m=>320-m*PY;
+    g.fillStyle=BUS_TEAL; g.fillRect(0,0,w,h);
+    g.fillStyle=BUS_GLASS; g.fillRect(24,Y2(2.85),w-48,Y2(1.7)-Y2(2.85));
+    g.fillStyle='#2a3036'; g.fillRect(40,Y2(1.4),w-80,Y2(.75)-Y2(1.4)); g.fillStyle='rgba(0,0,0,.35)'; for(let y=Y2(1.35);y<Y2(.8);y+=8) g.fillRect(44,y,w-88,3);   // mriežka motora
+    g.fillStyle='#d01f26'; g.fillRect(8,Y2(1.6),20,Y2(.6)-Y2(1.6)); g.fillRect(w-28,Y2(1.6),20,Y2(.6)-Y2(1.6));
+    g.fillStyle='#1b2026'; g.fillRect(0,Y2(.34),w,h-Y2(.34)); });
+  return { right:mk(1024,256,(g)=>side(g,true)), left:mk(1024,256,(g)=>side(g,false)), front, rear };
+}
+function buildBusGeometry(){
+  const T=busTextures();
+  const mat=t=>new THREE.MeshLambertMaterial({ map:t });
+  const teal=new THREE.MeshLambertMaterial({ color:0x2bb6d3 }), dark=new THREE.MeshLambertMaterial({ color:0x1b1f24 });
+  // telo: 4 boky + strecha, vlastné UV (pravý bok = −x, predok = +z)
+  const hw=BUS_W/2, hl=BUS_L/2, y0=.32, y1=BUS_H;
+  const quad=(p0,p1,p2,p3)=>{ const g=new THREE.BufferGeometry();
+    g.setAttribute('position',new THREE.Float32BufferAttribute([...p0,...p1,...p2, ...p0,...p2,...p3],3));
+    g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1, 0,0,1,1,0,1],2)); g.computeVertexNormals(); return g; };
+  const parts=[
+    [quad([-hw,y0,-hl],[-hw,y0,hl],[-hw,y1,hl],[-hw,y1,-hl]), mat(T.right)],     // pravý bok (pohľad zvonku: predok vpravo)
+    [quad([hw,y0,hl],[hw,y0,-hl],[hw,y1,-hl],[hw,y1,hl]), mat(T.left)],          // ľavý bok
+    [quad([-hw,y0,hl],[hw,y0,hl],[hw,y1,hl],[-hw,y1,hl]), mat(T.front)],        // predok (+z): pohľad spredu má +x vpravo
+    [quad([hw,y0,-hl],[-hw,y0,-hl],[-hw,y1,-hl],[hw,y1,-hl]), mat(T.rear)],      // zadok (−z): pohľad zozadu má −x vpravo
+    [quad([-hw,y1,-hl],[-hw,y1,hl],[hw,y1,hl],[hw,y1,-hl]), teal],               // strecha
+  ];
+  const roofUnit=new THREE.BoxGeometry(1.7,.32,3.4); roofUnit.translate(0,BUS_H+.16,2.2);
+  const ears=new THREE.BoxGeometry(.08,.5,.16);
+  const wheel=new THREE.CylinderGeometry(.5,.5,.32,14); wheel.rotateZ(Math.PI/2);
+  const hub=new THREE.CylinderGeometry(.24,.24,.34,10); hub.rotateZ(Math.PI/2);
+  return { parts, roofUnit, ears, wheel, hub, teal, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }) };
+}
+function makeBusMesh(){
+  const G=busGeo, grp=new THREE.Group(), body=new THREE.Group(); grp.add(body);
+  for(const [g,m] of G.parts){ const me=new THREE.Mesh(g,m); me.castShadow=true; body.add(me); }
+  const ru=new THREE.Mesh(G.roofUnit,G.teal); ru.castShadow=true; body.add(ru);
+  for(const sx of [-1,1]){   // „uši" – spätné zrkadlá pred čelným sklom
+    const e=new THREE.Mesh(G.ears,G.dark); e.position.set(sx*(BUS_W/2+.12),2.55,BUS_L/2+.18); e.rotation.z=sx*.25; body.add(e);
+    const arm=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.35),G.dark); arm.position.set(sx*(BUS_W/2+.06),2.85,BUS_L/2+.05); body.add(arm); }
+  for(const z of [BUS_AXF,BUS_AXR]) for(const sx of [-1,1]){
+    const w=new THREE.Mesh(G.wheel,G.dark); w.position.set(sx*(BUS_W/2-.2),.5,z); grp.add(w);
+    const h=new THREE.Mesh(G.hub,G.hubMat); h.position.set(sx*(BUS_W/2-.19),.5,z); grp.add(h); }
+  scene.add(grp); return grp;
+}
+
+/* --- linky MHD: trasy zo skutočných OSM relácií (route=bus) → jazdný pruh vpravo od osi cesty --- */
+// rovnobežka s premenlivým odsadením (kladné = vpravo v smere jazdy), s pokosom v zákrutách
+function offsetVar(pts, off){
+  const n=pts.length, out=[];
+  for(let i=0;i<n;i++){
+    let dx0=0,dz0=0,dx1=0,dz1=0;
+    if(i>0){ dx0=pts[i].x-pts[i-1].x; dz0=pts[i].z-pts[i-1].z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; }
+    if(i<n-1){ dx1=pts[i+1].x-pts[i].x; dz1=pts[i+1].z-pts[i].z; const l=Math.hypot(dx1,dz1)||1; dx1/=l; dz1/=l; }
+    if(i===0){ dx0=dx1; dz0=dz1; } if(i===n-1){ dx1=dx0; dz1=dz0; }
+    let mx=-dz0-dz1, mz=dx0+dx1; const ml=Math.hypot(mx,mz); let sc=1;
+    if(ml<1e-3){ mx=-dz0; mz=dx0; } else { mx/=ml; mz/=ml; sc=1/Math.max(.5, mx*-dz0+mz*dx0); }
+    out.push({ x:pts[i].x+mx*off[i]*sc, z:pts[i].z+mz*off[i]*sc });
+  }
+  return out;
+}
+function lineAt(L,s){
+  s=Math.max(0,Math.min(L.len,s)); let lo=0, hi=L.cum.length-1;
+  while(hi-lo>1){ const m=(lo+hi)>>1; if(L.cum[m]<=s) lo=m; else hi=m; }
+  const a=L.pts[lo], b=L.pts[hi], l=L.cum[hi]-L.cum[lo]||1, t=(s-L.cum[lo])/l;
+  return { x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t, dx:(b.x-a.x)/l, dz:(b.z-a.z)/l, i:lo };
+}
+// priemet bodu na trasu → { s, d (vzdialenosť), lat (+ vpravo) }
+function lineProject(L,x,z){
+  let best=null;
+  for(let i=0;i<L.pts.length-1;i++){
+    const a=L.pts[i], b=L.pts[i+1], q=segClosest(x,z,a.x,a.z,b.x,b.z);
+    if(!best || q.d<best.d){ const l=L.cum[i+1]-L.cum[i]||1, dx=(b.x-a.x)/l, dz=(b.z-a.z)/l;
+      best={ d:q.d, s:L.cum[i]+Math.hypot(q.x-a.x,q.z-a.z), lat:(x-q.x)*-dz+(z-q.z)*dx }; }
+  }
+  return best;
+}
+function buildBusLines(){
+  const raw=WORLD.busLines||[]; if(!raw.length) return null;
+  const lines=[];
+  for(const bl of raw){
+    // odsadenie pruhu podľa šírky ulice pod trasou (vyhladené, aby autobus neskákal)
+    const c=bl.pts;
+    let off=c.map(p=>{ const nr=nearestRoad(p.x,p.z); return nr && nr.d<9? Math.min(2.2, nr.seg.hw*.5) : 1.8; });
+    for(let k=0;k<2;k++) off=off.map((o,i)=>(off[Math.max(0,i-1)]+o*2+off[Math.min(off.length-1,i+1)])/4);
+    const pts=offsetVar(c, off), cum=[0];
+    for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));
+    const L={ ref:bl.ref, to:bl.to, pts, cum, len:cum[cum.length-1], stops:[], next:[] };
+    if(L.len<150) continue;
+    // najvyššia rýchlosť pri každom vrchole: trieda cesty + ostrosť zákruty (zmena smeru na ±8 m)
+    L.vmax=new Float32Array(pts.length); L.vcls=new Float32Array(pts.length);
+    for(let i=0;i<pts.length;i++){
+      const nr=nearestRoad(c[i].x,c[i].z), main=nr && nr.d<9 && nr.seg.rank<=4;
+      const p0=lineAt(L,cum[i]-8), p1=lineAt(L,cum[i]), p2=lineAt(L,cum[i]+8);
+      const th=Math.abs(angWrap(Math.atan2(p2.z-p1.z,p2.x-p1.x)-Math.atan2(p1.z-p0.z,p1.x-p0.x)));
+      L.vcls[i]=main? 12.5 : 8.5;
+      L.vmax[i]=Math.min(L.vcls[i], th<.1? 99 : Math.max(3.6, Math.sqrt(22/th)));
+    }
+    // zastávky linky (nástupištia z relácie): predné dvere pri tabuli
+    for(const st of bl.stops){ const q=lineProject(L,st.x,st.z); if(q && q.d<30 && q.s>12 && q.s<L.len-4) L.stops.push(q.s-1.2); }
+    L.stops.sort((a,b)=>a-b);
+    lines.push(L);
+  }
+  // nadväznosť: trasa, ktorá začína tam, kde iná končí (okružné linky, pokračovanie)
+  for(const L of lines){ const e=L.pts[L.pts.length-1], ed=lineAt(L,L.len-.1);
+    for(const M of lines){ const q=M.pts[0], md=lineAt(M,.1);
+      if(Math.hypot(q.x-e.x,q.z-e.z)<12 && ed.dx*md.dx+ed.dz*md.dz>.3) L.next.push(M); } }
+  return { lines, total:lines.reduce((a,L)=>a+L.len,0) };
+}
+// tabuľa s číslom linky a cieľom (predné okno)
+const busSignCache=new Map();
+function busSignMat(ref,to){
+  const key=ref+'|'+to; let m=busSignCache.get(key); if(m) return m;
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=80; const g=cv.getContext('2d');
+  g.fillStyle='#05080b'; g.fillRect(0,0,512,80);
+  g.fillStyle='#ffb21a'; g.textBaseline='middle'; g.font='700 58px "Segoe UI", Arial, sans-serif'; g.textAlign='left';
+  g.fillText(ref,14,42); const nw=g.measureText(ref).width+34;
+  const dest=to.replace(/^Levice,\s*/,''); let fs=40; g.font='600 '+fs+'px "Segoe UI", Arial, sans-serif';
+  while(fs>18 && g.measureText(dest).width>512-nw-12){ fs-=2; g.font='600 '+fs+'px "Segoe UI", Arial, sans-serif'; }
+  g.textAlign='center'; g.fillText(dest, nw+(512-nw)/2, 42);
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  m=new THREE.MeshBasicMaterial({ map:t }); busSignCache.set(key,m); return m;
+}
+function busSetLine(B,L){
+  B.L=L; B.ns=0;
+  if(!B.sign){ B.sign=new THREE.Mesh(new THREE.PlaneGeometry(BUS_W-.36,.34)); B.sign.position.set(0,2.725,BUS_L/2+.015); B.mesh.children[0].add(B.sign); }
+  B.sign.material=busSignMat(L.ref,L.to);
+}
+function busSpawn(B, nearCar){
+  const LS=busNet.lines;
+  for(let t=0;t<60;t++){
+    let k=Math.random()*busNet.total, L=LS[0]; for(const M of LS){ if((k-=M.len)<=0){ L=M; break; } }   // dlhšie trasy častejšie
+    const s=Math.random()*Math.max(1,L.len-40), p=lineAt(L,s), d=Math.hypot(p.x-car.x,p.z-car.z);
+    if(nearCar && (d<220 || d>650)) continue;
+    if(BUSES.some(o=>o!==B && o.active && Math.hypot(o.x-p.x,o.z-p.z)<45)) continue;
+    busSetLine(B,L);
+    const nr=nearestRoad(p.x,p.z), rd=nr && nr.d<9 && nr.seg.road;
+    Object.assign(B,{ s, v:0, active:true, stopT:0, layT:0, trail:[], y:rd && rd.deckH? deckAtRoad(rd,p.x,p.z) : groundH(p.x,p.z) });
+    while(B.ns<L.stops.length && L.stops[B.ns]<s+2) B.ns++;
+    // vlečka (poloha zadnej nápravy) – body po trase za predkom
+    for(let k2=14;k2>=0;k2--){ const q=lineAt(L,s-k2*.6); B.trail.push({ x:q.x, z:q.z }); }
+    B.x=p.x; B.z=p.z; B.h=Math.atan2(p.dz,p.dx);
+    return true;
+  }
+  B.active=false; return false;
+}
+function initBuses(){
+  busNet=buildBusLines(); if(!busNet || !busNet.lines.length){ busNet=null; return; }
+  busGeo=buildBusGeometry();
+  buildBusStops();
+  for(let k=0;k<BUS_N;k++){ const B={ id:k, mesh:makeBusMesh() }; BUSES.push(B); busSpawn(B, k<4); }
+  console.log('Autobusy: '+BUSES.filter(b=>b.active).length+' na '+busNet.lines.length+' trasách liniek ('+[...new Set(busNet.lines.map(L=>L.ref))].join(', ')+'), '+
+    Math.round(busNet.total/1000)+' km, zastávok '+(WORLD.busStops||[]).length);
+}
+// značky zastávok: stĺp + modro-biela tabuľa so symbolom autobusu + tabuľka s názvom
+function buildBusStops(){
+  const stops=WORLD.busStops||[]; if(!stops.length) return;
+  const cv=document.createElement('canvas'); cv.width=128; cv.height=160; const g=cv.getContext('2d');
+  g.fillStyle='#ffffff'; g.fillRect(0,0,128,160); g.fillStyle='#1d4f9c'; g.fillRect(6,6,116,116);
+  g.fillStyle='#ffffff'; g.fillRect(26,40,76,44); g.fillStyle='#1d4f9c'; g.fillRect(32,46,28,16); g.fillRect(66,46,30,16);
+  g.fillStyle='#ffffff'; g.beginPath(); g.arc(42,90,8,0,7); g.arc(86,90,8,0,7); g.fill();
+  g.fillStyle='#1d4f9c'; g.font='700 22px "Segoe UI", Arial, sans-serif'; g.textAlign='center'; g.fillText('BUS',64,148);
+  const tex=new THREE.CanvasTexture(cv), signM=new THREE.MeshBasicMaterial({ map:tex, side:THREE.DoubleSide });
+  const poleG=new THREE.CylinderGeometry(.04,.04,2.9,6); poleG.translate(0,1.45,0);
+  const poleM=new THREE.MeshLambertMaterial({ color:0x8d949b }), signG=new THREE.PlaneGeometry(.6,.75);
+  const poles=new THREE.InstancedMesh(poleG,poleM,stops.length), signs=new THREE.InstancedMesh(signG,signM,stops.length);
+  poles.frustumCulled=signs.frustumCulled=false;
+  const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1);
+  stops.forEach((st,i)=>{
+    const nr=nearestRoad(st.x,st.z); let ang=0, px=st.x, pz=st.z;
+    if(nr){ const sg=nr.seg; ang=Math.atan2(sg.bz-sg.az,sg.bx-sg.ax); const dx=st.x-nr.x, dz=st.z-nr.z, d=Math.hypot(dx,dz)||1;
+      const off=sg.hw+.9; px=nr.x+dx/d*off; pz=nr.z+dz/d*off; st.road=sg.road; st.side=Math.sign(dx*-Math.sin(ang)+dz*Math.cos(ang))||1; }
+    st.px=px; st.pz=pz; const gy=groundH(px,pz);
+    m4.compose(new THREE.Vector3(px,gy,pz), q.identity(), one); poles.setMatrixAt(i,m4);
+    q.setFromAxisAngle(up,-ang); m4.compose(new THREE.Vector3(px,gy+2.45,pz), q, one); signs.setMatrixAt(i,m4);
+  });
+  poles.instanceMatrix.needsUpdate=signs.instanceMatrix.needsUpdate=true; scene.add(poles); scene.add(signs);
+}
+
+/* --- jazda --- */
+function updateBuses(dt, live){
+  if(!busNet) return;
+  const cfx=Math.cos(car.h), cfz=Math.sin(car.h);
+  for(const B of BUSES){
+    if(!B.active || Math.hypot(B.x-car.x,B.z-car.z)>900){ if(live && Math.random()<.02) busSpawn(B,true); if(!B.active){ B.mesh.visible=false; continue; } }
+    B.mesh.visible=true;
+    if(live){
+      const L=B.L, P0=lineAt(L,B.s);
+      // rýchlosť: trieda cesty + zákruty v najbližších 45 m (plynulé brzdenie pred nimi)
+      let vT=L.vcls[P0.i];
+      for(let j=P0.i;j>=0 && L.cum[j]>B.s-8;j--) vT=Math.min(vT, L.vmax[j]);          // práve prechádza zákrutou
+      for(let j=P0.i+1;j<L.pts.length && L.cum[j]-B.s<45;j++) vT=Math.min(vT, Math.sqrt(L.vmax[j]*L.vmax[j]+3.2*Math.max(0,L.cum[j]-B.s)));
+      const fx=Math.cos(B.h), fz=Math.sin(B.h), rx=-fz, rz=fx;
+      const ahead=(x,z,lat,from,to)=>{ const ax=x-B.x, az=z-B.z, al=ax*fx+az*fz, la=ax*rx+az*rz; return al>from && al<to && Math.abs(la)<lat ? al : null; };
+      // prekážky: hráčovo auto, chodci, iné autobusy
+      let blk=1e9, byCar=false;
+      if(Math.abs(car.y-B.y)<2.5){ const a=ahead(car.x,car.z,2.3,-1,20); if(a!==null){ blk=Math.min(blk,a-BUS_AXF-3.2); byCar=a<12; } }
+      // keď mu hráč stojí v ceste, šofér zatrúbi
+      B.honkT=byCar? (B.honkT||0)+dt : 0;
+      if(B.honkT>3){ B.honkT=-2; if(Math.hypot(B.x-car.x,B.z-car.z)<40) busHonk(); }
+      for(const p of PEDS){ if(!p.active || Math.abs(p.x-B.x)>22 || Math.abs(p.z-B.z)>22) continue; const a=ahead(p.x,p.z,1.55,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.2); }   // len chodci vo vozovke (nie na chodníku vedľa)
+      for(const o of BUSES){ if(o===B || !o.active || Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30) continue; const a=ahead(o.x,o.z,2.2,1,28); if(a!==null) blk=Math.min(blk,a-BUS_L-2); }
+      if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
+      for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
+      if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
+      // zastávky linky: zabrzdí k tabuli a postojí 5–9 s
+      if(B.stopT>0){ B.stopT-=dt; vT=0; if(B.stopT<=0) B.ns++; }
+      else if(B.ns<L.stops.length){ const ds=L.stops[B.ns]-B.s;
+        if(ds<-3) B.ns++;
+        else if(ds<30){ vT=Math.min(vT, Math.max(0,ds*.5)); if(ds<.8 && B.v<1.2) B.stopT=rnd(5,9); } }
+      // konečná / okraj mapy
+      const rem=L.len-B.s;
+      if(!L.next.length) vT=Math.min(vT, Math.max(0,rem*.45));
+      // zrýchlenie / brzdenie autobusu
+      B.v+=Math.max(-4.5*dt, Math.min(1.1*dt, vT-B.v));
+      B.s+=B.v*dt;
+      if(B.s>=L.len-.3){
+        if(L.next.length){ const M=pick(L.next); busSetLine(B,M); B.s=Math.max(0,B.s-L.len); }   // pokračuje po nadväzujúcej trase
+        else{ B.s=L.len-.3; B.v=0; B.layT+=dt;
+          // na konečnej postojí; keď ho hráč nevidí, odíde (zmizne) a objaví sa inde na linke
+          const dx=B.x-car.x, dz=B.z-car.z, d=Math.hypot(dx,dz), behind=dx*cfx+dz*cfz< -30;
+          if(B.layT>8 && (d>160 || behind)){ busSpawn(B,true); continue; } }
+      }
+      // predná náprava ide po jazdnom pruhu, zadná po stope (prirodzené zatáčanie dlhého autobusu)
+      const P=lineAt(B.L,B.s), last=B.trail[B.trail.length-1];
+      const kx=1-Math.exp(-dt*5); B.x+=(P.x-B.x)*kx; B.z+=(P.z-B.z)*kx;
+      if(Math.hypot(B.x-last.x,B.z-last.z)>.5){ B.trail.push({ x:B.x, z:B.z }); if(B.trail.length>40) B.trail.shift(); }
+    }
+    // zadná náprava: bod stopy vo vzdialenosti rázvoru, meraná od aktuálnej prednej nápravy
+    // (nie od posledného uloženého bodu – inak zadok poskakuje po 0,5 m a autobus sa trhá)
+    let rx=B.trail[0].x, rz=B.trail[0].z, acc=0, ax=B.x, az=B.z;
+    for(let i=B.trail.length-1;i>=0;i--){ const b=B.trail[i], L=Math.hypot(ax-b.x,az-b.z);
+      if(L>1e-6 && acc+L>=BUS_WB){ const t=(BUS_WB-acc)/L; rx=ax+(b.x-ax)*t; rz=az+(b.z-az)*t; break; }
+      acc+=L; ax=b.x; az=b.z; }
+    const fdx=B.x-rx, fdz=B.z-rz, fl=Math.hypot(fdx,fdz)||1; B.h=Math.atan2(fdz,fdx);
+    const yF=surfaceH(B.x,B.z,B.y).h, yR=surfaceH(rx,rz,B.y).h, ky=live? 1-Math.exp(-dt*8) : 1;
+    B.y+=((yF+yR)/2-B.y)*ky; B.pitch=(B.pitch??0)+(-Math.atan2(yF-yR,BUS_WB)-(B.pitch??0))*ky;   // výška a sklon jemne vyhladené
+    const cx=rx+fdx/fl*(-BUS_AXR), cz=rz+fdz/fl*(-BUS_AXR);
+    B.cx=cx; B.cz=cz;
+    if(live) busHits(B);
+    B.mesh.position.set(cx,B.y+ROAD_Y,cz);
+    B.mesh.rotation.set(B.pitch, Math.PI/2-B.h, 0, 'YXZ');
+  }
+}
+// zrážky autobusu (nerátajú sa do zrazených): chodec/cyklista pred ním odletí ako pri aute, policajné auto odstrčí a pribrzdí
+function busHits(B){
+  const fx=Math.cos(B.h), fz=Math.sin(B.h), hx=BUS_L/2, hy=BUS_W/2, loc=(x,z)=>{ const dx=x-B.cx, dz=z-B.cz; return [dx*fx+dz*fz, -dx*fz+dz*fx]; };
+  if(B.v>1.5){
+    for(const p of PEDS){ if(!p.active || p.st==='fly' || p.st==='down' || p.st==='getup' || p.y>1.2 || Math.abs(p.x-B.cx)>9 || Math.abs(p.z-B.cz)>9) continue;
+      const [lx,ly]=loc(p.x,p.z); if(Math.abs(lx)>hx+.3 || Math.abs(ly)>hy+.3) continue;
+      if(lx>hx-2) busKnockPed(p,B,ly);                                                        // predkom autobusu
+      else { const s=Math.sign(ly)||1, out=hy+.35-Math.abs(ly); p.x+=-fz*s*out; p.z+=fx*s*out; } }   // bokom: len odsunie
+    for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.cx)>9 || Math.abs(c.z-B.cz)>9) continue;
+      const [lx,ly]=loc(c.x,c.z); if(Math.abs(lx)<hx+.4 && Math.abs(ly)<hy+.4){ cycKnock(c, Math.max(3,B.v), { vx:fx*B.v, vz:fz*B.v, x:B.cx, z:B.cz }); if(Math.hypot(c.x-car.x,c.z-car.z)<60) thud(Math.min(1,B.v/16)); } }
+  }
+  if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.cx)>14 || Math.abs(U.z-B.cz)>14) continue;   // auto ako kruh 1,4 m proti obdĺžniku autobusu
+    const [lx,ly]=loc(U.x,U.z), R=1.4, cxl=Math.max(-hx,Math.min(hx,lx)), cyl=Math.max(-hy,Math.min(hy,ly)); let nx=lx-cxl, ny=ly-cyl, d=Math.hypot(nx,ny);
+    if(d>=R) continue;
+    if(d<1e-6){ const px=hx-Math.abs(lx), py=hy-Math.abs(ly); if(px<py){ nx=Math.sign(lx)||1; ny=0; d=-px; } else { nx=0; ny=Math.sign(ly)||1; d=-py; } }
+    else { nx/=d; ny/=d; }
+    const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx; U.x+=wx*push; U.z+=wz*push; U.v*=.6; U.stuckT=(U.stuckT||0)+.05; }
+}
+function busKnockPed(p, B, ly){
+  const fx=Math.cos(B.h), fz=Math.sin(B.h), sp=Math.max(3,B.v), side=Math.sign(ly)||1;
+  let vx=fx*sp*.8-fz*side*(2+sp*.3), vz=fz*sp*.8+fx*side*(2+sp*.3); const hv=Math.hypot(vx,vz); if(hv>14){ vx*=14/hv; vz*=14/hv; }
+  Object.assign(p,{ st:'fly', vx, vz, vy:2.2+sp*.15, y:Math.max(p.y,.05), spin:rnd(-4,4)*Math.min(1,sp/14), h:Math.atan2(-fz,-fx) });
+  if(Math.hypot(p.x-car.x,p.z-car.z)<60) thud(Math.min(1,sp/16));
+  say(p, pick(SAY[p.lang].hit));
+}
+// klaksón autobusu (hlbší dvojtón)
+function busHonk(){
+  if(!audio.ctx||audio.muted) return;
+  const c=audio.ctx, t=c.currentTime, g=c.createGain(), f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1200;
+  g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(.07,t+.03); g.gain.setValueAtTime(.07,t+.55); g.gain.linearRampToValueAtTime(0,t+.7);
+  for(const fr of [233,277]){ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=fr; o.connect(f); o.start(t); o.stop(t+.75); }
+  f.connect(g); g.connect(audio.master);
+}
+// kolízia hráčovho auta s autobusmi (autobus je ťažký – odstrčí auto)
+function busCollide(){
+  for(const B of BUSES){
+    if(!B.active || B.cx===undefined || Math.abs(car.y-B.y)>2.5) continue;
+    const fx=Math.cos(B.h), fz=Math.sin(B.h), dx=car.x-B.cx, dz=car.z-B.cz;
+    if(dx*dx+dz*dz>14*14) continue;
+    const lx=dx*fx+dz*fz, ly=-dx*fz+dz*fx, hx=BUS_L/2, hy=BUS_W/2, R=1.3;
+    const cxl=Math.max(-hx,Math.min(hx,lx)), cyl=Math.max(-hy,Math.min(hy,ly));
+    let nx=lx-cxl, ny=ly-cyl, d=Math.hypot(nx,ny);
+    if(d>=R) continue;
+    if(d<1e-6){ const px=hx-Math.abs(lx), py=hy-Math.abs(ly); if(px<py){ nx=Math.sign(lx)||1; ny=0; d=-px; } else { nx=0; ny=Math.sign(ly)||1; d=-py; } }
+    else { nx/=d; ny/=d; }
+    const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx;           // normála do sveta
+    car.x+=wx*push; car.z+=wz*push;
+    const vn=car.vx*wx+car.vz*wz; if(vn<0){ car.vx-=vn*1.4*wx; car.vz-=vn*1.4*wz; if(-vn>4) thud(Math.min(1,-vn/15)); }
+  }
+}

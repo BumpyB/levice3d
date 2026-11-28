@@ -1,0 +1,360 @@
+'use strict';
+// Levice 3D – mosty a nadjazdy
+/* --- mosty a nadjazdy: DMR je terén bez mostov → mostovka ide priamo medzi koncami mosta --- */
+function prepareBridges(){
+  const W=WORLD; W.bridges=[]; W.bridgeGrid=makeGrid(40); W.ramps=[];
+  const items=[...W.roads.filter(r=>r.bridge).map(r=>({ r, hw:HW_CLASS[r.hw]||3, rail:false })),
+               ...W.rails.filter(r=>r.bridge).map(r=>({ r, hw:2.6, rail:true }))];
+  if(!items.length) return;
+  for(const it of items){   // os mosta s bodmi každých 5 m (výškový profil sa počíta v bodoch)
+    const P=[it.r.pts[0]];
+    for(let i=1;i<it.r.pts.length;i++){ const a=it.r.pts[i-1], b=it.r.pts[i], n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/5));
+      for(let k=1;k<=n;k++) P.push({ x:a.x+(b.x-a.x)*k/n, z:a.z+(b.z-a.z)*k/n }); }
+    it.r.pts=P;
+  }
+  const endsOf=r=>[r.pts[0], r.pts[r.pts.length-1]];
+  const touch=(a,b)=>endsOf(a.r).some(p=>endsOf(b.r).some(q=>Math.hypot(p.x-q.x,p.z-q.z)<1.5));
+  const par=items.map((_,i)=>i), find=i=>par[i]===i? i : (par[i]=find(par[i]));
+  for(let i=0;i<items.length;i++) for(let j=i+1;j<items.length;j++) if(touch(items[i],items[j])) par[find(i)]=find(j);
+  const comps=new Map(); items.forEach((it,i)=>{ const c=find(i); if(!comps.has(c)) comps.set(c,[]); comps.get(c).push(it); });
+  const C=[];
+  for(const list of comps.values()){
+    // konce mosta: konce úsekov, ktoré nenadväzujú na iný úsek toho istého mosta (tam je násyp / breh)
+    const ends=[];
+    for(const it of list) for(const p of endsOf(it.r))
+      if(!list.some(o=>o!==it && endsOf(o.r).some(q=>Math.hypot(p.x-q.x,p.z-q.z)<1.5))) ends.push({ x:p.x, z:p.z, h:groundH(p.x,p.z) });
+    if(!ends.length) for(const it of list) ends.push({ x:it.r.pts[0].x, z:it.r.pts[0].z, h:groundH(it.r.pts[0].x,it.r.pts[0].z) });
+    // nadjazd: nad železnicou musí byť mostovka ~7,2 m (podjazdná výška 6,3 m + doska), nad cestou 5,6 m;
+    // DMR mostné rampy na pilieroch neobsahuje → výška z prekážok pod mostom
+    const req=[], nearEnd=(x,z)=>ends.some(e=>Math.hypot(x-e.x,z-e.z)<6);
+    for(const it of list){ if(it.rail) continue;
+      for(let i=1;i<it.r.pts.length;i++){ const a=it.r.pts[i-1], b=it.r.pts[i], L=Math.hypot(b.x-a.x,b.z-a.z);
+        for(let t=0;t<=L;t+=3){ const x=a.x+(b.x-a.x)*t/L, z=a.z+(b.z-a.z)*t/L; if(nearEnd(x,z)) continue;
+          // koľaje pod mostom (stačí blízkosť – trať v OSM často končí tesne pri moste)
+          if(W.rails.some(rr=>!rr.bridge && rr.pts.some((q,k)=>k && pointSegDist(x,z,rr.pts[k-1].x,rr.pts[k-1].z,q.x,q.z)<4))) req.push({ x, z, h:groundH(x,z)+7.2 });
+          else if(W.roadGrid.query(x,z,[]).some(q=>!(q.road&&q.road.bridge) && pointSegDist(x,z,q.ax,q.az,q.bx,q.bz)<q.hw)) req.push({ x, z, h:groundH(x,z)+5.6 });
+        } } }
+    C.push({ list, ends, req, path:bridgePath(list,endsOf), roadOnly:list.every(it=>!it.rail),
+             half:Math.max(...list.map(it=>it.rail? 3 : it.hw+1.6)) });
+  }
+  // cestné mosty + priľahlé cesty (nájazdy) → jeden plynulý pozdĺžny profil; terén pri nájazdoch sa doň zarovná
+  const chains=rampChains(C);
+  if(chains.length) reindexRoads();
+  shapeTerrain(chains);
+  for(const c of C){
+    const { list, ends, req }=c;
+    const deckIDW=(x,z)=>{ let sw=0, sh=0, h=-1e9;
+      for(const e of ends){ const d=Math.hypot(x-e.x,z-e.z); if(d<.05){ h=e.h; break; } sw+=1/(d*d); sh+=e.h/(d*d); }
+      if(h<-1e8) h=sh/sw;
+      let need=-1e9; for(const q of req) need=Math.max(need, q.h-.05*Math.hypot(x-q.x,z-q.z));
+      let cap=1e9;   for(const e of ends) cap=Math.min(cap, e.h+.05*Math.hypot(x-e.x,z-e.z));
+      return Math.max(h, Math.min(need,cap), groundH(x,z)); };
+    // most mimo reťaze (železničný, rozvetvený): hladký profil len po dĺžke mosta, konce na teréne
+    if(!c.inChain && c.path){
+      const P=c.path.pts, n=P.length, S=[0]; for(let i=1;i<n;i++) S.push(S[i-1]+Math.hypot(P[i].x-P[i-1].x,P[i].z-P[i-1].z));
+      const lo=P.map((p,i)=>bridgeLow(c, P, i));
+      lo[0]=groundH(P[0].x,P[0].z); lo[n-1]=groundH(P[n-1].x,P[n-1].z);
+      const h=upperHull(S, lo);
+      for(let pass=0;pass<6;pass++){ const g=h.slice(); for(let i=1;i<n-1;i++){ let sw=0, sv=0;
+          for(let j=Math.max(0,i-4);j<=Math.min(n-1,i+4);j++){ sw++; sv+=g[j]; } h[i]=Math.max(lo[i], sv/sw); } h[0]=lo[0]; h[n-1]=lo[n-1]; }
+      c.path.write(h);
+    }
+    const B={ items:list, ends }; W.bridges.push(B); c.B=B;
+    for(const it of list){
+      const r=it.r; if(!r.deckH) r.deckH=r.pts.map(p=>deckIDW(p.x,p.z)); r.bridgeObj=B;
+      for(let i=0;i<r.pts.length-1;i++){
+        const a=r.pts[i], b=r.pts[i+1], sg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, ha:r.deckH[i], hb:r.deckH[i+1], hw:it.hw, rail:it.rail, B };
+        const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/15));
+        for(let k=0;k<=n;k++) W.bridgeGrid.add(a.x+(b.x-a.x)*k/n, a.z+(b.z-a.z)*k/n, sg);
+      }
+    }
+  }
+  // nájazdy: výška vozovky z profilu (auto, autobusy aj chodci idú po nej, nie po zvlnenom teréne)
+  for(const ch of chains) for(const r of ch.ramps){
+    const B=ch.comps[0].B, hw=HW_CLASS[r.hw]||3; r.bridgeObj=B; W.ramps.push(r);
+    for(let i=0;i<r.pts.length-1;i++){
+      const a=r.pts[i], b=r.pts[i+1], sg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, ha:r.deckH[i], hb:r.deckH[i+1], hw, rail:false, ramp:true, B };
+      const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/15));
+      for(let k=0;k<=n;k++) W.bridgeGrid.add(a.x+(b.x-a.x)*k/n, a.z+(b.z-a.z)*k/n, sg);
+    }
+  }
+  console.log('Mosty: '+W.bridges.length+' ('+items.length+' úsekov), plynulých nájazdov '+W.ramps.length+' v '+chains.length+' líniách, max. výška nad terénom '+
+    Math.max(...items.flatMap(it=>it.r.pts.map((p,i)=>it.r.deckH[i]-groundH(p.x,p.z)))).toFixed(1)+' m');
+}
+// najnižšia povolená výška mostovky v bode i osi P: terén pod celou šírkou mosta + prekážky pod mostom
+function bridgeLow(c, P, i){
+  const n=P.length, p=P[i], q=P[Math.min(n-1,i+1)], o=P[Math.max(0,i-1)], l=Math.hypot(q.x-o.x,q.z-o.z)||1, nx=-(q.z-o.z)/l, nz=(q.x-o.x)/l;
+  let h=-1e9; for(const f of [-1,-.5,0,.5,1]) h=Math.max(h, groundH(p.x+nx*c.half*f, p.z+nz*c.half*f)+.15);
+  for(const q2 of c.req) if(Math.hypot(q2.x-p.x,q2.z-p.z)<3.5) h=Math.max(h,q2.h);
+  return h;
+}
+// horná konvexná obálka bodov (S, lo) – lineárne medzi vrcholmi obálky
+function upperHull(S, lo){
+  const n=S.length, hull=[];
+  for(let i=0;i<n;i++){ while(hull.length>=2){ const o=hull[hull.length-2], q=hull[hull.length-1];
+      if((S[q]-S[o])*(lo[i]-lo[o])-(lo[q]-lo[o])*(S[i]-S[o])>=0) hull.pop(); else break; } hull.push(i); }
+  const h=new Array(n);
+  for(let k=0;k<hull.length-1;k++){ const i0=hull[k], i1=hull[k+1];
+    for(let i=i0;i<=i1;i++) h[i]=lo[i0]+(lo[i1]-lo[i0])*(S[i1]>S[i0]? (S[i]-S[i0])/(S[i1]-S[i0]) : 0); }
+  if(n===1) h[0]=lo[0];
+  return h;
+}
+const RAMP_LEN=45;   // dĺžka nájazdu na každej strane mosta (m)
+// most → reťaz: nájazd · most (· cesta · ďalší most …) · nájazd; dlhšie cesty sa na konci nájazdu rozdelia
+function rampChains(C){
+  const W=WORLD, near=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)<1.5, used=new Set(), chains=[];
+  const plen=P=>P.reduce((s,p,i)=>i? s+Math.hypot(p.x-P[i-1].x,p.z-P[i-1].z) : 0, 0);
+  const dirOut=P=>{ const n=P.length, a=P[n-2], b=P[n-1], l=Math.hypot(b.x-a.x,b.z-a.z)||1; return { x:(b.x-a.x)/l, z:(b.z-a.z)/l }; };
+  const roadEnds=makeGrid(20);
+  for(const r of W.roads){ if(r.bridge) continue; roadEnds.add(r.pts[0].x,r.pts[0].z,{ r, end:0 }); roadEnds.add(r.pts[r.pts.length-1].x,r.pts[r.pts.length-1].z,{ r, end:1 }); }
+  const CE=[]; for(const c of C) if(c.path && c.roadOnly){ const P=c.path.pts; CE.push({ c, end:0, p:P[0] }, { c, end:1, p:P[P.length-1] }); }
+  // od konca E smerom d: kroky { kind:'road'|'bridge', P (orientované od mosta), … }
+  const walk=(E,d)=>{
+    const steps=[]; let acc=0;
+    for(let guard=0;guard<16;guard++){
+      if(steps.length && steps[steps.length-1].kind==='road' && acc<RAMP_LEN){      // ďalší most hneď za krátkou cestou → spoločný profil
+        const cb=CE.find(o=>!o.c.inChain && near(o.p,E));
+        if(cb){ const P=cb.end? cb.c.path.pts.slice().reverse() : cb.c.path.pts, q=P[Math.min(1,P.length-1)], l=Math.hypot(q.x-E.x,q.z-E.z)||1;
+          if(((q.x-E.x)*d.x+(q.z-E.z)*d.z)/l>.3){ cb.c.inChain=true; steps.push({ kind:'bridge', c:cb.c, P, rev:!!cb.end }); acc=0; E=P[P.length-1]; d=dirOut(P); continue; } }
+      }
+      if(acc>=RAMP_LEN) break;
+      let best=null;
+      for(const o of roadEnds.query(E.x,E.z,[])){
+        if(used.has(o.r) || o.r.bridge) continue;
+        const p0=o.end? o.r.pts[o.r.pts.length-1] : o.r.pts[0]; if(!near(p0,E)) continue;
+        const P=o.end? o.r.pts.slice().reverse() : o.r.pts.slice(), q=P[1], l=Math.hypot(q.x-E.x,q.z-E.z)||1, dot=((q.x-E.x)*d.x+(q.z-E.z)*d.z)/l;
+        if(dot>-.08 && (!best || dot>best.dot)) best={ r:o.r, P, dot };
+      }
+      if(!best || (best.dot<.5 && steps.length)) break;          // ostrá zákruta len hneď pri moste
+      used.add(best.r);
+      const rem=RAMP_LEN-acc, total=plen(best.P);
+      if(total>rem+6){       // dlhá cesta: prvých `rem` metrov je nájazd, zvyšok ostáva bežnou cestou
+        let L=0, k=1; for(;k<best.P.length;k++){ const l=Math.hypot(best.P[k].x-best.P[k-1].x,best.P[k].z-best.P[k-1].z); if(L+l>=rem) break; L+=l; }
+        const a=best.P[k-1], b=best.P[k], l=Math.hypot(b.x-a.x,b.z-a.z)||1, t=(rem-L)/l, cp={ x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t };
+        const rampP=[...best.P.slice(0,k), cp], restP=[cp, ...best.P.slice(k)];
+        const R={ pts:rampP, hw:best.r.hw, name:best.r.name, id:best.r.id, bridge:false, len:plen(rampP) };
+        best.r.pts=restP; best.r.len=plen(restP); W.roads.push(R); used.add(R);
+        steps.push({ kind:'road', r:R, P:rampP }); acc=RAMP_LEN; break;
+      }
+      steps.push({ kind:'road', r:best.r, P:best.P }); acc+=total; E=best.P[best.P.length-1]; d=dirOut(best.P);
+    }
+    return steps;
+  };
+  for(const c0 of C){
+    if(c0.inChain || !c0.path || !c0.roadOnly) continue;
+    c0.inChain=true;
+    const P0=c0.path.pts, n0=P0.length;
+    const l0=Math.hypot(P0[0].x-P0[1].x,P0[0].z-P0[1].z)||1;
+    const back=walk(P0[0], { x:(P0[0].x-P0[1].x)/l0, z:(P0[0].z-P0[1].z)/l0 });
+    const fwd=walk(P0[n0-1], dirOut(P0));
+    // poskladaná línia: spätné kroky otočené + most + kroky dopredu
+    const steps=[...back.reverse().map(s=>({ ...s, P:s.P.slice().reverse(), rev:s.kind==='bridge'? !s.rev : false })), { kind:'bridge', c:c0, P:P0, rev:false }, ...fwd];
+    const line=[], pieces=[];
+    for(const s of steps){ const idx=[];
+      s.P.forEach((p,k)=>{ if(k===0 && line.length && near(p,line[line.length-1])){ idx.push(line.length-1); return; } idx.push(line.length); line.push(p); });
+      pieces.push({ ...s, idx }); }
+    const LS=[0]; for(let i=1;i<line.length;i++) LS.push(LS[i-1]+Math.hypot(line[i].x-line[i-1].x,line[i].z-line[i-1].z));
+    const tot=LS[LS.length-1]; if(tot<2) continue;
+    // rovnomerné vzorky po 2 m: terén v osi, spodná hranica (most: celý prierez + prekážky)
+    const N=Math.max(2,Math.round(tot/2)+1), X=[], Z=[], S=[], BR=[], HW=[];
+    let seg=0;
+    const pieceAt=i=>pieces.find(pc=>i>=pc.idx[0] && i<pc.idx[pc.idx.length-1]) || pieces[pieces.length-1];
+    for(let k=0;k<N;k++){ const s=tot*k/(N-1); while(seg<line.length-2 && LS[seg+1]<s) seg++;
+      const a=line[seg], b=line[seg+1], t=(s-LS[seg])/((LS[seg+1]-LS[seg])||1), pc=pieceAt(seg);
+      X.push(a.x+(b.x-a.x)*t); Z.push(a.z+(b.z-a.z)*t); S.push(s); BR.push(pc.kind==='bridge'? pc.c : null);
+      HW.push(pc.kind==='bridge'? Math.max(...pc.c.list.map(it=>it.hw)) : (HW_CLASS[pc.r.hw]||3)); }
+    const T0=X.map((x,k)=>groundH(x,Z[k]));
+    const LP=X.map((x,k)=>({ x, z:Z[k] }));
+    const lo=T0.map((h,k)=>BR[k]? bridgeLow(BR[k], LP, k) : h);
+    lo[0]=T0[0]; lo[N-1]=T0[N-1];
+    const H1=upperHull(S, lo);
+    // vzdialenosť po línii k najbližšiemu mostu → váha obálky (pri moste 1, na konci nájazdu 0)
+    const dB=new Array(N).fill(1e9);
+    for(let k=0,last=-1e9;k<N;k++){ if(BR[k]) last=S[k]; dB[k]=S[k]-last; }
+    for(let k=N-1,last=1e9;k>=0;k--){ if(BR[k]) last=S[k]; dB[k]=Math.min(dB[k], last-S[k]); }
+    const sm=t=>t<=0? 0 : t>=1? 1 : t*t*(3-2*t);
+    // konce línie: dlhý nájazd končí na teréne; krátky (odbočka hneď za mostom) ostáva voľný – napojí ho úprava terénu;
+    // most bez nadväzujúcej cesty končí na teréne ako doteraz
+    const pinA=pieces[0].kind!=='road' || dB[0]>=25, pinZ=pieces[pieces.length-1].kind!=='road' || dB[N-1]>=25;
+    const wEnd=k=>(pinA && !BR[0]? sm(S[k]/18) : 1)*(pinZ && !BR[N-1]? sm((tot-S[k])/18) : 1);
+    let T=T0.map((h,k)=>h+(H1[k]-h)*sm((RAMP_LEN-dB[k])/(RAMP_LEN-10)));
+    // vyhladenie (≈ ±12 m, 12×) – most drží nad spodnou hranicou, posledný prechod bez nej (žiadne zuby)
+    for(let pass=0;pass<12;pass++){ const g=T.slice();
+      for(let k=0;k<N;k++){ if((k===0 && pinA) || (k===N-1 && pinZ)) continue;
+        let sw=0, sv=0; for(let j=Math.max(0,k-6);j<=Math.min(N-1,k+6);j++){ sw++; sv+=g[j]; } T[k]=sv/sw; if(BR[k] && pass<11) T[k]=Math.max(T[k],lo[k]); }
+      if(pinA) T[0]=lo[0]; if(pinZ) T[N-1]=lo[N-1]; }
+    T=T.map((h,k)=>BR[k]? h : T0[k]+(h-T0[k])*wEnd(k));
+    // čo ostalo pod spodnou hranicou mosta, sa doplní hladkým oblúkom (±18 m), nie skokom v jednom bode
+    const D=T.map((h,k)=>BR[k]? Math.max(0,lo[k]-h) : 0), add=new Array(N).fill(0);
+    for(let j=0;j<N;j++) if(D[j]>0) for(let k=0;k<N;k++){ const d=Math.abs(S[k]-S[j]); if(d<18) add[k]=Math.max(add[k], D[j]*.5*(1+Math.cos(Math.PI*d/18))); }
+    T=T.map((h,k)=>h+add[k]*(pinA? sm(S[k]/10) : 1)*(pinZ? sm((tot-S[k])/10) : 1));   // pripnutý koniec ostáva na teréne
+    const Tat=s=>{ const f=Math.max(0,Math.min(N-1,s/tot*(N-1))), i=Math.min(N-2,f|0), t=f-i; return T[i]+(T[i+1]-T[i])*t; };
+    // zápis: mostovky (v poradí bodov mosta) a nájazdy (body každé ≤ 3 m)
+    const ramps=[], comps=[];
+    for(const pc of pieces){
+      if(pc.kind==='bridge'){ const h=pc.idx.map(i=>Tat(LS[i])); pc.c.path.write(pc.rev? h.reverse() : h); comps.push(pc.c); }
+      else{ const r=pc.r, P=[], Ss=[];
+        for(let k=0;k<pc.idx.length;k++){ const i=pc.idx[k]; if(k){ const i0=pc.idx[k-1], m=Math.max(1,Math.ceil((LS[i]-LS[i0])/3));
+            for(let j=1;j<m;j++){ const t=j/m; P.push({ x:line[i0].x+(line[i].x-line[i0].x)*t, z:line[i0].z+(line[i].z-line[i0].z)*t }); Ss.push(LS[i0]+(LS[i]-LS[i0])*t); } }
+          P.push(line[i]); Ss.push(LS[i]); }
+        r.pts=P; r.deckH=Ss.map(Tat); r.ramp=true; r.len=plen(P); ramps.push(r); }
+    }
+    chains.push({ comps, ramps, X, Z, S, T, T0, BR, HW, N });
+    (W.rampChains||(W.rampChains=[])).push(chains[chains.length-1]);
+  }
+  return chains;
+}
+// po rozdelení ciest znova postaví úseky a mriežku ciest
+function reindexRoads(){
+  const W=WORLD, segs=[], grid=makeGrid(40);
+  for(const r of W.roads) for(let i=0;i<r.pts.length-1;i++){
+    const a=r.pts[i], b=r.pts[i+1], seg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw:HW_CLASS[r.hw]||3, rank:RANK[r.hw]??5, name:r.name, road:r };
+    segs.push(seg); const steps=Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
+    for(let s=0;s<=steps;s++) grid.add(a.x+(b.x-a.x)*s/steps, a.z+(b.z-a.z)*s/steps, seg);
+  }
+  W.roadSegs=segs; W.roadGrid=grid;
+}
+// terén pri nájazdoch (a pri oporách mosta) sa zarovná do výšky vozovky: násyp / zárez, do 9 m od okraja plynulo späť
+function shapeTerrain(chains){
+  if(!DEM.ok || !chains.length) return;
+  const n=DEM.n, st=DEM.step, H=DEM.H, W=WORLD, cand=new Map();
+  const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) wat.push({ a:w.pts[i-1], b:w.pts[i], r:(WATER_HW[w.kind]||4)+1.5 });
+  for(const ch of chains){
+    const { X, Z, S, T, BR, HW, N }=ch;
+    const cx0=Math.min(...X)-40, cx1=Math.max(...X)+40, cz0=Math.min(...Z)-40, cz1=Math.max(...Z)+40;
+    const wl=wat.filter(s=>Math.max(s.a.x,s.b.x)>cx0 && Math.min(s.a.x,s.b.x)<cx1 && Math.max(s.a.z,s.b.z)>cz0 && Math.min(s.a.z,s.b.z)<cz1);
+    const inWater=(x,z)=>wl.some(s=>pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)<s.r);
+    // vzorky, pri ktorých sa smie meniť terén: cesta a 3 m mosta pri oporách (pod stredom mosta ostáva údolie / trať)
+    const ok=new Array(N).fill(false);
+    for(let k=0;k<N;k++){ if(!BR[k] || k<=3 || k>=N-4){ ok[k]=true; continue; }      // koniec línie na moste = opora na teréne
+      for(let j=Math.max(0,k-2);j<=Math.min(N-1,k+2);j++) if(!BR[j]){ ok[k]=true; break; } }
+    let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(let k=0;k<N;k++){ x0=Math.min(x0,X[k]); x1=Math.max(x1,X[k]); z0=Math.min(z0,Z[k]); z1=Math.max(z1,Z[k]); }
+    const R=18, i0=Math.max(0,Math.floor((x0-R-DEM.x0)/st)), i1=Math.min(n-1,Math.ceil((x1+R-DEM.x0)/st)),
+          j0=Math.max(0,Math.floor((z0-R-DEM.z0)/st)), j1=Math.min(n-1,Math.ceil((z1+R-DEM.z0)/st));
+    for(let j=j0;j<=j1;j++) for(let i=i0;i<=i1;i++){
+      const x=DEM.x0+i*st, z=DEM.z0+j*st;
+      let bd=1e9, bk=0, bt=0;
+      for(let k=0;k<N-1;k++){ const dx=X[k+1]-X[k], dz=Z[k+1]-Z[k], L2=dx*dx+dz*dz||1; let t=((x-X[k])*dx+(z-Z[k])*dz)/L2; t=t<0?0:t>1?1:t;
+        const d=Math.hypot(x-X[k]-dx*t, z-Z[k]-dz*t); if(d<bd){ bd=d; bk=k; bt=t; } }
+      const k=bt<.5? bk : bk+1;
+      if(!ok[k]){        // pod mostom: len znížiť breh, ktorý by prerástol cez mostovku (údolie / trať ostáva)
+        if(bd>HW[k]+3.5) continue;
+        const v=j*n+i, lim=T[bk]+(T[bk+1]-T[bk])*bt-.3;
+        if(H[v]>lim && !cand.has(v)) cand.set(v,{ w:1, t:lim, low:true });
+        continue; }
+      const hwR=HW[k]+1.5; if(bd>hwR+9) continue;
+      const w=bd<=hwR? 1 : 1-(bd-hwR)/9, ws=w*w*(3-2*w);
+      if(inWater(x,z)) continue;
+      const target=T[bk]+(T[bk+1]-T[bk])*bt, v=j*n+i, prev=cand.get(v);
+      if(!prev || prev.low || ws>prev.w) cand.set(v,{ w:ws, t:target });
+    }
+  }
+  for(const [v,c] of cand) H[v]+=(c.t-H[v])*c.w;
+}
+// úseky mosta zoradené za sebou do jednej línie (null, ak sa most vetví)
+function bridgePath(list, endsOf){
+  const near=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)<1.5;
+  const start=list.find(it=>endsOf(it.r).some(p=>!list.some(o=>o!==it && endsOf(o.r).some(q=>near(p,q))))) || list[0];
+  const used=new Set([start]), seq=[];
+  const e0=start.r.pts[0], rev=list.some(o=>o!==start && endsOf(o.r).some(q=>near(e0,q)));   // voľný koniec ide prvý
+  seq.push({ it:start, rev });
+  for(;;){ const last=seq[seq.length-1], lp=last.rev? last.it.r.pts[0] : last.it.r.pts[last.it.r.pts.length-1];
+    const nx=list.find(o=>!used.has(o) && endsOf(o.r).some(q=>near(lp,q))); if(!nx) break;
+    used.add(nx); seq.push({ it:nx, rev:!near(lp,nx.r.pts[0]) }); }
+  if(used.size!==list.length) return null;
+  const pts=[], map=[];
+  for(const q of seq){ const P=q.rev? q.it.r.pts.slice().reverse() : q.it.r.pts; const idx=[];
+    P.forEach((p,k)=>{ if(k===0 && pts.length && near(p,pts[pts.length-1])){ idx.push(pts.length-1); return; } idx.push(pts.length); pts.push(p); });
+    map.push({ it:q.it, idx:q.rev? idx.slice().reverse() : idx }); }
+  return { pts, write(h){ for(const m of map) m.it.r.deckH=m.idx.map(i=>h[i]); } };
+}
+// najnižšia vyvýšená mostovka nad pôdorysom (budova pod nadjazdom nesmie prerásť cez mostovku)
+function bridgeCeiling(pts, cx, cz){
+  if(!WORLD.bridgeGrid) return Infinity;
+  const probe=[...pts, { x:cx, z:cz }];
+  for(let i=0;i<pts.length;i++){ const a=pts[i], b=pts[(i+1)%pts.length]; probe.push({ x:(a.x+b.x)/2, z:(a.z+b.z)/2 }); }
+  let c=Infinity;
+  for(const p of probe) for(const sg of WORLD.bridgeGrid.query(p.x,p.z,[])){
+    const dx=sg.bx-sg.ax, dz=sg.bz-sg.az, L2=dx*dx+dz*dz||1; const t=((p.x-sg.ax)*dx+(p.z-sg.az)*dz)/L2; if(t<0||t>1) continue;
+    if(Math.hypot(p.x-sg.ax-dx*t, p.z-sg.az-dz*t)>sg.hw+2.5) continue;
+    const h=sg.ha+(sg.hb-sg.ha)*t; if(h-groundH(p.x,p.z)<3) continue;      // len vyvýšené časti mosta
+    c=Math.min(c, h-1.0);
+  }
+  return c;
+}
+// výška mostovky nad bodom x,z (priemet na os mosta)
+function deckAtRoad(r,x,z){
+  let best=1e9, h=0;
+  for(let i=0;i<r.pts.length-1;i++){ const a=r.pts[i], b=r.pts[i+1], dx=b.x-a.x, dz=b.z-a.z, L2=dx*dx+dz*dz||1;
+    let t=((x-a.x)*dx+(z-a.z)*dz)/L2; t=t<0?0:t>1?1:t; const d=Math.hypot(x-a.x-dx*t, z-a.z-dz*t);
+    if(d<best){ best=d; h=r.deckH[i]+(r.deckH[i+1]-r.deckH[i])*t; } }
+  return Math.max(h, groundH(x,z));
+}
+const _qbr=[];
+// výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
+function surfaceH(x,z,refY,extra){
+  const g=groundH(x,z);
+  if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
+  WORLD.bridgeGrid.query(x,z,_qbr);
+  let best=null;
+  for(const s of _qbr){
+    const dx=s.bx-s.ax, dz=s.bz-s.az, L2=dx*dx+dz*dz||1;
+    let t=((x-s.ax)*dx+(z-s.az)*dz)/L2; if(t<-.05||t>1.05) continue; t=t<0?0:t>1?1:t;
+    const ox=x-s.ax-dx*t, oz=z-s.az-dz*t, d=Math.hypot(ox,oz); if(d>s.hw+(extra===undefined?1.7:extra)) continue;
+    const h=Math.max(g, s.ha+(s.hb-s.ha)*t);
+    if(Math.abs(h-refY)<2.2 && (!best || Math.abs(h-refY)<Math.abs(best.h-refY))) best={ h, seg:s, d, ox, oz };
+  }
+  return best || { h:g, seg:null };
+}
+function buildBridges(){
+  const W=WORLD; if(!W.bridges || !W.bridges.length) return;
+  const pos=[], quad=(a,b,c,d)=>{ pos.push(...a,...b,...c, ...a,...c,...d); };
+  const lowerRoad=(x,z)=>{ const o=[]; W.roadGrid.query(x,z,o); return o.some(s=>!(s.road&&s.road.bridge) && pointSegDist(x,z,s.ax,s.az,s.bx,s.bz)<s.hw+1.5); };
+  const railNear=(x,z)=>W.rails.some(r=>!r.bridge && r.pts.some((p,i)=>i && pointSegDist(x,z,r.pts[i-1].x,r.pts[i-1].z,p.x,p.z)<4));
+  let piers=0;
+  for(const B of W.bridges) for(const it of B.items){
+    const r=it.r, Wd=it.rail? 3.0 : it.hw+1.6, par=it.rail? .55 : 1.0;
+    // prierez: betónové zábradlia (parapety) + doska mostovky hrúbky 0,9 m
+    const sec=[[-Wd,0],[-Wd,par],[-Wd+.25,par],[-Wd+.25,-.03],[Wd-.25,-.03],[Wd-.25,par],[Wd,par],[Wd,-.9],[-Wd,-.9]];
+    const P=[];
+    for(let i=0;i<r.pts.length-1;i++){ const a=r.pts[i], b=r.pts[i+1], n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/3));
+      for(let k=0;k<n;k++) P.push({ x:a.x+(b.x-a.x)*k/n, z:a.z+(b.z-a.z)*k/n }); }
+    P.push(r.pts[r.pts.length-1]);
+    const st=P.map((p,i)=>{ const q=P[Math.min(P.length-1,i+1)], o=P[Math.max(0,i-1)]; let tx=q.x-o.x, tz=q.z-o.z; const l=Math.hypot(tx,tz)||1;
+      return { x:p.x, z:p.z, nx:-tz/l, nz:tx/l, y:deckAtRoad(r,p.x,p.z) }; });
+    const V=(s,o,dy)=>[s.x+s.nx*o, s.y+dy, s.z+s.nz*o];
+    for(let i=0;i<st.length-1;i++) for(let k=0;k<sec.length;k++){ const c0=sec[k], c1=sec[(k+1)%sec.length];
+      quad(V(st[i],c0[0],c0[1]),V(st[i+1],c0[0],c0[1]),V(st[i+1],c1[0],c1[1]),V(st[i],c1[0],c1[1])); }
+    // čelá (opory) na koncoch úseku až po terén
+    for(const s of [st[0], st[st.length-1]]){ const gy=groundH(s.x,s.z)-1.2;
+      if(s.y-.9>gy){ const a=V(s,-Wd,-.9), b=V(s,Wd,-.9); quad([a[0],gy,a[2]],[b[0],gy,b[2]],b,a); } }
+    // piliere každých ~16 m – nie na ceste ani na koľajach pod mostom
+    let acc=0;
+    for(let i=1;i<st.length-1;i++){
+      acc+=Math.hypot(st[i].x-st[i-1].x, st[i].z-st[i-1].z); if(acc<16) continue;
+      const s=st[i], g=groundH(s.x,s.z); if(s.y-.9-g<1.8 || lowerRoad(s.x,s.z) || railNear(s.x,s.z)) continue;
+      acc=0; piers++;
+      const hp=Math.min(Wd-.6,3.5), tx=s.nz, tz=-s.nx, y0=g-.5, y1=s.y-.9;
+      const C=(u,v,y)=>[s.x+tx*u+s.nx*v, y, s.z+tz*u+s.nz*v];
+      quad(C(-.6,-hp,y0),C(.6,-hp,y0),C(.6,-hp,y1),C(-.6,-hp,y1)); quad(C(.6,hp,y0),C(-.6,hp,y0),C(-.6,hp,y1),C(.6,hp,y1));
+      quad(C(-.6,hp,y0),C(-.6,-hp,y0),C(-.6,-hp,y1),C(-.6,hp,y1)); quad(C(.6,-hp,y0),C(.6,hp,y0),C(.6,hp,y1),C(.6,-hp,y1));
+      const pts=[[-.6,-hp],[.6,-hp],[.6,hp],[-.6,hp]].map(([u,v])=>({ x:s.x+tx*u+s.nx*v, z:s.z+tz*u+s.nz*v }));
+      const pb={ pts, cx:s.x, cz:s.z, area:2.4*hp, levels:0, type:'pier', noRender:true, id:-5000-piers, rad:hp+3 };
+      W.buildings.push(pb); W.bldGrid.add(s.x,s.z,pb);       // pilier je prekážka pre autá pod mostom
+    }
+  }
+  // nájazdy: oporný múrik od okraja chodníka k terénu tam, kde je vozovka nad terénom
+  for(const r of W.ramps||[]){
+    const off=(HW_CLASS[r.hw]||3)+1.3, P=r.pts;
+    for(const side of [1,-1]){
+      const E=P.map((p,i)=>{ const q=P[Math.min(P.length-1,i+1)], o=P[Math.max(0,i-1)], l=Math.hypot(q.x-o.x,q.z-o.z)||1,
+        x=p.x-(q.z-o.z)/l*off*side, z=p.z+(q.x-o.x)/l*off*side; return { x, z, top:deckAtRoad(r,x,z)+ROAD_Y, g:groundH(x,z)-.4 }; });
+      for(let i=0;i<E.length-1;i++){ const a=E[i], b=E[i+1]; if(a.top-a.g<.5 && b.top-b.g<.5) continue;
+        quad([a.x,a.top,a.z],[b.x,b.top,b.z],[b.x,b.g,b.z],[a.x,a.g,a.z]); }
+    }
+  }
+  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals();
+  const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0xbcb8af, side:THREE.DoubleSide }));
+  m.castShadow=true; m.receiveShadow=true; scene.add(m);
+  console.log('Mosty: '+piers+' pilierov');
+}

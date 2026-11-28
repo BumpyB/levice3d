@@ -1,0 +1,433 @@
+'use strict';
+// Levice 3D – chodci, bubliny s hláškami
+/* ---------------- 7. chodci ---------------- */
+/* Chodníky = pásy 0,75 m za okrajom vozovky. Delia sa na úseky medzi križovatkami
+   (mimo vozoviek a budov); na konci úseku chodec prejde cez cestu / za roh na susedný úsek. */
+const PED_HW=new Set(['primary','secondary','tertiary','residential','unclassified','living_street']);
+const PED_N=280;          // počet chodcov naraz
+const PAX_N=32;           // cestujúci na stanici (rovnaké modely, inštancie za chodcami)
+const PED_R=230;          // do akej vzdialenosti od auta sa rozmiestňujú (m)
+const PED_FAR=290;        // ďalej → presunú sa bližšie k autu
+const WALK_STEP=3;        // vzdialenosť bodov chodníka (m)
+let CAR_HL=2.2, CAR_HW=.93; const PED_RAD=.3;     // polovičná dĺžka/šírka auta – podľa zvoleného modelu
+let WALKS=[], walkGrid=null, walkEnds=null;
+const PEDS=[];
+const _qb=[], _qr=[], _qw=[], _qe=[];
+const rnd=(a,b)=>a+Math.random()*(b-a);
+const pick=a=>a[(Math.random()*a.length)|0];
+const angWrap=a=>{ while(a>Math.PI) a-=2*Math.PI; while(a<-Math.PI) a+=2*Math.PI; return a; };
+
+function inBuilding(x,z){
+  WORLD.bldGrid.query(x,z,_qb);
+  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad||Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts)) return true; }
+  return false;
+}
+// vozovka ulice, cez ktorú sa smie len po priechode (účelové cesty a obytné zóny sa dajú prejsť kdekoľvek)
+function onStreet(x,z){
+  WORLD.roadGrid.query(x,z,_qr);
+  for(const s of _qr){ if(s.rank>6) continue; if(pointSegDist(x,z,s.ax,s.az,s.bx,s.bz)<s.hw) return true; }
+  return false;
+}
+// pretína úsečka os takejto ulice?
+function crossesStreet(x0,z0,x1,z1){
+  const segs=new Set(); for(const [x,z] of [[x0,z0],[(x0+x1)/2,(z0+z1)/2],[x1,z1]]) for(const s of WORLD.roadGrid.query(x,z,_qr)) segs.add(s);
+  const side=(ax,az,bx,bz,px,pz)=>(bx-ax)*(pz-az)-(bz-az)*(px-ax);
+  for(const s of segs){ if(s.rank>6) continue;
+    if(side(s.ax,s.az,s.bx,s.bz,x0,z0)*side(s.ax,s.az,s.bx,s.bz,x1,z1)<0 && side(x0,z0,x1,z1,s.ax,s.az)*side(x0,z0,x1,z1,s.bx,s.bz)<0) return true; }
+  return false;
+}
+function onCarriageway(x,z,extra,layer){   // layer: true = len mosty, false = len cesty na teréne
+  WORLD.roadGrid.query(x,z,_qr);
+  for(const s of _qr){ if(layer!==undefined && !!(s.road&&s.road.bridge)!==layer) continue;
+    if(pointSegDist(x,z,s.ax,s.az,s.bx,s.bz)<s.hw+extra) return true; }
+  return false;
+}
+// rovnobežka s polyline vo vzdialenosti off (+ vľavo, − vpravo), s pokosom v zákrutách
+function offsetLine(pts, off){
+  const n=pts.length, out=[];
+  for(let i=0;i<n;i++){
+    let dx0=0,dz0=0,dx1=0,dz1=0;
+    if(i>0){ dx0=pts[i].x-pts[i-1].x; dz0=pts[i].z-pts[i-1].z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; }
+    if(i<n-1){ dx1=pts[i+1].x-pts[i].x; dz1=pts[i+1].z-pts[i].z; const l=Math.hypot(dx1,dz1)||1; dx1/=l; dz1/=l; }
+    if(i===0){ dx0=dx1; dz0=dz1; } if(i===n-1){ dx1=dx0; dz1=dz0; }
+    let mx=-dz0-dz1, mz=dx0+dx1; const ml=Math.hypot(mx,mz); let sc=1;
+    if(ml<1e-3){ mx=-dz0; mz=dx0; } else { mx/=ml; mz/=ml; sc=1/Math.max(.5, mx*-dz0+mz*dx0); }
+    out.push({ x:pts[i].x+mx*off*sc, z:pts[i].z+mz*off*sc });
+  }
+  return out;
+}
+function buildWalkways(){
+  WALKS=[]; walkGrid=makeGrid(40); walkEnds=makeGrid(20);
+  const W=WORLD, M=25;
+  const ok=(x,z,br)=> x>W.minX+M && x<W.maxX-M && z>W.minZ+M && z<W.maxZ-M && !onCarriageway(x,z,.35,br) && (br || !inBuilding(x,z));
+  for(const r of W.roads){
+    if(!PED_HW.has(r.hw) || r.len<12) continue;
+    const off=(HW_CLASS[r.hw]||3)+.75;
+    for(const side of [1,-1]){
+      let run=[];
+      const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(run, br? r : null); run=[]; };
+      walkPolyline(offsetLine(r.pts, off*side), WALK_STEP, 0, (x,z)=>{ if(ok(x,z,br)) run.push({x,z}); else flush(); });
+      flush();
+    }
+  }
+  // prepojenia koncov (cez cestu alebo za roh) – vopred, aby chodci nechodili cez budovy
+  for(const w of WALKS) for(const end of [0,1]){
+    const a=w.pts[end?w.pts.length-1:0]; w.links[end]=[];
+    walkEnds.query(a.x,a.z,_qe);
+    for(const e of _qe){
+      if(e.w===w) continue;
+      const b=e.w.pts[e.end?e.w.pts.length-1:0], d=Math.hypot(b.x-a.x,b.z-a.z);
+      if(d<1 || d>18) continue;
+      let blocked=false;
+      for(let k=1;k<6;k++){ const x=a.x+(b.x-a.x)*k/6, z=a.z+(b.z-a.z)*k/6;
+        if(inBuilding(x,z) || onStreet(x,z)){ blocked=true; break; } }      // cez ulicu sa nechodí mimo priechodu
+      if(!blocked && !crossesStreet(a.x,a.z,b.x,b.z)) w.links[end].push({ w:e.w, end:e.end, road:false });
+    }
+  }
+  // priechody pre chodcov: spoja najbližšie body chodníkov na oboch stranách zebry
+  let nx=0;
+  const nearPt=(x,z)=>{ walkGrid.query(x,z,_qw); let bw=null, bi=0, bd=3.5;
+    for(const w of _qw) for(let i=0;i<w.pts.length;i++){ const d=Math.hypot(w.pts[i].x-x,w.pts[i].z-z); if(d<bd){ bd=d; bw=w; bi=i; } }
+    return bw && { w:bw, i:bi }; };
+  for(const c of W.xings||[]){
+    const o=c.hw+.75, A=nearPt(c.x-c.dz*o, c.z+c.dx*o), B=nearPt(c.x+c.dz*o, c.z-c.dx*o);
+    if(!A || !B || A.w===B.w) continue;
+    for(const [P,Q] of [[A,B],[B,A]]){ if(!P.w.xg) P.w.xg=new Map(); const l=P.w.xg.get(P.i)||[]; l.push({ c, w:Q.w, i:Q.i }); P.w.xg.set(P.i,l); }
+    c.walk=true; nx++;
+  }
+  console.log('Chodníky: '+WALKS.length+' úsekov, '+Math.round(WALKS.reduce((s,w)=>s+w.pts.length,0)*WALK_STEP/1000)+' km, priechodov '+nx+'/'+(W.xings||[]).length);
+}
+function addWalk(pts, deckRoad){
+  const w={ id:WALKS.length, pts, links:[[],[]], deck:deckRoad||null };
+  WALKS.push(w);
+  for(let i=0;i<pts.length;i+=3) walkGrid.add(pts[i].x, pts[i].z, w);
+  walkGrid.add(pts[pts.length-1].x, pts[pts.length-1].z, w);
+  walkEnds.add(pts[0].x, pts[0].z, { w, end:0 });
+  walkEnds.add(pts[pts.length-1].x, pts[pts.length-1].z, { w, end:1 });
+}
+
+/* --- vzhľad --- */
+const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f,
+             0xff1a1a,0xff4d00,0xe60073,0x00bfff,0xffd700,0x00ff7f,0xff69b4,0x8a2be2];   // aj pestré farby (rómska komunita v Leviciach)
+const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e,0x000080,0x800000,0x006400,0x4b0082];
+const SKIN=[0xf1c9a5,0xe3b48c,0xd7a27a,0xb57a52,0x8a5a3a,0xf5d5b8];
+const HAIR=[0x2a1d14,0x4a2f1c,0x6b4423,0xc9a35a,0x1a1a1a,0x9a9a9a,0xd8d0c0,0x8a3b1e];
+// hlášky chodcov: každý chodec hovorí po rómsky, po slovensky alebo po maďarsky (každé s pravdepodobnosťou 1/3)
+const SAY={
+  rom:{ // rómsky (v zátvorke význam)
+    hit:['Jaj, Devla!',          // Ježiši, Bože!
+         'Sal dilino?!',         // Si blázon?!
+         'Jaj, mro pindro!',     // Jaj, moja noha!
+         'Dikh, kaj džas!',      // Pozeraj, kam ideš!
+         'So kerdžal?!',         // Čo si to urobil?!
+         'Ačh, dilino!',         // Stoj, blázon!
+         'Dža lokes!'],          // Choď pomaly!
+    horn:['So keres?!',          // Čo robíš?!
+          'Lokes, lokes!',       // Pomaly, pokoj!
+          'Lačhes, lačhes…',     // Dobre, dobre…
+          'Mukh man!',           // Nechaj ma!
+          'Džav, džav!'],        // Idem, idem!
+    dodge:['Ajaj, dikh!',        // Jaj, pozor!
+           'Ačh!',               // Stoj!
+           'Dža lokes!',         // Spomaľ!
+           'Sal dilino?!'] },    // Si blázon?!
+  sk:{
+    hit:['Au! Dávaj pozor!','Ty si normálny?!','Jaj, moja noha!','Kto ti dal vodičák?!','Zavolám policajtov!','Pomaly, šofér!','Však tu je chodník!','Ježiši Mária!'],
+    horn:['Čo trúbiš?!','Pokoj, pokoj!','Ideš ako blázon!','No dobre, dobre…','Veď idem!'],
+    dodge:['Hej, pozor!','Uff, to bolo tesne!','Spomaľ!','Ty pirát!'] },
+  hu:{ // po maďarsky (v zátvorke význam)
+    hit:['Jaj, a lábam!',               // Jaj, moja noha!
+         'Megőrültél?!',                // Zbláznil si sa?!
+         'Vigyázz már!',                // Dávaj už pozor!
+         'Ki adott neked jogsit?!',     // Kto ti dal vodičák?!
+         'Hívom a rendőrséget!',        // Volám políciu!
+         'Lassabban, sofőr!',           // Pomalšie, šofér!
+         'Ez itt járda!',               // Tu je chodník!
+         'Jézus Mária!'],               // Ježiši Mária!
+    horn:['Mit dudálsz?!',              // Čo trúbiš?!
+          'Nyugi, nyugi!',              // Pokoj, pokoj!
+          'Jól van, jól van…',          // Dobre, dobre…
+          'Megyek már!',                // Veď už idem!
+          'Úgy hajtasz, mint egy őrült!'],   // Jazdíš ako blázon!
+    dodge:['Hé, vigyázz!',              // Hej, pozor!
+           'Ez necces volt!',           // To bolo tesne!
+           'Lassíts!',                  // Spomaľ!
+           'Te őrült!'] }               // Ty blázon!
+};
+const SAY_LANGS=['rom','sk','hu'];
+let pedIM=null;
+function initPeds(){
+  const mat=()=>new THREE.MeshLambertMaterial({ color:0xffffff });
+  const mk=(geo,n)=>{ const m=new THREE.InstancedMesh(geo,mat(),n); m.frustumCulled=false; m.castShadow=true;
+    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
+  const leg=new THREE.BoxGeometry(.15,.84,.17); leg.translate(0,-.42,0);
+  const arm=new THREE.BoxGeometry(.11,.6,.12); arm.translate(0,-.3,0);
+  const torso=new THREE.BoxGeometry(.42,.6,.25); torso.translate(0,.3,0);
+  const head=new THREE.SphereGeometry(.125,8,6); head.translate(0,.125,0);
+  const hair=new THREE.BoxGeometry(.26,.1,.27); hair.translate(0,.05,-.01);
+  const NT=PED_N+PAX_N+CYC_N;   // za chodcami cestujúci na stanici a jazdci na bicykloch
+  pedIM={ leg:mk(leg,NT*2), arm:mk(arm,NT*2), torso:mk(torso,NT), head:mk(head,NT), hair:mk(hair,NT) };
+  const c=new THREE.Color();
+  for(let k=0;k<NT;k++){        // farby sa nastavia pri rozmiestnení, tu len vytvoriť instanceColor
+    for(const m of [pedIM.torso,pedIM.head,pedIM.hair]) m.setColorAt(k,c.setHex(0xffffff));
+    for(const m of [pedIM.leg,pedIM.arm]){ m.setColorAt(2*k,c); m.setColorAt(2*k+1,c); }
+  }
+  for(let k=0;k<PED_N;k++) PEDS.push({ k, active:false });
+  for(let k=PED_N;k<NT;k++) hidePed(k);                                // cestujúcich zatiaľ nevidno
+  initBubble();
+}
+function colorPed(p){
+  const c=new THREE.Color(), k=p.k;
+  c.setHex(pick(SHIRTS)); pedIM.torso.setColorAt(k,c);
+  const sleeve=Math.random()<.6? c.clone() : new THREE.Color(pick(SKIN));
+  pedIM.arm.setColorAt(2*k,sleeve); pedIM.arm.setColorAt(2*k+1,sleeve);
+  c.setHex(pick(PANTS)); pedIM.leg.setColorAt(2*k,c); pedIM.leg.setColorAt(2*k+1,c);
+  c.setHex(pick(SKIN)); pedIM.head.setColorAt(k,c);
+  c.setHex(pick(HAIR)); pedIM.hair.setColorAt(k,c);
+  for(const m of Object.values(pedIM)) m.instanceColor.needsUpdate=true;
+}
+
+/* --- rozmiestnenie --- */
+function spawnPed(p, rMin, rMax){
+  for(let t=0;t<14;t++){
+    const a=Math.random()*Math.PI*2, r=Math.sqrt(rnd(rMin*rMin, rMax*rMax));
+    const x=car.x+Math.cos(a)*r, z=car.z+Math.sin(a)*r;
+    if(Math.random() > .3+.7*Math.exp(-Math.hypot(x,z)/800)) continue;   // v centre mesta viac ľudí
+    walkGrid.query(x,z,_qw); if(!_qw.length) continue;
+    const w=_qw[(Math.random()*_qw.length)|0], i=(Math.random()*w.pts.length)|0, q=w.pts[i];
+    const d=Math.hypot(q.x-car.x,q.z-car.z); if(d<rMin*.8 || d>rMax*1.1) continue;
+    Object.assign(p,{ active:true, x:q.x, z:q.z, y:0, vy:0, vx:0, vz:0, w, i, dir:Math.random()<.5?1:-1,
+      gy:w.deck&&w.deck.deckH? deckAtRoad(w.deck,q.x,q.z) : groundH(q.x,q.z),
+      h:Math.random()*7, spd:rnd(1.05,1.55), st:'walk', t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0,
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, lang:pick(SAY_LANGS) });
+    colorPed(p);
+    return true;
+  }
+  return false;
+}
+function spawnAllPeds(){
+  for(const p of PEDS) spawnPed(p, 6, PED_R);
+}
+// najbližší bod chodníka na tej istej strane ulice (po páde / úskoku sa chodec vráti na chodník, cez cestu nejde)
+function resnap(p){
+  walkGrid.query(p.x,p.z,_qw);
+  const cand=[];
+  for(const w of _qw) for(let i=0;i<w.pts.length;i++){ const d=Math.hypot(w.pts[i].x-p.x, w.pts[i].z-p.z); if(d<45) cand.push({ w, i, d }); }
+  cand.sort((a,b)=>a.d-b.d);
+  let best=cand[0]||null;
+  for(let k=0;k<Math.min(cand.length,12);k++){ const c=cand[k], q=c.w.pts[c.i]; if(!crossesStreet(p.x,p.z,q.x,q.z)){ best=c; break; } }
+  if(best){ p.w=best.w; p.i=best.i; }
+  p.st='walk';
+}
+// koniec úseku chodníka → pokračuj na susedný (príp. cez cestu), inak sa otoč
+function walkEnd(p){
+  const end=p.dir>0?1:0, opts=p.w.links[end];
+  if(opts.length && Math.random()<.85){
+    const o=pick(opts), q=o.w.pts[o.end?o.w.pts.length-1:0];
+    Object.assign(p,{ st:'cross', tx:q.x, tz:q.z, nw:o.w, ni:o.end?o.w.pts.length-1:0, ndir:o.end?-1:1,
+      wait:o.road && p.careful, t:0 });
+  }else{
+    p.dir=-p.dir; p.i=Math.max(0,Math.min(p.w.pts.length-1, p.i+p.dir));
+    if(Math.random()<.3){ p.st='idle'; p.t=rnd(1,4); }
+  }
+}
+// ide auto smerom k bodu x,z?
+function carThreat(x,z,range){
+  const sp=Math.hypot(car.vx,car.vz); if(sp<3) return false;
+  const px=x-car.x, pz=z-car.z, d=Math.hypot(px,pz); if(d>range) return false;
+  return (px*car.vx+pz*car.vz)/sp > -4;
+}
+function startRun(p, ux, uz, speed, time){
+  p.st='run'; p.vx=ux*speed; p.vz=uz*speed; p.t=time; if(p.y<=0) p.vy=1.6;
+}
+function dodge(p, lat){
+  const sp=Math.hypot(car.vx,car.vz)||1;
+  const s=Math.sign(lat)||(Math.random()<.5?1:-1);
+  const nx=-car.vz/sp*s, nz=car.vx/sp*s, speed=rnd(4.2,5.6);
+  startRun(p, nx, nz, speed, Math.max(.35,(2.9-Math.abs(lat))/speed)+.25);
+  if(Math.random()<.25) say(p, pick(SAY[p.lang].dodge));
+}
+function knock(p, sp, ly){
+  const ux=car.vx/sp, uz=car.vz/sp, side=Math.sign(ly)||1;
+  let vx=car.vx*.55 - uz*side*(2.5+sp*.3), vz=car.vz*.55 + ux*side*(2.5+sp*.3);
+  const hv=Math.hypot(vx,vz), cap=17; if(hv>cap){ vx*=cap/hv; vz*=cap/hv; }
+  Object.assign(p,{ st:'fly', vx, vz, vy:2.6+sp*.16, y:Math.max(p.y,.05), spin:rnd(-5,5)*Math.min(1,sp/18),
+    h:Math.atan2(-uz,-ux) });
+  car.vx*=.86; car.vz*=.86;
+  thud(Math.min(1,sp/20));
+  say(p, pick(SAY[p.lang].hit));
+  addHit();
+}
+let hornT=0;
+function hornScare(){
+  const sp=Math.hypot(car.vx,car.vz), fx=Math.cos(car.h), fz=Math.sin(car.h);
+  let talk=false;
+  for(const p of PEDS){
+    if(!p.active || p.st==='fly' || p.st==='down' || p.st==='getup') continue;
+    const px=p.x-car.x, pz=p.z-car.z, d=Math.hypot(px,pz); if(d>30) continue;
+    const along=px*fx+pz*fz, lat=-px*fz+pz*fx;
+    if(along>-3 && Math.abs(lat)<4 && d<30){
+      const s=Math.sign(lat)||1; startRun(p, -fz*s, fx*s, rnd(4,5.4), (4.5-Math.abs(lat))/4.5+.3);
+    }else if(d<18 && p.st!=='run'){
+      p.st='idle'; p.t=rnd(.8,1.6); p.h=Math.atan2(-pz,-px); if(p.y<=0) p.vy=2.3;
+    }else continue;
+    if(!talk && Math.random()<.5 && sp<25){ say(p, pick(SAY[p.lang].horn)); talk=true; }
+  }
+}
+
+/* --- pohyb + animácia --- */
+const _e=new THREE.Euler(0,0,0,'YXZ'), _e2=new THREE.Euler(), _qt=new THREE.Quaternion(),
+      _v=new THREE.Vector3(), _sv=new THREE.Vector3(), _B=new THREE.Matrix4(), _L=new THREE.Matrix4(), _Mx=new THREE.Matrix4(),
+      _ZERO=new THREE.Matrix4().makeScale(0,0,0);
+let spawnBudget=0;
+function updatePeds(dt, live){
+  if(!pedIM) return;
+  const sp=Math.hypot(car.vx,car.vz), fx=Math.cos(car.h), fz=Math.sin(car.h);
+  spawnBudget=Math.min(spawnBudget+dt*60, 6);
+  for(const p of PEDS){
+    if(!p.active || Math.hypot(p.x-car.x,p.z-car.z)>PED_FAR){
+      if(spawnBudget>=1){ spawnBudget--; if(!spawnPed(p, 150, PED_R)) p.active=false; }
+      if(!p.active){ hidePed(p.k); continue; }
+    }
+    let mx=0, mz=0, moved=0;
+    if(live){
+      // --- auto: zrážka / uhýbanie ---
+      const px=p.x-car.x, pz=p.z-car.z;
+      if(Math.abs(px)<35 && Math.abs(pz)<35 && p.st!=='fly' && p.st!=='down' && p.st!=='getup'){
+        const lx=px*fx+pz*fz, ly=-px*fz+pz*fx;
+        const ex=CAR_HL+PED_RAD-Math.abs(lx), ey=CAR_HW+PED_RAD-Math.abs(ly);
+        if(ex>0 && ey>0 && p.y<1.2){
+          if(sp>3.2) knock(p, sp, ly);
+          else if(ex<ey){ const s=Math.sign(lx)||1; p.x+=fx*s*ex; p.z+=fz*s*ex; }
+          else { const s=Math.sign(ly)||1; p.x+=-fz*s*ey; p.z+=fx*s*ey; }
+        }else if(sp>3 && p.st!=='run'){
+          const along=(px*car.vx+pz*car.vz)/sp, lat=(car.vx*pz-car.vz*px)/sp;
+          if(along>0 && along<4+sp*1.1 && Math.abs(lat)<2.8 && Math.random()<1-Math.exp(-p.react*dt)) dodge(p, lat);
+        }
+      }
+      if(p.lxT>0) p.lxT-=dt;
+      // --- stavy ---
+      switch(p.st){
+        case 'walk': case 'cross': {
+          let tx, tz, spd=p.spd;
+          if(p.st==='cross'){
+            if(p.wait){ p.t+=dt; if(!carThreat(p.tx,p.tz,38) || p.t>9) p.wait=false; else break; }
+            tx=p.tx; tz=p.tz; spd*=1.25;
+          }else{ const q=p.w.pts[p.i]; tx=q.x; tz=q.z; }
+          const dx=tx-p.x, dz=tz-p.z, d=Math.hypot(dx,dz), step=spd*dt;
+          if(d<=step){ p.x=tx; p.z=tz; moved=d;
+            if(p.st==='cross'){ p.st='walk'; p.w=p.nw; p.i=p.ni; p.dir=p.ndir; }
+            else if(p.w.xg && p.w.xg.has(p.i) && (p.lxT<=0 || !p.lxT || p.lx!==p.w.xg.get(p.i)[0].c) && Math.random()<.5){
+              const o=pick(p.w.xg.get(p.i)), q=o.w.pts[o.i];          // po zebre na druhú stranu ulice
+              Object.assign(p,{ st:'cross', tx:q.x, tz:q.z, nw:o.w, ni:o.i, ndir:Math.random()<.5?1:-1, wait:p.careful, t:0, lx:o.c, lxT:25 }); }
+            else{ p.i+=p.dir;
+              if(p.i<0 || p.i>=p.w.pts.length){ p.i-=p.dir; walkEnd(p); }
+              else if(Math.random()<.004){ p.st='idle'; p.t=rnd(1.5,5); } }
+          }else{ mx=dx/d; mz=dz/d; p.x+=mx*step; p.z+=mz*step; moved=step; }
+          break;
+        }
+        case 'idle':
+          p.t-=dt; if(p.t<=0) p.st='walk';
+          break;
+        case 'run': {
+          const nx=p.x+p.vx*dt, nz=p.z+p.vz*dt;
+          if(!inBuilding(nx,nz)){ p.x=nx; p.z=nz; moved=Math.hypot(p.vx,p.vz)*dt; mx=p.vx; mz=p.vz; }
+          p.t-=dt; if(p.t<=0){ p.st='idle'; p.t=rnd(.4,1.2); p.h=Math.atan2(car.z-p.z,car.x-p.x); p.after='resnap'; }
+          break;
+        }
+        case 'fly': {
+          const nx=p.x+p.vx*dt, nz=p.z+p.vz*dt;
+          if(inBuilding(nx,nz)){ p.vx*=-.3; p.vz*=-.3; } else { p.x=nx; p.z=nz; }
+          p.h+=p.spin*dt;
+          p.tilt+=(-Math.PI/2-p.tilt)*Math.min(1,dt*7);
+          if(p.y<=0 && p.vy<=0){ p.st='down'; p.t=rnd(2,3.2); p.vx*=.4; p.vz*=.4; }
+          break;
+        }
+        case 'down': {
+          const nx=p.x+p.vx*dt, nz=p.z+p.vz*dt;
+          if(!inBuilding(nx,nz)){ p.x=nx; p.z=nz; }
+          const fr=Math.max(0,1-5*dt); p.vx*=fr; p.vz*=fr;
+          p.tilt+=(-Math.PI/2-p.tilt)*Math.min(1,dt*10);
+          p.t-=dt; if(p.t<=0){ p.st='getup'; p.t=.8; }
+          break;
+        }
+        case 'getup':
+          p.tilt*=Math.max(0,1-dt*5); p.t-=dt;
+          if(p.t<=0){ p.tilt=0;
+            const ax=p.x-car.x, az=p.z-car.z, d=Math.hypot(ax,az)||1;
+            startRun(p, ax/d, az/d, rnd(3,4), rnd(1.2,2)); p.vy=0; }   // odbehne od auta
+          break;
+      }
+      if(p.st==='walk' && p.after==='resnap'){ p.after=null; resnap(p); }
+      // gravitácia (poskoky, let)
+      if(p.y>0 || p.vy>0){ p.vy-=9.8*dt; p.y+=p.vy*dt; if(p.y<0){ p.y=0; p.vy=0; } }
+      // otáčanie do smeru pohybu
+      if(moved>0 && (mx||mz) && p.st!=='fly'){ const want=Math.atan2(mz,mx); p.h+=angWrap(want-p.h)*Math.min(1,dt*9); }
+      // kroky
+      const running=p.st==='run';
+      p.ph+=moved/(running?1.9:1.25)*Math.PI;
+      const amp=moved>0? (running?.95:.5) : 0;
+      p.sw+=(Math.sin(p.ph)*amp-p.sw)*Math.min(1,dt*14);
+      const armWant= p.st==='fly'||p.st==='down' ? 1.25 : running ? .45 : .06;
+      p.armS+=(armWant-p.armS)*Math.min(1,dt*8);
+    }
+    drawPed(p);
+  }
+  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
+  updateBubble(dt);
+}
+function hidePed(k){
+  pedIM.torso.setMatrixAt(k,_ZERO); pedIM.head.setMatrixAt(k,_ZERO); pedIM.hair.setMatrixAt(k,_ZERO);
+  for(const m of [pedIM.leg,pedIM.arm]){ m.setMatrixAt(2*k,_ZERO); m.setMatrixAt(2*k+1,_ZERO); }
+}
+function part(mesh, idx, ox,oy,oz, rx,rz){
+  _L.makeRotationFromEuler(_e2.set(rx,0,rz)); _L.setPosition(ox,oy,oz);
+  _Mx.multiplyMatrices(_B,_L); mesh.setMatrixAt(idx,_Mx);
+}
+function drawPed(p){
+  const k=p.k, s=p.sw, flail=(p.st==='fly')? Math.sin(performance.now()/40+k)*.9 : 0;
+  _e.set(p.tilt, Math.PI/2-p.h, 0); _qt.setFromEuler(_e);
+  p.gy=surfaceH(p.x,p.z,p.gy===undefined?groundH(p.x,p.z):p.gy,2.8).h;      // na moste po mostovke, pod mostom po zemi
+  _v.set(p.x, p.gy+ROAD_Y+p.y+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
+  _B.compose(_v,_qt,_sv);
+  const legSpread=(p.st==='down'||p.st==='fly')? .25 : 0;
+  part(pedIM.leg, 2*k,    .1,.86,0,  s+flail,  legSpread);
+  part(pedIM.leg, 2*k+1, -.1,.86,0, -s-flail, -legSpread);
+  part(pedIM.arm, 2*k,    .27,1.42,0, -s*.8-flail,  p.armS);
+  part(pedIM.arm, 2*k+1, -.27,1.42,0,  s*.8+flail, -p.armS);
+  part(pedIM.torso, k, 0,.86,0, 0,0);
+  part(pedIM.head,  k, 0,1.47,0, 0,0);
+  part(pedIM.hair,  k, 0,1.66,0, 0,0);
+}
+
+/* --- bublina s textom nad chodcom --- */
+let bubble=null;
+function initBubble(){
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=112;
+  const tex=new THREE.CanvasTexture(cv);
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false, depthTest:false }));
+  sp.scale.set(7.3,1.6,1); sp.visible=false; sp.renderOrder=20; scene.add(sp);
+  bubble={ sp, cv, tex, ped:null, t:0 };
+}
+function say(p, text){
+  if(!bubble || (bubble.t>1.2 && bubble.ped!==p)) return;      // neprerušuj čerstvú bublinu iného chodca
+  const g=bubble.cv.getContext('2d'), W=512, H=112;
+  g.clearRect(0,0,W,H);
+  g.font='700 38px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+  const tw=Math.min(W-20, g.measureText(text).width+44), x0=(W-tw)/2;
+  g.fillStyle='rgba(255,255,255,.95)'; g.strokeStyle='#1c2230'; g.lineWidth=4;
+  g.beginPath(); g.moveTo(x0+18,6); g.lineTo(x0+tw-18,6); g.quadraticCurveTo(x0+tw-2,6,x0+tw-2,24);
+  g.lineTo(x0+tw-2,66); g.quadraticCurveTo(x0+tw-2,84,x0+tw-18,84); g.lineTo(W/2+12,84); g.lineTo(W/2,104);
+  g.lineTo(W/2-12,84); g.lineTo(x0+18,84); g.quadraticCurveTo(x0+2,84,x0+2,66); g.lineTo(x0+2,24);
+  g.quadraticCurveTo(x0+2,6,x0+18,6); g.closePath(); g.fill(); g.stroke();
+  g.fillStyle='#1c2230'; g.fillText(text, W/2, 46, W-40);
+  bubble.tex.needsUpdate=true; bubble.ped=p; bubble.t=2.4; bubble.sp.visible=true;
+}
+function updateBubble(dt){
+  if(!bubble || !bubble.ped) return;
+  bubble.t-=dt;
+  const p=bubble.ped;
+  if(bubble.t<=0 || !p.active){ bubble.sp.visible=false; bubble.ped=null; return; }
+  bubble.sp.position.set(p.x, (p.gy===undefined?groundH(p.x,p.z):p.gy)+p.y+(p.st==='down'?1.6:2.9), p.z);
+  bubble.sp.material.opacity=Math.min(1,bubble.t*3);
+}

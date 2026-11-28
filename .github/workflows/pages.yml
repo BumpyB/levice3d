@@ -59,7 +59,7 @@ jobs:
           if [ -f linca-src/levice-3d.html ]; then
             mkdir -p site/linca
             cp linca-src/levice-3d.html site/linca/
-            for x in game.js lib data; do [ -e "linca-src/$x" ] && cp -r "linca-src/$x" site/linca/; done   # rozdelená verzia hry
+            for x in game.js src lib data; do [ -e "linca-src/$x" ] && cp -r "linca-src/$x" site/linca/; done   # rozdelená verzia hry
             printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Levice 3D (linca)</title>' \
               '<meta http-equiv="refresh" content="0; url=levice-3d.html">' \
               '<script>location.replace("levice-3d.html"+location.search+location.hash);</script>' > site/linca/index.html

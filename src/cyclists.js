@@ -1,0 +1,130 @@
+'use strict';
+// Levice 3D – cyklisti
+// cyklisti: jazdia stredom pruhu (asi každý piaty v protismere), na konci ulice pokračujú na nadväzujúcu;
+// jazdec = rovnaký model ako chodci (inštancie v pedIM za chodcami a cestujúcimi), sedí, šliape, drží riadidlá;
+// zrazený (nitro naplno): odletí a poleží ako chodec, vstane, dôjde k bicyklu, zdvihne ho a pokračuje v jazde
+const CYC_N=30, CYC_R=260, CYC_FAR=420, CYCLISTS=[];
+const CYC_HW=new Set(['primary','secondary','tertiary','residential','unclassified','living_street','service']);
+let cycRoads=null, cycEnds=null;
+function cycKey(p){ return Math.round(p.x/4)+','+Math.round(p.z/4); }
+function cycPrep(){
+  cycRoads=WORLD.roads.filter(r=>CYC_HW.has(r.hw) && r.pts.length>1 && r.len>20 && !r.bridge);
+  cycEnds=new Map();
+  for(const r of cycRoads) for(const [end,p] of [[0,r.pts[0]],[1,r.pts[r.pts.length-1]]]){ const k=cycKey(p); if(!cycEnds.has(k)) cycEnds.set(k,[]); cycEnds.get(k).push({ r, end }); }
+}
+function cycModel(){   // len bicykel (jazdca kreslí model chodca)
+  if(!cycModel.k) cycModel.k={ wheel:new THREE.TorusGeometry(.32,.045,6,14), frame:new THREE.BoxGeometry(.05,.05,1.0), bar:new THREE.BoxGeometry(.5,.04,.04),
+    post:new THREE.BoxGeometry(.04,.32,.04), seat:new THREE.BoxGeometry(.12,.05,.24), dark:new THREE.MeshLambertMaterial({ color:0x222222 }) };
+  const K=cycModel.k, g=new THREE.Group(), bike=new THREE.Group(); g.add(bike);
+  const paint=new THREE.MeshLambertMaterial({ color:[0x3366cc,0xcc3333,0x33aa55,0xdddddd,0x222222][(Math.random()*5)|0] });
+  for(const z of [-.5,.5]){ const w=new THREE.Mesh(K.wheel,K.dark); w.rotation.y=Math.PI/2; w.position.set(0,.4,z); bike.add(w); }   // spodok pneumatiky ~2 cm nad cestou
+  const fr=new THREE.Mesh(K.frame,paint); fr.position.set(0,.68,0); bike.add(fr);
+  const sp=new THREE.Mesh(K.post,paint); sp.position.set(0,.8,-.2); bike.add(sp);
+  const st=new THREE.Mesh(K.seat,K.dark); st.position.set(0,.97,-.22); bike.add(st);
+  const fk=new THREE.Mesh(K.post,paint); fk.position.set(0,.86,.42); bike.add(fk);
+  const hb=new THREE.Mesh(K.bar,K.dark); hb.position.set(0,1.02,.42); bike.add(hb);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(g); g.userData.bike=bike; return g;
+}
+function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v okolí auta
+  for(let tries=0;tries<(x0===undefined? 30 : 1);tries++){
+    let x=x0, z=z0; if(x===undefined){ const a=Math.random()*Math.PI*2, rr=40+Math.random()*CYC_R; x=car.x+Math.cos(a)*rr; z=car.z+Math.sin(a)*rr; }
+    const nr=nearestRoad(x,z);
+    if(!nr || !nr.seg.road || !CYC_HW.has(nr.seg.road.hw) || nr.seg.road.bridge) continue;
+    const r=nr.seg.road, i=r.pts.findIndex((p,k)=>k<r.pts.length-1 && Math.abs(p.x-nr.seg.ax)<1e-6 && Math.abs(p.z-nr.seg.az)<1e-6); if(i<0) continue;
+    if(x0===undefined) Object.assign(c,{ dir:Math.random()<.5? 1 : -1, wrong:Math.random()<.2, v:3.5+Math.random()*3 });   // asi každý piaty v protismere
+    Object.assign(c,{ r, i, t:nr.t, st:'ride', fall:null }); c.P.st='ride'; cycReset(c); c.mesh.visible=true; return true;
+  }
+  if(x0===undefined){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
+  return false;
+}
+function cycReset(c){ const o=c.mesh.userData.bike; o.position.set(0,0,0); o.rotation.set(0,0,0); }
+// jazdec na bicykli: model chodca v sede – nohy šliapu, ruky na riadidlách, mierne predklonený
+function drawRider(c){
+  const P=c.P, k=P.k, ph=P.ped;
+  _e.set(.12, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
+  _v.set(c.x, c.y+.1, c.z); _sv.set(P.sc*P.wd, P.sc, P.sc); _B.compose(_v,_qt,_sv);
+  part(pedIM.leg, 2*k,    .1,.86,-.18, -.55-.4*Math.sin(ph),  0);
+  part(pedIM.leg, 2*k+1, -.1,.86,-.18, -.55+.4*Math.sin(ph),  0);
+  part(pedIM.arm, 2*k,    .27,1.42,-.18, -.78,  .05);
+  part(pedIM.arm, 2*k+1, -.27,1.42,-.18, -.78, -.05);
+  part(pedIM.torso, k, 0,.86,-.18, 0,0);
+  part(pedIM.head,  k, 0,1.47,-.18, 0,0);
+  part(pedIM.hair,  k, 0,1.66,-.18, 0,0);
+}
+function cycKnock(c, sp, src){   // src: kto zrazil (predvolene hráčovo auto; autobus: { vx, vz, x, z })
+  const S=src||car, ux=S.vx/sp, uz=S.vz/sp, ly=(c.x-S.x)*-uz+(c.z-S.z)*ux, side=Math.sign(ly)||1;
+  let vx=S.vx*.55-uz*side*(2.5+sp*.3), vz=S.vz*.55+ux*side*(2.5+sp*.3); const hv=Math.hypot(vx,vz); if(hv>17){ vx*=17/hv; vz*=17/hv; }
+  const P=c.P; Object.assign(P,{ st:'fly', x:c.x, z:c.z, y:.9, gy:undefined, vx, vz, vy:2.6+sp*.16, tilt:0, sw:0, armS:.06, spin:rnd(-5,5)*Math.min(1,sp/18), h:Math.atan2(-uz,-ux) });
+  say(P, pick(SAY[P.lang].hit));
+  const o=c.mesh.userData.bike, rot=c.mesh.rotation.y; c.mesh.rotation.set(0,0,0); o.rotation.y=rot;
+  c.st='down'; c.fall={ x:0, y:0, z:0, vx:vx*.6, vz:vz*.6, vy:1+sp*.05, spin:(Math.random()-.5)*6, roll:0, up:0 };
+  if(!src){ car.vx*=.9; car.vz*=.9; }
+}
+function cycBike(c, dt){   // bicykel: odskočí, prevráti sa na bok a odkĺže; pri zdvíhaní sa postaví
+  const F=c.fall, o=c.mesh.userData.bike;
+  F.vy-=9.8*dt; const nx=c.x+F.x+F.vx*dt, nz=c.z+F.z+F.vz*dt;
+  if(inBuilding(nx,nz)){ F.vx*=-.3; F.vz*=-.3; } else { F.x+=F.vx*dt; F.z+=F.vz*dt; }
+  F.y+=F.vy*dt;
+  if(F.y<=0){ F.y=0; if(F.vy<0) F.vy= F.vy<-3? -F.vy*.25 : 0; const fr=Math.max(0,1-4*dt); F.vx*=fr; F.vz*=fr; F.spin*=fr; }
+  o.position.set(F.x,F.y,F.z); o.rotation.y+=F.spin*dt;
+  const want= F.up? 0 : Math.PI/2; F.roll+=(want-F.roll)*Math.min(1,dt*(F.up? 4 : 6)); o.rotation.z=F.roll;
+}
+function cycRider(c, dt, live){   // jazdec po páde: letí → leží → vstáva → ide k bicyklu → zdvihne ho a nasadne
+  const P=c.P, F=c.fall, bx=c.x+F.x, bz=c.z+F.z;
+  if(live) switch(P.st){
+    case 'fly': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(inBuilding(nx,nz)){ P.vx*=-.3; P.vz*=-.3; } else { P.x=nx; P.z=nz; }
+      P.h+=P.spin*dt; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*7);
+      if(P.y<=0 && P.vy<=0){ P.st='down'; P.t=rnd(2,3.2); P.vx*=.4; P.vz*=.4; } break; }
+    case 'down': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(!inBuilding(nx,nz)){ P.x=nx; P.z=nz; }
+      const fr=Math.max(0,1-5*dt); P.vx*=fr; P.vz*=fr; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*10);
+      P.t-=dt; if(P.t<=0){ P.st='getup'; P.t=.8; } break; }
+    case 'getup': P.tilt*=Math.max(0,1-dt*5); P.t-=dt; if(P.t<=0){ P.tilt=0; P.st='walk'; P.ph=0; } break;
+    case 'walk': { const dx=bx-P.x, dz=bz-P.z, d=Math.hypot(dx,dz);
+      if(d<.9){ P.st='lift'; P.t=.9; F.up=1; P.sw=0; break; }
+      const s=Math.min(d,1.4*dt); P.x+=dx/d*s; P.z+=dz/d*s; P.h=Math.atan2(dz,dx); P.ph+=dt*7; P.sw=Math.sin(P.ph)*.5; break; }
+    case 'lift': P.t-=dt; P.armS=.06+.3*Math.min(1,(.9-P.t)*2); if(P.t<=0){ P.armS=.06;   // nasadne: pokračuje z miesta, kde leží bicykel
+      if(!cycPlace(c,bx,bz)){ c.fall=null; cycPlace(c); } } break;
+  }
+  if(P.y>0 || P.vy>0){ P.vy-=9.8*dt; P.y+=P.vy*dt; if(P.y<0){ P.y=0; P.vy=0; } }
+  if(P.st!=='ride' && c.fall) drawPed(P);
+}
+function initCyclists(){
+  cycPrep();
+  for(let i=0;i<CYC_N;i++){
+    const P={ k:PED_N+PAX_N+i, active:true, x:0, z:0, y:0, vy:0, vx:0, vz:0, h:0, tilt:0, sw:0, armS:.06, spin:0, ped:Math.random()*7,
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), lang:pick(SAY_LANGS), st:'ride', gy:undefined };
+    colorPed(P);
+    const c={ mesh:cycModel(), P }; cycPlace(c); CYCLISTS.push(c);
+  }
+}
+function updateCyclists(dt, live){
+  if(!cycRoads) return;
+  const csp=Math.hypot(car.vx,car.vz);
+  for(const c of CYCLISTS){
+    if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
+    if(!c.r || Math.hypot(c.x-car.x,c.z-car.z)>CYC_FAR) cycPlace(c);
+    if(!c.r) continue;
+    let a=c.r.pts[c.i], b=c.r.pts[c.i+1], L=Math.hypot(b.x-a.x,b.z-a.z)||1;
+    if(live){ c.t+=c.dir*c.v*dt/L; c.P.ped+=c.v*dt*1.6;
+      while(c.t>1 || c.t<0){
+        const ni=c.i+(c.t>1? 1 : -1);
+        if(ni>=0 && ni<c.r.pts.length-1){ const over=(c.t>1? c.t-1 : -c.t)*L; c.i=ni; a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; c.t= c.dir>0? over/L : 1-over/L; continue; }
+        // koniec ulice: nadväzujúca ulica, inak otočka
+        const endP= c.dir>0? c.r.pts[c.r.pts.length-1] : c.r.pts[0], nx=(cycEnds.get(cycKey(endP))||[]).filter(q=>q.r!==c.r);
+        if(nx.length){ const q=nx[(Math.random()*nx.length)|0]; c.r=q.r; c.dir= q.end===0? 1 : -1; c.i= c.dir>0? 0 : c.r.pts.length-2; c.t= c.dir>0? 0 : 1; }
+        else { c.dir=-c.dir; c.t=Math.max(0,Math.min(1,c.t)); }
+        a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; break;
+      } }
+    const ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, side=(HW_CLASS[c.r.hw]||3)/2*c.dir*(c.wrong? -1 : 1);   // stred pruhu v smere jazdy (v protismere ľavý)
+    c.x=a.x+(b.x-a.x)*c.t-uz*side; c.z=a.z+(b.z-a.z)*c.t+ux*side;
+    c.y=surfaceH(c.x,c.z,c.y===undefined? groundH(c.x,c.z)+1 : c.y+1).h+ROAD_Y;
+    c.h=Math.atan2(uz*c.dir,ux*c.dir);
+    c.mesh.position.set(c.x,c.y,c.z); c.mesh.rotation.set(0,Math.PI/2-c.h,0);
+    drawRider(c);
+    if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8){
+      NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
+      thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
+      cycKnock(c,csp); }
+  }
+  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
+}

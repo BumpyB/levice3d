@@ -1,0 +1,93 @@
+'use strict';
+// Levice 3D – pomocné funkcie a načítanie vložených mapových dát
+/* ================================================================
+   LEVICE 3D – voľná jazda, Peugeot 307
+   Low-poly 3D (Three.js) na reálnych OSM dátach mesta Levice.
+   Celé mesto na voľné jazdenie + chodci na chodníkoch.
+   Dáta: © OpenStreetMap contributors, ODbL 1.0
+   ================================================================ */
+
+/* ---------------- 1. pomocné funkcie ---------------- */
+const CENTER = { lat:48.21632, lon:18.60009 };          // centrum Levíc
+const M_LAT = 111320;
+const M_LON = 111320*Math.cos(CENTER.lat*Math.PI/180);
+function project(lat,lon){ return { x:(lon-CENTER.lon)*M_LON, z:-(lat-CENTER.lat)*M_LAT }; }
+
+// Douglas–Peucker zjednodušenie polyline (v metroch)
+function rdp(pts, eps){
+  if(pts.length<3) return pts.slice();
+  const keep=new Array(pts.length).fill(false);
+  keep[0]=keep[pts.length-1]=true;
+  const stack=[[0,pts.length-1]];
+  while(stack.length){
+    const [a,b]=stack.pop();
+    let md=-1, mi=-1;
+    for(let i=a+1;i<b;i++){
+      const d=pointSegDist(pts[i].x,pts[i].z, pts[a].x,pts[a].z, pts[b].x,pts[b].z);
+      if(d>md){ md=d; mi=i; }
+    }
+    if(md>eps){ keep[mi]=true; stack.push([a,mi],[mi,b]); }
+  }
+  const out=[];
+  for(let i=0;i<pts.length;i++) if(keep[i]) out.push(pts[i]);
+  return out;
+}
+function pointSegDist(px,pz,ax,az,bx,bz){
+  const dx=bx-ax, dz=bz-az; const L2=dx*dx+dz*dz;
+  let t=L2? ((px-ax)*dx+(pz-az)*dz)/L2 : 0; t=t<0?0:(t>1?1:t);
+  return Math.hypot(px-(ax+t*dx), pz-(az+t*dz));
+}
+function segClosest(px,pz,ax,az,bx,bz){
+  const dx=bx-ax, dz=bz-az; const L2=dx*dx+dz*dz;
+  let t=L2? ((px-ax)*dx+(pz-az)*dz)/L2 : 0; t=t<0?0:(t>1?1:t);
+  return { x:ax+t*dx, z:az+t*dz, t, d:Math.hypot(px-(ax+t*dx), pz-(az+t*dz)) };
+}
+// priestorový hash (mriežka) pre segmenty/polygóny
+function makeGrid(cell){
+  return { cell, m:new Map(),
+    add(x,z,v){ const k=Math.floor(x/cell)+','+Math.floor(z/cell);
+      let a=this.m.get(k); if(!a){a=[];this.m.set(k,a);} if(!a.includes(v)) a.push(v); },
+    query(x,z,out){
+      out.length=0;
+      const cx=Math.floor(x/cell), cz=Math.floor(z/cell);
+      for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
+        const a=this.m.get((cx+i)+','+(cz+j)); if(a) for(const v of a) out.push(v);
+      }
+      return out;
+    }};
+}
+function pointInPoly(x,z,pts){
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    if(((pts[i].z>z)!==(pts[j].z>z)) && (x < (pts[j].x-pts[i].x)*(z-pts[i].z)/(pts[j].z-pts[i].z)+pts[i].x)) inside=!inside;
+  }
+  return inside;
+}
+function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
+
+/* ---------------- 2. mapové dáta (vložené v tomto súbore, nič sa nesťahuje) ---------------- */
+function setLoad(pct,txt){ document.getElementById('loadfill').style.width=pct+'%';
+  document.getElementById('loadstatus').textContent=txt; }
+
+// rozdelí spoločnú odpoveď na cesty a zvyšok
+function splitOsm(data){
+  const roads=[], rest=[];
+  for(const e of data.elements||[]){
+    if(e.type!=='way' || !e.tags) continue;
+    if(e.tags.highway && HW_CLASS[e.tags.highway]!==undefined) roads.push(e); else rest.push(e);
+  }
+  return { roadsData:{elements:roads}, restData:{elements:rest} };
+}
+function validOsm(data){
+  return data && Array.isArray(data.elements) && data.elements.some(e=>e.tags&&e.tags.highway);
+}
+
+function showLoadErr(t){ const err=document.getElementById('loaderr'); err.style.display='block'; err.textContent=t; }
+
+// --- mapa Levíc je vložená v tomto súbore; ak by bola poškodená, spustí sa náhradný svet ---
+function getOsmData(){
+  setLoad(5,'Načítavam mapu…');
+  if(validOsm(window.LEVICE_OSM)) return Promise.resolve({ data:window.LEVICE_OSM, src:'vstavaná mapa' });
+  showLoadErr('Vložená mapa je poškodená – spúšťam náhradný svet.');
+  return Promise.resolve({ offline:true });
+}
