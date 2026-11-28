@@ -6367,6 +6367,75 @@ function updateHorizon(dt){
     sp.position.set(u.x+k*k*380*S, u.y+k*330*S*1.4, u.z+k*k*130*S);   // stúpa a vietor ho unáša na východ
     const sz=(70+230*k)*S; sp.scale.set(sz*1.2,sz,1); sp.material.opacity=.85*Math.min(1,k*6)*(1-k); }
 }
+// obloha ako detská kresba: usmievavé slniečko a obláčiky nakreslené „voskovkou“ (Sprite mimo hmly, idú s kamerou)
+const SKY={ sun:null, clouds:[], t:0 };
+function crayonLine(g, pts, col, w, passes){   // nerovná čiara voskovkou: niekoľko trasí s chvením
+  g.strokeStyle=col; g.lineCap='round'; g.lineJoin='round';
+  for(let k=0;k<(passes||3);k++){ g.lineWidth=w*(.7+Math.random()*.5); g.globalAlpha=.55+Math.random()*.35; g.beginPath();
+    pts.forEach(([x,y],i)=>{ const jx=x+(Math.random()-.5)*w*.6, jy=y+(Math.random()-.5)*w*.6; i? g.lineTo(jx,jy) : g.moveTo(jx,jy); }); g.stroke(); }
+  g.globalAlpha=1;
+}
+function crayonFill(g, path, col, step){   // výplň šrafovaním (ako keď dieťa vyfarbuje)
+  g.save(); path(); g.clip(); g.fillStyle=col; g.globalAlpha=.35; g.fill(); g.globalAlpha=1;
+  g.strokeStyle=col; g.lineCap='round';
+  for(let x=-600;x<1200;x+=step){ g.lineWidth=step*(.5+Math.random()*.6); g.globalAlpha=.5+Math.random()*.4; g.beginPath();
+    g.moveTo(x+Math.random()*4,-20); g.lineTo(x+380+Math.random()*10,620); g.stroke(); }
+  g.restore(); g.globalAlpha=1;
+}
+function circlePts(cx,cy,r,n,wob){ const p=[]; for(let i=0;i<=n;i++){ const a=i/n*Math.PI*2, rr=r*(1+(Math.random()-.5)*wob); p.push([cx+Math.cos(a)*rr, cy+Math.sin(a)*rr]); } return p; }
+function sunTexture(){
+  return texCanvas(512,512,g=>{
+    const c=256, R=118;
+    for(let i=0;i<14;i++){ const a=i/14*Math.PI*2+.1, l=(i%2? 70 : 105)+Math.random()*12;   // lúče: dlhé a krátke
+      crayonLine(g,[[c+Math.cos(a)*(R+18),c+Math.sin(a)*(R+18)],[c+Math.cos(a)*(R+18+l),c+Math.sin(a)*(R+18+l)]],'#ffb31a',13,3); }
+    crayonFill(g,()=>{ g.beginPath(); g.arc(c,c,R,0,Math.PI*2); },'#ffd83a',9);
+    crayonLine(g,circlePts(c,c,R,40,.05),'#f29a12',10,3);
+    for(const s of [-1,1]){ g.fillStyle='#3a2a1a'; g.beginPath(); g.ellipse(c+s*42,c-22,12,17,0,0,Math.PI*2); g.fill();   // oči
+      g.fillStyle='#fff'; g.beginPath(); g.arc(c+s*42-4,c-28,4.5,0,Math.PI*2); g.fill();
+      g.fillStyle='rgba(255,120,120,.55)'; g.beginPath(); g.ellipse(c+s*68,c+22,20,13,0,0,Math.PI*2); g.fill(); }        // líčka
+    const sm=[]; for(let i=0;i<=16;i++){ const a=Math.PI*(.15+.7*i/16); sm.push([c+Math.cos(a)*62, c+4+Math.sin(a)*48]); }
+    crayonLine(g,sm,'#7a3a12',9,3);                                                                                   // úsmev
+  });
+}
+function cloudTexture(face){   // detský obláčik: rovný spodok, navrchu hrbolčeky (najväčší v strede)
+  return texCanvas(512,256,g=>{
+    const base=200, v=.85+Math.random()*.3;
+    const bumps=[[105,165,42],[180,135,65*v],[275,118,80],[365,140,62*v],[430,170,36]].map(([x,y,r])=>[x,Math.max(y,base-r+4),r]);
+    const x0=bumps[0][0]-Math.sqrt(Math.max(0,bumps[0][2]**2-(base-bumps[0][1])**2)), L=bumps[bumps.length-1], x1=L[0]+Math.sqrt(Math.max(0,L[2]**2-(base-L[1])**2));
+    const path=()=>{ g.beginPath(); for(const [x,y,r] of bumps){ g.moveTo(x+r,y); g.arc(x,y,r,0,Math.PI*2); } g.rect(x0,150,x1-x0,base-150); };
+    g.save(); g.beginPath(); g.rect(0,0,512,base); g.clip();                 // všetko nad rovným spodkom
+    crayonFill(g,path,'#ffffff',8);
+    g.save(); path(); g.clip(); g.fillStyle='rgba(170,200,235,.38)'; g.fillRect(0,base-34,512,40); g.restore();   // modrastý spodok
+    const inside=(px,py,self)=>bumps.some(b=>b!==self && Math.hypot(px-b[0],py-b[1])<b[2]-3) || (px>x0+3 && px<x1-3 && py>153);
+    for(const bm of bumps){ const [x,y,r]=bm, pts=circlePts(x,y,r,36,.05), run=[];        // obrys len po vonkajšom okraji hrbolčekov
+      for(const p of pts){ if(p[1]<base-2 && !inside(p[0],p[1],bm)) run.push(p); else if(run.length){ if(run.length>1) crayonLine(g,run.slice(),'#6f8fb8',7,2); run.length=0; } }
+      if(run.length>1) crayonLine(g,run,'#6f8fb8',7,2); }
+    g.restore();
+    const bl=[]; for(let x=x0;x<=x1;x+=12) bl.push([x,base-3+(Math.random()-.5)*2]); crayonLine(g,bl,'#6f8fb8',7,2);   // rovný spodok
+    if(face){ for(const s of [-1,1]){ g.fillStyle='#3d4a66'; g.beginPath(); g.arc(275+s*26,150,7,0,Math.PI*2); g.fill(); }
+      const sm=[]; for(let i=0;i<=10;i++){ const a=Math.PI*(.2+.6*i/10); sm.push([275+Math.cos(a)*24, 163+Math.sin(a)*14]); }
+      crayonLine(g,sm,'#3d4a66',5,2); }
+  });
+}
+function buildSky(){
+  const mk=(tex)=>{ const s=new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, fog:false, transparent:true, depthWrite:false })); s.frustumCulled=false; s.renderOrder=-2; scene.add(s); return s; };
+  // slnko: smer ako svetlo (azimut), ale nižšie nad obzorom, aby bolo pri jazde vidieť
+  const L=new THREE.Vector3(60,0,40).normalize(), el=10*Math.PI/180, D=2150;
+  SKY.sunDir=new THREE.Vector3(L.x*Math.cos(el),Math.sin(el),L.z*Math.cos(el));
+  SKY.sun=mk(new THREE.CanvasTexture(sunTexture())); SKY.sun.scale.set(380,380,1);
+  const texs=[cloudTexture(true),cloudTexture(false),cloudTexture(false),cloudTexture(true),cloudTexture(false)].map(c=>new THREE.CanvasTexture(c));
+  for(let i=0;i<14;i++){ const s=mk(texs[i%texs.length]), w=260+Math.random()*220;
+    s.scale.set(w,w/2,1); s.userData={ az:i/14*Math.PI*2+Math.random()*.3, el:(4+Math.random()*10)*Math.PI/180, d:2050+Math.random()*150, sp:.004+Math.random()*.004 };
+    SKY.clouds.push(s); }
+}
+function updateSky(dt){
+  if(!SKY.sun) return;
+  const c=camera.position; SKY.t+=dt;
+  SKY.sun.position.set(c.x+SKY.sunDir.x*2150, c.y+SKY.sunDir.y*2150, c.z+SKY.sunDir.z*2150);
+  SKY.sun.material.rotation=Math.sin(SKY.t*.6)*.06;   // jemne sa kolíše
+  for(const s of SKY.clouds){ const u=s.userData; u.az+=u.sp*dt;   // obláčiky pomaly plávajú
+    s.position.set(c.x+Math.sin(u.az)*Math.cos(u.el)*u.d, c.y+Math.sin(u.el)*u.d, c.z-Math.cos(u.az)*Math.cos(u.el)*u.d); }
+}
 function buildCastle(){
   // Levický hrad: zakonzervované zrúcaniny gotického hradu na brale (výšky terénu z DMR),
   // rotunda, hradby s bránou na juhu; renesančný Dobóovský kaštieľ kreslí buildBuildings()
@@ -6763,9 +6832,10 @@ const CAR_MODELS={
          rpmMax:4600, engine:'diesel', paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 HDi diesel · 80 kW · max. 187 km/h' },
   m5:  { name:'BMW M5', label:'BMW M5', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
          rpmMax:8250, engine:'v10', paintEnv:1, backfire:true, plate:'LV826EM',
+         gears:[19.5,29.4,43,56,67,80,115],   // SMG7 (m/s pri 8250 ot.); 7. predĺžený, nech na maximálke netočí cez ~6100
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],   // ŠPZ: stred a normála (model má len 3D text)
          exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h' },
-  // policajná Škoda Felicia (naháňa hráča po 10 zrazených chodcoch) – nie je na výber
+  // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
   police:{ name:'Škoda Felicia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
          exhausts:[[-.45,.3,-1.95]], info:'' }
@@ -7154,7 +7224,7 @@ function physics(dt){
 /* Chodníky = pásy 0,75 m za okrajom vozovky. Delia sa na úseky medzi križovatkami
    (mimo vozoviek a budov); na konci úseku chodec prejde cez cestu / za roh na susedný úsek. */
 const PED_HW=new Set(['primary','secondary','tertiary','residential','unclassified','living_street']);
-const PED_N=190;          // počet chodcov naraz
+const PED_N=280;          // počet chodcov naraz
 const PAX_N=32;           // cestujúci na stanici (rovnaké modely, inštancie za chodcami)
 const PED_R=230;          // do akej vzdialenosti od auta sa rozmiestňujú (m)
 const PED_FAR=290;        // ďalej → presunú sa bližšie k autu
@@ -7257,8 +7327,9 @@ function addWalk(pts, deckRoad){
 }
 
 /* --- vzhľad --- */
-const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f];
-const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e];
+const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f,
+             0xff1a1a,0xff4d00,0xe60073,0x00bfff,0xffd700,0x00ff7f,0xff69b4,0x8a2be2];   // aj pestré farby (rómska komunita v Leviciach)
+const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e,0x000080,0x800000,0x006400,0x4b0082];
 const SKIN=[0xf1c9a5,0xe3b48c,0xd7a27a,0xb57a52,0x8a5a3a,0xf5d5b8];
 const HAIR=[0x2a1d14,0x4a2f1c,0x6b4423,0xc9a35a,0x1a1a1a,0x9a9a9a,0xd8d0c0,0x8a3b1e];
 // hlášky chodcov: každý chodec hovorí po rómsky, po slovensky alebo po maďarsky (každé s pravdepodobnosťou 1/3)
@@ -7314,7 +7385,7 @@ function initPeds(){
   const torso=new THREE.BoxGeometry(.42,.6,.25); torso.translate(0,.3,0);
   const head=new THREE.SphereGeometry(.125,8,6); head.translate(0,.125,0);
   const hair=new THREE.BoxGeometry(.26,.1,.27); hair.translate(0,.05,-.01);
-  const NT=PED_N+PAX_N;
+  const NT=PED_N+PAX_N+CYC_N;   // za chodcami cestujúci na stanici a jazdci na bicykloch
   pedIM={ leg:mk(leg,NT*2), arm:mk(arm,NT*2), torso:mk(torso,NT), head:mk(head,NT), hair:mk(hair,NT) };
   const c=new THREE.Color();
   for(let k=0;k<NT;k++){        // farby sa nastavia pri rozmiestnení, tu len vytvoriť instanceColor
@@ -8377,14 +8448,14 @@ function trainCollide(){
   }
 }
 
-/* ---------------- 7c. polícia: po 10 zrazených chodcoch naháňa hráča ---------------- */
+/* ---------------- 7c. polícia: po 5 zrazených chodcoch naháňa hráča (vrtuľník po ďalších 5) ---------------- */
 // Felicie hľadajú cestu po cestnej sieti (A* nad bodmi ciest z OSM), zblízka idú priamo na hráča.
 // Počas naháňačky pribudne každých 10 s ďalšie auto (najviac 5) – `POLICE.units`, každé má vlastnú trasu a model.
 // Zatknutie: ktorékoľvek auto je do 10 m (aj za jazdy) spolu 2,5 s. Útek: všetky sú ďalej ako 450 m 6 s.
 // Hliadky mimo výhľadu hráča nenarážajú do budov, idú rýchlejšie, zaseknuté sa objavia znova za hráčom
 // a zaostávajúce (> 300 m) sa po svojej trase dotiahnu na ~170 m.
 // x, z, h, parkT = odstavená Felicia po prepustení (model jednotky 0)
-const POLICE={ on:false, next:10, units:[], addT:0, MAX:5, EVERY:10, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
+const POLICE={ on:false, next:5, start:5, units:[], addT:0, MAX:5, EVERY:10, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
 let ROADG=null;
 function buildRoadGraph(){
   const idx=new Map(), X=[], Z=[], adj=[];
@@ -8458,7 +8529,7 @@ function policeBeacons(K){
 let arrestBusy=false;
 async function arrestSequence(){
   if(arrestBusy) return; arrestBusy=true;
-  const P=POLICE, n=hits; sirenStop(); P.on=false; hidePoliceUnits(); document.getElementById('chase').classList.remove('on');
+  const P=POLICE, n=hits; sirenStop(); P.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on');
   state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; hornOff();
   arrestMusicStart();
   const el=document.getElementById('arrest'), big=el.querySelector('.big'), txt=el.querySelector('.txt');
@@ -8521,8 +8592,264 @@ function slapSound(){
   thud(.5);
 }
 // hráč na ceste pri Kostole sv. Michala, za ním odstavená policajná Felicia s majákom
+// --- vrtuľník MI-8, bezpečné domy, cyklisti (podľa vetvy linca – lalovgadzo) ---
+// vrtuľník MI-8: pridá sa k naháňačke po ďalších HELI_AT zrazených od jej začiatku (prvá naháňačka po 5 → vrtuľník po 10); letí nad hráčom, keď je nad ním 3 s, zatkne ho
+const HELI_AT=5;
+const HELI={ on:false, x:0, z:0, y:120, h:0, v:60, group:null, rotor:null, tail:null, dist:0, arrestT:0 };
+function spawnHelicopter(){
+  if(HELI.on) return;
+  if(!HELI.group){
+    const g=new THREE.Group(), green=new THREE.MeshLambertMaterial({ color:0x4a5d3a }), dark=new THREE.MeshLambertMaterial({ color:0x2e2e2e });
+    const fus=new THREE.Mesh(new THREE.CylinderGeometry(1.8,2.2,14,12).rotateX(Math.PI/2),green); g.add(fus);                    // trup
+    const cab=new THREE.Mesh(new THREE.SphereGeometry(1.6,10,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({ color:0x88bbdd }));
+    cab.rotation.x=Math.PI/2; cab.position.set(0,.2,7); g.add(cab);                                                                // kabína
+    const tail=new THREE.Mesh(new THREE.CylinderGeometry(.4,.7,9,8).rotateX(Math.PI/2),green); tail.position.set(0,1.2,-11); g.add(tail);
+    const fin=new THREE.Mesh(new THREE.BoxGeometry(.2,2.4,1.4),green); fin.position.set(0,2.2,-15.2); g.add(fin);
+    const hub=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.9,8),dark); hub.position.set(0,2.6,0); g.add(hub);
+    const rotor=new THREE.Group(); rotor.position.set(0,3,0); g.add(rotor);                                                       // hlavná vrtuľa (5 listov)
+    for(let i=0;i<5;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(10.5,.08,.55),dark); b.position.x=5.25; const a=new THREE.Group(); a.rotation.y=i*Math.PI*2/5; a.add(b); rotor.add(a); }
+    const trot=new THREE.Group(); trot.position.set(.35,2.4,-15.2); g.add(trot);                                                  // chvostová vrtuľa
+    for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.06,1.9,.3),dark); b.rotation.x=i*Math.PI*2/3; trot.add(b); }
+    for(const s of [-1,1]){ const sk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,6,6).rotateX(Math.PI/2),dark); sk.position.set(s*1.6,-2.3,1); g.add(sk); }   // podvozok
+    HELI.group=g; HELI.rotor=rotor; HELI.tail=trot; scene.add(g);
+  }
+  Object.assign(HELI,{ on:true, x:car.x+800, z:car.z+800, y:120, arrestT:0 }); HELI.group.visible=true; heliSoundStart();
+  showMsg('🚁 MI-8 vrtuľník sa pripája k naháňačke!', 3500);
+}
+function removeHelicopter(){ HELI.on=false; HELI.arrestT=0; if(HELI.group) HELI.group.visible=false; heliSoundStop(); }
+// zvuk vrtuľníka: 1 s slučka – údery listov hlavnej vrtule 16×/s (5 listov × 192 ot/min), hlboký šum, dunenie, pískanie turbín;
+// hlasitosť, farba (ďalej = tlmenejšie) a smer podľa polohy
+function heliSoundStart(){
+  if(!audio.ctx || HELI.snd) return;
+  const c=audio.ctx, sr=c.sampleRate, n=sr, buf=c.createBuffer(1,n,sr), d=buf.getChannelData(0);
+  let lp=0, lp2=0, ph=0;
+  for(let i=0;i<n;i++){ const t=i/sr, bp=(t*16)%1;
+    const slap=Math.exp(-bp*22)*(1-Math.exp(-bp*400));                       // úder listu
+    const w=Math.random()*2-1; lp+=(w-lp)*.06; lp2+=(lp-lp2)*.06;              // hlboký šum
+    ph+=2*Math.PI*2350/sr;
+    d[i]=lp2*(2.2+7*slap) + Math.sin(2*Math.PI*16*t)*.12*slap + Math.sin(2*Math.PI*48*t)*.05 + Math.sin(ph)*.012; }
+  let pk=0; for(let i=0;i<n;i++) pk=Math.max(pk,Math.abs(d[i])); for(let i=0;i<n;i++) d[i]/=pk;
+  const src=c.createBufferSource(); src.buffer=buf; src.loop=true;
+  const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1500;
+  const g=c.createGain(); g.gain.value=0; const pn=c.createStereoPanner? c.createStereoPanner() : null;
+  src.connect(f); f.connect(g); if(pn){ g.connect(pn); pn.connect(audio.master); } else g.connect(audio.master); src.start();
+  HELI.snd={ src, f, g, pn };
+}
+function heliSoundStop(){ const S=HELI.snd; if(!S) return; HELI.snd=null; const t=audio.ctx.currentTime; S.g.gain.setTargetAtTime(0,t,.15); S.src.stop(t+.8); }
+function heliSoundUpdate(){
+  const S=HELI.snd; if(!S) return; const t=audio.ctx.currentTime;
+  const dx=HELI.x-car.x, dz=HELI.z-car.z, dy=HELI.y-(car.y||groundH(car.x,car.z)), d=Math.hypot(dx,dy,dz);
+  const vol= state==='drive'&&!audio.muted? .5*Math.min(1,240/(d+60)) : 0;   // hlasný, počuť ho už z ~1 km
+  S.g.gain.setTargetAtTime(vol,t,.1); S.f.frequency.setTargetAtTime(Math.max(450,2200-d*1.1),t,.1);
+  if(S.pn){ const rx=Math.cos(car.h+Math.PI/2), rz=Math.sin(car.h+Math.PI/2); S.pn.pan.setTargetAtTime(Math.max(-1,Math.min(1,(dx*rx+dz*rz)/(Math.hypot(dx,dz)+1)*.8)),t,.1); }
+}
+function updateHelicopter(dt, live){
+  if(!HELI.on) return;
+  const dx=car.x-HELI.x, dz=car.z-HELI.z, d=Math.hypot(dx,dz); HELI.dist=d;
+  if(live && d>8){ const s=Math.min(d-8,HELI.v*dt); HELI.x+=dx/d*s; HELI.z+=dz/d*s; HELI.h=Math.atan2(dz,dx); }
+  const gy=groundH(HELI.x,HELI.z), ty=gy+(d<150? 45 : 120); HELI.y+=(ty-HELI.y)*Math.min(1,dt*.8);   // nad hráčom klesne nižšie
+  const g=HELI.group; g.position.set(HELI.x,HELI.y,HELI.z); g.rotation.set(0,Math.PI/2-HELI.h,0);
+  HELI.rotor.rotation.y+=30*dt; HELI.tail.rotation.x+=50*dt; heliSoundUpdate();
+  if(live && state==='drive' && d<15){ HELI.arrestT+=dt; if(HELI.arrestT>3) arrestSequence(); }
+  else HELI.arrestT=Math.max(0,HELI.arrestT-dt);
+  // odpočet zatknutia vrtuľníkom v pruhu naháňačky (ako pri policajnom aute; ak ťa má aj auto, ostane jeho odpočet)
+  if(HELI.arrestT>.3 && state==='drive' && !(POLICE.on && POLICE.caughtT>.3)){ const el=document.getElementById('chase'); el.classList.add('on');
+    el.textContent='🚁 STOJ! Vrtuľník ťa má – '+Math.max(0,3-HELI.arrestT).toFixed(1)+' s'; }
+}
+
+// bezpečné domy: počas naháňačky vojdi do žltého kruhu – polícia (aj vrtuľník) prestane naháňať
+const SAFE_HOUSES=[
+  { street:'Z. Nejedlého', name:'Bezpečný dom na Z. Nejedlého' },
+  { stop:'Gymnázium',      name:'Gymnázium Andreja Vrábla' },
+  { street:'K. Marxa',     name:'Dom na K. Marxa' },
+  { street:'Sv. Michala',  name:'Policajná stanica Sv. Michala' },
+  { street:'Ľ. Štúra',     name:'Bezpečný dom na Ľ. Štúra' }
+];
+const SAFE_R=14, SAFE_MARKERS=[], SAFE_HIDE={ t:0, NEED:2 };   // NEED: koľko sekúnd treba v kruhu stáť
+// zastrčené miesto do 250 m od (p): obslužná cesta/dvor, ≥ 30 m od hlavných ulíc, výhľad na ne zakrýva budova, okolo viac budov
+function hiddenSpot(p, taken){
+  const MAIN=new Set(['trunk','primary','secondary','tertiary']), mainSegs=WORLD.roadSegs.filter(q=>q.road && MAIN.has(q.road.hw) && Math.abs(q.ax-p.x)<400 && Math.abs(q.az-p.z)<400);
+  let best=null, bs=-1e9; const qb=[];
+  for(const r of WORLD.roads){ if(r.hw!=='service' && r.hw!=='living_street') continue;
+    for(let i=0;i<r.pts.length-1;i++){ const a=r.pts[i], b=r.pts[i+1], L=Math.hypot(b.x-a.x,b.z-a.z);
+      for(let u=0;u<=L;u+=5){ const x=a.x+(b.x-a.x)*u/(L||1), z=a.z+(b.z-a.z)*u/(L||1), dA=Math.hypot(x-p.x,z-p.z); if(dA>250) continue;
+        if(taken.some(m=>Math.hypot(m.x-x,m.z-z)<300) || inBuilding(x,z)) continue;
+        let md=1e9, mx=0, mz=0; for(const q of mainSegs){ const c=segClosest(x,z,q.ax,q.az,q.bx,q.bz); if(c.d<md){ md=c.d; mx=c.x; mz=c.z; } }
+        if(md<30 || !losBlocked(x,z,mx,mz)) continue;
+        WORLD.bldGrid.query(x,z,qb); let nb=0; for(const B of new Set(qb)) if(!B.noRender && Math.hypot(B.cx-x,B.cz-z)<40) nb++;
+        if(nb<3) continue;
+        const sc=Math.min(md,90)+6*Math.min(nb,8)-.08*dA;
+        if(sc>bs){ bs=sc; best={ x, z }; } } } }
+  if(!best) return null;
+  let nm=null, nd=1e9; for(const q of WORLD.roadSegs){ if(!q.name) continue; const c=segClosest(best.x,best.z,q.ax,q.az,q.bx,q.bz); if(c.d<nd){ nd=c.d; nm=q.name; } }
+  best.street=nm||'ulici'; return best;
+}
+function createSafeHouseMarkers(){
+  const ringGeo=new THREE.RingGeometry(12,14,40), beamGeo=new THREE.CylinderGeometry(3,5,80,16,1,true);
+  for(const sh of SAFE_HOUSES){
+    let p=null;
+    if(sh.stop){ const s=(WORLD.busStops||[]).find(q=>q.name===sh.stop); if(s) p={ x:s.x, z:s.z }; }
+    else { const rs=WORLD.roads.filter(r=>r.name===sh.street && r.pts.length>1); if(rs.length){   // stred najdlhšieho úseku ulice
+      const r=rs.reduce((m,q)=>q.len>m.len? q : m); let acc=0;
+      for(let i=0;i<r.pts.length-1 && !p;i++){ const a=r.pts[i], b=r.pts[i+1], L=Math.hypot(b.x-a.x,b.z-a.z);
+        if(acc+L>=r.len/2){ const t=(r.len/2-acc)/L; p={ x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t }; } acc+=L; } } }
+    if(!p){ console.log('Bezpečný dom nenájdený: '+sh.name); continue; }
+    const hid=hiddenSpot(p, SAFE_MARKERS); if(hid){ p=hid; sh.name='Dvor za domami – '+hid.street; }   // zastrčené miesto za budovami
+    const y=surfaceH(p.x,p.z,groundH(p.x,p.z)+1).h+ROAD_Y;
+    const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({ color:0xffcc00, transparent:true, opacity:.6, side:THREE.DoubleSide, depthWrite:false }));
+    ring.rotation.x=-Math.PI/2; ring.position.set(p.x,y+.12,p.z); scene.add(ring);
+    const beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({ color:0xffdd44, transparent:true, opacity:.15, side:THREE.DoubleSide, depthWrite:false }));
+    beam.position.set(p.x,y+40,p.z); scene.add(beam);
+    ring.visible=beam.visible=false;   // svietia len počas naháňačky
+    SAFE_MARKERS.push({ sh, x:p.x, z:p.z, ring, beam });
+  }
+}
+function updateSafeHouses(dt){
+  const t=performance.now()*.002, on=POLICE.on;
+  for(const m of SAFE_MARKERS){ m.ring.visible=m.beam.visible=on; if(!on) continue; m.ring.material.opacity=.4+.3*Math.sin(t); const s=1+.05*Math.sin(t*1.5); m.ring.scale.set(s,s,s);
+    m.beam.material.opacity=.1+.08*Math.sin(t*.7); }
+  if(!POLICE.on || state!=='drive'){ SAFE_HIDE.t=0; return; }
+  // v kruhu treba aspoň 2 s stáť (takmer na mieste); odídeš alebo sa pohneš = odznova
+  const m=SAFE_MARKERS.find(q=>Math.hypot(car.x-q.x,car.z-q.z)<SAFE_R), still=Math.hypot(car.vx,car.vz)<1.5;
+  if(!m || !still){ SAFE_HIDE.t=0; return; }
+  SAFE_HIDE.t+=dt;
+  const el=document.getElementById('chase'); el.classList.add('on');
+  el.textContent='🏠 Ukrývaš sa – '+Math.max(0,SAFE_HIDE.NEED-SAFE_HIDE.t).toFixed(1)+' s'+(HELI.on? ' · 🚁 '+Math.round(HELI.dist)+' m' : '');
+  if(SAFE_HIDE.t>=SAFE_HIDE.NEED){ SAFE_HIDE.t=0;
+    hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
+    stopPolice(); showMsg('🏠 Si v bezpečí – '+m.sh.name, 3000); }
+}
+
+// cyklisti: jazdia stredom pruhu (asi každý piaty v protismere), na konci ulice pokračujú na nadväzujúcu;
+// jazdec = rovnaký model ako chodci (inštancie v pedIM za chodcami a cestujúcimi), sedí, šliape, drží riadidlá;
+// zrazený (nitro naplno): odletí a poleží ako chodec, vstane, dôjde k bicyklu, zdvihne ho a pokračuje v jazde
+const CYC_N=30, CYC_R=260, CYC_FAR=420, CYCLISTS=[];
+const CYC_HW=new Set(['primary','secondary','tertiary','residential','unclassified','living_street','service']);
+let cycRoads=null, cycEnds=null;
+function cycKey(p){ return Math.round(p.x/4)+','+Math.round(p.z/4); }
+function cycPrep(){
+  cycRoads=WORLD.roads.filter(r=>CYC_HW.has(r.hw) && r.pts.length>1 && r.len>20 && !r.bridge);
+  cycEnds=new Map();
+  for(const r of cycRoads) for(const [end,p] of [[0,r.pts[0]],[1,r.pts[r.pts.length-1]]]){ const k=cycKey(p); if(!cycEnds.has(k)) cycEnds.set(k,[]); cycEnds.get(k).push({ r, end }); }
+}
+function cycModel(){   // len bicykel (jazdca kreslí model chodca)
+  if(!cycModel.k) cycModel.k={ wheel:new THREE.TorusGeometry(.32,.045,6,14), frame:new THREE.BoxGeometry(.05,.05,1.0), bar:new THREE.BoxGeometry(.5,.04,.04),
+    post:new THREE.BoxGeometry(.04,.32,.04), seat:new THREE.BoxGeometry(.12,.05,.24), dark:new THREE.MeshLambertMaterial({ color:0x222222 }) };
+  const K=cycModel.k, g=new THREE.Group(), bike=new THREE.Group(); g.add(bike);
+  const paint=new THREE.MeshLambertMaterial({ color:[0x3366cc,0xcc3333,0x33aa55,0xdddddd,0x222222][(Math.random()*5)|0] });
+  for(const z of [-.5,.5]){ const w=new THREE.Mesh(K.wheel,K.dark); w.rotation.y=Math.PI/2; w.position.set(0,.4,z); bike.add(w); }   // spodok pneumatiky ~2 cm nad cestou
+  const fr=new THREE.Mesh(K.frame,paint); fr.position.set(0,.68,0); bike.add(fr);
+  const sp=new THREE.Mesh(K.post,paint); sp.position.set(0,.8,-.2); bike.add(sp);
+  const st=new THREE.Mesh(K.seat,K.dark); st.position.set(0,.97,-.22); bike.add(st);
+  const fk=new THREE.Mesh(K.post,paint); fk.position.set(0,.86,.42); bike.add(fk);
+  const hb=new THREE.Mesh(K.bar,K.dark); hb.position.set(0,1.02,.42); bike.add(hb);
+  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(g); g.userData.bike=bike; return g;
+}
+function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v okolí auta
+  for(let tries=0;tries<(x0===undefined? 30 : 1);tries++){
+    let x=x0, z=z0; if(x===undefined){ const a=Math.random()*Math.PI*2, rr=40+Math.random()*CYC_R; x=car.x+Math.cos(a)*rr; z=car.z+Math.sin(a)*rr; }
+    const nr=nearestRoad(x,z);
+    if(!nr || !nr.seg.road || !CYC_HW.has(nr.seg.road.hw) || nr.seg.road.bridge) continue;
+    const r=nr.seg.road, i=r.pts.findIndex((p,k)=>k<r.pts.length-1 && Math.abs(p.x-nr.seg.ax)<1e-6 && Math.abs(p.z-nr.seg.az)<1e-6); if(i<0) continue;
+    if(x0===undefined) Object.assign(c,{ dir:Math.random()<.5? 1 : -1, wrong:Math.random()<.2, v:3.5+Math.random()*3 });   // asi každý piaty v protismere
+    Object.assign(c,{ r, i, t:nr.t, st:'ride', fall:null }); c.P.st='ride'; cycReset(c); c.mesh.visible=true; return true;
+  }
+  if(x0===undefined){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
+  return false;
+}
+function cycReset(c){ const o=c.mesh.userData.bike; o.position.set(0,0,0); o.rotation.set(0,0,0); }
+// jazdec na bicykli: model chodca v sede – nohy šliapu, ruky na riadidlách, mierne predklonený
+function drawRider(c){
+  const P=c.P, k=P.k, ph=P.ped;
+  _e.set(.12, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
+  _v.set(c.x, c.y+.1, c.z); _sv.set(P.sc*P.wd, P.sc, P.sc); _B.compose(_v,_qt,_sv);
+  part(pedIM.leg, 2*k,    .1,.86,-.18, -.55-.4*Math.sin(ph),  0);
+  part(pedIM.leg, 2*k+1, -.1,.86,-.18, -.55+.4*Math.sin(ph),  0);
+  part(pedIM.arm, 2*k,    .27,1.42,-.18, -.78,  .05);
+  part(pedIM.arm, 2*k+1, -.27,1.42,-.18, -.78, -.05);
+  part(pedIM.torso, k, 0,.86,-.18, 0,0);
+  part(pedIM.head,  k, 0,1.47,-.18, 0,0);
+  part(pedIM.hair,  k, 0,1.66,-.18, 0,0);
+}
+function cycKnock(c, sp){
+  const ux=car.vx/sp, uz=car.vz/sp, ly=(c.x-car.x)*-uz+(c.z-car.z)*ux, side=Math.sign(ly)||1;
+  let vx=car.vx*.55-uz*side*(2.5+sp*.3), vz=car.vz*.55+ux*side*(2.5+sp*.3); const hv=Math.hypot(vx,vz); if(hv>17){ vx*=17/hv; vz*=17/hv; }
+  const P=c.P; Object.assign(P,{ st:'fly', x:c.x, z:c.z, y:.9, gy:undefined, vx, vz, vy:2.6+sp*.16, tilt:0, sw:0, armS:.06, spin:rnd(-5,5)*Math.min(1,sp/18), h:Math.atan2(-uz,-ux) });
+  say(P, pick(SAY[P.lang].hit));
+  const o=c.mesh.userData.bike, rot=c.mesh.rotation.y; c.mesh.rotation.set(0,0,0); o.rotation.y=rot;
+  c.st='down'; c.fall={ x:0, y:0, z:0, vx:vx*.6, vz:vz*.6, vy:1+sp*.05, spin:(Math.random()-.5)*6, roll:0, up:0 };
+  car.vx*=.9; car.vz*=.9;
+}
+function cycBike(c, dt){   // bicykel: odskočí, prevráti sa na bok a odkĺže; pri zdvíhaní sa postaví
+  const F=c.fall, o=c.mesh.userData.bike;
+  F.vy-=9.8*dt; const nx=c.x+F.x+F.vx*dt, nz=c.z+F.z+F.vz*dt;
+  if(inBuilding(nx,nz)){ F.vx*=-.3; F.vz*=-.3; } else { F.x+=F.vx*dt; F.z+=F.vz*dt; }
+  F.y+=F.vy*dt;
+  if(F.y<=0){ F.y=0; if(F.vy<0) F.vy= F.vy<-3? -F.vy*.25 : 0; const fr=Math.max(0,1-4*dt); F.vx*=fr; F.vz*=fr; F.spin*=fr; }
+  o.position.set(F.x,F.y,F.z); o.rotation.y+=F.spin*dt;
+  const want= F.up? 0 : Math.PI/2; F.roll+=(want-F.roll)*Math.min(1,dt*(F.up? 4 : 6)); o.rotation.z=F.roll;
+}
+function cycRider(c, dt, live){   // jazdec po páde: letí → leží → vstáva → ide k bicyklu → zdvihne ho a nasadne
+  const P=c.P, F=c.fall, bx=c.x+F.x, bz=c.z+F.z;
+  if(live) switch(P.st){
+    case 'fly': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(inBuilding(nx,nz)){ P.vx*=-.3; P.vz*=-.3; } else { P.x=nx; P.z=nz; }
+      P.h+=P.spin*dt; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*7);
+      if(P.y<=0 && P.vy<=0){ P.st='down'; P.t=rnd(2,3.2); P.vx*=.4; P.vz*=.4; } break; }
+    case 'down': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(!inBuilding(nx,nz)){ P.x=nx; P.z=nz; }
+      const fr=Math.max(0,1-5*dt); P.vx*=fr; P.vz*=fr; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*10);
+      P.t-=dt; if(P.t<=0){ P.st='getup'; P.t=.8; } break; }
+    case 'getup': P.tilt*=Math.max(0,1-dt*5); P.t-=dt; if(P.t<=0){ P.tilt=0; P.st='walk'; P.ph=0; } break;
+    case 'walk': { const dx=bx-P.x, dz=bz-P.z, d=Math.hypot(dx,dz);
+      if(d<.9){ P.st='lift'; P.t=.9; F.up=1; P.sw=0; break; }
+      const s=Math.min(d,1.4*dt); P.x+=dx/d*s; P.z+=dz/d*s; P.h=Math.atan2(dz,dx); P.ph+=dt*7; P.sw=Math.sin(P.ph)*.5; break; }
+    case 'lift': P.t-=dt; P.armS=.06+.3*Math.min(1,(.9-P.t)*2); if(P.t<=0){ P.armS=.06;   // nasadne: pokračuje z miesta, kde leží bicykel
+      if(!cycPlace(c,bx,bz)){ c.fall=null; cycPlace(c); } } break;
+  }
+  if(P.y>0 || P.vy>0){ P.vy-=9.8*dt; P.y+=P.vy*dt; if(P.y<0){ P.y=0; P.vy=0; } }
+  if(P.st!=='ride' && c.fall) drawPed(P);
+}
+function initCyclists(){
+  cycPrep();
+  for(let i=0;i<CYC_N;i++){
+    const P={ k:PED_N+PAX_N+i, active:true, x:0, z:0, y:0, vy:0, vx:0, vz:0, h:0, tilt:0, sw:0, armS:.06, spin:0, ped:Math.random()*7,
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), lang:pick(SAY_LANGS), st:'ride', gy:undefined };
+    colorPed(P);
+    const c={ mesh:cycModel(), P }; cycPlace(c); CYCLISTS.push(c);
+  }
+}
+function updateCyclists(dt, live){
+  if(!cycRoads) return;
+  const csp=Math.hypot(car.vx,car.vz);
+  for(const c of CYCLISTS){
+    if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
+    if(!c.r || Math.hypot(c.x-car.x,c.z-car.z)>CYC_FAR) cycPlace(c);
+    if(!c.r) continue;
+    let a=c.r.pts[c.i], b=c.r.pts[c.i+1], L=Math.hypot(b.x-a.x,b.z-a.z)||1;
+    if(live){ c.t+=c.dir*c.v*dt/L; c.P.ped+=c.v*dt*1.6;
+      while(c.t>1 || c.t<0){
+        const ni=c.i+(c.t>1? 1 : -1);
+        if(ni>=0 && ni<c.r.pts.length-1){ const over=(c.t>1? c.t-1 : -c.t)*L; c.i=ni; a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; c.t= c.dir>0? over/L : 1-over/L; continue; }
+        // koniec ulice: nadväzujúca ulica, inak otočka
+        const endP= c.dir>0? c.r.pts[c.r.pts.length-1] : c.r.pts[0], nx=(cycEnds.get(cycKey(endP))||[]).filter(q=>q.r!==c.r);
+        if(nx.length){ const q=nx[(Math.random()*nx.length)|0]; c.r=q.r; c.dir= q.end===0? 1 : -1; c.i= c.dir>0? 0 : c.r.pts.length-2; c.t= c.dir>0? 0 : 1; }
+        else { c.dir=-c.dir; c.t=Math.max(0,Math.min(1,c.t)); }
+        a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; break;
+      } }
+    const ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, side=(HW_CLASS[c.r.hw]||3)/2*c.dir*(c.wrong? -1 : 1);   // stred pruhu v smere jazdy (v protismere ľavý)
+    c.x=a.x+(b.x-a.x)*c.t-uz*side; c.z=a.z+(b.z-a.z)*c.t+ux*side;
+    c.y=surfaceH(c.x,c.z,c.y===undefined? groundH(c.x,c.z)+1 : c.y+1).h+ROAD_Y;
+    c.h=Math.atan2(uz*c.dir,ux*c.dir);
+    c.mesh.position.set(c.x,c.y,c.z); c.mesh.rotation.set(0,Math.PI/2-c.h,0);
+    drawRider(c);
+    if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8){
+      NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
+      thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
+      cycKnock(c,csp); }
+  }
+  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
+}
 function releaseAtChurch(){
-  hits=0; POLICE.next=10; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
+  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
   // slepý koniec ulice Sv. Michala (obratisko pri stanici, pod kostolom); auto otočené von z obratiska
   let ex, ez, h;
   const ch=(WORLD.buildings||[]).find(b=>/Michala/.test(b.name||'')), ref=ch? {x:ch.cx,z:ch.cz} : project(48.21880,18.60490);
@@ -8569,13 +8896,19 @@ function policeGlow(K){   // žiara majáka (aditívne sprity nad svetlami)
   K.glow=[.26,-.26].map(x=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:policeGlow.tex, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true }));
     sp.scale.set(1.6,1.6,1); sp.position.set(x,1.57,-.05); K.group.add(sp); return sp; });
 }
-// nová jednotka na ceste 110–200 m od hráča, najradšej za ním (mimo záberu) a ďalej od ostatných áut
+// nová jednotka na ceste 250–450 m (prvá 150–300 m) od hráča z ľubovoľného smeru (aj spredu a zboku), len kde ju hráč nevidí
+// (za budovou, inak ďaleko v hmle); najradšej zo smeru, odkiaľ ešte žiadna hliadka nejde, a ďalej od ostatných
 function spawnPoliceUnit(){
   const P=POLICE, i=P.units.length, K=policeUnitKit(i); if(!K) return null;
   const G=ROADG, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
-  for(let n=0;n<G.X.length;n++){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<110||d>200||!G.adj[n].length) continue;
+  const dirs=P.units.map(U=>Math.atan2(U.z-car.z,U.x-car.x)), r0= i? 250 : 150, r1= i? 450 : 300, rFog= i? 380 : 260;   // prvá bližšie (nech naháňačka hneď neskončí útekom)
+  for(let n=0;n<G.X.length;n+=2){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<r0||d>r1||!G.adj[n].length) continue;
+    const hidden=losBlocked(car.x,car.z,G.X[n],G.Z[n]); if(!hidden && d<rFog) continue;            // na dohľad len ďaleko v hmle
     let near=1e9; for(const U of P.units) near=Math.min(near, Math.hypot(G.X[n]-U.x,G.Z[n]-U.z));
-    const sc=-(dx*fx+dz*fz)/d + Math.random()*.6 + Math.min(near,80)/40; if(sc>bs){ bs=sc; best=n; } }
+    const a=Math.atan2(dz,dx); let gap=Math.PI; for(const q of dirs){ const da=Math.abs(Math.atan2(Math.sin(a-q),Math.cos(a-q))); gap=Math.min(gap,da); }
+    const sc=Math.random()*1.2 + gap/Math.PI*1.5 + Math.min(near,150)/100 + (hidden? .5 : 0); if(sc>bs){ bs=sc; best=n; } }
+  if(best<0){ for(let n=0;n<G.X.length;n++){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<110||d>200||!G.adj[n].length) continue;   // náhradne: 110–200 m za hráčom
+    const sc=-(dx*fx+dz*fz)/d+Math.random()*.6; if(sc>bs){ bs=sc; best=n; } } }
   if(best<0) best=nearestNode(car.x-fx*150, car.z-fz*150);
   const U={ K, x:G.X[best], z:G.Z[best], y:0, h:0, v:8, steer:0, path:null, pi:0, replanT:Math.random()*.6, stuckT:0, revT:0 };
   U.h=Math.atan2(car.z-U.z, car.x-U.x); U.y=surfaceH(U.x,U.z,groundH(U.x,U.z)).h;
@@ -8589,13 +8922,13 @@ function startPolice(){
   trackPrep(ARREST_MUSIC);                 // hudbu zatknutia dekóduj vopred, nech hrá hneď
   if(!ROADG) buildRoadGraph();
   const P=POLICE; hidePoliceUnits(); K.group.visible=false;
-  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0 });
+  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, start:hits });
   spawnPoliceUnit();
   sirenStart(); chaseMusic(true);
   showMsg('🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!', 3200);
 }
 function stopPolice(){
-  const P=POLICE; P.on=false; hidePoliceUnits(); sirenStop(); chaseMusic(false);
+  const P=POLICE; P.on=false; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
   document.getElementById('chase').classList.remove('on');
 }
 // dvojtónová siréna, hlasitosť a smer podľa polohy
@@ -8633,11 +8966,11 @@ function updatePolice(dt, live){
     if(dist<=10){ P.caughtT+=dt; if(P.caughtT>2.5){ arrestSequence(); return; } }          // do 10 m aj za jazdy
     else P.caughtT=Math.max(0,P.caughtT-dt*.5);
     if(dist>450) P.lostT+=dt; else P.lostT=0;
-    if(P.lostT>6 || dist>1100){ P.next=hits+10; stopPolice(); showMsg('😎 Ušiel si polícii! Ďalšia naháňačka po '+P.next+' zrazených.', 3500); return; }
+    if(P.lostT>6 || dist>1100){ P.next=hits+5; stopPolice(); showMsg('😎 Ušiel si polícii! Ďalšia naháňačka po '+P.next+' zrazených.', 3500); return; }
   }
   const el=document.getElementById('chase'), n=P.units.length; el.classList.add('on');
   el.textContent= P.caughtT>.3? '🚨 STOJ! Polícia ťa má – '+Math.max(0,2.5-P.caughtT).toFixed(1)+' s'
-    : '🚨 POLÍCIA'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(6-P.lostT)+' s':'');
+    : '🚨 POLÍCIA'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(6-P.lostT)+' s':'')+(HELI.on? ' · 🚁 '+Math.round(HELI.dist)+' m' : '');
   // siréna (podľa najbližšieho auta)
   const S=P.siren; if(S){ const t=audio.ctx.currentTime, dx=car.x-near.x, dz=car.z-near.z; S.t-=dt;
     if(S.t<=0){ S.t=.55; S.hi=!S.hi; S.o.frequency.setTargetAtTime(S.hi?587:440,t,.01); }
@@ -8651,7 +8984,15 @@ function unitVisible(U, dist){
   if(dist<30) return true; if(dist>220) return false;
   return ((U.x-car.x)*Math.cos(car.h)+(U.z-car.z)*Math.sin(car.h))/dist > .45;
 }
-// presun hliadky mimo výhľadu: po jej trase od hráča späť, kým nie je ~`far` m od neho; inak nové miesto
+// zaseknutá hliadka mimo výhľadu: posun na najbližší uzol cesty do 25 m od nej (nie k hráčovi), nová trasa
+function unstickUnit(U){
+  const G=ROADG; let best=-1, bd=25;
+  for(let n=0;n<G.X.length;n++){ if(!G.adj[n].length) continue; const d=Math.hypot(G.X[n]-U.x,G.Z[n]-U.z); if(d<bd && d>1 && !inBuilding(G.X[n],G.Z[n])){ bd=d; best=n; } }
+  if(best>=0){ U.x=G.X[best]; U.z=G.Z[best]; const m=G.adj[best][0], nb=typeof m==='object'? (m.n??m.to??m[0]) : m;
+    if(nb!==undefined && G.X[nb]!==undefined) U.h=Math.atan2(G.Z[nb]-U.z,G.X[nb]-U.x); }
+  U.v=0; U.path=null; U.replanT=0; U.stuckT=0; U.revT=0;
+}
+// (už sa nepoužíva) presun hliadky mimo výhľadu: po jej trase od hráča späť, kým nie je ~`far` m od neho; inak nové miesto
 function warpUnit(U, far){
   const pts=U.path || planPolice(U);
   if(pts && pts.length>2){ let k=pts.length-1;
@@ -8670,8 +9011,7 @@ function warpUnit(U, far){
 function driveUnit(P, dt, dist, psp){
   const seen=unitVisible(P, dist);
   if(!seen){
-    if(dist>300){ warpUnit(P, 170); dist=Math.hypot(car.x-P.x,car.z-P.z); }       // zaostáva → dotiahne sa
-    else if(P.stuckT>1.2){ warpUnit(P, 140); dist=Math.hypot(car.x-P.x,car.z-P.z); }
+    if(P.stuckT>1.2) unstickUnit(P);   // zaseknutá: len na najbližšiu cestu pri sebe (žiadny skok k hráčovi; keď im ujdeš, ostanú pozadu)
   }
   let tx=car.x+car.vx*.35, tz=car.z+car.vz*.35, turn=0;
   const sight=dist<40 && !losBlocked(P.x,P.z,car.x,car.z);
@@ -8826,14 +9166,15 @@ class EngineGen{
   // a spriemerované (LEVICE_ENGINE_M5, tools/engine/tables.py); prehráva ich virtuálna kľuka – susedné tabuľky sú
   // zarovnané v uhle, takže prelínanie podľa otáčok je plynulé; navyše kolísanie zážihov, hukot sania, prskanie po pustení plynu
   setTables(d){ this.W={ L:d.L, rpm:d.rpm, tab:d.tab, N:d.rpm.length }; this.th=0; this.jg=1; this.jt=1; this.fi=0;
-    this.y1=0; this.y2=0; this.n1=0; this.n2=0; this.pop=0; this.popT=0; this.popLp=0; this.hiLoad=0; }
+    this.y1=0; this.y2=0; this.h1=0; this.h2=0; this.n1=0; this.n2=0; this.pop=0; this.popT=0; this.popLp=0; this.hiLoad=0; }
   renderW(out,n){
     const p=this.p, W=this.W, L=W.L, T=W.tab, R=W.rpm, N=W.N, sr=this.sr;
     const r0=this.rpm; let j=0; while(j<N-2 && R[j+1]<r0) j++;
     const w=Math.max(0,Math.min(1,(r0-R[j])/(R[j+1]-R[j]))), o0=j*L, o1=(j+1)*L;
     const ld=this.load, kf=1-Math.exp(-2*Math.PI*(750+5000*ld*ld)/sr), wet=Math.pow(ld,.7);
     const kHp=1-Math.exp(-2*Math.PI*500/sr), kLpN=1-Math.exp(-2*Math.PI*2600/sr), kPop=1-Math.exp(-2*Math.PI*1600/sr);
-    const roar=p.roar*ld*Math.min(1,r0/7000), gOut=p.wOut*(.5+.5*wet)*(.8+.2*Math.min(1,r0/7000));
+    const soft=Math.max(0,Math.min(1,(r0-5500)/2800)), kh=1-Math.exp(-2*Math.PI*(7000-5100*soft)/sr);   // nad 5500 ot.: tlmí ostré pásmo, hlasitosť už nerastie
+    const roar=p.roar*ld*Math.min(1,r0/7000)*(1-.5*soft), gOut=p.wOut*(.5+.5*wet)*(.8+.2*Math.min(1,r0/7000))*(1-.22*soft);
     this.hiLoad= ld>.6 && r0>3500? 1.2 : Math.max(0,this.hiLoad-n/sr);
     for(let i=0;i<n;i++){
       this.rpm+=(this.tr-this.rpm)*this.kS; this.load+=(this.tl-this.load)*this.kL;
@@ -8845,6 +9186,7 @@ class EngineGen{
       const ps=this.th*L/2, k=ps|0, f=ps-k, k1=k+1<L? k+1 : 0;
       const a=T[o0+k]+(T[o0+k1]-T[o0+k])*f, b=T[o1+k]+(T[o1+k1]-T[o1+k])*f;
       let s=(a+(b-a)*w)*this.jg;
+      this.h1+=(s-this.h1)*kh; this.h2+=(this.h1-this.h2)*kh; s=this.h2;
       this.y1+=(s-this.y1)*kf; this.y2+=(this.y1-this.y2)*kf; s=s*wet+this.y2*(1-wet);   // bez plynu tlmenejšie
       // hukot sania: pásmový šum pulzujúci so zážihmi
       const nz=this.rnd()*2-1; this.n1+=(nz-this.n1)*kHp; this.n2+=((nz-this.n1)-this.n2)*kLpN;
@@ -8949,7 +9291,8 @@ function initAudio(){
     audio.master=audio.ctx.createGain(); audio.master.gain.value=.9;
     const comp=audio.ctx.createDynamicsCompressor();
     audio.master.connect(comp); comp.connect(audio.ctx.destination);
-    audio.musicBus=audio.ctx.createGain(); audio.musicBus.gain.value=.21;   // generovaný beat v rovnakom pomere ako vstavaný audio.musicBus.connect(audio.master);
+    audio.musicBus=audio.ctx.createGain(); audio.musicBus.gain.value=.07;   // generovaný beat (náhrada hlavného soundtracku), rovnako tichý
+    audio.musicBus.connect(audio.master);
     // motor (syntéza zo zážihov, AudioWorklet; záložne ScriptProcessor)
     audio.engGain=audio.ctx.createGain(); audio.engGain.gain.value=0; audio.engGain.connect(audio.master);
     initEngineSound();
@@ -9001,15 +9344,35 @@ function engineRpm(v){
   const g=gearAt(v);
   return Math.min(6400, 850+Math.max(0,v/GEAR_V[g])*5350);
 }
+// prevodovka (raz za snímku): Peugeot pôvodná 5-stupňová (gearAt), autá s CP.gears automatika radiaca podľa plynu –
+// pri ťahaní naplno vysoko pod obmedzovačom, pri pokojnej jazde skoro; TRANS.cruise = držíš plyn, ale auto už nezrýchľuje
+const TRANS={ gear:0, shiftT:0, sp:0, acc:0, rpm:900, cruise:0 };
+function updateTransmission(dt){
+  const CP=CAR.phys||CAR_MODELS.p307, P=ENGINE_PROFILES[CP.engine]||ENGINE_PROFILES.diesel, sp=Math.hypot(car.vx,car.vz);
+  const a=(sp-TRANS.sp)/Math.max(dt,1e-3); TRANS.sp=sp; TRANS.acc+=(a-TRANS.acc)*Math.min(1,dt*3);
+  const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up;
+  if(!CP.gears){
+    const v=sp*52/CP.maxSpeed; TRANS.gear=gearAt(v); TRANS.rpm=P.idle+(engineRpm(v)-850)*(CP.rpmMax-P.idle)/(6400-850);
+  }else{
+    const G=CP.gears, R=CP.rpmMax, idle=P.idle, rpmIn=g=> g===0? idle+Math.min(1,sp/G[0])*(R-idle) : sp/G[g]*R;   // 1. so spojkou od voľnobehu
+    let g=Math.min(TRANS.gear,G.length-1); TRANS.shiftT=Math.max(0,TRANS.shiftT-dt);
+    const hard=(up||NITRO.active) && TRANS.acc>.25, upAt= hard? R*.95 : up? R*.55 : R*.4, downAt= hard? R*.6 : R*.2;   // plyn a zrýchľuje = vysoko (aj kickdown)
+    if(TRANS.shiftT<=0){
+      if(g<G.length-1 && rpmIn(g)>upAt){ g++; TRANS.shiftT=.35; }
+      else if(g>0 && rpmIn(g)<downAt && rpmIn(g-1)<R*.92){ g--; TRANS.shiftT=.35; }
+    }
+    TRANS.gear=g; TRANS.rpm=Math.max(idle,Math.min(R,rpmIn(g)));
+  }
+  TRANS.cruise= up && !NITRO.active && TRANS.acc<.25 && sp>8? Math.min(1,TRANS.cruise+dt*1.5) : Math.max(0,TRANS.cruise-dt*3);
+}
 function updateEngine(){
   if(!audio.ctx) return;
   const CP=CAR.phys||CAR_MODELS.p307, P=ENGINE_PROFILES[CP.engine]||ENGINE_PROFILES.diesel;
-  const sp=Math.hypot(car.vx,car.vz), r0=engineRpm(sp*52/CP.maxSpeed);
-  const rpm=P.idle+(r0-850)*(CP.rpmMax-P.idle)/(6400-850);
+  const rpm=TRANS.rpm;
   const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, down=keys['ArrowDown']||keys['KeyS']||TOUCH.down;
   const fwd=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h);
   // záťaž: plyn / nitro naplno, cúvanie stredne, brzdenie a dobeh = motor brzdí
-  const load= state!=='drive'? 0 : NITRO.active? 1 : up? .85 : down&&fwd<.5? .55 : 0;
+  const load= state!=='drive'? 0 : NITRO.active? 1 : up? .85-.45*TRANS.cruise : down&&fwd<.5? .55 : 0;   // ustálená rýchlosť = polovičný plyn
   if(audio.eng){
     if(audio.eng.profile!==P){ audio.eng.profile=P; audio.eng.send({ profile:P }); }
     audio.eng.send({ rpm, load });
@@ -9148,7 +9511,8 @@ const SOUNDTRACK={
   // vstavaný úsek je už vystrihnutý: 30,0–40,667 s skladby = 4 takty intra pri 90 BPM (takt = 2.6667 s)
   loopStart:0,         // s – v rámci vstavaného úseku
   loopEnd:0,           // s – 0 = celý úsek (len 2-taktový vzor bez opakovania: 5.3333)
-  volume:.3,           // hlasitosť hudby (0–1)
+  volume:.3,           // hlasitosť hudby pri zatknutí a naháňačke (0–1)
+  mainVolume:.1,       // hlasitosť hlavného soundtracku (tichšia)
   // 8-bit zvuk (bitcrusher): bits = bitová hĺbka (8 = jemnejšie, 4 = drsnejšie),
   // rate = vzorkovacia frekvencia v Hz (11025 = jasnejšie, 5512 = viac „chrčí"); null = vypnuté
   bit8:{ bits:6, rate:8000, mono:true }
@@ -9209,7 +9573,7 @@ function stStart(){
   const go=()=>{                               // Web Audio – slučka bez medzery
     if(!Music.playing || ST.node || !ST.buffer) return;
     const s=audio.ctx.createBufferSource(); s.buffer=ST.buffer; s.loop=true;   // buffer = len úsek slučky
-    const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.volume;
+    const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.mainVolume;
     s.connect(g); g.connect(audio.master);
     s.start();
     ST.node=s; ST.gain=g;
@@ -9388,7 +9752,7 @@ const carTilt={ p:0, r:0, br:0, bp:0, rv:0, pv:0, lon:0 };
 // plamene z výfuku pri podradení (len autá s backfire, t. j. BMW M5)
 function updateBackfire(dt, sp){
   const P=CAR.pops; if(!P) return;
-  const CP=CAR.phys||CAR_MODELS.p307, g=gearAt(sp*52/CP.maxSpeed);
+  const g=TRANS.gear;
   BACKFIRE.cd=Math.max(0,BACKFIRE.cd-dt);
   if(BACKFIRE.gear>=0 && g<BACKFIRE.gear && state==='drive' && BACKFIRE.cd<=0){          // podradenie: dlhšia dávka
     BACKFIRE.t=.3+Math.random()*.25; BACKFIRE.cd=.7;
@@ -9463,11 +9827,17 @@ function loop(tms){
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky
   updatePolice(dt, state==='drive');
+  if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
+  updateHelicopter(dt, state==='drive');
+  updateCyclists(dt, state!=='paused');
+  updateSafeHouses(dt);
 
+  updateTransmission(dt);
   updateEngine();
   updateCarMesh(dt);
   updateCamera(dt);
   updateHorizon(dt);
+  updateSky(dt);
   updateSkids();
   renderer.render(scene,camera);
   renderMini();
@@ -9531,12 +9901,15 @@ async function boot(){
     buildTescoPylon();
     buildSquare();
     buildHorizon();
+    buildSky();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     initSkids();
     setLoad(95,'Púšťam chodcov na chodníky…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
     buildWalkways();
     initPeds();
+    initCyclists();
+    createSafeHouseMarkers();
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
     spawnAllPeds();
     initBuses();
