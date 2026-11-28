@@ -1,0 +1,73 @@
+# GitHub Pages: vetva main = koreň stránky, hra z vetvy linca = /linca/
+# push do linca workflow nespustí (beží z main), preto ho každých 10 minút skontroluje plán a nasadí len pri zmene
+name: Pages
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '*/10 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      linca: ${{ steps.chk.outputs.linca }}
+      skip: ${{ steps.chk.outputs.skip }}
+    steps:
+      - name: Zmenila sa linca?
+        id: chk
+        run: |
+          L=$(git ls-remote "https://github.com/${{ github.repository }}" refs/heads/linca | cut -f1)
+          OWNER=$(echo "${{ github.repository_owner }}" | tr 'A-Z' 'a-z')
+          D=$(curl -fsL "https://$OWNER.github.io/${{ github.event.repository.name }}/linca/version.txt" || true)
+          echo "linca=$L" >> "$GITHUB_OUTPUT"
+          if [ "${{ github.event_name }}" = "schedule" ] && [ "$L" = "$D" ]; then echo "skip=1" >> "$GITHUB_OUTPUT"; fi
+
+  deploy:
+    needs: check
+    if: needs.check.outputs.skip != '1'
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          path: site
+
+      - uses: actions/checkout@v4
+        if: needs.check.outputs.linca != ''
+        with:
+          ref: ${{ needs.check.outputs.linca }}
+          path: linca-src
+
+      - name: Zostav stránku
+        run: |
+          rm -rf site/.git site/.github
+          if [ -f linca-src/levice-3d.html ]; then
+            mkdir -p site/linca
+            cp linca-src/levice-3d.html site/linca/
+            printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Levice 3D (linca)</title>' \
+              '<meta http-equiv="refresh" content="0; url=levice-3d.html">' \
+              '<script>location.replace("levice-3d.html"+location.search+location.hash);</script>' > site/linca/index.html
+            echo "${{ needs.check.outputs.linca }}" > site/linca/version.txt
+          fi
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deployment
+        uses: actions/deploy-pages@v4
