@@ -178,6 +178,8 @@ function bldInit(){
   BLD_TEX=buildingTextures();
   BLD_MATS=BLD_TEX.map(t=>{ const m=new THREE.MeshLambertMaterial({ map:t, vertexColors:true }); m.userData.shared=true; return m; });
   BLD_CEN=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
+  // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
+  { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
   for(const b of WORLD.buildings){
     if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
       b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
@@ -189,7 +191,7 @@ function bldInit(){
   }
 }
 // budovy, ktoré kreslí všeobecný kód (zrúcaniny a rotundu kreslí buildCastle(), plaváreň, vežiaky… vlastné funkcie)
-function bldListed(b){ return !b.noRender && !b.ruin && !b.rotunda && !b.pool && !b.vez && !b.poli && !b.druzba; }
+function bldListed(b){ return !b.noRender && !b.custom && !b.ruin && !b.rotunda && !b.pool && !b.vez && !b.poli && !b.druzba; }
 let BLD_MATS=null, BLD_CEN=null;
 const BLD_PAL=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
 const BLD_PANEL_PAL=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
@@ -229,6 +231,19 @@ function* buildBuildingsTile(t){
     else if(++n%4===0) yield;
   }
   flush();
+}
+// kostol bez lidaru (dediny): štvorcová veža na konci lode bližšie k ceste, ihlan (ako veže z LLS: pts, h nad terénom, rs, rh)
+function bldChurchTower(b, eave){
+  if(!/^(church|chapel)$/.test(b.kind||'') || !b.obb) return [];
+  const o=b.obb, tw=Math.min(2*o.b*.6, b.kind==='chapel'? 3.5 : 6.5), vx=-o.uz, vz=o.ux;
+  if(o.a<tw) return [];
+  let best=null;
+  for(const s of [1,-1]){ const cx=o.cx+o.ux*s*(o.a-tw/2), cz=o.cz+o.uz*s*(o.a-tw/2), nr=nearestRoad(cx,cz), d=nr? nr.d : 1e9;
+    if(!best || d<best.d) best={ cx, cz, d }; }
+  const h=tw/2, pts=[[-h,-h],[h,-h],[h,h],[-h,h]].map(([u,v])=>({ x:best.cx+o.ux*u+vx*v, z:best.cz+o.uz*u+vz*v }));
+  if(polyArea(pts)<0) pts.reverse();
+  const top=eave+(b.kind==='chapel'? 5 : 10);
+  return [{ pts, h:top+(b.kind==='chapel'? 3 : 7), rs:'pyramidal', rh:b.kind==='chapel'? 3 : 7 }];
 }
 // jedna budova: steny, strecha, veže, prejazdy (bucket(b, materiál) = kam pridať trojuholníky)
 function bldEmit(b, bucket){
@@ -392,7 +407,7 @@ function bldEmit(b, bucket){
       }
     }
     // LLS: výrazne vyššie časti (veže kostolov, komíny) – hranol od strechy po odkvap veže a ihlan / plochý vrch
-    if(LD) for(const t of LD.towers){
+    for(const t of LD? LD.towers : bldChurchTower(b, yT-g0)){
       const tp=t.pts, yb=yT-.3, tR=g0+t.h, tP=/^(gabled|hipped|pyramidal)$/.test(t.rs) && t.rh>=.8, tE=Math.max(yb+1, tR-(tP? t.rh : 0));
       for(let i=0;i<tp.length;i++){ const a=tp[i], c=tp[(i+1)%tp.length], dx=c.x-a.x, dz=c.z-a.z, L=Math.hypot(dx,dz); if(L<1e-4) continue;
         wallQuad(bucket(b,S.up),a,c,yb,tE,Math.max(1,Math.round(L/S.bay)),0,(tE-yb)/S.fh,[dz/L,0,-dx/L],wall); }

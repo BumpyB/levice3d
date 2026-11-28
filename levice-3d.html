@@ -234,6 +234,7 @@
     <div class="sub">Voľná jazda po reálnych uliciach Levíc – so skutočným terénom z laserového skenovania</div>
     <div class="car">PEUGEOT 307</div>
     <div class="pick" id="carPick"></div>
+    <div class="pick" id="placePick"></div>
     <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
     <div class="keys">
       <div><b>Riadenie</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> alebo <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
@@ -283,6 +284,8 @@
 <!-- okolie Levíc (hranica mapy, cesty, polia, lesy, voda; terén 25 m) -->
 <script src="data/region-osm.js"></script>
 <script src="data/region-dem.js"></script>
+<!-- budovy dedín okolia (zatiaľ Hronské Kľačany; tools/region_bld.py) -->
+<script src="data/region-bld.js"></script>
 <!-- stromy: DMP 1.0 – vysoká vegetácia © ÚGKK SR (CC BY 4.0), koruny vybrané z masky 0,5 m (tools/dmp_*.py) -->
 <script src="data/trees.js"></script>
 <script src="data/music-arrest.js"></script>
@@ -303,6 +306,7 @@
 <script src="src/castle.js"></script>
 <script src="src/tiles.js"></script>
 <script src="src/forest.js"></script>
+<script src="src/klacany.js"></script>
 <script src="src/cars.js"></script>
 <script src="src/physics.js"></script>
 <script src="src/peds.js"></script>

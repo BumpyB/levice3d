@@ -84,6 +84,26 @@ initTouch();
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
+// miesto štartu v menu: Levice (pri hrade) alebo Hronské Kľačany (pred kostolom); auto sa presunie hneď (menu ukazuje okolie)
+const START_PLACES=[
+  { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
+  { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() } ];
+let startPlace='levice';
+function buildPlacePick(){
+  const box=document.getElementById('placePick'); if(!box) return;
+  const list=START_PLACES.filter(p=>p.at()); if(list.length<2){ box.style.display='none'; return; }
+  box.innerHTML='';
+  for(const P of list){ const bt=document.createElement('button'); bt.dataset.place=P.key;
+    bt.innerHTML='<b>'+P.label+'</b><span>'+P.info+'</span>';
+    bt.addEventListener('click', e=>{ e.stopPropagation(); setStartPlace(P.key); });
+    if(P.key===startPlace) bt.classList.add('sel'); box.appendChild(bt); }
+  const h=document.createElement('div'); h.className='pickHint'; h.textContent='Kde začneš'; box.after(h);
+}
+function setStartPlace(key){
+  const P=START_PLACES.find(p=>p.key===key), s=P&&P.at(); if(!s) return;
+  startPlace=key; placeCar(s.x,s.z,s.h); spawnAllPeds();
+  for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
+}
 function startDrive(){
   initAudio();
   if(audio.ctx&&audio.ctx.state==='suspended') audio.ctx.resume();
@@ -100,7 +120,7 @@ function startDrive(){
 }
 function placeCar(x,z,h){
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
-  cycTarget.at=0;                                  // počet cyklistov podľa nového okolia
+  cycTarget.at=0; pedTarget.at=0;                  // počet cyklistov a chodcov podľa nového okolia
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0;
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
@@ -311,6 +331,7 @@ async function boot(){
     buildShopDetails();
     buildTescoPylon();
     buildSquare();
+    buildKlacanyChurch();
     buildHorizon();
     buildSky();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
@@ -327,6 +348,7 @@ async function boot(){
     spawnAllPeds();
     initBuses();
     buildMiniMap();
+    buildPlacePick();
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
     document.getElementById('overlayLoad').style.display='none';

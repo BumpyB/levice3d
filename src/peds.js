@@ -61,11 +61,12 @@ function buildWalkways(){
   const W=WORLD, M=25;
   const ok=(x,z,br)=> x>W.minX+M && x<W.maxX-M && z>W.minZ+M && z<W.maxZ-M && !onCarriageway(x,z,.35,br) && (br || !inBuilding(x,z));
   for(const r of W.roads){
-    if(!PED_HW.has(r.hw) || r.len<12 || r.rural) continue;      // mimo mesta chodníky nie sú
+    if(!PED_HW.has(r.hw) || r.len<12) continue;
+    if(r.rural && !villageRoad(r)) continue;                     // mimo mesta len ulice v dedinách (popri domoch)
     const off=(HW_CLASS[r.hw]||3)+.75;
     for(const side of [1,-1]){
       let run=[];
-      const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(run, br? r : null); run=[]; };
+      const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(run, br? r : null, r.rural); run=[]; };
       walkPolyline(offsetLine(r.pts, off*side), WALK_STEP, 0, (x,z)=>{ if(ok(x,z,br)) run.push({x,z}); else flush(); });
       flush();
     }
@@ -97,8 +98,8 @@ function buildWalkways(){
   }
   console.log('Chodníky: '+WALKS.length+' úsekov, '+Math.round(WALKS.reduce((s,w)=>s+w.pts.length,0)*WALK_STEP/1000)+' km, priechodov '+nx+'/'+(W.xings||[]).length);
 }
-function addWalk(pts, deckRoad){
-  const w={ id:WALKS.length, pts, links:[[],[]], deck:deckRoad||null };
+function addWalk(pts, deckRoad, rural){
+  const w={ id:WALKS.length, pts, links:[[],[]], deck:deckRoad||null, rural:!!rural };
   WALKS.push(w);
   for(let i=0;i<pts.length;i+=3) walkGrid.add(pts[i].x, pts[i].z, w);
   walkGrid.add(pts[pts.length-1].x, pts[pts.length-1].z, w);
@@ -205,6 +206,26 @@ function spawnPed(p, rMin, rMax){
   }
   return false;
 }
+// ulica mimo mesta, popri ktorej stoja domy (aspoň tretina bodov má budovu do 35 m)
+function villageRoad(r){
+  let n=0, hit=0;
+  walkPolyline(r.pts, 25, 0, (x,z)=>{ n++; WORLD.bldGrid.query(x,z,_qb);
+    if(_qb.some(b=>!b.noRender && Math.hypot(b.cx-x,b.cz-z)<35)) hit++; });
+  return n>0 && hit*3>=n;
+}
+// koľko chodcov má byť okolo auta: podľa dĺžky chodníkov do PED_R (dedina = desatina hustoty mesta), najviac PED_N
+const PED_PER_M=18;
+function pedTarget(){
+  const t=performance.now(); if(pedTarget.at && t-pedTarget.at<1000) return pedTarget.n; pedTarget.at=t;
+  let len=0; const R2=PED_R*PED_R;
+  for(const w of WALKS){
+    if(!w.bb){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of w.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } w.bb=[x0,x1,z0,z1]; }
+    const b=w.bb; if(b[1]<car.x-PED_R || b[0]>car.x+PED_R || b[3]<car.z-PED_R || b[2]>car.z+PED_R) continue;
+    let k=0; for(const p of w.pts){ const dx=p.x-car.x, dz=p.z-car.z; if(dx*dx+dz*dz<R2) k++; }
+    len+=k*WALK_STEP*(w.rural? .1 : 1);
+  }
+  return pedTarget.n=Math.min(PED_N, Math.round(len/PED_PER_M));
+}
 function spawnAllPeds(){
   for(const p of PEDS) spawnPed(p, 6, PED_R);
 }
@@ -284,9 +305,13 @@ function updatePeds(dt, live){
   if(!pedIM) return;
   const sp=Math.hypot(car.vx,car.vz), fx=Math.cos(car.h), fz=Math.sin(car.h);
   spawnBudget=Math.min(spawnBudget+dt*60, 6);
-  for(const p of PEDS){
+  const nT=pedTarget();
+  for(let pi=0;pi<PEDS.length;pi++){ const p=PEDS[pi];
+    if(pi>=nT && p.active && p.st==='walk'){   // nadbytočný (málo chodníkov – dedina): zmizne ďaleko alebo za autom
+      const dx=p.x-car.x, dz=p.z-car.z, d=Math.hypot(dx,dz);
+      if(d>PED_FAR || (d>90 && dx*fx+dz*fz<0)){ p.active=false; hidePed(p.k); continue; } }
     if(!p.active || Math.hypot(p.x-car.x,p.z-car.z)>PED_FAR){
-      if(spawnBudget>=1){ spawnBudget--; if(!spawnPed(p, 150, PED_R)) p.active=false; }
+      if(pi<nT && spawnBudget>=1){ spawnBudget--; if(!spawnPed(p, 150, PED_R)) p.active=false; } else p.active=false;
       if(!p.active){ hidePed(p.k); continue; }
     }
     let mx=0, mz=0, moved=0;
