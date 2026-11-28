@@ -59,11 +59,26 @@ jobs:
           if [ -f linca-src/levice-3d.html ]; then
             mkdir -p site/linca
             cp linca-src/levice-3d.html site/linca/
+            for x in game.js lib data; do [ -e "linca-src/$x" ] && cp -r "linca-src/$x" site/linca/; done   # rozdelená verzia hry
             printf '%s\n' '<!doctype html><meta charset="utf-8"><title>Levice 3D (linca)</title>' \
               '<meta http-equiv="refresh" content="0; url=levice-3d.html">' \
               '<script>location.replace("levice-3d.html"+location.search+location.hash);</script>' > site/linca/index.html
             echo "${{ needs.check.outputs.linca }}" > site/linca/version.txt
           fi
+          # verzie skriptov podľa obsahu (?v=hash) – prehliadač po zmene stiahne len zmenené súbory
+          python3 - <<'PY'
+          import hashlib, os, re
+          for page in ['site/levice-3d.html', 'site/linca/levice-3d.html']:
+              if not os.path.exists(page): continue
+              d = os.path.dirname(page)
+              def ver(m):
+                  p = os.path.join(d, m.group(1))
+                  if not os.path.exists(p): return m.group(0)
+                  return '<script src="%s?v=%s"></script>' % (m.group(1), hashlib.sha1(open(p, 'rb').read()).hexdigest()[:10])
+              h = open(page, encoding='utf-8').read()
+              open(page, 'w', encoding='utf-8').write(re.sub(r'<script src="([^"?]+)"></script>', ver, h))
+              print(page, 'verzie doplnené')
+          PY
 
       - uses: actions/upload-pages-artifact@v3
         with:

@@ -36,7 +36,9 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 
 ## Technicky
 
-- celá hra je jeden súbor [`levice-3d.html`](levice-3d.html) (~10 MB) – funguje aj offline, otvorená priamo zo súboru, nič sa nesťahuje
+- hra = [`levice-3d.html`](levice-3d.html) (HTML a CSS) + [`game.js`](game.js) (kód) + [`lib/`](lib/) (Three.js) + [`data/`](data/) (mapa, terén, stromy, budovy, modely áut, hudba, zvuk motora); spolu ~10 MB
+- funguje aj offline – stačí stiahnuť repozitár a otvoriť `levice-3d.html` priamo zo súboru, nič sa nesťahuje z internetu
+- jeden súbor na posielanie poskladá `python3 tools/bundle.py` (→ `dist/levice-3d-jeden-subor.html`)
 - [Three.js](https://threejs.org/) r128, zvuk motora cez Web Audio (AudioWorklet)
 - poznámky k štruktúre kódu a postupy na pregenerovanie dát sú v [`CLAUDE.md`](CLAUDE.md), nástroje na prípravu dát v [`tools/`](tools/)
 
@@ -44,7 +46,7 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 
 - `main` – aktuálna verzia, nasadzuje sa na https://bumpyb.github.io/levice3d/
 - `linca` – vetva lalovgadza, nasadzuje sa na https://bumpyb.github.io/levice3d/linca/
-- `singlefile` – zamknutá záloha jednosúborovej verzie
+- `singlefile` – zamknutá záloha verzie z čias, keď bola celá hra jeden súbor
 
 ## Zdroje dát
 
