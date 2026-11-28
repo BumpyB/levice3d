@@ -114,6 +114,7 @@ function railGraph(){
   const link=(a,b,pen)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b])+(pen||0); adj[a].push(b,d); adj[b].push(a,d); };
   const lines=[];
   for(const r of WORLD.rails){
+    if(r.city===false) continue;            // vlaky jazdia len v meste (koľaje okolia sú len na pohľad)
     const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : groundH, pts=[];
     for(let i=0;i<r.pts.length;i++){ const a=r.pts[i]; pts.push(a);                       // zhustenie po ~4 m (body na výhybky)
       if(i<r.pts.length-1){ const b=r.pts[i+1], n=Math.floor(Math.hypot(b.x-a.x,b.z-a.z)/4); for(let k=1;k<n;k++) pts.push({ x:a.x+(b.x-a.x)*k/n, z:a.z+(b.z-a.z)*k/n }); } }

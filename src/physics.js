@@ -126,7 +126,7 @@ function physics(dt){
     }
   }
   // rieka / voda
-  if(!onR) for(const s of WORLD.riverSegs){
+  if(!onR) for(const s of WORLD.riverGrid? WORLD.riverGrid.query(car.x,car.z,[]) : WORLD.riverSegs){
     const c=segClosest(car.x,car.z,s.ax,s.az,s.bx,s.bz);
     if(c.d < s.hw+1.2){
       let nx=car.x-c.x, nz=car.z-c.z; const L=Math.hypot(nx,nz)||1; nx/=L; nz/=L;
@@ -134,6 +134,15 @@ function physics(dt){
       const vn=car.vx*nx+car.vz*nz;
       if(vn<0){ car.vx-=vn*1.3*nx; car.vz-=vn*1.3*nz; }
     }
+  }
+  // hranica mapy (polygón): mäkko späť dovnútra
+  const BP=WORLD.bounds;
+  if(BP && !pointInPoly(car.x,car.z,BP)){
+    let best=null; for(let i=0;i<BP.length;i++){ const a=BP[i], b=BP[(i+1)%BP.length], q=segClosest(car.x,car.z,a.x,a.z,b.x,b.z); if(!best||q.d<best.d) best=q; }
+    const nx=best.x-car.x, nz=best.z-car.z, L=Math.hypot(nx,nz)||1;
+    car.x+=nx/L*Math.min(L+.3, .4+L*.2); car.z+=nz/L*Math.min(L+.3, .4+L*.2);
+    const vn=-(car.vx*nx+car.vz*nz)/L; if(vn>0){ car.vx+=nx/L*vn*1.3; car.vz+=nz/L*vn*1.3; }
+    if(!physics.edgeMsg || performance.now()-physics.edgeMsg>3000){ physics.edgeMsg=performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá',2200); }
   }
   // hranice sveta
   const M=20;

@@ -100,6 +100,7 @@ function startDrive(){
 }
 function placeCar(x,z,h){
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
+  cycTarget.at=0;                                  // počet cyklistov podľa nového okolia
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0;
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
@@ -281,10 +282,12 @@ async function boot(){
     }else{
       setLoad(80,'Spracúvam ulice…');
       await new Promise(r=>setTimeout(r,30));
-      const {roadsData,restData}=splitOsm(got.data);
-      WORLD=buildWorld(roadsData,restData);
+      const all=mergeRegionOsm(got.data);
+      const {roadsData,restData}=splitOsm(all);
+      WORLD=buildWorld(roadsData,restData,all.bounds);
     }
     initDEM();
+    await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     prepareBridges();
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');

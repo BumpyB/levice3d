@@ -78,6 +78,23 @@ function splitOsm(data){
   }
   return { roadsData:{elements:roads}, restData:{elements:rest} };
 }
+// pridá dáta okolia (LEVICE_REGION_OSM): bez ciest/plôch, ktoré už sú v mapových dátach mesta (podľa id),
+// a bez prvkov celých vnútri mesta (tam platia dáta mesta)
+function mergeRegionOsm(data){
+  const R=window.LEVICE_REGION_OSM; if(!R || !R.w) return data;
+  const have=new Set(data.elements.map(e=>e.id)), out=data.elements.slice(), H=WORLD_HALF;
+  let n=0;
+  for(const [id,tags,g] of R.w){
+    if(have.has(id)) continue;
+    const geometry=[]; let la=0, lo=0, inside=true;
+    for(let i=0;i<g.length;i+=2){ la+=g[i]; lo+=g[i+1]; const q={ lat:la/1e6, lon:lo/1e6 }; geometry.push(q);
+      if(inside){ const p=project(q.lat,q.lon); if(Math.abs(p.x)>H || Math.abs(p.z)>H) inside=false; } }
+    if(inside) continue;
+    out.push({ type:'way', id, tags, geometry, region:true }); n++;
+  }
+  console.log('Okolie: '+n+' prvkov OSM');
+  return { elements:out, bounds:R.bounds };
+}
 function validOsm(data){
   return data && Array.isArray(data.elements) && data.elements.some(e=>e.tags&&e.tags.highway);
 }

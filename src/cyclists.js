@@ -97,12 +97,28 @@ function initCyclists(){
     const c={ mesh:cycModel(), P }; cycPlace(c); CYCLISTS.push(c);
   }
 }
+// koľko cyklistov má byť okolo auta: 1 na ~180 m ciest pre bicykle do CYC_R (v meste plný počet, na vidieku pár)
+const CYC_PER_M=180;
+function cycTarget(){
+  const t=performance.now(); if(cycTarget.at && t-cycTarget.at<1000) return cycTarget.n; cycTarget.at=t;
+  const seen=new Set(), out=[], cell=WORLD.roadGrid.cell; let len=0;
+  for(let z=car.z-CYC_R; z<=car.z+CYC_R; z+=cell) for(let x=car.x-CYC_R; x<=car.x+CYC_R; x+=cell){
+    WORLD.roadGrid.query(x,z,out);
+    for(const sg of out){ if(seen.has(sg)) continue; seen.add(sg);
+      if(!sg.road || !CYC_HW.has(sg.road.hw) || sg.road.bridge) continue;
+      const mx=(sg.ax+sg.bx)/2-car.x, mz=(sg.az+sg.bz)/2-car.z; if(mx*mx+mz*mz>CYC_R*CYC_R) continue;
+      len+=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az); } }
+  return cycTarget.n=Math.min(CYC_N, Math.round(len/CYC_PER_M));
+}
 function updateCyclists(dt, live){
   if(!cycRoads) return;
-  const csp=Math.hypot(car.vx,car.vz);
-  for(const c of CYCLISTS){
+  const csp=Math.hypot(car.vx,car.vz), nT=cycTarget();
+  for(let ci=0;ci<CYCLISTS.length;ci++){ const c=CYCLISTS[ci];
     if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
-    if(!c.r || Math.hypot(c.x-car.x,c.z-car.z)>CYC_FAR) cycPlace(c);
+    const cd=c.r? Math.hypot(c.x-car.x,c.z-car.z) : 1e9;
+    if(ci>=nT){   // nadbytočný (málo ciest okolo): zmizne, keď je ďaleko alebo za autom mimo záberu
+      if((c.r || c.mesh.visible) && (cd>CYC_FAR || (cd>200 && (c.x-car.x)*Math.cos(car.h)+(c.z-car.z)*Math.sin(car.h)<0))){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
+    } else if(cd>CYC_FAR) cycPlace(c);
     if(!c.r) continue;
     let a=c.r.pts[c.i], b=c.r.pts[c.i+1], L=Math.hypot(b.x-a.x,b.z-a.z)||1;
     if(live){ c.t+=c.dir*c.v*dt/L; c.P.ped+=c.v*dt*1.6;

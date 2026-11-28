@@ -61,7 +61,7 @@ function buildWalkways(){
   const W=WORLD, M=25;
   const ok=(x,z,br)=> x>W.minX+M && x<W.maxX-M && z>W.minZ+M && z<W.maxZ-M && !onCarriageway(x,z,.35,br) && (br || !inBuilding(x,z));
   for(const r of W.roads){
-    if(!PED_HW.has(r.hw) || r.len<12) continue;
+    if(!PED_HW.has(r.hw) || r.len<12 || r.rural) continue;      // mimo mesta chodníky nie sú
     const off=(HW_CLASS[r.hw]||3)+.75;
     for(const side of [1,-1]){
       let run=[];

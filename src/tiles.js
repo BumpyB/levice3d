@@ -7,6 +7,7 @@ const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:160
 let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
 function sceneAdd(o){ (TILE_PARENT||scene).add(o); }
 
+function tileIsCity(t){ return t.x0>=-WORLD_HALF && t.x0+TILE_SIZE<=WORLD_HALF && t.z0>=-WORLD_HALF && t.z0+TILE_SIZE<=WORLD_HALF; }
 function tileAt(x,z){
   const T=TILES, i=Math.max(0,Math.min(T.nx-1,Math.floor((x-T.x0)/TILE_SIZE))), j=Math.max(0,Math.min(T.nz-1,Math.floor((z-T.z0)/TILE_SIZE)));
   return T.list[j*T.nx+i];
@@ -30,11 +31,13 @@ function tilesInit(){
   T.nx=Math.max(1,Math.ceil((W.maxX-W.minX)/TILE_SIZE-1e-6)); T.nz=Math.max(1,Math.ceil((W.maxZ-W.minZ)/TILE_SIZE-1e-6));
   T.list=[];
   for(let j=0;j<T.nz;j++) for(let i=0;i<T.nx;i++)
-    T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:[], state:0, group:null, gen:null });
+    T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:[], woods:[], state:0, group:null, gen:null });
   for(const b of W.buildings) if(bldListed(b) && !b.ghost) tileAt(b.cx,b.cz).blds.push(b);
   for(const r of W.roads){ const m=(HW_CLASS[r.hw]||3)+3, bb=bboxOf(r,m); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.roads.push(r)); }
   for(const r of W.rails){ const bb=bboxOf(r,3); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.rails.push(r)); }
   for(const t of W.treeSpots||[]) tileAt(t.x,t.z).trees.push(t);
+  // lesy okolia (v meste sú stromy z lidaru)
+  for(const wd of W.woods){ const bb=bboxOf(wd,FOREST_CELL); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>{ if(!tileIsCity(t)) t.woods.push(wd); }); }
   if(IS_TOUCH){ T.R_LOAD=900; T.R_KEEP=1150; }      // mobil: kratší dohľad (výkon, pamäť)
 }
 
@@ -44,6 +47,7 @@ function* tileJobs(t){
   yield* buildRoadsTile(t); yield;
   yield* buildBuildingsTile(t); yield;
   buildTreesTile(t);
+  if(t.woods.length){ yield; yield* buildForestTile(t); }
 }
 // skupina je v scéne hneď – siete pribúdajú postupne a grafika ich nahráva po jednej (dlaždica sa stavia ďaleko v hmle)
 function tileStart(t){ t.group=new THREE.Group(); t.group.name='tile '+t.key; scene.add(t.group); t.gen=tileJobs(t); t.state=1; }
@@ -63,7 +67,7 @@ function tileUnload(t){
     const ms=o.material? (Array.isArray(o.material)? o.material : [o.material]) : [];
     for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
   });
-  t.group=null; t.state=0; if(TILES.cur===t) TILES.cur=null;
+  t.group=null; t.ftrees=null; t.canopy=null; t.state=0; if(TILES.cur===t) TILES.cur=null;
 }
 // hneď postav všetko do vzdialenosti r (štart, presun auta)
 function tilesEnsure(x,z,r){
@@ -83,6 +87,15 @@ function updateTiles(x,z,budget){
   const T=TILES;
   if(++T.frame%20===0) for(const t of T.list) if(t.state && tileDist(t,x,z)>T.R_KEEP) tileUnload(t);
   const t0=performance.now();
+  // lesy: stromy zblízka / plocha korún zďaleka (jedna zmena za snímku)
+  if(T.frame%5===0){
+    const nearR=IS_TOUCH? 300 : FOREST_R.near, farR=nearR+170;
+    for(const t of T.forestOn||[]) if(t.ftrees && (t.state!==2 || tileDist(t,x,z)>farR)){ forestTreesOff(t); break; }
+    T.forestOn=(T.forestOn||[]).filter(t=>t.ftrees);
+    let best=null, bd=nearR;
+    for(const t of T.list){ if(t.state!==2 || t.ftrees || !t.fspots || !t.fspots.length) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
+    if(best){ forestTreesOn(best); T.forestOn.push(best); }
+  }
   do{
     if(!T.cur || T.cur.state!==1){
       let best=null, bd=T.R_LOAD;

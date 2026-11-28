@@ -4,13 +4,21 @@
 const WATER_HW = { river:14, canal:5, moat:6, stream:3 };   // polovičná šírka v metroch
 const HW_CLASS = { motorway:7, trunk:6, primary:5, secondary:4.5, tertiary:4,
                    residential:3.2, unclassified:3, living_street:2.8, service:2,
-                   motorway_link:4.5, trunk_link:4.5, primary_link:4, secondary_link:3.6, tertiary_link:3.4, busway:3.2 };   // nájazdy križovatiek, zastávkový záliv
+                   motorway_link:4.5, trunk_link:4.5, primary_link:4, secondary_link:3.6, tertiary_link:3.4, busway:3.2, track:2.2 };   // nájazdy križovatiek, zastávkový záliv
 const RANK = { motorway:0, trunk:1, primary:2, secondary:3, tertiary:4,
                residential:5, unclassified:6, living_street:7, service:8,
-               motorway_link:4, trunk_link:4, primary_link:4, secondary_link:4, tertiary_link:4, busway:5 };
+               motorway_link:4, trunk_link:4, primary_link:4, secondary_link:4, tertiary_link:4, busway:5, track:9 };
 
 let WORLD=null;   // hotový svet
-const WORLD_HALF=1600;  // svet = štvorec ±1,6 km okolo centra (budovy v dátach siahajú do 1,5 km)
+const WORLD_HALF=1600;  // mesto = štvorec ±1,6 km okolo centra (budovy, lidar, DMR 5.0); okolie (LEVICE_REGION_OSM) siaha po hranicu mapy
+const inCity=(x,z,m)=>Math.abs(x)<=WORLD_HALF+(m||0) && Math.abs(z)<=WORLD_HALF+(m||0);
+// rozdelí polyline na úseky v meste a mimo neho (podľa stredu segmentu)
+function splitCity(pts){
+  const out=[]; let cur=null;
+  for(let i=1;i<pts.length;i++){ const a=pts[i-1], b=pts[i], c=inCity((a.x+b.x)/2,(a.z+b.z)/2);
+    if(!cur || cur.city!==c){ cur={ city:c, pts:[a] }; out.push(cur); } cur.pts.push(b); }
+  return out;
+}
 function polyArea(pts){ let a=0; for(let i=0;i<pts.length;i++){ const p=pts[i], q=pts[(i+1)%pts.length]; a+=p.x*q.z-q.x*p.z; } return a/2; }
 function centroid(pts){ let x=0,z=0; for(const p of pts){x+=p.x;z+=p.z;} return {x:x/pts.length, z:z/pts.length}; }
 // časti striech z LLS ÚGKK SR (window.LEVICE_LIDAR_BLD, tools/lidar_encode.py): obrys, výška hrebeňa nad terénom, tvar a výška strechy
@@ -33,7 +41,7 @@ function openRing(pts){ // OSM uzavretý polygón má prvý bod = posledný
   const p=pts.slice(); if(p.length>1){ const a=p[0], b=p[p.length-1]; if(Math.abs(a.x-b.x)<1e-6&&Math.abs(a.z-b.z)<1e-6) p.pop(); }
   return p; }
 
-function buildWorld(roadsData, restData){
+function buildWorld(roadsData, restData, boundsLL){
   const isBridge=t=>!!t.bridge && t.bridge!=='no' && !t.tunnel;
   // --- celá sieť ulíc ---
   const allRoads=[];
@@ -43,8 +51,14 @@ function buildWorld(roadsData, restData){
     allRoads.push({ raw, hw:w.tags.highway, name:w.tags.name||null, id:w.id, bridge:isBridge(w.tags) });
   }
 
-  // --- hranice sveta (cestné dáta siahajú až 17 km ďaleko) ---
-  const minX=-WORLD_HALF, minZ=-WORLD_HALF, maxX=WORLD_HALF, maxZ=WORLD_HALF;
+  // --- hranice sveta: mesto ±1,6 km, s okolím obdĺžnik okolo hranice mapy (zarovnaný na dlaždice 400 m od okraja mesta) ---
+  let minX=-WORLD_HALF, minZ=-WORLD_HALF, maxX=WORLD_HALF, maxZ=WORLD_HALF, bounds=null;
+  if(boundsLL && boundsLL.length>2){
+    bounds=boundsLL.map(([la,lo])=>project(la,lo));
+    const al=(v,s)=>s*(WORLD_HALF+400*Math.ceil((Math.abs(v)-WORLD_HALF+400)/400));   // + rezerva 400 m za hranicou
+    minX=Math.min(minX,al(Math.min(...bounds.map(p=>p.x)),-1)); maxX=Math.max(maxX,al(Math.max(...bounds.map(p=>p.x)),1));
+    minZ=Math.min(minZ,al(Math.min(...bounds.map(p=>p.z)),-1)); maxZ=Math.max(maxZ,al(Math.max(...bounds.map(p=>p.z)),1));
+  }
   const inBox=(p,m)=>p.x>minX-m && p.x<maxX+m && p.z>minZ-m && p.z<maxZ+m;
   // orezanie polyline na hranice sveta (môže sa rozpadnúť na viac kúskov)
   const clip=(pts)=>{
@@ -61,12 +75,13 @@ function buildWorld(roadsData, restData){
 
   // --- cesty vo svete ---
   const roads=[], buildings=[], waters=[], rails=[], parks=[], landmarks=[]; let busStation=null;
-  const trees=[], treeRows=[], woods=[], sports=[], paved=[], pois=[], busStops=[], busLines=[], crossings=[];
+  const trees=[], treeRows=[], woods=[], sports=[], paved=[], pois=[], busStops=[], busLines=[], crossings=[], waterAreas=[];
   const ring=(all)=>{ const pts=openRing(all); if(pts.length<3 || !pts.some(p=>inBox(p,0))) return null; if(polyArea(pts)<0) pts.reverse(); return pts; };
   for(const r of allRoads){
-    for(const run of clip(r.raw)){
-      const pts=rdp(run,1.2); if(pts.length<2) continue;
-      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:r.bridge });
+    for(const run of clip(r.raw)) for(const piece of splitCity(run)){
+      const pts=rdp(piece.pts,1.2); if(pts.length<2) continue;
+      // mimo mesta: cesta po teréne (mosty a nájazdy len v meste), bez chodníkov
+      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:piece.city && r.bridge, rural:!piece.city });
     }
   }
 
@@ -92,13 +107,15 @@ function buildWorld(roadsData, restData){
       const levels=lv||(area>350? 4:2);
       buildings.push({ pts, cx:c.x, cz:c.z, area, levels, lv, kind:t.building, name:t.name||null, historic:t.historic||null,
         type:t.building==='apartments'?'apt':'house', id:w.id });
+    } else if(t.natural==='water' || t.waterway==='riverbank' || /^(reservoir|basin)$/.test(t.landuse||'')){
+      const pts=ring(all); if(pts) waterAreas.push({ pts, kind:t.water||t.landuse||'water', name:t.name||null });
     } else if(t.waterway){
       for(const run of clip(all)){
         const pts=rdp(run,1.5); if(pts.length>=2) waters.push({ pts, kind:t.waterway, name:t.name||null });
       }
     } else if(t.railway==='rail'){
-      for(const run of clip(all)){
-        const pts=rdp(run,1.0); if(pts.length>=2) rails.push({ pts, bridge:isBridge(t) });
+      for(const run of clip(all)) for(const piece of splitCity(run)){
+        const pts=rdp(piece.pts,1.0); if(pts.length>=2) rails.push({ pts, bridge:piece.city && isBridge(t), city:piece.city });   // vlaky jazdia len po koľajach v meste
       }
     } else if(t.natural==='tree'){
       const p=all[0]; if(p && inBox(p,0)) trees.push({ x:p.x, z:p.z });
@@ -110,8 +127,8 @@ function buildWorld(roadsData, restData){
       const pts=ring(all); if(pts) paved.push({ pts });
     } else if(/^(pitch|playground|stadium|sports_centre)$/.test(t.leisure||'')){
       const pts=ring(all); if(pts) sports.push({ pts, kind:t.leisure });
-    } else if(t.landuse || t.leisure || t.amenity==='grave_yard'){
-      const pts=ring(all); if(pts) parks.push({ pts, kind:t.amenity==='grave_yard'?'cemetery':(t.landuse||t.leisure), id:w.id });
+    } else if(t.landuse || t.leisure || t.amenity==='grave_yard' || /^(grassland|wetland)$/.test(t.natural||'')){
+      const pts=ring(all); if(pts) parks.push({ pts, kind:t.amenity==='grave_yard'?'cemetery':(t.landuse||t.leisure||t.natural), id:w.id });
     } else if(t.historic){
       const pts=openRing(all);
       if(pts.length>=3) landmarks.push({ pts, kind:t.historic, name:t.name||null, id:w.id });
@@ -280,13 +297,17 @@ function buildWorld(roadsData, restData){
     if(host && host.area>350 && (BIG.test(p.kind) || (known && host.area>600)) && (!host.shop || PRI(p.kind)>PRI(host.shop.kind))) host.shop=p;
   }
 
-  // --- vodné toky (kolízie) ---
-  const riverSegs=[];
+  // --- vodné toky (kolízie; mimo mesta len rieka a kanál – potoky sa dajú prebrodiť) ---
+  const riverSegs=[], riverGrid=makeGrid(40);
   for(const wtr of waters){
     const hw = WATER_HW[wtr.kind]||4;
     for(let i=0;i<wtr.pts.length-1;i++){
       const a=wtr.pts[i], b=wtr.pts[i+1];
-      riverSegs.push({ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw });
+      if(hw<5 && !inCity((a.x+b.x)/2,(a.z+b.z)/2)) continue;
+      const seg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw };
+      riverSegs.push(seg);
+      const steps=Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
+      for(let k=0;k<=steps;k++) riverGrid.add(a.x+(b.x-a.x)*k/steps, a.z+(b.z-a.z)*k/steps, seg);
     }
   }
 
@@ -295,7 +316,7 @@ function buildWorld(roadsData, restData){
   const spawn=pickSpawn(roadSegs, anchor.x, anchor.z, bldGrid);
 
   WORLD={ roads, buildings, waters, rails, parks, landmarks, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
-          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, spawn };
+          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, riverGrid, spawn, waterAreas, bounds };
   return WORLD;
 }
 // miesto štartu: úsek cesty 55–120 m od bodu x,z, ktorý k nemu smeruje a výhľad nezakrýva budova
@@ -352,7 +373,7 @@ function fallbackWorld(){
   const riverSegs=[]; for(const wtr of waters) for(let i=0;i<wtr.pts.length-1;i++){ const a=wtr.pts[i],b=wtr.pts[i+1];
     riverSegs.push({ax:a.x,az:a.z,bx:b.x,bz:b.z,hw:WATER_HW.river}); }
   return { roads,buildings,waters,rails,parks,landmarks, castle:{cx:0,cz:0,s:1,name:'Zámok'}, fountain:null, trees:[], treeRows:[], woods:[], sports:[], paved:[], pois:[], busStops:[], busLines:[], crossings:[],
-    minX:-1200,minZ:-900,maxX:1200,maxZ:900, roadSegs,roadGrid,bldGrid,riverSegs,
+    minX:-1200,minZ:-900,maxX:1200,maxZ:900, roadSegs,roadGrid,bldGrid,riverSegs, waterAreas:[],
     spawn:{ x:650, z:0, h:Math.PI/2 } };
 }
 
@@ -362,14 +383,47 @@ const DEM={ ok:false };
 const GEOID_N=43.0;   // ≈ výška kvázigeoidu nad elipsoidom pri Leviciach (ETRS89 → m n. m.)
 function initDEM(){
   const d=window.LEVICE_DEM; DEM.ok=false;
-  if(!d || !WORLD || WORLD.minX!==-d.half || WORLD.maxX!==d.half || WORLD.minZ!==-d.half || WORLD.maxZ!==d.half) return;
+  if(!d || !WORLD || d.half!==WORLD_HALF || WORLD.minX>-d.half || WORLD.maxX<d.half || WORLD.minZ>-d.half || WORLD.maxZ<d.half) return;
   const raw=atob(d.b64), n=d.n, H=new Float32Array(n*n);
   for(let i=0;i<n*n;i++) H[i]=(raw.charCodeAt(2*i) | raw.charCodeAt(2*i+1)<<8)*d.unit;
   Object.assign(DEM,{ ok:true, n, step:d.step, x0:-d.half, z0:-d.half, H, base:d.base });
 }
+// terén okolia (LEVICE_REGION_DEM, tools/region_dem.py): mriežka 25 m (gzip → delta uint16), rozbalí sa pri štarte;
+// okraj mestského DMR (pás 240 m) sa prelína do terénu okolia – na hranici mesta sú výšky presne ako v okolí (bez švov)
+const RDEM={ ok:false };
+async function initRegionDEM(){
+  const d=window.LEVICE_REGION_DEM; RDEM.ok=false;
+  if(!d || !d.b64 || typeof DecompressionStream==='undefined') return;
+  try{
+    const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
+    const buf=await new Response(new Blob([u]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();
+    // výšky v hre sú relatívne k DEM.base (ako mestský DMR)
+    const D16=new Uint16Array(buf), nx=d.nx, nz=d.nz, H=new Float32Array(nx*nz), b0=d.base-(DEM.ok? DEM.base : 0);
+    for(let j=0;j<nz;j++){ let v=0; for(let i=0;i<nx;i++){ v=(v+D16[j*nx+i])&0xffff; H[j*nx+i]=b0+v*d.unit; } }
+    Object.assign(RDEM,{ ok:true, nx, nz, step:d.step, x0:d.x0, z0:d.z0, H });
+  }catch(e){ console.log('Terén okolia sa nenačítal: '+e.message); return; }
+  if(!DEM.ok) return;
+  const n=DEM.n, S=DEM.step, BAND=240;
+  for(let j=0;j<n;j++) for(let i=0;i<n;i++){
+    const x=DEM.x0+i*S, z=DEM.z0+j*S, dd=Math.min(WORLD_HALF-Math.abs(x), WORLD_HALF-Math.abs(z));
+    if(dd>=BAND) continue;
+    const t=Math.max(0,dd/BAND), w=t*t*(3-2*t);
+    DEM.H[j*n+i]=regionH(x,z)*(1-w)+DEM.H[j*n+i]*w;
+  }
+}
+function regionH(x,z){
+  const R=RDEM, s=R.step, nx=R.nx, nz=R.nz;
+  let fx=(x-R.x0)/s, fz=(z-R.z0)/s;
+  fx=fx<0?0:(fx>nx-1.0001?nx-1.0001:fx); fz=fz<0?0:(fz>nz-1.0001?nz-1.0001:fz);
+  const i=fx|0, j=fz|0, u=fx-i, v=fz-j, H=R.H, k=j*nx+i;
+  const a=H[k], b=H[k+1], c=H[k+nx], d=H[k+nx+1];
+  return (u+v<=1) ? a+(b-a)*u+(c-a)*v : d+(c-d)*(1-u)+(b-d)*(1-v);
+}
 // výška terénu – presne tie isté trojuholníky ako sieť terénu (cesty, auto aj chodci sedia na povrchu)
+// v meste DMR 5.0 (8 m), mimo neho terén okolia (25 m)
 function groundH(x,z){
-  if(!DEM.ok) return 0;
+  if(RDEM.ok && (x<-WORLD_HALF || x>WORLD_HALF || z<-WORLD_HALF || z>WORLD_HALF)) return regionH(x,z);
+  if(!DEM.ok) return RDEM.ok? regionH(x,z) : 0;
   const n=DEM.n, s=DEM.step;
   let fx=(x-DEM.x0)/s, fz=(z-DEM.z0)/s;
   fx=fx<0?0:(fx>n-1.0001?n-1.0001:fx); fz=fz<0?0:(fz>n-1.0001?n-1.0001:fz);
