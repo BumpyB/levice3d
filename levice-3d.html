@@ -7094,7 +7094,7 @@ function physics(dt){
 /* Chodníky = pásy 0,75 m za okrajom vozovky. Delia sa na úseky medzi križovatkami
    (mimo vozoviek a budov); na konci úseku chodec prejde cez cestu / za roh na susedný úsek. */
 const PED_HW=new Set(['primary','secondary','tertiary','residential','unclassified','living_street']);
-const PED_N=190;          // počet chodcov naraz
+const PED_N=280;          // počet chodcov naraz (viac Rómov)
 const PAX_N=32;           // cestujúci na stanici (rovnaké modely, inštancie za chodcami)
 const PED_R=230;          // do akej vzdialenosti od auta sa rozmiestňujú (m)
 const PED_FAR=290;        // ďalej → presunú sa bližšie k autu
@@ -7197,8 +7197,10 @@ function addWalk(pts, deckRoad){
 }
 
 /* --- vzhľad --- */
-const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f];
-const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e];
+const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f,  // štandardné
+             0xff1a1a,0xff4d00,0xe60073,0x00bfff,0xffd700,0x00ff7f,0xff69b4,0x8a2be2];  // Rómske výrazné farby
+const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e,  // štandardné
+             0x000080,0x800000,0x006400,0x4b0082];  // Rómske tmavé farby
 const SKIN=[0xf1c9a5,0xe3b48c,0xd7a27a,0xb57a52,0x8a5a3a,0xf5d5b8];
 const HAIR=[0x2a1d14,0x4a2f1c,0x6b4423,0xc9a35a,0x1a1a1a,0x9a9a9a,0xd8d0c0,0x8a3b1e];
 // hlášky chodcov: každý chodec hovorí po rómsky, po slovensky alebo po maďarsky (každé s pravdepodobnosťou 1/3)
@@ -8461,6 +8463,444 @@ function slapSound(){
   thud(.5);
 }
 // hráč na ceste pri Kostole sv. Michala, za ním odstavená policajná Felicia s majákom
+// MI-8 helicopter that spawns when >50 pedestrians hit
+let HELI = { on:false, x:0, z:0, y:120, h:0, v:45, group:null };
+
+// Safe houses: locations where police chase ends when player enters
+const SAFE_HOUSES = [
+  { street: 'Z. Nejedlého', name: 'Bezpečný dom na Z. Nejedlého' },
+  { street: 'GAV', name: 'Gymnázium Andreja Vrábla' },
+  { street: 'K. Marxova', name: 'Dom na K. Marxovej' },
+  { street: 'Sv. Michala', name: 'Policajná stanica Sv. Michala' },
+  { street: 'Hlavná', name: 'Bezpečný dom na Hlavnej' }
+];
+
+// Visual markers for safe house zones (yellow glowing rings with sky beams)
+let SAFE_HOUSE_MARKERS = [];
+
+function createSafeHouseMarkers() {
+  if (!WORLD.roads) return;
+
+  const markerGeo = new THREE.RingGeometry(12, 14, 32);
+  const markerMat = new THREE.MeshBasicMaterial({
+    color: 0xffcc00,
+    transparent: true,
+    opacity: 0.6,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  // Vertical beam geometry (tall cylinder into the sky)
+  const beamGeo = new THREE.CylinderGeometry(3, 5, 80, 16, 1, true);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: 0xffdd44,
+    transparent: true,
+    opacity: 0.15,
+    side: THREE.DoubleSide,
+    depthWrite: false
+  });
+
+  for (const sh of SAFE_HOUSES) {
+    // Find a point on the safe house street
+    let found = false;
+    for (const r of WORLD.roads) {
+      if (!r.name || !r.name.includes(sh.street)) continue;
+      if (r.pts.length > 0) {
+        const p = r.pts[Math.floor(r.pts.length / 2)];
+        const groundH_at = surfaceH(p.x, p.z, 0).h + ROAD_Y;
+
+        // Ground ring marker
+        const marker = new THREE.Mesh(markerGeo, markerMat);
+        marker.position.set(p.x, groundH_at + 0.1, p.z);
+        marker.rotation.x = -Math.PI / 2;
+        scene.add(marker);
+
+        // Vertical light beam shining into the sky
+        const beam = new THREE.Mesh(beamGeo, beamMat);
+        beam.position.set(p.x, groundH_at + 40, p.z);
+        scene.add(beam);
+
+        SAFE_HOUSE_MARKERS.push({ mesh: marker, beam: beam, street: sh.street });
+        found = true;
+        break;
+      }
+    }
+  }
+}
+
+function updateSafeHouseMarkers(dt) {
+  // Pulse animation for markers and beams
+  const t = performance.now() * 0.002;
+  for (const m of SAFE_HOUSE_MARKERS) {
+    const pulse = 0.4 + 0.3 * Math.sin(t);
+    m.mesh.material.opacity = pulse;
+    // Slight scale animation
+    const s = 1 + 0.05 * Math.sin(t * 1.5);
+    m.mesh.scale.set(s, s, s);
+
+    // Beam pulses slower and more subtly
+    if (m.beam) {
+      m.beam.material.opacity = 0.1 + 0.08 * Math.sin(t * 0.7);
+      const bs = 1 + 0.03 * Math.sin(t * 0.5);
+      m.beam.scale.set(bs, 1, bs);
+    }
+  }
+}
+
+function findNearestSafeHouse() {
+  if (!WORLD.roads) return null;
+  let best = null, bestDist = 1e9;
+  for (const sh of SAFE_HOUSES) {
+    for (const r of WORLD.roads) {
+      if (!r.name || !r.name.includes(sh.street)) continue;
+      for (const p of r.pts) {
+        const d = Math.hypot(p.x - car.x, p.z - car.z);
+        if (d < bestDist && d < 15) { bestDist = d; best = sh; }
+      }
+    }
+  }
+  return best;
+}
+
+function enterSafeHouse(sh) {
+  hits = 0; POLICE.next = 10;
+  document.getElementById('hits').textContent = '0';
+  document.getElementById('hitsT').textContent = '0';
+  sirenStop(); chaseMusic(false);
+  POLICE.on = false; hidePoliceUnits();
+  document.getElementById('chase').classList.remove('on');
+  showMsg('🏠 Útočíš v bezpečí – ' + sh.name, 3000);
+}
+
+// Real business names for Levice - add signs to buildings
+const BUSINESS_NAMES = [
+  { name: 'JEDNOTA', color: '#0066cc', bg: '#ffffff' },
+  { name: 'LIDL', color: '#e60012', bg: '#003da5' },
+  { name: 'KAUFLAND', color: '#ffffff', bg: '#ff8c00' },
+  { name: 'PENNY MARKET', color: '#e30613', bg: '#ffffff' },
+  { name: 'SLOVENSKÁ POŠTA', color: '#0066cc', bg: '#ffe4b5' },
+  { name: 'DR. MAX', color: '#ff6600', bg: '#ffffff' },
+  { name: 'ROSSMANN', color: '#00a651', bg: '#ffffff' },
+  { name: 'OBI', color: '#e30613', bg: '#fcd116' },
+  { name: 'ČSOB BANKA', color: '#003399', bg: '#ffffff' },
+  { name: 'TATRA BANKA', color: '#cc0000', bg: '#ffffff' }
+];
+
+let businessSigns = [];
+
+function addBusinessSigns() {
+  if (!WORLD.buildings) return;
+
+  // Pick random buildings for business signs (avoid landmarks)
+  const candidates = WORLD.buildings.filter(b => !b.noRender && !b.station && !b.pool && !b.vez && !b.poli && !b.druzba);
+  if (candidates.length < BUSINESS_NAMES.length) return;
+
+  // Shuffle and pick
+  for (let i = candidates.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
+  }
+
+  for (let i = 0; i < BUSINESS_NAMES.length; i++) {
+    const b = candidates[i];
+    const biz = BUSINESS_NAMES[i];
+
+    // Create sign texture
+    const cv = document.createElement('canvas');
+    cv.width = 512;
+    cv.height = 128;
+    const g = cv.getContext('2d');
+
+    // Background
+    g.fillStyle = biz.bg;
+    g.fillRect(0, 0, 512, 128);
+
+    // Border
+    g.strokeStyle = '#333';
+    g.lineWidth = 4;
+    g.strokeRect(2, 2, 508, 124);
+
+    // Text
+    g.fillStyle = biz.color;
+    g.font = 'bold 64px Arial, sans-serif';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    g.fillText(biz.name, 256, 64);
+
+    const tex = new THREE.CanvasTexture(cv);
+    const signGeo = new THREE.PlaneGeometry(8, 2);
+    const signMat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+    const sign = new THREE.Mesh(signGeo, signMat);
+
+    // Position on building facade
+    const pts = b.pts;
+    if (pts.length >= 2) {
+      // Find longest wall and place sign there
+      let bestI = 0, bestD = 0;
+      for (let k = 0; k < pts.length; k++) {
+        const p1 = pts[k];
+        const p2 = pts[(k + 1) % pts.length];
+        const d = Math.hypot(p2.x - p1.x, p2.z - p1.z);
+        if (d > bestD) { bestD = d; bestI = k; }
+      }
+
+      const p1 = pts[bestI];
+      const p2 = pts[(bestI + 1) % pts.length];
+      const mx = (p1.x + p2.x) / 2;
+      const mz = (p1.z + p2.z) / 2;
+
+      sign.position.set(mx, b.y + 4, mz);
+
+      // Face outward from building center
+      const angle = Math.atan2(p2.z - p1.z, p2.x - p1.x) + Math.PI / 2;
+      sign.rotation.y = angle;
+
+      scene.add(sign);
+      businessSigns.push({ mesh: sign, building: b });
+    }
+  }
+}
+
+// Cyclists: ride along roads, reduce hit counter by 5 when run over
+let CYCLISTS = [];
+const CYCLIST_N = 30;
+
+function spawnCyclist(idx){
+  // Pick a random road to ride on
+  if(WORLD.roads.length === 0) return null;
+  const roadIdx = Math.floor(Math.random() * WORLD.roads.length);
+  const road = WORLD.roads[roadIdx];
+  if(!road || !road.pts) return null;
+
+  // Pick a point along the road
+  const ptIdx = Math.floor(Math.random() * (road.pts.length - 1));
+  const p1 = road.pts[ptIdx];
+  const p2 = road.pts[Math.min(ptIdx + 1, road.pts.length - 1)];
+
+  // Direction along road
+  let dx = p2.x - p1.x;
+  let dz = p2.z - p1.z;
+  const d = Math.hypot(dx, dz);
+  if(d < 0.1) return null;
+  dx /= d; dz /= d;
+
+  // Random direction along road
+  const dir = Math.random() < 0.5 ? 1 : -1;
+  dx *= dir; dz *= dir;
+
+  const cyclist = {
+    idx: idx,
+    x: p1.x,
+    z: p1.z,
+    y: surfaceH(p1.x, p1.z, 0).h + ROAD_Y,
+    h: Math.atan2(dz, dx), // heading
+    v: 4 + Math.random() * 3, // speed (m/s)
+    active: true,
+    mesh: null
+  };
+
+  // Create simple cyclist model (person on bike)
+  const g = new THREE.Group();
+
+  // Bike frame (simplified as a line)
+  const frameGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.2, 4);
+  const frameMat = new THREE.MeshLambertMaterial({ color: 0x3366cc });
+  const frame = new THREE.Mesh(frameGeo, frameMat);
+  frame.rotation.x = Math.PI / 2;
+  g.add(frame);
+
+  // Wheels (two small cylinders)
+  const wheelGeo = new THREE.CylinderGeometry(0.25, 0.25, 0.05, 8);
+  const wheelMat = new THREE.MeshLambertMaterial({ color: 0x222222 });
+  for(let i = -1; i <= 1; i += 2){
+    const wheel = new THREE.Mesh(wheelGeo, wheelMat);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(0, -0.3, i * 0.45);
+    g.add(wheel);
+  }
+
+  // Rider body
+  const bodyGeo = new THREE.CylinderGeometry(0.15, 0.2, 0.8, 6);
+  const bodyMat = new THREE.MeshLambertMaterial({ color: Math.random() * 0xffffff });
+  const body = new THREE.Mesh(bodyGeo, bodyMat);
+  body.position.set(0, 0.3, 0);
+  g.add(body);
+
+  // Rider head
+  const headGeo = new THREE.SphereGeometry(0.12, 6, 4);
+  const headMat = new THREE.MeshLambertMaterial({ color: 0xffccaa });
+  const head = new THREE.Mesh(headGeo, headMat);
+  head.position.set(0, 0.8, 0);
+  g.add(head);
+
+  scene.add(g);
+  cyclist.mesh = g;
+  return cyclist;
+}
+
+function updateCyclists(dt, live){
+  if(CYCLISTS.length === 0) return;
+
+  for(let i = 0; i < CYCLISTS.length; i++){
+    const c = CYCLISTS[i];
+    if(!c.active || !c.mesh) continue;
+
+    // Move cyclist along heading
+    if(live){
+      c.x += Math.cos(c.h) * c.v * dt;
+      c.z += Math.sin(c.h) * c.v * dt;
+      c.y = surfaceH(c.x, c.z, 0).h + ROAD_Y;
+    }
+
+    // Update mesh position and rotation
+    c.mesh.position.set(c.x, c.y, c.z);
+    c.mesh.rotation.y = Math.PI / 2 - c.h;
+
+    // Check collision with player car
+    const dx = car.x - c.x;
+    const dz = car.z - c.z;
+    const dist = Math.hypot(dx, dz);
+
+    if(dist < 1.8 && state === 'drive'){
+      // Hit cyclist - reduce hit counter by 5
+      hits = Math.max(0, hits - 5);
+      showMsg('🚴 Zrazil si cyklistu! –5 zrazených', 2000);
+
+      // Remove cyclist
+      scene.remove(c.mesh);
+      c.active = false;
+      c.mesh = null;
+
+      // Respawn new cyclist after a delay (simple: spawn immediately)
+      setTimeout(() => {
+        const newC = spawnCyclist(i);
+        if(newC) CYCLISTS[i] = newC;
+      }, 3000);
+    }
+  }
+}
+
+// Initialize cyclists
+function initCyclists(){
+  for(let i = 0; i < CYCLIST_N; i++){
+    const c = spawnCyclist(i);
+    if(c) CYCLISTS.push(c);
+  }
+}
+
+// Spawn MI-8 helicopter chaser when >50 pedestrians hit
+function spawnHelicopter(){
+  if(HELI.on) return;
+  const g = new THREE.Group();
+  // Fuselage (military green cylinder)
+  const fuselageGeo = new THREE.CylinderGeometry(1.8, 2.2, 14, 12);
+  fuselageGeo.rotateX(Math.PI/2);
+  const fuselageMat = new THREE.MeshLambertMaterial({ color:0x4a5d3a });
+  const fuselage = new THREE.Mesh(fuselageGeo, fuselageMat);
+  g.add(fuselage);
+  // Cockpit window
+  const cockpitGeo = new THREE.SphereGeometry(1.2, 8, 6, 0, Math.PI*2, 0, Math.PI/3);
+  const cockpitMat = new THREE.MeshLambertMaterial({ color:0x88bbdd });
+  const cockpit = new THREE.Mesh(cockpitGeo, cockpitMat);
+  cockpit.position.set(0, 0.5, 6.5);
+  g.add(cockpit);
+  // Tail boom
+  const tailGeo = new THREE.CylinderGeometry(0.4, 0.6, 8, 8);
+  tailGeo.rotateX(Math.PI/2);
+  const tailMat = new THREE.MeshLambertMaterial({ color:0x4a5d3a });
+  const tail = new THREE.Mesh(tailGeo, tailMat);
+  tail.position.set(0, 1.5, -10);
+  g.add(tail);
+  // Main rotor hub
+  const hubGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.8, 8);
+  const hubMat = new THREE.MeshLambertMaterial({ color:0x333333 });
+  const hub = new THREE.Mesh(hubGeo, hubMat);
+  hub.position.set(0, 2.5, 0);
+  g.add(hub);
+  // Main rotor blades (2 crossed)
+  const bladeGeo = new THREE.BoxGeometry(18, 0.08, 0.6);
+  const bladeMat = new THREE.MeshLambertMaterial({ color:0x333333 });
+  for(let i=0; i<2; i++){
+    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+    blade.position.set(0, 2.8, 0);
+    blade.rotation.y = i * Math.PI/2;
+    g.add(blade);
+  }
+  // Landing skids
+  const skidGeo = new THREE.CylinderGeometry(0.1, 0.1, 10, 4);
+  const skidMat = new THREE.MeshLambertMaterial({ color:0x333333 });
+  for(let i=-1; i<=1; i+=2){
+    const skid = new THREE.Mesh(skidGeo, skidMat);
+    skid.position.set(i*1.5, -2, 0);
+    g.add(skid);
+  }
+
+  g.scale.setScalar(1.0);
+  scene.add(g);
+  HELI.group = g;
+  HELI.on = true;
+  // Start far away
+  HELI.x = car.x + 800;
+  HELI.z = car.z + 800;
+  HELI.y = 120;
+  showMsg('🚁 MI-8 vrtuľník sa pripája k naháňačke!', 3500);
+}
+
+// Update helicopter chase AI
+function updateHelicopter(dt, live){
+  if(!HELI.on) return;
+  const g = HELI.group;
+  // Chase player from above
+  const dx = car.x - HELI.x;
+  const dz = car.z - HELI.z;
+  const dist = Math.hypot(dx, dz);
+
+  if(live && dist > 30){
+    // Move toward player but maintain distance
+    const nx = dx/dist;
+    const nz = dz/dist;
+    HELI.x += nx * HELI.v * dt;
+    HELI.z += nz * HELI.v * dt;
+  }
+
+  // Face direction of travel
+  if(dist > 5){
+    HELI.h = Math.atan2(dz, dx);
+  }
+
+  // Update position
+  g.position.set(HELI.x, HELI.y, HELI.z);
+  g.rotation.y = Math.PI/2 - HELI.h;
+
+  // Animate rotors (spin fast)
+  const blades = g.children.filter(c => c.geometry.type === 'BoxGeometry');
+  const spinSpeed = 15 * dt;
+  for(const blade of blades){
+    blade.rotation.y += spinSpeed;
+  }
+
+  // Show chase UI if helicopter is close
+  if(dist < 200 && state === 'drive'){
+    const el = document.getElementById('chase');
+    if(!el.classList.contains('on')){
+      el.classList.add('on');
+      el.textContent = '🚁 MI-8 vrtuľník – ' + Math.round(dist) + ' m';
+    } else {
+      el.textContent += ' | 🚁 ' + Math.round(dist) + ' m';
+    }
+  }
+
+  // Helicopter can arrest player if close enough and hovering
+  if(live && dist < 15){
+    HELI.arrestT = (HELI.arrestT || 0) + dt;
+    if(HELI.arrestT > 3.0){
+      arrestSequence();
+    }
+  } else {
+    HELI.arrestT = 0;
+  }
+}
+
 function releaseAtChurch(){
   hits=0; POLICE.next=10; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
   // slepý koniec ulice Sv. Michala (obratisko pri stanici, pod kostolom); auto otočené von z obratiska
@@ -8536,6 +8976,8 @@ function startPolice(){
 }
 function stopPolice(){
   const P=POLICE; P.on=false; hidePoliceUnits(); sirenStop(); chaseMusic(false);
+  // Also remove helicopter if chasing
+  if(HELI.on && HELI.group){ scene.remove(HELI.group); HELI.on=false; }
   document.getElementById('chase').classList.remove('on');
 }
 // dvojtónová siréna, hlasitosť a smer podľa polohy
@@ -8565,6 +9007,11 @@ function updatePolice(dt, live){
     policeBeacons(K);
   }
   if(!near) return;
+  // Check if player entered a safe house - police chase ends
+  if(live && state==='drive'){
+    const sh = findNearestSafeHouse();
+    if(sh){ enterSafeHouse(sh); return; }
+  }
   if(live){
     // autá sa navzájom odtláčajú (nezlepia sa do jedného)
     for(let a=0;a<P.units.length;a++) for(let b=a+1;b<P.units.length;b++){ const A=P.units[a], B=P.units[b], d=Math.hypot(B.x-A.x,B.z-A.z);
@@ -8808,12 +9255,13 @@ const ENGINE_PROFILES={
     turbo:.03, drive:.8, driveLoad:.4, out:.55, vol:.13,
     res:[ { f:58, bw:30, g:.9, load:.4 }, { f:150, bw:90, g:.55 }, { f:420, bw:260, g:.18, load:.6 },
           { f:2350, bw:330, g:3.2, knock:true }, { f:3700, bw:520, g:2.2, knock:true } ] },
-  // V10 (dva rady po 5 valcov, zážihy striedavo): vytie, s plynom ostrejšie
-  v10:{ cyl:10, banks:2, idle:900, max:8250, base:.35, jit:.035, bankB:.8, knock:false, noise:.1, noiseT:.0012, noiseLp:2500,
-    turbo:0, drive:1.3, driveLoad:.7, out:.46, vol:.15, lp:1700,
+  // V10 (dva rady po 5 valcov, zážihy striedavo): vytie, s plynom ostrejšie - BMW M5 E60
+  v10:{ cyl:10, banks:2, idle:900, max:8250, base:.35, jit:.035, bankB:.8, knock:false, noise:.12, noiseT:.001, noiseLp:3000,
+    turbo:0, drive:1.4, driveLoad:.9, out:.46, vol:.09, lp:1800,
     res:[ { f:115, bw:90, g:.75, bank:0 }, { f:125, bw:95, g:.75, bank:1 },
-          { f:330, bw:200, g:.35, bank:0, load:.6 }, { f:360, bw:210, g:.35, bank:1, load:.6 },
-          { f:900, bw:500, g:.08, bank:0, load:1.2 }, { f:1000, bw:550, g:.08, bank:1, load:1.2 } ] },
+          { f:330, bw:200, g:.4, bank:0, load:.7 }, { f:360, bw:210, g:.4, bank:1, load:.7 },
+          { f:900, bw:500, g:.08, bank:0, load:1.4 }, { f:1000, bw:550, g:.08, bank:1, load:1.4 },
+          { f:2200, bw:700, g:.03, bank:0, load:1.8 }, { f:2400, bw:750, g:.03, bank:1, load:1.8 } ] },
 };
 async function initEngineSound(){
   const c=audio.ctx;
@@ -9351,9 +9799,14 @@ function loop(tms){
     for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
   }
   updatePeds(dt, state!=='paused');   // chodci chodia už aj v menu
+  updateCyclists(dt, state==='drive'); // cyklisti jazdia po cestách
+  updateSafeHouseMarkers(dt);         // pulsujúce žlté markery bezpečných domov
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky
   updatePolice(dt, state==='drive');
+  // Spawn MI-8 helicopter when >15 pedestrians hit during chase
+  if(POLICE.on && hits>15 && !HELI.on) spawnHelicopter();
+  updateHelicopter(dt, state==='drive');
 
   updateEngine();
   updateCarMesh(dt);
@@ -9426,6 +9879,9 @@ async function boot(){
     await new Promise(r=>requestAnimationFrame(()=>r()));
     buildWalkways();
     initPeds();
+    initCyclists();
+    createSafeHouseMarkers();
+    addBusinessSigns();
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
     spawnAllPeds();
     initBuses();
