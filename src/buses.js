@@ -157,7 +157,9 @@ const REGION_BUS_ROUTES=[
     force:[[-2155,-2685],[-2163,-2690],[-2172,-2695.4],[-2190,-2695.6],[-2208,-2695.4],[-2219,-2691],[-2227,-2688]],
     forceBack:[[-2227,-2688],[-2215,-2688.2],[-2190,-2688],[-2168,-2687.6],[-2161,-2686.5],[-2155,-2685]] },
   { from:'Levice', to:'Tlmače', stops:[   // po Tlmačskej ceste bez zachádzania do dedín
-    [48.2468954,18.5822060],[48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // Hr. Kľačany ŽST (bod zastavenia na ceste), V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
+    { ...project(48.2468954,18.5822060), dir:'back' },                                            // Hr. Kľačany ŽST – smer Levice pred križovatkou
+    { x:-1315, z:-3489, dir:'to' },                                                                // Hr. Kľačany ŽST – smer Tlmače za križovatkou
+    [48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // Hr. Kľačany ŽST (bod zastavenia na ceste), V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
 function regionBusLines(){
   const out=[], AS=WORLD.busStation; if(!AS) return out;
   const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch
@@ -174,8 +176,9 @@ function regionBusLines(){
       const ia=near(F[0]), ib=near(F[F.length-1]); return ia>=0 && ib>ia? P.slice(0,ia).concat(F, P.slice(ib+1)) : P; };
     const back=force(pts.slice().reverse(), R.forceBack); pts=force(pts, R.force);
     const stops=wp.slice(1).filter(q=>!q.via), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
-    out.push({ ref:'', to:R.to, pts, stops:stops.concat([tOut]), region:true, shelter:[tOut] },
-             { ref:'', to:R.from, pts:back, stops:stops.concat([tIn]), region:true, shelter:[tIn] });
+    const sTo=stops.filter(q=>q.dir!=='back'), sBack=stops.filter(q=>q.dir!=='to');   // zastávky len pre jeden smer (dir)
+    out.push({ ref:'', to:R.to, pts, stops:sTo.concat([tOut]), region:true, shelter:[tOut] },
+             { ref:'', to:R.from, pts:back, stops:sBack.concat([tIn]), region:true, shelter:[tIn] });
   }
   return out;
 }

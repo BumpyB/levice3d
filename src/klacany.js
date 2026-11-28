@@ -459,8 +459,8 @@ function plechBuda(x, z, rot, w, d, h, opt){
   const dark=new THREE.MeshLambertMaterial({ color:0x4a4038 }), bx=(a,b2,c,px,py,pz,m)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(a,b2,c),m||dark); o.position.set(px,py,pz); o.castShadow=true; grp.add(o); return o; };
   wall(w,0,-d/2,Math.PI);
   if(opt.open){   // čakáreň: bočné steny len po spodok, vpredu rám, v rohoch drevené lavičky
-    const gw=wall(d,w/2,0,Math.PI/2,h-.35,.05); wall(d,-w/2,0,-Math.PI/2,h-.35,.05);
-    if(opt.graffiti) gw.material=plechGraffiti(d,h-.35);
+    const gR=wall(d,w/2,0,Math.PI/2,h-.35,.05), gL=wall(d,-w/2,0,-Math.PI/2,h-.35,.05);
+    if(opt.graffiti) (opt.graffiti==='left'? gL : gR).material=plechGraffiti(d,h-.35);
     for(const sx of [-1,1]){ bx(.1,h,.1,sx*(w/2-.05),h/2,d/2-.05); bx(.1,h,.1,sx*(w/2-.05),h/2,-d/2+.05);
       bx(w*.32,.05,.38,sx*(w/2-w*.18),.48,-d/2+.25,new THREE.MeshLambertMaterial({ color:0x6b5139 }));
       bx(.05,.45,.05,sx*(w/2-w*.3),.24,-d/2+.3); }
@@ -595,7 +595,6 @@ function buildKlcBusStop(){
   // ostatné zastávky v obci
   villageStop(48.2426131,18.5762368,'Hronské Kľačany',true);                       // ul. M. Kukučína
   villageStop(48.2431925,18.5635148,'Hronské Kľačany',true,[48.2405406,18.5705761]);   // č. d. 530 – čakáreň v smere do Levíc (k námestiu)
-  villageStop(48.2468357,18.5811563,'Hronské Kľačany',true);                       // ŽST
 }
 // kváder v zadanom smere: stred (x,z), F = vonkajšia normála čela, d = polovičná hĺbka, w = polovičná šírka (ako klcFrame)
 function klcBoxAt(cx, cz, F, d, w){
@@ -673,12 +672,15 @@ function buildKlcZstStop(){
   const L=Math.hypot(best.b.x-best.a.x,best.b.z-best.a.z)||1; let ux=(best.b.x-best.a.x)/L, uz=(best.b.z-best.a.z)/L;
   const AS=WORLD.busStation||{ x:0, z:0 }; if((AS.x-best.x)*ux+(AS.z-best.z)*uz<0){ ux=-ux; uz=-uz; }      // smer do Levíc
   const rx=-uz, rz=ux, hw=best.hw, d=hw+2.6, cx=best.x+rx*d, cz=best.z+rz*d, face=Math.atan2(-rx,-rz);
-  plechBuda(cx,cz,face,3.6,1.6,2.3,{ open:true, sign:'Hronské Kľačany', erb:true, graffiti:true });
+  plechBuda(cx,cz,face,3.6,1.6,2.3,{ open:true, sign:'Hronské Kľačany', erb:true, graffiti:'left' });
   klcStopSign(best.x+rx*(hw+.8)-ux*2.8, best.z+rz*(hw+.8)-uz*2.8, face);
   // chlapík pri bočnej stene s grafitom (lokálne +x čakárne = bok so stenou plechGraffiti), čelom k stene
-  const c=Math.cos(face), sn=Math.sin(face), lx=1.8+.55, lz=.25, gx=cx+lx*c+lz*sn, gz=cz-lx*sn+lz*c;
-  klcPeeGuy(gx, gz, Math.atan2(-c, sn));
-  WORLD.klcParked={ x:best.x+rx*(hw+.5)-ux*7, z:best.z+rz*(hw+.5)-uz*7, h:Math.atan2(uz,ux) };   // napoly na krajnici, v smere do Levíc
+  const c=Math.cos(face), sn=Math.sin(face), lx=-(1.8+.55), lz=.25, gx=cx+lx*c+lz*sn, gz=cz-lx*sn+lz*c;   // pri ľavej stene (strana od Levíc)
+  klcPeeGuy(gx, gz, Math.atan2(c, -sn));
+  // zastávka smer Tlmače je za križovatkou (len značka – bez búdy)
+  { const q={ x:-1315, z:-3489 }, nr=nearestRoad(q.x,q.z); if(nr){ const sg=nr.seg, l=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1; let vx=(sg.bx-sg.ax)/l, vz=(sg.bz-sg.az)/l;
+      if(vx*-.41+vz*-.91<0){ vx=-vx; vz=-vz; } klcStopSign(nr.x-vz*(sg.hw+.8), nr.z+vx*(sg.hw+.8), Math.atan2(-vz,vx)); } }
+  WORLD.klcParked={ x:best.x+rx*(hw+.5)+ux*7, z:best.z+rz*(hw+.5)+uz*7, h:Math.atan2(uz,ux) };   // napoly na krajnici, v smere do Levíc
 }
 // postavička z kvádrov: džínsy, červené tričko, holá hlava; ruky vpred – čurá na stenu (tenký žltý prúd)
 function klcPeeGuy(x, z, rot){
