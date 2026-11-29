@@ -4,6 +4,13 @@
 const car={ x:0, z:0, h:0, vx:0, vz:0, y:0, bridge:null, steer:0, fwd:0, yaw:0, acc:0 };
 const NITRO={ tank:1, locked:false, active:false, dur:2, recharge:10, boost:4.5 };
 let offRoad=false, curRoad=null;
+// auto na koľaji (do 3 m od osi) – koľaj vedie cez vodu po moste, aj keď ho OSM nemá označený
+function onRailTrack(x,z){
+  if(!WORLD.railGrid){ const G=makeGrid(40); for(const r of WORLD.rails) for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
+      const sg={ ax:a.x, az:a.z, bx:b.x, bz:b.z }; for(let k=0;k<=n;k++) G.add(a.x+(b.x-a.x)*k/n, a.z+(b.z-a.z)*k/n, sg); } WORLD.railGrid=G; }
+  for(const sg of WORLD.railGrid.query(x,z,[])) if(pointSegDist(x,z,sg.ax,sg.az,sg.bx,sg.bz)<3) return true;
+  return false;
+}
 function nearestRoad(x,z){
   const out=[]; WORLD.roadGrid.query(x,z,out);
   let best=null;
@@ -126,7 +133,7 @@ function physics(dt){
     }
   }
   // rieka / voda
-  if(!onR) for(const s of WORLD.riverGrid? WORLD.riverGrid.query(car.x,car.z,[]) : WORLD.riverSegs){
+  if(!onR && !car.bridge && !onRailTrack(car.x,car.z)) for(const s of WORLD.riverGrid? WORLD.riverGrid.query(car.x,car.z,[]) : WORLD.riverSegs){   // na moste ani na koľaji (železničný most) voda neprekáža
     const c=segClosest(car.x,car.z,s.ax,s.az,s.bx,s.bz);
     if(c.d < s.hw+1.2){
       let nx=car.x-c.x, nz=car.z-c.z; const L=Math.hypot(nx,nz)||1; nx/=L; nz/=L;

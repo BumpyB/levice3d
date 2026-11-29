@@ -20,8 +20,9 @@ function buildCrossingBarriers(){
   for(const f of found){ let g=groups.find(G=>G.road===f.sg.road && Math.hypot(G.x-f.x,G.z-f.z)<30);
     if(!g){ g={ road:f.sg.road, sg:f.sg, x:f.x, z:f.z, pts:[], sin:1 }; groups.push(g); } g.pts.push(f); g.sin=Math.min(g.sin,Math.max(.25,f.sin)); }
   const items=[];
-  groups.forEach((G,gi)=>{ const sg=G.sg, L=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, ux=(sg.bx-sg.ax)/L, uz=(sg.bz-sg.az)/L, rx=-uz, rz=ux;
+  groups.forEach((G,gi)=>{ G.ddd=0; const sg=G.sg, L=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, ux=(sg.bx-sg.ax)/L, uz=(sg.bz-sg.az)/L, rx=-uz, rz=ux;
     const ts=G.pts.map(p=>(p.x-G.x)*ux+(p.z-G.z)*uz), t0=Math.min(...ts), t1=Math.max(...ts), dd=Math.min(9, 2.6+1.5/G.sin), off=sg.hw+1.1;
+    G.t0=t0-dd; G.t1=t1+dd; G.ux=ux; G.uz=uz;
     items.push({ x:G.x+ux*(t0-dd)+rx*off, z:G.z+uz*(t0-dd)+rz*off, fx:-ux, fz:-uz, g:gi });     // pre autá idúce v smere +u (vpravo)
     items.push({ x:G.x+ux*(t1+dd)-rx*off, z:G.z+uz*(t1+dd)-rz*off, fx:ux, fz:uz, g:gi }); });   // opačný smer
   if(!items.length) return;
@@ -55,7 +56,7 @@ function buildCrossingBarriers(){
   const Z0=new THREE.Matrix4().makeScale(0,0,0); for(let i=0;i<items.length*2;i++) lamp.setMatrixAt(i,Z0);
   lamp.frustumCulled=false; scene.add(lamp);
   CROSSINGS.items=items; CROSSINGS.boom=IMs[2]; CROSSINGS.lamp=lamp;
-  CROSSINGS.groups=groups.map((G,gi)=>({ x:G.x, z:G.z, items:items.map((it,i)=>it.g===gi? i : -1).filter(i=>i>=0), a:.07, closed:false, t:0, prevD:1e9, blink:false }));
+  CROSSINGS.groups=groups.map((G,gi)=>({ x:G.x, z:G.z, road:G.road, t0:G.t0, t1:G.t1, ux:G.ux, uz:G.uz, items:items.map((it,i)=>it.g===gi? i : -1).filter(i=>i>=0), a:.07, closed:false, t:0, prevD:1e9, blink:false }));
   // kolízie (stĺpik)
   for(const it of items){ const pb={ pts:[0,1,2,3].map(k=>({ x:it.x+Math.cos(k*Math.PI/2)*.3, z:it.z+Math.sin(k*Math.PI/2)*.3 })), cx:it.x, cz:it.z, area:.3, levels:0, type:'barrier', noRender:true, id:'zav'+Math.round(it.x)+'_'+Math.round(it.z), rad:2 };
     W.buildings.push(pb); W.bldGrid.add(it.x,it.z,pb); }
@@ -65,13 +66,18 @@ function buildCrossingBarriers(){
 // rameno závory: otočné na vrchu mechanizmu, a = uhol od zvislice (0,07 hore, π/2 dole cez cestu – cesta je v lokálnom −x)
 function crossingBoomLocal(a){ return new THREE.Matrix4().makeTranslation(-.16,1.25,0).multiply(new THREE.Matrix4().makeRotationZ(a)).multiply(new THREE.Matrix4().makeTranslation(0,3.0,0)); }
 const CROSSINGS={ groups:[], items:[], boom:null, lamp:null, t:0 };
-// jeden úder zvončeka: kovový tón (základ + inharmonické alikvoty) s rýchlym nábehom a doznievaním
-function crossingDing(vol){
-  const c=audio.ctx, t=c.currentTime, out=c.createGain(); out.gain.value=vol; out.connect(audio.master);
-  for(const [f,a,dec] of [[1180,1,.35],[2950,.45,.18],[4720,.2,.1]]){
-    const o=c.createOscillator(), g=c.createGain(); o.type='sine'; o.frequency.value=f;
-    g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(a,t+.004); g.gain.exponentialRampToValueAtTime(.001,t+dec);
-    o.connect(g); g.connect(out); o.start(t); o.stop(t+dec+.05); }
+// zvonček priecestia: slučka nahrávky (LEVICE_SFX_CROSSING) s plynulou hlasitosťou; vol 0 = stíšiť a zastaviť
+const XBELL={ buf:null, src:null, gain:null, loading:false };
+function crossingBell(vol){
+  if(!audio.ctx || audio.muted){ vol=0; }
+  const X=XBELL, c=audio.ctx; if(!c) return;
+  if(vol>0 && !X.buf && !X.loading && window.LEVICE_SFX_CROSSING){ X.loading=true;
+    const bin=atob(LEVICE_SFX_CROSSING.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
+    c.decodeAudioData(u.buffer).then(b=>{ X.buf=b; }).catch(()=>{}); }
+  if(vol>0 && X.buf && !X.src){ X.gain=c.createGain(); X.gain.gain.value=0; X.gain.connect(audio.master);
+    X.src=c.createBufferSource(); X.src.buffer=X.buf; X.src.loop=true; X.src.connect(X.gain); X.src.start(); }
+  if(X.src){ X.gain.gain.setTargetAtTime(vol, c.currentTime, vol>0? .05 : .15);
+    if(vol===0){ X.idle=(X.idle||0)+1; if(X.idle>90){ X.src.stop(); X.src.disconnect(); X.gain.disconnect(); X.src=null; X.idle=0; } } else X.idle=0; }
 }
 // závory podľa vlakov: blíži sa vlak (do 260 m a približuje sa, alebo je na priecestí) → svetlá blikajú, po 3 s sa ramená sklopia;
 // keď vlak prejde → ramená sa zdvihnú, svetlá zhasnú
@@ -97,10 +103,9 @@ function updateCrossings(dt){
       if(!G.blink || (k===0)!==on){ C.lamp.setMatrixAt(2*i+k,Z0); continue; }
       m.multiplyMatrices(C.items[i].base,new THREE.Matrix4().makeTranslation(k? 1.062 : .838,1.643,.012)); C.lamp.setMatrixAt(2*i+k,m); }
   }
-  // zvonček najbližšieho blikajúceho priecestia (cink… cink…), hlasitosť podľa vzdialenosti od auta
-  let nd=1e9; for(const G of C.groups) if(G.blink){ const d=Math.hypot(G.x-car.x,G.z-car.z); if(d<nd) nd=d; }
-  if(nd<260 && audio.ctx && !audio.muted && state!=='paused'){ C.bellT=(C.bellT||0)-dt;
-    if(C.bellT<=0){ C.bellT=.62; crossingDing(Math.min(.32, 3/(6+nd))); } } else C.bellT=0;
+  // zvonček (nahrávka z Hronských Kľačian) len kým idú závory dole – pri najbližšom takom priecestí do 260 m, hlasitosť podľa vzdialenosti
+  let nd=1e9; for(const G of C.groups) if(G.closed && G.wait>3 && G.a<Math.PI/2-.01){ const d=Math.hypot(G.x-car.x,G.z-car.z); if(d<nd) nd=d; }
+  crossingBell(nd<260 && state!=='paused'? Math.min(.9, 9/(8+nd)) : 0);
   if(boomDirty) C.boom.instanceMatrix.needsUpdate=true;
   if(lampDirty) C.lamp.instanceMatrix.needsUpdate=true;
 }

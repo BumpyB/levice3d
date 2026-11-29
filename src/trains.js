@@ -382,7 +382,7 @@ function updateTrains(dt, live){
       if(freight && !T.horned && Math.abs(T.s-T.R.stopS)<120){ T.horned=true; trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); }
       T.s+=T.v*dt;
       // koniec trasy, alebo ďaleko od auta a vzďaľuje sa → zmizne (uvoľní miesto pre ďalší vlak pri aute)
-      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>3200) T.gone=true; T.dPrev=dCar;
+      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>camera.far+200) T.gone=true;   // až za dohľadom kamery (vidno ho aj ako siluetu na horizonte) T.dPrev=dCar;
       if(T.s-T.len>T.R.len || T.gone){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } TRAINS.moving.splice(i,1); continue; }
     }
     placeTrain(T);

@@ -133,11 +133,25 @@ function updateCyclists(dt, live){
         a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; break;
       } }
     const ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, side=(HW_CLASS[c.r.hw]||3)/2*c.dir*(c.wrong? -1 : 1);   // stred pruhu v smere jazdy (v protismere ľavý)
-    c.x=a.x+(b.x-a.x)*c.t-uz*side; c.z=a.z+(b.z-a.z)*c.t+ux*side;
+    let sd=side; const px=a.x+(b.x-a.x)*c.t, pz=a.z+(b.z-a.z)*c.t;
+    // sklopené závory: cyklista ich prekľučkuje – pred prvou (vpravo) uhne k stredu cesty, za priecestím pred druhou (vľavo) späť do pruhu
+    for(const G of CROSSINGS.groups){ if(!(G.a>.4) || G.road!==c.r || Math.abs(G.x-px)>25 || Math.abs(G.z-pz)>25) continue;
+      const tv=ux*c.dir, tw=uz*c.dir, d=(px-G.x)*tv+(pz-G.z)*tw, s0= (G.ux*tv+G.uz*tw)>0? G.t0 : -G.t1, s1= (G.ux*tv+G.uz*tw)>0? G.t1 : -G.t0;
+      const sm=t=>t<=0? 0 : t>=1? 1 : t*t*(3-2*t);
+      const w= sm((d-(s0-9))/7.5)*(1-sm((d-(s0+1))/(Math.max(2,s1-s0-2))));   // 0 → 1 pred prvou závorou, späť na 0 pred druhou
+      sd=side*(1-w*1.05);
+      break; }   // na vlak nečaká – keď je na koľaji vo chvíli, keď ide vlak, zrazí ho
+    c.x=px-uz*sd; c.z=pz+ux*sd;
     c.y=surfaceH(c.x,c.z,c.y===undefined? groundH(c.x,c.z)+1 : c.y+1).h+ROAD_Y;
     c.h=Math.atan2(uz*c.dir,ux*c.dir);
     c.mesh.position.set(c.x,c.y,c.z); c.mesh.rotation.set(0,Math.PI/2-c.h,0);
     drawRider(c);
+    // vlak zrazí cyklistu na koľaji
+    if(live) for(const T of TRAINS.moving){ if(T.v<1) continue; for(const tc of T.cars){ if(tc.cx===undefined || Math.abs(tc.cx-c.x)>15 || Math.abs(tc.cz-c.z)>15) continue;
+        const hx=Math.cos(tc.h), hz=Math.sin(tc.h), lx=(c.x-tc.cx)*hx+(c.z-tc.cz)*hz, ly=-(c.x-tc.cx)*hz+(c.z-tc.cz)*hx;
+        if(Math.abs(lx)<tc.L/2+.5 && Math.abs(ly)<1.9){ cycKnock(c, Math.max(6,T.v), { vx:hx*T.v, vz:hz*T.v, x:tc.cx, z:tc.cz }); break; } }
+      if(c.fall) break; }
+    if(c.fall) continue;
     if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8){
       NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
       thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);

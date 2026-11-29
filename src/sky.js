@@ -6,7 +6,7 @@
 const HORIZON={ layers:[], puffs:[], t:0 };
 function buildHorizon(){
   const H=window.LEVICE_HORIZON; if(!H) return;
-  if(camera.far<2400){ camera.far=2400; camera.updateProjectionMatrix(); }
+  if(camera.far<4000){ camera.far=4000; camera.updateProjectionMatrix(); }   // vlaky ďaleko v krajine nemiznú po vagónoch na hranici dohľadu
   const sky=new THREE.Color(0xbfd9e8), EX=1.8, NA=H.na, deg=Math.PI/180;   // EX: kopce sú z Levíc nízko, zveličené pre čitateľnosť
   const RAD=[1650,1800,1950], COL=[0x7d9688,0x8ea6b5,0xa5bccb];
   for(let b=2;b>=0;b--){
