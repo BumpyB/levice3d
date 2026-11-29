@@ -1,0 +1,115 @@
+# Levice 3D – zdieľaný kontext pre agentov (Claude Code & Antigravity)
+
+> [!IMPORTANT]
+> **Pravidlo komunikácie a dokumentácie:** Obaja agenti (Claude Code aj Antigravity) komunikujú s používateľom a píšu všetku dokumentáciu, komentáre v kóde a herné texty **výhradne po slovensky**. Kód, názvy premenných, funkcií, súborov a príkazy v termináli zostávajú v angličtine.
+
+## Prehľad architektúry
+
+Hra je 3D simulácia jazdy po Leviciach a okolí (Hronské Kľačany a trasa po Tlmače) v prehliadači pomocou **Three.js r128** a **Web Audio API (AudioWorklet)**.
+Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3d.html`) – všetko sa načítava cez `<script src>` v pevnom poradí (nič sa nesťahuje cez `fetch`). Jednosúborovú verziu na posielanie poskladá `python3 tools/bundle.py` (výstup do `dist/levice-3d-jeden-subor.html`).
+
+### Štruktúra repozitára
+- `levice-3d.html` – hlavný HTML a CSS súbor (menu, HUD, dotykové ovládanie), na konci zoznam `<script src>` v pevnom poradí
+- `index.html` – presmerovanie/vstupná stránka
+- `lib/` – `three.min.js` (Three.js r128), `GLTFLoader.js`
+- `data/` – zakódované mapové, terénne, lidarové, zvukové a modelové dáta ako JS globály (`window.LEVICE_*`)
+- `src/` – 25 modulov hry (`'use strict'`, zdieľaný globálny rozsah)
+- `tools/` – Python a Node.js skripty na prípravu dát (`bundle.py`, `region_*.py`, `dmp_*.py`, `lidar_*.py`, `horizon.py`, `engine/*.py`, `felicia/`)
+- `dist/` – výstup `bundle.py` (v `.gitignore`)
+
+### Moduly v `src/` (načítané v poradí z `levice-3d.html`)
+
+| Súbor | Obsah |
+|---|---|
+| `src/util.js` | pomocné funkcie (`project`, `rdp`, `pointInPoly`, mriežky…), načítanie vložených mapových dát |
+| `src/world.js` | `buildWorld()` – OSM → cesty, budovy, POI, linky MHD, lidar časti; záložný svet; terén `groundH()` |
+| `src/scene.js` | Three.js scéna, svetlá, hmla, zem dlaždice (`buildGroundTile`), 3D pásy ciest/čiar/koľají (`buildRoadsTile`) |
+| `src/buildings.js` | `bldInit()`, `bldEmit()` (fasády, strechy, lidar), `buildBuildingsTile`, stromy (`buildTrees`, `buildTreesTile`), obchody a benzínky (`buildShopDetails`) |
+| `src/bridges.js` | mosty a nadjazdy (`prepareBridges`, `rampChains`, `shapeTerrain`, `surfaceH`) |
+| `src/landmarks.js` | železničná stanica, `facadeWall()` a spol., plaváreň, vežiaky, Tesco, poliklinika, Družba, Námestie hrdinov |
+| `src/sky.js` | horizont s Mochovcami (`buildHorizon`), detská obloha (`buildSky`) |
+| `src/castle.js` | Levický hrad, fontána, popisky |
+| `src/tiles.js` | svet po dlaždiciach 400 m (`TILES`, `tilesInit`, `updateTiles`, `tilesEnsure`, `sceneAdd`) |
+| `src/klacany.js` | Hronské Kľačany: kostol, DUO, COOP Jednota, škola, obecný úrad, zastávky podľa fotiek (`buildKlacanyChurch`, `buildKlacanyLandmarks`), štart pred kostolom (`klacanySpawn`) |
+| `src/forest.js` | lesy okolia: plocha korún zďaleka, stromy zblízka (`buildForestTile`, `forestTreesOn/Off`) |
+| `src/cars.js` | modely áut, `CAR_MODELS`, `loadCarKit()`, `useCar()`, `nextCar()` |
+| `src/physics.js` | `physics(dt)`, kolízie |
+| `src/peds.js` | chodci (`PEDS`, `pedIM`, `drawPed`, `knock`), bubliny `say()` |
+| `src/buses.js` | autobusy Arriva (`buildBusLines`, `regionBusLines`, `updateBuses`, `busHits`, `busCollide`) |
+| `src/trains.js` | vlaky, trakčné vedenie, cestujúci `PAX` |
+| `src/rail-extras.js` | železnica na celej mape: závory na všetkých priecestiach (`buildCrossingBarriers`), trakčné vedenie mimo Levíc (`buildRailCatenary`) |
+| `src/police.js` | `POLICE`, graf ciest `ROADG`, A* `roadPath`, `arrestSequence()`, hudba naháňačky/zatknutia |
+| `src/helicopter.js` | vrtuľník MI-8 (`HELI`, zvuk, zatýkanie) |
+| `src/safehouses.js` | bezpečné domy (`hiddenSpot`, `updateSafeHouses`) |
+| `src/cyclists.js` | cyklisti (`CYCLISTS`, `drawRider`, `cycKnock`) |
+| `src/police-units.js` | hliadky: `spawnPoliceUnit`, `startPolice/stopPolice`, `updatePolice`, `driveUnit`, siréna, `releaseAtChurch` |
+| `src/hud.js` | HUD a minimapa |
+| `src/audio.js` | `EngineGen` + `ENGINE_PROFILES`, `updateTransmission`, `updateEngine`, klaksón, soundtrack `Music` |
+| `src/main.js` | stav hry, klávesy a dotykové ovládanie, slučka `loop()`, štart `boot()` |
+
+### Príkazy pre kontrolu, build a testy
+- **Kontrola syntaxe JS:**
+  ```bash
+  for f in src/*.js; do node --check "$f"; done
+  ```
+- **Jednosúborový build:**
+  ```bash
+  python3 tools/bundle.py
+  ```
+  (výstup: `dist/levice-3d-jeden-subor.html`)
+- **Testy v headless Chromiu (Playwright):**
+  - Na Linuxe s GPU: `--use-angle=gl --ignore-gpu-blocklist --enable-gpu` (bez GPU fallback: `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, ťažké testy cez `nice -n 19`).
+  - Sieť zablokovaná (`page.route(/^https?:/, r=>r.abort())`), stránku otvoriť cez `file:///.../levice-3d.html`, hra je pripravená pri `state === 'menu'`.
+
+---
+
+## Pravidlá kódovania a konvencie
+
+1. **Globálny rozsah a poradie načítania:** Všetky súbory v `src/` používajú `'use strict'` a zdieľajú jeden globálny rozsah. Kód vykonávaný hneď pri načítaní súboru nesmie volať funkciu ani použiť `const`/`let` zo súboru načítaného neskôr v `levice-3d.html`. Hra sa spúšťa až cez `boot()` v `src/main.js`.
+2. **Jedinečné názvy pomocných funkcií:** Keďže všetko je v jednom globálnom rozsahu, rovnaký názov funkcie potichu prepíše staršiu. Nové pomocné funkcie pomenúvaj jedinečne a opisne.
+3. **Dlaždice (`src/tiles.js`):** Nové stavebné funkcie pre obsah dlaždice pridávajú siete cez `sceneAdd(o)` (nie `scene.add`). Zdieľané materiály a geometrie musia mať `userData.shared = true`, aby sa pri uvoľnení dlaždice neuvoľnili z pamäte.
+4. **Komentáre a čistota diffu:** Komentáre píš po slovensky, stručne a k veci (vysvetľuj prečo, nie čo). Pri vkladaní komentára za kód na tom istom riadku daj pozor, aby neskončil uprostred príkazu.
+5. **Nasadenie:** GitHub Pages (`.github/workflows/pages.yml`) pri nasadení samo doplní `?v=<sha1>` ku každému `<script src>`. V repozitári nechávaj odkazy bez verzie. `.gitattributes` vypína textové diffy pre `data/**` a `lib/**`.
+
+---
+
+## Technické poznámky k dátam a subsystémom
+
+- **Dátové súbory (`data/`):**
+  - `car-m5.js`, `car-p307.js`, `car-police.js`: GLB modely áut (gzip + base64).
+  - `osm.js`, `region-osm.js`, `region-bld.js`: kompaktné OSM dáta (`{w:[[id,tags,delty…]]}`).
+  - `dem.js`, `region-dem.js`: terén DMR 5.0 (8 m v meste, ±1600 m) + okolie 25 m (`initRegionDEM()` cez `DecompressionStream`).
+  - `trees.js`, `region-trees.js`: stromy z DMP 1.0 (Int16 x, z, Uint8 polomer, base64).
+  - `lidar-buildings.js`, `region-lidar.js`: časti striech z LLS ÚGKK SR.
+  - `engine-m5.js`: 69 tabuliek pracovného cyklu motora BMW M5 E60 (720° kľuky, `L=1024` vzoriek, Int16 base64) pre `rpm` 1434–8300.
+  - `horizon.js`: profil horizontu okolia + 8 veží Mochoviec.
+  - `music-main.js`, `music-chase.js`, `music-arrest.js`: 8-bit wav base64 slučky.
+- **Súradnice a výšky:** `project(lat, lon)` mapuje na `x` = východ, `z` = juh. Auto má smer `h`, dopredu `(cos h, sin h)`, modely majú predok `+z` (`rotation.y = Math.PI / 2 - h`). Výšky: `groundH(x, z)` = terén, `surfaceH(x, z, refY)` = mostovka/nájazd/terén s kontinuitou.
+- **Mesto vs. okolie:** Mesto = `WORLD_HALF` ±1600 m (`inCity(x, z)`). `mergeRegionOsm()` pridá okolie, `splitCity()` rozdelí cesty a koľaje (`r.rural`, `r.city`). `WORLD.bounds` drží auto v hraniciach mapy.
+- **Hronské Kľačany (`src/klacany.js`):** vlastné modely (`buildKlacanyChurch`, `klc-duo`, `klc-coop`, `klc-school`, `klc-urad`, `klc-zst`, zastávky `buildKlcBusStop`, `buildKlcZstStop`, `villageStop`, opakovateľné `plechBuda`, `betonLavicka`, `plagatStlp`), opravy OSM cez `KLC_OSM_PATCH`.
+- **Autobusy (`src/buses.js`):** mestské (`buildBusLines`) aj prímestské (`REGION_BUS_ROUTES`, `regionBusLines()`, `REGION_BUS_MAX = 3`). `BUS_SCHEMES` rozlišuje mestský elektrobus a prímestskú Arrivu.
+- **Zvuk motora (`src/audio.js`):** `EngineGen` + `ENGINE_PROFILES` v `AudioWorklet` (fallback `ScriptProcessor`). `updateTransmission(dt)` riadi prevodovku (`TRANS`). Reálne vzorky kľukového cyklu cez `engineTables()` a `EngineGen.renderW()`. Nástroje na spracovanie nahrávky sú v `tools/engine/` (`dec.py` → `rpm.py` → `phase.py` → `tables.py`).
+- **Polícia, vrtuľník, bezpečné domy, cyklisti, vlaky, závory:** pozri príslušné moduly v tabuľke vyššie.
+
+---
+
+## Aktuálny stav a odovzdanie práce (Handoff)
+
+*(Sem si obaja agenti na konci každej úlohy zapíšu dátum, kto pracoval, čo upravil a čo zostáva dorobiť.)*
+
+### 2026-11-29 – Antigravity
+- **Zdieľaný kontext:** Vytvorený [AGENTS.md](AGENTS.md) so slovenským pravidlom komunikácie a dokumentácie, prehľadom architektúry, konvenciami a sekciou Handoff; `CLAUDE.md` a `GEMINI.md` sú symlinky na `AGENTS.md`.
+- **Dokončené úlohy z predchádzajúcej relácie Claude Code:**
+  1. **Topole pozdĺž Tlmačskej cesty** (`src/buildings.js`, `data/region-trees.js`): ponechaná implementácia od Claude Code (`roadPoplars()`, `poplarGeo` v `TREE_KIT`, `buildTreesTile()`) a doplnené o reálne DMP 1.0 stromy okolo ŽST Hr. Kľačany (`x ∈ [-1688,-888], z ∈ [-3827,-3027]`, +125 stromov v `data/region-trees.js`), kde `roadPoplars()` namiesto procedurálneho generovania prepína reálne stromy pri Tlmačskej ceste na topole (58 reálnych topoľov okolo ŽST, spolu 1158 topoľov).
+  2. **Zastávky a trasy prímestských autobusov pri ŽST Hr. Kľačany** (`src/buses.js`, `src/klacany.js`):
+     - v `REGION_BUS_ROUTES` (trasa cez dediny aj po Tlmačskej ceste) opravený bod zastávky smer Levice na `{ x:-1288, z:-3427, dir:'back' }` (presne pri čakárni s postavičkou na Tlmačskej ceste), takže tam zastavujú oba smery do Levíc;
+     - na trasu cez dediny pridaná zastávka za koľajnicami smer do dediny (`{ ...project(48.2468357,18.5811563), dir:'to' }`);
+     - v `src/klacany.js` pridaná funkcia `villageStopSign()` a osadený samostatný označník (bez búdy) za koľajnicami v smere do dediny.
+  3. **Zvuk motora Peugeot 307 1.6 HDi** (`data/engine-p307.js`, `src/audio.js`, `levice-3d.html`):
+     - z nahrávky `~/Downloads/Peugeot 307 SW 1.6 HDI.mp3` vygenerovaných 42 tabuliek pracovného cyklu (769–4900 ot./min, `L=1024`) do `data/engine-p307.js` (`window.LEVICE_ENGINE_P307`);
+     - `EngineGen` v `src/audio.js` rozšírený o viacero bánk vzoriek (`m5`, `p307`) a počet valcov (`halfCyl = p.cyl / 2`), profil `diesel` napojený na `sample:'p307'`.
+  4. **Zvuk prímestského autobusu Irisbus Crossway** (`data/engine-bus.js`, `src/audio.js`, `levice-3d.html`):
+     - z nahrávky `~/Downloads/Irisbus Crossway start.mp3` vygenerovaná 3,0 s bezšvová slučka (16 kHz Int16) do `data/engine-bus.js` (`window.LEVICE_ENGINE_BUS`);
+     - v `src/audio.js` pridané `updateBusAudio()`, ktoré pri jazde (`state==='drive'`) prehráva zvuk najbližšieho prímestského autobusu do 85 m s útlmom podľa vzdialenosti a zmenou výšky/filtra podľa rýchlosti.
+- **Overenie:** `node --check` pre všetky `src/*.js` a `data/engine-*.js` prešiel bez chýb; `python3 tools/bundle.py` vygeneroval `dist/levice-3d-jeden-subor.html` (46 skriptov, 14,1 MB); v headless Chromiu (Playwright s GPU, blokovaná sieť) hra nabehla do `state === 'menu'` bez chýb v konzole (`poplars: 1247`, `p307Tables: 42`, `busSr: 16000` a overené všetky 4 smery prímestských liniek na zastávkach pri ŽST Hr. Kľačany).
+- **Zostáva:** Sluchová kontrola nových zvukov (Peugeot 307 a Irisbus Crossway) priamo v prehliadači.

@@ -149,6 +149,8 @@ const REGION_TR_OUT=[48.219023,18.59964], REGION_TR_IN=[48.218036,18.598943];
 const REGION_BUS_MAX=3;
 const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Tlmače', stops:[   // cez dediny: Hronské Kľačany – Starý Tekov – Veľké Kozmálovce – Tlmače
+    { x:-1288, z:-3427, dir:'back' },                                                               // Hr. Kľačany ŽST (pri čakárni) – smer Levice
+    { ...project(48.2468357,18.5811563), dir:'to' },                                               // Hr. Kľačany ŽST (za koľajnicami) – smer do dediny
     [48.2426131,18.5762368],[48.2405406,18.5705761],[48.2431925,18.5635148],                       // Hr. Kľačany: ul. M. Kukučína, nám. (záliv), č. d. 530
     [48.2441901,18.5412226],[48.2451624,18.5356582],[48.2485039,18.5303007],                       // Starý Tekov: Nová ulica, námestie, horný most
     [48.2688656,18.5394933],[48.2722734,18.5383161],                                               // Veľké Kozmálovce: dolný a horný koniec
@@ -157,9 +159,9 @@ const REGION_BUS_ROUTES=[
     force:[[-2155,-2685],[-2163,-2690],[-2172,-2695.4],[-2190,-2695.6],[-2208,-2695.4],[-2219,-2691],[-2227,-2688]],
     forceBack:[[-2227,-2688],[-2215,-2688.2],[-2190,-2688],[-2168,-2687.6],[-2161,-2686.5],[-2155,-2685]] },
   { from:'Levice', to:'Tlmače', stops:[   // po Tlmačskej ceste bez zachádzania do dedín
-    { ...project(48.2468954,18.5822060), dir:'back' },                                            // Hr. Kľačany ŽST – smer Levice pred križovatkou
+    { x:-1288, z:-3427, dir:'back' },                                                               // Hr. Kľačany ŽST (pri čakárni) – smer Levice
     { x:-1315, z:-3489, dir:'to' },                                                                // Hr. Kľačany ŽST – smer Tlmače za križovatkou
-    [48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // Hr. Kľačany ŽST (bod zastavenia na ceste), V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
+    [48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
 function regionBusLines(){
   const out=[], AS=WORLD.busStation; if(!AS) return out;
   const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch

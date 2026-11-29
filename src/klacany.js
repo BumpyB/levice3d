@@ -557,6 +557,14 @@ function klcStopSign(x, z, rot){
   if(!klcStopSign.tex) klcStopSign.tex=new THREE.CanvasTexture(texCanvas(128,128,g2=>{ g2.fillStyle='#f5c400'; g2.fillRect(0,0,128,128); g2.fillStyle='#1d3f8f'; g2.fillRect(8,8,112,112); g2.fillStyle='#fff'; g2.font='900 80px Arial'; g2.textAlign='center'; g2.textBaseline='middle'; g2.fillText('A',64,68); }));
   const sign=new THREE.Mesh(new THREE.PlaneGeometry(.55,.55),new THREE.MeshLambertMaterial({ map:klcStopSign.tex, side:THREE.DoubleSide })); sign.position.set(x,g+2.45,z); sign.rotation.y=rot; scene.add(sign);
 }
+// samotný označník zastávky bez búdy (vpravo v smere jazdy k bodu toward)
+function villageStopSign(lat, lon, toward){
+  const S=project(lat,lon), nr=nearestRoad(S.x,S.z); if(!nr) return;
+  const sg=nr.seg, L=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1; let ux=(sg.bx-sg.ax)/L, uz=(sg.bz-sg.az)/L;
+  if(toward){ const T=project(...toward); if((T.x-nr.x)*ux+(T.z-nr.z)*uz<0){ ux=-ux; uz=-uz; } }
+  const nx=-uz, nz=ux, face=Math.atan2(-nx,-nz);
+  klcStopSign(nr.x+nx*(sg.hw+.7)-ux*2.6, nr.z+nz*(sg.hw+.7)-uz*2.6, face);
+}
 // hlavná zastávka „Hronské Kľačany, nám.“ (podľa fotky a leteckej snímky): záliv pri ceste 1545, v strede na ostrovčeku dlhý prístrešok
 // so zaoblenou zelenou plechovou strechou (autobus zastaví z oboch strán), lavičky na oboch stranách, reklamné stĺpy;
 // za ním plechová čakáreň s menom obce a betónová lavička
@@ -595,6 +603,7 @@ function buildKlcBusStop(){
   // ostatné zastávky v obci
   villageStop(48.2426131,18.5762368,'Hronské Kľačany',true);                       // ul. M. Kukučína
   villageStop(48.2431925,18.5635148,'Hronské Kľačany',true,[48.2405406,18.5705761]);   // č. d. 530 – čakáreň v smere do Levíc (k námestiu)
+  villageStopSign(48.2468357,18.5811563,[48.2426131,18.5762368]);                    // ŽST za koľajnicami – označník v smere do dediny
 }
 // kváder v zadanom smere: stred (x,z), F = vonkajšia normála čela, d = polovičná hĺbka, w = polovičná šírka (ako klcFrame)
 function klcBoxAt(cx, cz, F, d, w){

@@ -492,10 +492,12 @@ function buildTrees(){
   }
   w.treeGrid=makeGrid(20);
   for(const t of spots) if(t.r) w.treeGrid.add(t.x,t.z,t);
+  roadPoplars(spots);   // vysoké topole popri Tlmačskej ceste
   // vzhľad každého stromu sa určí raz (dlaždica postavená znova vyzerá rovnako)
   for(const t of spots){ t.rot=Math.random()*6.28; t.sy=.92+Math.random()*.22;
     t.col= t.type==='leaf'||t.type==='fruit'? [.24+Math.random()*.08,.42+Math.random()*.1,.27+Math.random()*.1]
-      : t.type==='conifer'? [.3+Math.random()*.06,.38,.2+Math.random()*.07] : [.25+Math.random()*.07,.4,.28+Math.random()*.08]; }
+      : t.type==='conifer'? [.3+Math.random()*.06,.38,.2+Math.random()*.07] : t.type==='poplar'? [.2+Math.random()*.05,.38+Math.random()*.08,.3+Math.random()*.06]
+      : [.25+Math.random()*.07,.4,.28+Math.random()*.08]; }
   w.treeSpots=spots;
   // modely (metre): kmeň, guľatá koruna listnáča, ihličnan, ovocný strom, krík
   const trunkGeo=new THREE.CylinderGeometry(.16,.26,3.4,5,1,true); trunkGeo.translate(0,1.7,0);
@@ -508,11 +510,30 @@ function buildTrees(){
   const RAD=TILE_SIZE*.75+20;
   const sph=g=>{ const c=g.clone(); c.boundingSphere=new THREE.Sphere(new THREE.Vector3(), RAD); c.userData.shared=true; return c; };
   trunkMat.userData.shared=leafMat.userData.shared=true;
-  TREE_KIT={ trunk:sph(trunkGeo), crown:sph(crownGeo), cone:sph(coneGeo), bush:sph(bushGeo), trunkMat, leafMat };
+  const poplarGeo=new THREE.IcosahedronGeometry(1,1); poplarGeo.scale(1.7,10.5,1.7); poplarGeo.translate(0,14.5,0);   // stĺpovitá koruna topoľa (~4–25 m)
+  TREE_KIT={ trunk:sph(trunkGeo), crown:sph(crownGeo), cone:sph(coneGeo), bush:sph(bushGeo), poplar:sph(poplarGeo), trunkMat, leafMat };
   const n=t=>spots.filter(s=>s.type===t).length;
   console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+spots.length+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+n(t)).join(', ')+')');
 }
 let TREE_KIT=null;
+// stromoradie vysokých topoľov po oboch stranách Tlmačskej cesty mimo mesta (okolo ŽST Kľačany podľa reálnych DMP 1.0 stromov, inde procedurálne po ~10 m)
+function roadPoplars(spots){
+  const inZst=(x,z)=> x>=-1688 && x<=-888 && z>=-3827 && z<=-3027;
+  // v okolí ŽST Kľačany premeň skutočné stromy z DMP 1.0 tesne pri Tlmačskej ceste na topole
+  for(const t of spots){ if(!inZst(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
+    const nr=nearestRoad(t.x,t.z); if(nr && nr.seg.road && nr.seg.road.name==='Tlmačská cesta' && nr.d<15){ t.type='poplar'; t.s=.85+Math.min(1,(t.cr||2.5)/4.5)*.3; } }
+  let rs=7; const rnd=()=>{ rs=(rs*16807)%2147483647; return rs/2147483647; };
+  for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta' || !r.rural) continue;
+    const off=(HW_CLASS[r.hw]||4)+3.2;
+    for(const sd of [1,-1]) walkPolyline(r.pts, 10, rnd()*10, (x,z,dx,dz)=>{
+      if(rnd()<.12) return;                                                        // medzery v stromoradí
+      const px=x-dz*off*sd+(rnd()-.5)*1.2, pz=z+dx*off*sd+(rnd()-.5)*1.2;
+      if(inZst(px,pz)) return;                                                     // okolo ŽST Kľačany platia reálne DMP 1.0 stromy
+      const nr=nearestRoad(px,pz); if(nr && nr.seg.road!==r && nr.d<nr.seg.hw+5) return;   // križovatka / iná cesta
+      if(!isFree(px,pz,2)) return;
+      spots.push({ x:px, z:pz, type:'poplar', s:.85+rnd()*.3, r:.4, cr:2 }); });
+  }
+}
 // stromy jednej dlaždice: InstancedMesh-e v skupine so stredom v strede dlaždice
 function buildTreesTile(t){
   const list=t.trees; if(!list || !list.length || !TREE_KIT) return;
@@ -520,17 +541,18 @@ function buildTreesTile(t){
   const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
   const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };
   const trunks=mk(K.trunk,K.trunkMat,cnt(t=>t.type!=='bush')), crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
-        cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush'));
+        cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush')), poplars=mk(K.poplar,K.leafMat,cnt(t=>t.type==='poplar'));
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
   const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); };
   for(const t of list){
     const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s;
     q.setFromAxisAngle(up,t.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*t.sy,k); m4.compose(p,q,s);
-    if(t.type!=='bush') put(trunks);
+    if(t.type==='poplar'){ s.set(k*1.3,k*2.6,k*1.3); m4.compose(p,q,s); put(trunks); s.set(k,k*t.sy,k); m4.compose(p,q,s); }   // vyšší a hrubší kmeň
+    else if(t.type!=='bush') put(trunks);
     col.setHSL(t.col[0],t.col[1],t.col[2]);
-    put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : bushes, col);
+    put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : t.type==='poplar'? poplars : bushes, col);
   }
-  for(const im of [trunks,crowns,cones,bushes]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
+  for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
   t.group.add(grp);
 }
 
