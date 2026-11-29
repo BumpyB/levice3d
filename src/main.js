@@ -84,16 +84,18 @@ initTouch();
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
-// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie); auto sa presunie hneď (menu ukazuje okolie)
+// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS); auto sa presunie hneď (menu ukazuje okolie)
 const START_PLACES=[
   { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
   { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
-  { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) } ];
+  { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
+  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
   for(const sg of WORLD.roadGrid.query(P.x,P.z,[])){ if(!sg.road || sg.road.hw==='track' || sg.road.bridge) continue;
-    const q=segClosest(P.x,P.z,sg.ax,sg.az,sg.bx,sg.bz); if(!best || q.d<best.d) best={ ...q, sg }; }
+    const q=segClosest(P.x,P.z,sg.ax,sg.az,sg.bx,sg.bz), sc=q.d+(sg.road.hw==='service'? 40 : 0)+(sg.road.name? 0 : 25);   // radšej pomenovaná hlavná ulica
+    if(!best || sc<best.sc) best={ ...q, sg, sc }; }
   if(!best) return null;
   return { x:best.x, z:best.z, h:Math.atan2(best.sg.bz-best.sg.az, best.sg.bx-best.sg.ax) };
 }
