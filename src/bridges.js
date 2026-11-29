@@ -38,9 +38,12 @@ function prepareBridges(){
              half:Math.max(...list.map(it=>it.rail? 3 : it.hw+1.6)) });
   }
   // cestné mosty + priľahlé cesty (nájazdy) → jeden plynulý pozdĺžny profil; terén pri nájazdoch sa doň zarovná
+  ruralBridgeEmbankments(C);   // okolie: násypy pri koncoch mostov (DEM 25 m ich nemá → mostovka by padala do údolia)
   const chains=rampChains(C);
   if(chains.length) reindexRoads();
   shapeTerrain(chains);
+  // konce nájazdov (na ne musí mostovka nadviazať presne)
+  const rampEnds=makeGrid(20); for(const ch of chains) for(const r of ch.ramps) for(const k of [0,r.pts.length-1]) rampEnds.add(r.pts[k].x,r.pts[k].z,{ r, k });
   for(const c of C){
     const { list, ends, req }=c;
     const deckIDW=(x,z)=>{ let sw=0, sh=0, h=-1e9;
@@ -62,6 +65,7 @@ function prepareBridges(){
     const B={ items:list, ends }; W.bridges.push(B); c.B=B;
     for(const it of list){
       const r=it.r; if(!r.deckH) r.deckH=r.pts.map(p=>deckIDW(p.x,p.z)); r.bridgeObj=B;
+      if(!it.rail){ const m=r.pts[r.pts.length>>1]; if(!inCity(m.x,m.z,60)) ruralDeckProfile(c, r, rampEnds); }
       for(let i=0;i<r.pts.length-1;i++){
         const a=r.pts[i], b=r.pts[i+1], sg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, ha:r.deckH[i], hb:r.deckH[i+1], hw:it.hw, rail:it.rail, B };
         const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/15));
@@ -80,6 +84,30 @@ function prepareBridges(){
   }
   console.log('Mosty: '+W.bridges.length+' ('+items.length+' úsekov), plynulých nájazdov '+W.ramps.length+' v '+chains.length+' líniách, max. výška nad terénom '+
     Math.max(...items.flatMap(it=>it.r.pts.map((p,i)=>it.r.deckH[i]-groundH(p.x,p.z)))).toFixed(1)+' m');
+}
+// mostovka mosta mimo mesta: konce = nájazd (ak je), inak výška cesty tesne za mostom (aspoň terén pod koncom), medzi nimi priamka
+// zdvihnutá nad spodnú hranicu (terén pod mostom, podjazdná výška) hornou obálkou a vyhladená – bez schodu na konci (IDW dával
+// rovinu s prudkým zlomom pri konci)
+function ruralDeckProfile(c, r, rampEnds){
+  const P=r.pts, n=P.length; if(n<2) return;
+  const attached=p=>rampEnds? rampEnds.query(p.x,p.z,[]).find(o=>Math.hypot(o.r.pts[o.k].x-p.x,o.r.pts[o.k].z-p.z)<1.5) : null;
+  // nájazd pri konci mosta zdvihnúť na novú výšku konca (plynulo na 30 m), aby nebol schod
+  const liftRamp=(o,hNew)=>{ const R=o.r, d0=R.deckH[o.k], dh=hNew-d0; if(dh<=.02) return;
+    let acc=0; const idx=o.k? [...R.pts.keys()].reverse() : [...R.pts.keys()];
+    idx.forEach((i,j)=>{ if(j) acc+=Math.hypot(R.pts[i].x-R.pts[idx[j-1]].x,R.pts[i].z-R.pts[idx[j-1]].z); if(acc<30){ const t=acc/30; R.deckH[i]+=dh*(1-t*t*(3-2*t)); } }); };
+  const out=(a,b)=>{ const l=Math.hypot(a.x-b.x,a.z-b.z)||1, x=a.x+(a.x-b.x)/l*4, z=a.z+(a.z-b.z)/l*4, nr=nearestRoad(x,z);
+    return nr && nr.d<8 && nr.seg.road && nr.seg.road.deckH && nr.seg.road!==r? deckAtRoad(nr.seg.road,x,z) : groundH(x,z); };
+  const S=[0]; for(let i=1;i<n;i++) S.push(S[i-1]+Math.hypot(P[i].x-P[i-1].x,P[i].z-P[i-1].z));
+  // spodná hranica: terén v osi (+0,15 m) a podjazdná výška; bočný sklon hrubého DEM 25 m sa neráta (dvíhal by most nad cestu za ním)
+  const lo=P.map(p=>{ let h=groundH(p.x,p.z)+.15; for(const q of c.req) if(Math.hypot(q.x-p.x,q.z-p.z)<3.5) h=Math.max(h,q.h); return h; }), aA=attached(P[0]), aB=attached(P[n-1]);
+  // koniec: aspoň spodná hranica mosta pri konci (bez skoku dole k terénu); pripojený nájazd sa zdvihne k nemu
+  const hA= aA? Math.max(r.deckH[0], lo[Math.min(1,n-1)]-.3) : Math.max(groundH(P[0].x,P[0].z), out(P[0],P[1]));
+  const hB= aB? Math.max(r.deckH[n-1], lo[Math.max(0,n-2)]-.3) : Math.max(groundH(P[n-1].x,P[n-1].z), out(P[n-1],P[n-2]));
+  if(aA) liftRamp(aA,hA); if(aB) liftRamp(aB,hB);
+  lo[0]=hA; lo[n-1]=hB;
+  const hull=upperHull(S, lo);
+  const h=S.map((s2,i)=>Math.max(hA+(hB-hA)*s2/(S[n-1]||1), hull[i]));   // horná obálka je konkávna → bez priehlbín aj bez zubov
+  r.deckH=h;
 }
 // najnižšia povolená výška mostovky v bode i osi P: terén pod celou šírkou mosta + prekážky pod mostom
 function bridgeLow(c, P, i){
@@ -101,6 +129,46 @@ function upperHull(S, lo){
 }
 const RAMP_LEN=45;   // dĺžka nájazdu na každej strane mosta (m)
 // most → reťaz: nájazd · most (· cesta · ďalší most …) · nájazd; dlhšie cesty sa na konci nájazdu rozdelia
+// mimo mesta je terén z hrubého DEM (25 m) bez násypov: konce mosta ležia v údolí a mostovka/nájazd by kopírovali jeho dno.
+// Pre každý cestný most mimo mesta: profil terénu po osi mosta predĺženej o 100 m na oboch koncoch; priehlbiny pri koncoch
+// (vyšší terén na oboch stranách) sa vyplnia so sklonom 5 % – terén okolia pod predĺžením (nie pod mostom) sa zdvihne.
+function ruralBridgeEmbankments(C){
+  if(typeof RDEM==='undefined' || !RDEM.ok) return;
+  const R=RDEM, S=R.step;
+  for(const c of C){ if(!c.roadOnly || !c.path) continue;
+    const P=c.path.pts, n=P.length; if(n<2) continue;
+    const mid=P[n>>1]; if(inCity(mid.x,mid.z,60)) continue;
+    const d0=Math.hypot(P[1].x-P[0].x,P[1].z-P[0].z)||1, d1=Math.hypot(P[n-1].x-P[n-2].x,P[n-1].z-P[n-2].z)||1;
+    const u0={ x:(P[0].x-P[1].x)/d0, z:(P[0].z-P[1].z)/d0 }, u1={ x:(P[n-1].x-P[n-2].x)/d1, z:(P[n-1].z-P[n-2].z)/d1 };
+    // vzorky po skutočnej ceste za koncami mosta (po 4 m, do 100 m, sleduje zákruty); úseky iných mostov sa neberú ako terén
+    const walkOut=(E,ux,uz)=>{ const out=[]; let x=E.x, z=E.z;
+      for(let k=0;k<25;k++){ x+=ux*4; z+=uz*4; const nr=nearestRoad(x,z); if(!nr || nr.d>10) break;
+        const sg=nr.seg, l=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1; let vx=(sg.bx-sg.ax)/l, vz=(sg.bz-sg.az)/l; if(vx*ux+vz*uz<0){ vx=-vx; vz=-vz; }
+        if(vx*ux+vz*uz<.5) break; ux=vx; uz=vz; x=nr.x; z=nr.z; out.push({ x, z, br:!!(sg.road&&sg.road.bridge) }); }
+      return out; };
+    const smp=[...walkOut(P[0],u0.x,u0.z).reverse()]; let s=0;
+    for(let i=0;i<n;i++) smp.push({ x:P[i].x, z:P[i].z, br:i>0 && i<n-1 });
+    smp.push(...walkOut(P[n-1],u1.x,u1.z));
+    for(let i=0;i<smp.length;i++){ if(i) s+=Math.hypot(smp[i].x-smp[i-1].x,smp[i].z-smp[i-1].z); smp[i].s=s; smp[i].g=groundH(smp[i].x,smp[i].z); }
+    // obálka zo vzoriek mimo samotného mosta (terén pod mostom ju neťahá dole ani hore)
+    // vyplnenie priehlbiny: zdvihne sa len tam, kde je vyšší terén na OBOCH stranách (min. z ľavej a pravej obálky, sklon 5 %)
+    const land=smp.filter(q=>!q.br);
+    for(const q of smp){ let L=-1e9, Rr=-1e9; for(const o of land){ const v=o.g-.05*Math.abs(q.s-o.s); if(o.s<=q.s) L=Math.max(L,v); if(o.s>=q.s) Rr=Math.max(Rr,v); }
+      q.e=Math.max(q.br? -1e9 : q.g, Math.min(L,Rr)); }
+    // nadjazd (cesta/koľaj pod mostom vyžaduje podjazdnú výšku): násypy nájazdov stúpajú k mostovke so sklonom 5 %
+    for(const rq of c.req||[]){ let bi=0, bd=1e9; smp.forEach((q,i)=>{ const d=Math.hypot(q.x-rq.x,q.z-rq.z); if(d<bd){ bd=d; bi=i; } });
+      const rs=smp[bi].s; for(const q of smp) if(!q.br) q.e=Math.max(q.e, rq.h-.05*Math.abs(q.s-rs)); }
+    // zdvihnutie mriežky okolia pod predĺžením (bočne plne do 10 m, do 22 m doznieva)
+    const hw=c.half||5;
+    for(const q of smp){ if(q.br || q.e<=q.g+.05) continue;
+      const i0=Math.floor((q.x-22-R.x0)/S), i1=Math.ceil((q.x+22-R.x0)/S), j0=Math.floor((q.z-22-R.z0)/S), j1=Math.ceil((q.z+22-R.z0)/S);
+      for(let j=Math.max(0,j0);j<=Math.min(R.nz-1,j1);j++) for(let i=Math.max(0,i0);i<=Math.min(R.nx-1,i1);i++){
+        const x=R.x0+i*S, z=R.z0+j*S, d=Math.hypot(x-q.x,z-q.z), w= d<=hw+5? 1 : d>=22? 0 : 1-(d-hw-5)/(22-hw-5); if(w<=0) continue;
+        const k=j*R.nx+i, tgt=q.e-.05; if(tgt>R.H[k]) R.H[k]+= (tgt-R.H[k])*w; } }
+    // nové výšky koncov mosta
+    for(const e of c.ends) e.h=groundH(e.x,e.z);
+  }
+}
 function rampChains(C){
   const W=WORLD, near=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)<1.5, used=new Set(), chains=[];
   const plen=P=>P.reduce((s,p,i)=>i? s+Math.hypot(p.x-P[i-1].x,p.z-P[i-1].z) : 0, 0);
