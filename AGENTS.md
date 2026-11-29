@@ -41,7 +41,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 | `src/rail-extras.js` | železnica na celej mape: závory na všetkých priecestiach (`buildCrossingBarriers`), trakčné vedenie mimo Levíc (`buildRailCatenary`) |
 | `src/city-limits.js` | tabule začiatku/konca obce (IS 36/37) na miestach z OSM `traffic_sign=city_limit` (`initCitySigns`, `buildCitySignsTile`, dáta `data/city-limits.js` z `tools/city_limits.py`) |
 | `src/police.js` | `POLICE`, graf ciest `ROADG`, A* `roadPath`, `arrestSequence()`, hudba naháňačky/zatknutia |
-| `src/helicopter.js` | vrtuľník MI-8 (`HELI`, zvuk, zatýkanie) |
+| `src/helicopter.js` | vrtuľník MI-8 (`HELI`, model `heliMi8Build()` z `data/heli-mi8.js`, zvuk, zatýkanie) |
 | `src/safehouses.js` | bezpečné domy (`hiddenSpot`, `updateSafeHouses`) |
 | `src/cyclists.js` | cyklisti (`CYCLISTS`, `drawRider`, `cycKnock`) |
 | `src/police-units.js` | hliadky: `spawnPoliceUnit`, `startPolice/stopPolice`, `updatePolice`, `driveUnit`, siréna, `releaseAtChurch` |
@@ -171,4 +171,14 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Menu:** štart MOCHOVCE (cesta západne od veží blokov 1 a 2, auto otočené k nim).
 - **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, menu ~8 s, 60 FPS pri vežiach (~1,07 mil. trojuholníkov), snímky zblízka, z 2 km, z Kalnej, z Levíc, v noci.
 - **Zostáva:** areál je bez plota a vrátnice; budovy areálu nemajú vlastné fasády (červený plech, priemyselné okná – textúry sú v `mochovce.skp`); geometria z .skp (SketchUp 2026, binárny `model.dat`) sa nepoužila.
+
+### 2026-11-29 – Claude Code (model vrtuľníka Mi-8)
+- **Zdroj:** `~/Downloads/Helicopter1.zip` – SketchUp 24 → COLLADA (`model.dae`, palce, Z hore, 48 655 trojuholníkov, 2 683 textúr `.tga` – SketchUp rozsekal textúru po plochách). Civilný náter: krémovobiely trup, modrý pruh cez okná, modrý koniec chvosta.
+- **`tools/heli_mi8.py`** (potrebuje `pyfqmr`, napr. vo venv): vyhodí postavu „Lisanne“, duplicitné nádrže `_0` a vnútro kokpitu; každý diel zvarí, odstráni drobné súčiastky (< 15 cm) a zjednoduší kvadrikovo (`pyfqmr`) na vlastný cieľ (`TARGET`), otvorené valce (vzpery, kolesá) dorovná zhlukovaním vrcholov. Farba rohov = plošne vážený priemer textúry pôvodných plôch do 22 cm (pruh nie je zubatý). Listy rotorov sú kvádre (5 × hlavný, polomer 11,4 m, hĺbka 0,53 m; 3 × chvostový 1,54 m).
+- **Náter ako policajná Felicia** (predvolené, `heli_mi8.py … police`; `original` = bielo-modrý z modelu): `police_livery()` premení farby na priamke krémová–modrá z textúry na bielu #f4f4f0 – zelenú #2a9d78 (aj prelínanie na okrajoch pruhu), sklo a čierne diely ostanú. Nápis POLÍCIA so znakom polície (ako na Felicii) – `decal.quads` nad pásom okien (dolu sú nádrže), v hre `heliMi8Decal()` (plátno, znak vždy bližšie k predku).
+- **`data/heli-mi8.js`** (`LEVICE_HELI_MI8`, 77 kB): `body`/`rotor`/`tail` – Int16 cm + RGB rohov, `rotorAt`, `tailAt` (počiatok = os hlavného rotora, predok +z). Spolu 2 139 trojuholníkov (trup 1 905, rotor 142, chvost 92).
+- **`src/helicopter.js`:** `heliMi8Build()` postaví `HELI.group`, `HELI.rotor` (točí sa okolo y), `HELI.tail` (okolo x); bez dát ostáva pôvodný procedurálny model.
+- **Let:** rýchlosť 42 m/s (predtým 60), výška nad hráčom 25 m, inak 60 m (predtým 45/120), ale aspoň 14 m nad najvyššou strechou do ~50 m (`heliRoofClear()` – výška z LLS `b.lid` vrátane veží, OSM `hgt`, inak z podlaží); stúpa rýchlejšie ako klesá. Simulácia preletu cez mesto: nad strechami vždy ≥ 16 m, nad zemou 28–69 m.
+- **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, snímky zboku, zdola a v noci.
+- **Svetlá vrtuľníka (`dnBuildHeliLights`/`dnUpdateHeliLights`, daynight.js):** body svetiel `HELI.lightPts` (Mi-8 aj záložný model). Pozičné sprity: červené vľavo (+x), zelené vpravo, biele na chvoste (v noci); zábleskové červené majáky hore na chvostovom nosníku a dolu pod trupom (striedavo ~1× za s, blikajú aj cez deň). Svetlomet pod nosom: SpotLight (vytvorený pri `dnInit`, počet svetiel sa nemení) + viditeľný kužeľ `dnBeamMat` (dĺžka = vzdialenosť k autu, max 200 m), mieri na hráča v noci, keď je do 450 m (plynulo od 370 m).
 

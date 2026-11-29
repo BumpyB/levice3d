@@ -115,6 +115,35 @@ function dnUpdateTrainLights(on){
     S.m.uniforms.uI.value=on*.3;
     S.L.intensity=on*6; S.L.position.set(a.x,a.y+2.2,a.z); S.L.target.position.set(a.x+dx*90,a.y-1,a.z+dz*90); S.L.target.updateMatrixWorld(); }
 }
+/* ---------- vrtuľník: pozičné svetlá, zábleskové majáky a svetlomet na hráča (svetlo je v scéne stále – počet svetiel sa nemení) ---------- */
+function dnBuildHeliLights(){
+  const L=new THREE.SpotLight(0xf4f8ff, 0, 420, .085, .45, .3); L.castShadow=false; scene.add(L); scene.add(L.target);
+  const beamM=dnBeamMat(1); beamM.uniforms.uC.value.set(0xeef4ff);
+  const beam=new THREE.Mesh(dnBeamGeo(.075,1),beamM); beam.visible=false; beam.frustumCulled=false; beam.renderOrder=5; scene.add(beam);
+  const tex=new THREE.CanvasTexture(texCanvas(64,64,c=>{ const gr=c.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(255,255,255,.6)'); gr.addColorStop(1,'rgba(255,255,255,0)'); c.fillStyle=gr; c.fillRect(0,0,64,64); }));
+  const spr=(col,sz)=>{ const m=new THREE.SpriteMaterial({ map:tex, color:col, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, opacity:0 });
+    m.userData.glow=true; const sp=new THREE.Sprite(m); sp.scale.set(sz,sz,1); return sp; };
+  DN.heli={ L, beam, beamM, on:false, t:0, s:{ red:spr(0xff2a20,1.5), green:spr(0x30ff60,1.5), tail:spr(0xffffff,1.1), top:spr(0xff1a10,2.6), bottom:spr(0xff1a10,2.6), search:spr(0xf4f8ff,3.4) } };
+}
+function dnUpdateHeliLights(dt, on){
+  const H=DN.heli; if(!H || typeof HELI==='undefined') return;
+  const g=HELI.group, live=HELI.on && g && g.visible;
+  if(live && !H.on && HELI.lightPts){ for(const k in H.s){ H.s[k].position.fromArray(HELI.lightPts[k]); g.add(H.s[k]); } H.on=true; }
+  if(!live){ H.L.intensity=0; H.beam.visible=false; return; }
+  H.t+=dt;
+  const flash=(H.t%1.1)<.09, flash2=((H.t+.55)%1.1)<.09;               // majáky blikajú striedavo ~1× za sekundu
+  H.s.red.material.opacity=H.s.green.material.opacity=H.s.tail.material.opacity=on;
+  H.s.top.material.opacity=flash? Math.max(.6,on) : 0; H.s.bottom.material.opacity=flash2? Math.max(.6,on) : 0;
+  // svetlomet: v noci, keď je hráč do 450 m, mieri na auto
+  const P=HELI.lightPts.search, src=g.localToWorld(new THREE.Vector3(P[0],P[1],P[2]));
+  const ty=(car.y||groundH(car.x,car.z))+.5, dx=car.x-src.x, dy=ty-src.y, dz=car.z-src.z, d=Math.hypot(dx,dy,dz);
+  const sOn=on*Math.max(0,Math.min(1,(450-HELI.dist)/80));
+  H.s.search.material.opacity=sOn;
+  H.L.intensity=sOn*9; H.beam.visible=sOn>.01;
+  if(sOn>0){ H.L.position.copy(src); H.L.target.position.set(car.x,ty,car.z); H.L.target.updateMatrixWorld();
+    const len=Math.min(d,200); H.beam.position.copy(src); H.beam.scale.set(len,len,len); H.beam.lookAt(car.x,ty,car.z); H.beamM.uniforms.uI.value=sOn*.35; }
+}
 /* ---------- reflektory auta (jedno kužeľové svetlo pred autom – počet svetiel v scéne sa nemení) ---------- */
 function dnBuildHeadlight(){
   const L=new THREE.SpotLight(0xfff1d6, 0, 200, .4, .5, .5); L.castShadow=false;
@@ -254,7 +283,7 @@ function dnBusGlow(mesh){
 
 /* ---------- hlavný krok ---------- */
 function dnInit(){
-  dnBuildSky(); dnBuildHeadlight(); dnBuildTrainLights(); dnPatchBuildings(); dnPatchTrains(); dnScanTint();
+  dnBuildSky(); dnBuildHeadlight(); dnBuildTrainLights(); dnBuildHeliLights(); dnPatchBuildings(); dnPatchTrains(); dnScanTint();
 }
 function dnUpdate(dt, run){
   if(run) DN.t=(DN.t+dt)%DN.T;
@@ -304,6 +333,7 @@ function dnUpdate(dt, run){
       K.group.traverse(o=>{ const m=o.isMesh && o.material; if(!m || m.envMapIntensity===undefined) return;
         if(m.userData.env0===undefined) m.userData.env0=m.envMapIntensity; m.envMapIntensity=m.userData.env0*(1-.8*on); }); } }
   dnUpdateTrainLights(on);
+  dnUpdateHeliLights(dt, on);
   // tabule obcí: reflexná fólia cez deň svetlá, v noci len v reflektoroch
   if(typeof CITY_SIGNS!=='undefined') for(const m of CITY_SIGNS.tex.values()) m.emissiveIntensity=.4*L;
   // lampy

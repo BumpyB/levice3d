@@ -3,10 +3,45 @@
 // --- vrtuľník MI-8, bezpečné domy, cyklisti (podľa vetvy linca – lalovgadzo) ---
 // vrtuľník MI-8: pridá sa k naháňačke po ďalších HELI_AT zrazených od jej začiatku (prvá naháňačka po 5 → vrtuľník po 10); letí za hráčom, keď je do HELI_R 3 s, zatkne ho
 const HELI_AT=5, HELI_R=80;   // HELI_R: do akej vodorovnej vzdialenosti (m) ťa vrtuľník zatýka
-const HELI={ on:false, x:0, z:0, y:120, h:0, v:60, group:null, rotor:null, tail:null, dist:0, arrestT:0 };
+// model Mi-8 zo SketchUpu zjednodušený na ~2 100 trojuholníkov (tools/heli_mi8.py) v nátere policajnej Felicie: trup, hlavný rotor (os y) a chvostový rotor (os x)
+function heliMi8Build(){
+  const D=window.LEVICE_HELI_MI8; if(!D) return false;
+  const mat=new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide });
+  const part=d=>{ const pb=atob(d.p), cb=atob(d.c), n=d.n*9, pos=new Float32Array(n), col=new Float32Array(n);
+    const dv=new DataView(new ArrayBuffer(pb.length)); for(let i=0;i<pb.length;i++) dv.setUint8(i,pb.charCodeAt(i));
+    for(let i=0;i<n;i++){ pos[i]=dv.getInt16(i*2,true)/100; col[i]=cb.charCodeAt(i)/255; }
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('color',new THREE.BufferAttribute(col,3));
+    geo.computeVertexNormals(); return new THREE.Mesh(geo,mat); };
+  const g=new THREE.Group(); g.add(part(D.body));
+  const rotor=new THREE.Group(); rotor.position.fromArray(D.rotorAt); rotor.add(part(D.rotor)); g.add(rotor);
+  const tail=new THREE.Group(); tail.position.fromArray(D.tailAt); tail.add(part(D.tail)); g.add(tail);
+  if(D.decal) D.decal.quads.forEach((q,i)=>g.add(heliMi8Decal(D.decal.text,q,i===0)));
+  // svetlá (daynight.js): pozičné – červené vľavo (+x), zelené vpravo, biele na chvoste; zábleskové majáky hore/dole; svetlomet pod nosom
+  HELI.lightPts={ red:[1.34,-3.2,3], green:[-1.3,-3.2,3], tail:[.04,-1.6,-14.35], top:[.03,-1.6,-5], bottom:[.03,-4.5,-.5], search:[.03,-4.35,4.6] };
+  HELI.group=g; HELI.rotor=rotor; HELI.tail=tail; return true;
+}
+// nápis POLÍCIA so znakom polície (ako na Felicii, tools/felicia/convert.js) – nálepka na boku kabíny, znak vždy bližšie k predku
+function heliMi8Decal(text,q,frontLeft){
+  const W=1024, H=144, cv=document.createElement('canvas'); cv.width=W; cv.height=H; const c=cv.getContext('2d');
+  const er=H*.36, ex=frontLeft? er+8 : W-er-8, ey=H/2;
+  c.fillStyle='#fff'; c.beginPath(); c.arc(ex,ey,er,0,7); c.fill(); c.lineWidth=er*.16; c.strokeStyle='#1d3f9c'; c.stroke();
+  c.save(); c.translate(ex,ey); c.fillStyle='#d21f26'; c.beginPath(); c.moveTo(-er*.42,-er*.5); c.lineTo(er*.42,-er*.5); c.lineTo(er*.42,er*.1);
+  c.quadraticCurveTo(er*.42,er*.5,0,er*.62); c.quadraticCurveTo(-er*.42,er*.5,-er*.42,er*.1); c.closePath(); c.fill();
+  c.fillStyle='#fff'; c.fillRect(-er*.05,-er*.4,er*.1,er*.75); c.fillRect(-er*.22,-er*.25,er*.44,er*.08); c.fillRect(-er*.28,-er*.08,er*.56,er*.08); c.restore();
+  c.fillStyle='#111'; c.font='900 '+(H*.78)+'px "Arial Black", Arial, sans-serif'; c.textAlign='center'; c.textBaseline='middle';
+  const tw=W-2*er-40, mw=c.measureText(text).width, tx=frontLeft? 2*er+20+tw/2 : W-2*er-20-tw/2;
+  c.save(); c.translate(tx,ey+H*.04); c.scale(Math.min(1.4,tw/mw),1); c.fillText(text,0,0); c.restore();
+  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=4;
+  const geo=new THREE.BufferGeometry(), p=[...q[0],...q[1],...q[2],...q[0],...q[2],...q[3]];
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array(p),3));
+  geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,0, 1,1, 0,1]),2)); geo.computeVertexNormals();
+  return new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ map:tex, transparent:true, alphaTest:.05, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 }));
+}
+const HELI={ on:false, x:0, z:0, y:60, h:0, v:42, group:null, rotor:null, tail:null, dist:0, arrestT:0 };
 function spawnHelicopter(){
   if(HELI.on) return;
-  if(!HELI.group){
+  if(!HELI.group && heliMi8Build()) scene.add(HELI.group);
+  if(!HELI.group){   // záložný procedurálny model (bez dát data/heli-mi8.js)
     const g=new THREE.Group(), green=new THREE.MeshLambertMaterial({ color:0x4a5d3a }), dark=new THREE.MeshLambertMaterial({ color:0x2e2e2e });
     const fus=new THREE.Mesh(new THREE.CylinderGeometry(1.8,2.2,14,12).rotateX(Math.PI/2),green); g.add(fus);                    // trup
     const cab=new THREE.Mesh(new THREE.SphereGeometry(1.6,10,8,0,Math.PI*2,0,Math.PI/2),new THREE.MeshLambertMaterial({ color:0x88bbdd }));
@@ -19,9 +54,10 @@ function spawnHelicopter(){
     const trot=new THREE.Group(); trot.position.set(.35,2.4,-15.2); g.add(trot);                                                  // chvostová vrtuľa
     for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.06,1.9,.3),dark); b.rotation.x=i*Math.PI*2/3; trot.add(b); }
     for(const s of [-1,1]){ const sk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,6,6).rotateX(Math.PI/2),dark); sk.position.set(s*1.6,-2.3,1); g.add(sk); }   // podvozok
+    HELI.lightPts={ red:[1.9,0,6], green:[-1.9,0,6], tail:[0,1.2,-15.6], top:[0,2.3,-2], bottom:[0,-2.3,0], search:[0,-1.9,7] };
     HELI.group=g; HELI.rotor=rotor; HELI.tail=trot; scene.add(g);
   }
-  Object.assign(HELI,{ on:true, x:car.x+800, z:car.z+800, y:120, arrestT:0 }); HELI.group.visible=true; heliSoundStart();
+  Object.assign(HELI,{ on:true, x:car.x+800, z:car.z+800, y:groundH(car.x+800,car.z+800)+60, arrestT:0 }); HELI.group.visible=true; heliSoundStart();
   showMsg('🚁 MI-8 vrtuľník sa pripája k naháňačke!', 3500);
 }
 function removeHelicopter(){ HELI.on=false; HELI.arrestT=0; if(HELI.group) HELI.group.visible=false; heliSoundStop(); }
@@ -51,11 +87,21 @@ function heliSoundUpdate(){
   S.g.gain.setTargetAtTime(vol,t,.1); S.f.frequency.setTargetAtTime(Math.max(450,2200-d*1.1),t,.1);
   if(S.pn){ const rx=Math.cos(car.h+Math.PI/2), rz=Math.sin(car.h+Math.PI/2); S.pn.pan.setTargetAtTime(Math.max(-1,Math.min(1,(dx*rx+dz*rz)/(Math.hypot(dx,dz)+1)*.8)),t,.1); }
 }
+// najvyššia strecha do ~50 m od bodu (výška z LLS, z OSM, inak odhad z počtu podlaží)
+const HELI_BLD=[];
+function heliRoofClear(x,z){
+  let top=-1e9; WORLD.bldGrid.query(x,z,HELI_BLD);
+  for(const b of HELI_BLD){ if(b.noRender && !b.hgt) continue; if(Math.hypot(b.cx-x,b.cz-z)>b.rad+30) continue;
+    const L=b.lid, h=L? Math.max(L.h, ...L.towers.map(t=>t.h)) : b.hgt || ((b.levels||b.lv)? (b.levels||b.lv)*3.1+3 : 10); top=Math.max(top, groundH(b.cx,b.cz)+h); }
+  return top;
+}
 function updateHelicopter(dt, live){
   if(!HELI.on) return;
   const dx=car.x-HELI.x, dz=car.z-HELI.z, d=Math.hypot(dx,dz); HELI.dist=d;
   if(live && d>8){ const s=Math.min(d-8,HELI.v*dt); HELI.x+=dx/d*s; HELI.z+=dz/d*s; HELI.h=Math.atan2(dz,dx); }
-  const gy=groundH(HELI.x,HELI.z), ty=gy+(d<150? 45 : 120); HELI.y+=(ty-HELI.y)*Math.min(1,dt*.8);   // nad hráčom klesne nižšie
+  // letí nízko (nad hráčom 25 m, inak 60 m), ale aspoň 14 m nad strechami a komínmi okolo; stúpa rýchlejšie ako klesá
+  const gy=groundH(HELI.x,HELI.z), ty=Math.max(gy+(d<150? 25 : 60), heliRoofClear(HELI.x,HELI.z)+14);
+  HELI.y+=(ty-HELI.y)*Math.min(1,dt*(ty>HELI.y? 2 : .7));
   const g=HELI.group; g.position.set(HELI.x,HELI.y,HELI.z); g.rotation.set(0,Math.PI/2-HELI.h,0);
   HELI.rotor.rotation.y+=30*dt; HELI.tail.rotation.x+=50*dt; heliSoundUpdate();
   if(live && state==='drive' && d<HELI_R){ HELI.arrestT+=dt; if(HELI.arrestT>3) arrestSequence(); }
