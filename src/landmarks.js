@@ -34,7 +34,7 @@ function buildStation(){
     g.fillStyle='#6b4024'; g.fillRect(x,y,w,h);
     const f=Math.max(4,w*.07), gr=g.createLinearGradient(x,y,x+w,y+h);
     gr.addColorStop(0,'#5d6d78'); gr.addColorStop(.45,'#8697a3'); gr.addColorStop(.55,'#55636e'); gr.addColorStop(1,'#3e4a54');
-    g.fillStyle=gr; g.fillRect(x+f,y+f,w-2*f,h-2*f);
+    g.fillStyle=gr; g.fillRect(x+f,y+f,w-2*f,h-2*f); facWinMark(g,x+f,y+f,w-2*f,h-2*f);
     g.fillStyle='#6b4024'; g.fillRect(x+w/2-f/2,y,f,h); g.fillRect(x,y+h*.3,w,f);
     g.fillStyle='#e6e1d6'; g.fillRect(x-5,y+h,w+10,Math.max(4,f*.9));               // parapet
   };
@@ -161,7 +161,7 @@ function facPlaster(g,W,H,col){ g.fillStyle=col; g.fillRect(0,0,W,H);
   for(let i=0;i<W*H/50;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.035)':'rgba(255,255,255,.05)'; g.fillRect(Math.random()*W,Math.random()*H,2,2); } }
 function glassRect(g,x,y,w,h,frame,cols){   // presklenie s rámami (cols × riadky po ~1,3 m)
   const gr=g.createLinearGradient(x,y,x+w,y+h); gr.addColorStop(0,'#6f8798'); gr.addColorStop(.4,'#a9bcc8'); gr.addColorStop(.6,'#5d7181'); gr.addColorStop(1,'#43525e');
-  g.fillStyle=gr; g.fillRect(x,y,w,h); g.fillStyle=frame; const f=Math.max(2,w/cols*.06);
+  g.fillStyle=gr; g.fillRect(x,y,w,h); facWinMark(g,x,y,w,h); g.fillStyle=frame; const f=Math.max(2,w/cols*.06);
   for(let k=0;k<=cols;k++) g.fillRect(Math.min(x+w-f,x+k*w/cols-f/2),y,f,h);
   const rows=Math.max(1,Math.round(h/(w/cols))); for(let k=0;k<=rows;k++) g.fillRect(x,Math.min(y+h-f,y+k*h/rows-f/2),w,f);
 }
@@ -311,7 +311,7 @@ function buildTowerBlocks(){
           gc.fillStyle='#7c8ea2'; gc.fillRect(0,0,.7*sx,H); gc.fillRect(W-.7*sx,0,.7*sx,H);
           for(let k=0;k<n;k++){ const y0=F(k);
             gc.fillStyle='#3f5f8f'; gc.fillRect(.7*sx,R(y0+fh),W-1.4*sx,fh*sy);                           // tieň lodžie / modré rámy
-            for(let u=1.2; u<Lw-1; u+=1.5){ gc.fillStyle= (k+Math.round(u))%3? '#f1efe9' : '#9fb3c8'; gc.fillRect((u-.55)*sx,R(y0+fh-.25),1.1*sx,(fh-1.3)*sy); }
+            for(let u=1.2; u<Lw-1; u+=1.5){ gc.fillStyle= (k+Math.round(u))%3? '#f1efe9' : '#9fb3c8'; gc.fillRect((u-.55)*sx,R(y0+fh-.25),1.1*sx,(fh-1.3)*sy); facWinMark(gc,(u-.55)*sx,R(y0+fh-.25),1.1*sx,(fh-1.3)*sy); }
             gc.fillStyle='#d4705a'; gc.fillRect(.7*sx,R(y0+1.05),W-1.4*sx,.85*sy);                        // lososový parapet
             gc.fillStyle='rgba(0,0,0,.25)'; gc.fillRect(.7*sx,R(y0+.2),W-1.4*sx,2); }
         } else if(kind==='loggia'){
@@ -437,6 +437,7 @@ function buildPoliklinika(){
               g.fillStyle='#d0c6ab'; g.fillRect(u*sx,hy(y+fh),.5*sx+1,(fh-1.25-1.7)*sy);                // nadokenný panel
               const hs=(Math.floor(u/1.25)*31+k*17)%11, gl=hs<2? '#e9e9e4' : hs<4? '#5a6a75' : '#3c4a55';
               g.fillStyle=gl; g.fillRect(u*sx,hy(y+1.25+1.7),.5*sx+1,1.7*sy);
+              if(Math.abs(u/1.25-Math.round(u/1.25))<.21) facWinMark(g,u*sx,hy(y+1.25+1.7),1.25*sx,1.7*sy);   // nočné okno po module 1,25 m
               g.fillStyle='#f2f2ef'; if(Math.abs(u/1.25-Math.round(u/1.25))<.21) g.fillRect(u*sx,hy(y+1.25+1.7),2,1.7*sy);
               if((Math.floor(u)*13+k*7)%19===0){ g.fillStyle='#f0f0ee'; g.fillRect(u*sx,hy(y+1.15),.45*sx,.35*sy); }   // klimatizácia
             }
@@ -498,7 +499,7 @@ function buildDruzba(){
     g.fillStyle='#34393c'; g.fillRect(0,hy(4.2),W,hy(-.6)-hy(4.2));                            // ustúpené tmavé prízemie
     for(let u=3; u<Lw; u+=6){ g.fillStyle='#e8e8e4'; g.fillRect((u-.3)*sx,hy(4.2),.6*sx,hy(0)-hy(4.2)); }
     const gr=g.createLinearGradient(0,hy(H-1),W,hy(5)); gr.addColorStop(0,'#cfd8da'); gr.addColorStop(.4,'#e9d8b8'); gr.addColorStop(.7,'#b9c5c9'); gr.addColorStop(1,'#8fa1a8');
-    g.fillStyle=gr; g.fillRect(0,hy(H-1.2),W,hy(5)-hy(H-1.2));                                 // sklo (teplé svetlo zvnútra)
+    g.fillStyle=gr; g.fillRect(0,hy(H-1.2),W,hy(5)-hy(H-1.2)); for(let u=0;u<Lw-1;u+=4.4) facWinMark(g,u*sx,hy(H-1.2),4.4*sx,hy(5)-hy(H-1.2),true);   // sklo (teplé svetlo zvnútra)
     g.fillStyle='#ffffff'; const fw=Math.max(2,.28*sx); for(let u=0;u<=Lw;u+=1.1) g.fillRect(u*sx-fw/2,hy(H-1.2),fw,hy(4.6)-hy(H-1.2));   // zvislé lamely
     g.fillRect(0,hy(5),W,hy(4.2)-hy(5)); g.fillRect(0,0,W,hy(H-1.2));                          // vodorovné pásy
     if(front){ const u0=Lw*.66; g.fillStyle='#2b2f32'; g.fillRect((u0-5)*sx,hy(4.1),10*sx,hy(3.1)-hy(4.1));

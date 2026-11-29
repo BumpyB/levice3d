@@ -40,7 +40,7 @@ function klcWindow(g, x, ya, w, h, sx, R, arch, frame){   // okno (x = ľavý ok
   g.fillStyle='#3b4652'; g.beginPath();
   if(arch){ const r=W/2; g.moveTo(x,b); g.lineTo(x,t+r); g.arc(x+r,t+r,r,Math.PI,0); g.lineTo(x+W,b); g.closePath(); }
   else g.rect(x,t,W,b-t);
-  g.fill();
+  g.fill(); facWinMark(g,x,t+(arch? W*.5 : 0),W,b-t-(arch? W*.5 : 0));
   g.strokeStyle='#d9d4c4'; g.lineWidth=Math.max(1,.05*sx);       // priečky
   for(let k=1;k<3;k++){ g.beginPath(); g.moveTo(x+W*k/3,t+(arch?W/2:0)); g.lineTo(x+W*k/3,b); g.stroke(); }
   for(let y=b-.45*sx; y>t+(arch?W/2:0); y-=.45*sx){ g.beginPath(); g.moveTo(x,y); g.lineTo(x+W,y); g.stroke(); }
@@ -278,7 +278,7 @@ function klcPaint(col){ return (g,W,H)=>{ g.fillStyle=col; g.fillRect(0,0,W,H);
   for(let i=0;i<W*H/40;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.03)':'rgba(255,255,255,.05)'; g.fillRect(Math.random()*W,Math.random()*H,2,2); } }; }
 function klcGlass(g,x,y,w,h,frame,cols,rows){
   const gr=g.createLinearGradient(x,y,x+w,y+h); gr.addColorStop(0,'#5d7383'); gr.addColorStop(.45,'#9fb4c2'); gr.addColorStop(1,'#3f4d58');
-  g.fillStyle=gr; g.fillRect(x,y,w,h); g.fillStyle=frame; const f=Math.max(2,Math.min(w,h)*.04);
+  g.fillStyle=gr; g.fillRect(x,y,w,h); facWinMark(g,x,y,w,h); g.fillStyle=frame; const f=Math.max(2,Math.min(w,h)*.04);
   for(let k=0;k<=cols;k++) g.fillRect(Math.min(x+w-f,x+k*w/cols-f/2),y,f,h);
   for(let k=0;k<=rows;k++) g.fillRect(x,Math.min(y+h-f,y+k*h/rows-f/2),w,f);
 }
@@ -380,7 +380,7 @@ function buildKlcSchool(b){
     for(let k=0;k<=n;k++){ g.fillStyle='#ef9fbf'; g.fillRect((.8+k*st-.35)*sx, R(Y(3*FH-.3)), .7*sx, R(Y(.4))-R(Y(3*FH-.3))); }   // ružové piliere
     for(let f=0;f<3;f++) for(let k=0;k<n;k++){ const x=.8+k*st+.4, ww=st-.8, y0=Y(f*FH+.95), y1=Y(f*FH+2.75);
       g.fillStyle='#e8e8e8'; g.fillRect(x*sx-2,R(y1)-2,ww*sx+4,R(y0)-R(y1)+4);
-      g.fillStyle='#5f646a'; g.fillRect(x*sx,R(y1),ww*sx,R(y0)-R(y1));                 // žalúzie
+      g.fillStyle='#5f646a'; g.fillRect(x*sx,R(y1),ww*sx,R(y0)-R(y1)); facWinMark(g,x*sx,R(y1),ww*sx,R(y0)-R(y1));   // žalúzie (v noci presvitajú)
       g.fillStyle='#7c8288'; for(let y=y1-.12;y>y0;y-=.16) g.fillRect(x*sx,R(y),ww*sx,Math.max(1,.04*sx)); } };
   klcBoxWalls(K, Y(-.6), Y(H), { side:facade, front:(g,W,H2,sx,R,L)=>{ facade(g,W,H2,sx,R,L); g.fillStyle='#34495e'; g.fillRect(W/2-.8*sx,R(Y(2.4)),1.6*sx,R(Y(0))-R(Y(2.4))); } }, 26);
   // mansarda z tmavého plechu

@@ -166,6 +166,7 @@ function dnScanTint(){
   scene.traverse(o=>{ const ms=o.material; if(!ms) return;
     for(const m of Array.isArray(ms)? ms : [ms]){
       if(DN.seen.has(m)) continue; DN.seen.add(m);
+      if(m.map && m.map.image && m.map.image._win) dnPatchFacade(m);   // okná vlastných fasád v noci
       if(!(m.isMeshBasicMaterial || m.isSpriteMaterial) || !m.color) continue;
       if(m.userData.glow || m.blending===THREE.AdditiveBlending || m.depthTest===false) continue;   // svetlá, bubliny, žiara
       m.userData.dnBase=m.color.clone(); DN.tinted.push(m); DN.lastTint=-1; } });
@@ -199,6 +200,32 @@ function dnPatchBuildings(){
       float p=wm.g>.5? .85 : .34;
       if(h<p) totalEmissiveRadiance+=uDnNight*(h<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; } }`); };
     mat.needsUpdate=true; });
+}
+// vlastné fasády z plátna (stanica, plaváreň, vežiaky, poliklinika, Družba, Kľačany…): okná zapísané cez facWinMark;
+// maska: R = okno, G = náhoda pre každé okno zvlášť (svieti ~38 %, výklady/sklo foyer ~85 %), B = výklad
+function dnFacadeMask(cv){
+  if(cv._winMask) return cv._winMask;
+  const m=document.createElement('canvas'); m.width=cv.width; m.height=cv.height; const g=m.getContext('2d');
+  g.fillStyle='#000'; g.fillRect(0,0,m.width,m.height);
+  cv._win.forEach(([x,y,w,h,shop],i)=>{ const r=Math.floor((Math.sin((i+1)*12.9898+cv.width*.731+cv.height*1.37)*43758.5453%1+1)%1*255), ins=Math.min(2,w*.08,h*.08);
+    g.fillStyle='rgb(255,'+r+','+(shop?255:0)+')'; g.fillRect(x+ins,y+ins,w-2*ins,h-2*ins); });
+  return cv._winMask=new THREE.CanvasTexture(m);
+}
+function dnPatchFacade(mat){
+  const tex=mat.map, cv=tex && tex.image; if(!cv || !cv._win || !cv._win.length || mat.userData.dnWin) return;
+  if(!(mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial)) return;
+  if(typeof BLD_MATS!=='undefined' && BLD_MATS && (BLD_MATS.includes(mat) || BLD_TEX.includes(tex))) return;   // bežné budovy a ich textúry má dnPatchBuildings
+  mat.userData.dnWin=true; const mask=dnFacadeMask(cv); mask.flipY=tex.flipY; mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;   // vUv už obsahuje posun/opakovanie textúry
+  const prev=mat.onBeforeCompile;
+  mat.onBeforeCompile=(sh,r)=>{ if(prev) prev(sh,r);
+    sh.uniforms.uDnNight=DN.uNight; sh.uniforms.uDnFac={ value:mask };
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uDnNight; uniform sampler2D uDnFac;')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(uDnNight>.01){ vec4 wm=texture2D(uDnFac,vUv);
+    if(wm.r>.5){ float p=wm.b>.5? .85 : .38;
+      if(wm.g<p) totalEmissiveRadiance+=uDnNight*(wm.g<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; } }`); };
+  mat.customProgramCacheKey=()=>'dnFacade'+(prev? '+' : '');
+  mat.needsUpdate=true;
 }
 // okná vlakov (tmavé sklo vo farbách vrcholov) v noci svietia
 function dnPatchTrains(){

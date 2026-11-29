@@ -31,7 +31,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 | `src/castle.js` | Levický hrad, fontána, popisky |
 | `src/tiles.js` | svet po dlaždiciach 400 m (`TILES`, `tilesInit`, `updateTiles`, `tilesEnsure`, `sceneAdd`) |
 | `src/klacany.js` | Hronské Kľačany: kostol, DUO, COOP Jednota, škola, obecný úrad, zastávky podľa fotiek (`buildKlacanyChurch`, `buildKlacanyLandmarks`), štart pred kostolom (`klacanySpawn`) |
-| `src/mochovce.js` | Jadrová elektráreň Mochovce: 8 chladiacich veží v plnej veľkosti s parou, 2 komíny, výšky a farby budov areálu (`mochInit`, `buildMochovce`, `updateMochovce`, štart `mochSpawn`) |
+| `src/mochovce.js` | Jadrová elektráreň Mochovce: 8 chladiacich veží v plnej veľkosti s parou, 2 komíny, budovy areálu s priemyselnými fasádami (`buildMochBuildings`), plot, múry, brány, závory a vrátnica (`buildMochSite`, dáta `data/moch-site.js` z `tools/moch_site.py`) (`mochInit`, `buildMochovce`, `updateMochovce`, štart `mochSpawn`) |
 | `src/forest.js` | lesy okolia: plocha korún zďaleka, stromy zblízka (`buildForestTile`, `forestTreesOn/Off`) |
 | `src/cars.js` | modely áut, `CAR_MODELS`, `loadCarKit()`, `useCar()`, `nextCar()` |
 | `src/physics.js` | `physics(dt)`, kolízie |
@@ -170,7 +170,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Silueta (`sky.js`, `horizonTowers`):** veže už nie sú vrstva s paralaxou – každá sa kladie podľa skutočného smeru a vzdialenosti od kamery, 920 m pred kamerou (pred koncom hmly – terén skrytý v hmle ju nezakryje); z Levíc zveličené a rozostúpené ako doteraz (k=1), bližšie skutočná veľkosť; bližšie ako `MOCH_NEAR` ju nahradí skutočná veža. Pribudli 2 kvádre reaktorových budov (`MOCH.sil`).
 - **Menu:** štart MOCHOVCE (cesta západne od veží blokov 1 a 2, auto otočené k nim).
 - **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, menu ~8 s, 60 FPS pri vežiach (~1,07 mil. trojuholníkov), snímky zblízka, z 2 km, z Kalnej, z Levíc, v noci.
-- **Zostáva:** areál je bez plota a vrátnice; budovy areálu nemajú vlastné fasády (červený plech, priemyselné okná – textúry sú v `mochovce.skp`); geometria z .skp (SketchUp 2026, binárny `model.dat`) sa nepoužila.
+- **Zostáva:** ~~plot, vrátnica, fasády~~ (hotové, pozri nižšie); geometria z .skp (SketchUp 2026, binárny `model.dat`) sa nepoužila.
 
 ### 2026-11-29 – Claude Code (model vrtuľníka Mi-8)
 - **Zdroj:** `~/Downloads/Helicopter1.zip` – SketchUp 24 → COLLADA (`model.dae`, palce, Z hore, 48 655 trojuholníkov, 2 683 textúr `.tga` – SketchUp rozsekal textúru po plochách). Civilný náter: krémovobiely trup, modrý pruh cez okná, modrý koniec chvosta.
@@ -182,3 +182,25 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, snímky zboku, zdola a v noci.
 - **Svetlá vrtuľníka (`dnBuildHeliLights`/`dnUpdateHeliLights`, daynight.js):** body svetiel `HELI.lightPts` (Mi-8 aj záložný model). Pozičné sprity: červené vľavo (+x), zelené vpravo, biele na chvoste (v noci); zábleskové červené majáky hore na chvostovom nosníku a dolu pod trupom (striedavo ~1× za s, blikajú aj cez deň). Svetlomet pod nosom: SpotLight (vytvorený pri `dnInit`, počet svetiel sa nemení) + viditeľný kužeľ `dnBeamMat` (dĺžka = vzdialenosť k autu, max 200 m), mieri na hráča v noci, keď je do 450 m (plynulo od 370 m). Modré policajné majáky (`blueL`/`blueR` na bokoch kabíny pred pásom, `blueB` pod trupom): dvojité zábleskovanie vľavo/vpravo ako policajné auto (`policeBeacons`), bežné prelínanie – vidno ich aj cez deň.
 
+### 2026-11-29 – Claude Code (areál Mochoviec: plot, brány, vrátnica, fasády)
+- **Dáta `data/moch-site.js`** (`LEVICE_MOCH_SITE`, `tools/moch_site.py` – hlavné API OSM `/map`, Overpass bol preťažený): 48 plotov/múrov (`barrier=fence|wall`), 79 brán a závor (`gate`, `lift_gate`), obrys elektrárne (relácia 6046981 `power=plant`).
+- **`buildMochSite()`:** pletivo 3 m s 3 ostnatými drôtmi (textúra na plátne, `alphaTest`), stĺpiky každé ~3 m (InstancedMesh), betónové múry 2,6 m; plot sleduje terén; spolu ~27 km. Otvor tam, kde je brána (3,4 m) alebo kde plot pretína cestu. Kolízia: kúsky plotu ako tenké obdĺžniky v `bldGrid` (typ `barrier`, id `mplot…`) – žiadna brána nie je zablokovaná. Brány na plote (44): 2 stĺpy + posuvné krídlo odsunuté pozdĺž plotu (otvorené); závory (6): stĺpik + červeno-biele rameno zdvihnuté.
+- **`buildMochBuildings()`:** budovy v obryse elektrárne + väčšie (> 150 m²) v obdĺžniku `MOCH_AREA` (nie prístrešky/domy) majú `b.custom='moch-bld'` a nekreslí ich všeobecný kód: vlnitý plech (procedurálna textúra, farba vrcholu – červená/biela podľa `b.wallHex`), pásy priemyselných okien (textúra `WindowsIndustrial` z `mochovce.skp`, pridaná do `data/mochovce-tex.js` ako `windows`) – haly každých 8 m, kancelárie každé podlažie; betónový sokel sleduje terén pri každom rohu; pás pod strechou v druhej farbe; plochá strecha. Výška: `MOCH_BLD` / OSM / podlažia / podľa plochy (`mochBldHeight`). Vrátnica (`building=guardhouse`, pri stavebnom dvore) – presklená búdka so strechou s presahom. 159 budov v 4 zlúčených sieťach.
+- Areál (budovy + plot) sa kreslí do `MOCH_SITE_R` = 3,2 km od stredu.
+- **Okná v noci (`mochWinMat`):** `onBeforeCompile` na materiáli pásov okien – s `DN.uNight` svieti sklo (stred textúry) po úsekoch 6 m náhodne podľa miesta a výšky (~42 %, prevažne studené žiarivky, ~8 % teplé); vrátnica má vlastný materiál a svieti vždy.
+- **Osvetlenie areálu (`buildMochLamps`):** 650 lámp – reflektory na 14 m stožiaroch po obvode elektrárne (každých 45 m, 5 m dnu od obrysu, svietia dnu, kruh 34 m) a lampy 8 m vpravo pri cestách vnútri (každých 34 m); nie v budove, na ceste ani bližšie ako 14 m k inej. Studené biele LED, vlastné materiály (`MOCH.lampM`), v noci ich zapína `updateMochovce` rovnako ako pouličné lampy; stĺpy majú kolíziu (`mlamp…`).
+- **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, štart Mochovce 60 FPS (~1,19 mil. trojuholníkov, 584 volaní), snímky haly, plotu, závory, vrátnice.
+- **Pozor:** komentár za kódom na tom istom riadku zhltol `site.add(gp)` (závory chýbali) – opravené.
+
+### 2026-11-29 – Claude Code (nočné okná vlastných fasád v Leviciach a Kľačanoch)
+- Vlastné fasády kreslené na plátne (stanica Levice, plaváreň, vežiaky, poliklinika, Družba, Tesco, kostol, škola, DUO, COOP, obecný úrad, ŽST Kľačany…) v noci svietia oknami ako bežné budovy.
+- `facWinMark(g,x,y,w,h,shop)` (buildings.js) zapíše obdĺžnik okna do `g.canvas._win`; volajú ho `glassRect`, okno stanice (landmarks.js), pásové okná polikliniky (po module 1,25 m), okná vežiakov, sklo foyer Družby (`shop` = svieti častejšie), `klcGlass`, `klcWindow`, žalúzie školy (klacany.js). **Nové okno na vlastnej fasáde treba kresliť cez tieto funkcie alebo zavolať `facWinMark`.**
+- `dnPatchFacade()` (daynight.js) – pri prehľadávaní scény (`dnScanTint`, aj pre neskôr pridané siete) materiálu s plátnom s `_win` pridá masku (`dnFacadeMask`: R = okno, G = náhoda pre každé okno, B = výklad) a `onBeforeCompile`: s `DN.uNight` svieti ~38 % okien (výklady ~85 %), teplé/studené ako bežné budovy. Textúry bežných budov (`BLD_TEX`) sa preskočia.
+- Overenie: headless Chromium s GPU v noci – 109 materiálov fasád upravených, bez chýb; snímky stanice, vežiaka, polikliniky, Družby, kostola, školy a DUO.
+
+
+### 2026-11-29 – Claude Code (oprava stien budov v Mochovciach)
+- Budovám areálu chýbali steny: `mochQuad()` (mochovce.js) skladal trojuholníky v opačnom poradí, takže steny smerovali dnu a zvonku ich orezal back-face culling (bolo vidno len vnútro vzdialenejších stien). Otočené poradie – opravuje steny budov, sokel, pásy okien, hranu strechy vrátnice aj obe strany betónových múrov plota.
+- Overenie: headless Chromium s GPU – snímky zo zeme a zhora, bez chýb.
+- **Štart MOCHOVCE** pri Energolande (`mochSpawn()`): najbližšia cesta k smerovníku OSM „Mochovce, Energoland“ (48.2561974, 18.4545497 – hlavný vstup so zastávkami, budova Energolandu v OSM nemá meno), auto otočené k vežiam blokov 1 a 2.
+- **Plot areálu:** múry boli zvonku neviditeľné (rovnaká chyba v `mochQuad`); pletivo zďaleka mizlo – mipmapa textúry má priehľadnosť ~0,28 a `alphaTest` bol 0,3 → teraz 0,08 (`depthWrite:false`), z diaľky sivý závoj; posuvné krídla brán sa nepridávali (komentár za kódom zhltol `site.add(leaf)`).

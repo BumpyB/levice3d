@@ -14,6 +14,8 @@ const BSTY={   // bay = šírka opakovaného poľa (m), gf = výška prízemia, 
 };
 const M_FLAT=9, M_TILE=10;
 let BLD_TEX=null;     // textúry budov (používa ich aj hrad)
+// poloha okna na plátne vlastnej fasády (stanica, vežiaky, Kľačany…) → v noci náhodne svieti (dnPatchFacades, daynight.js)
+function facWinMark(g,x,y,w,h,shop){ if(w>1 && h>1) (g.canvas._win||(g.canvas._win=[])).push([x,y,w,h,!!shop]); }
 function texCanvas(w,h,draw){ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; draw(cv.getContext('2d'),w,h); return cv; }
 function plaster(g,w,h,c){ g.fillStyle=c||'#f3f2ef'; g.fillRect(0,0,w,h);
   for(let i=0;i<w*h/45;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.035)':'rgba(255,255,255,.06)'; g.fillRect(Math.random()*w,Math.random()*h,2,2); } }
