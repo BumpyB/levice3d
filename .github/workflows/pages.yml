@@ -52,6 +52,14 @@ jobs:
         with:
           ref: ${{ needs.check.outputs.linca }}
           path: linca-src
+          # len súbory hry – iné súbory vetvy (napr. pokazený symlink CLAUDE.md) nesmú zhodiť nasadenie
+          sparse-checkout-cone-mode: false
+          sparse-checkout: |
+            /levice-3d.html
+            /game.js
+            /src/
+            /lib/
+            /data/
 
       - name: Zostav stránku
         run: |
