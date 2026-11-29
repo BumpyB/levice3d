@@ -87,7 +87,7 @@ function buildWorld(roadsData, restData, boundsLL){
     for(const run of clip(r.raw)) for(const piece of splitCity(run)){
       const pts=rdp(piece.pts,1.2); if(pts.length<2) continue;
       // mimo mesta: cesta po teréne (mosty a nájazdy len v meste), bez chodníkov
-      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:piece.city && r.bridge, rural:!piece.city });
+      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:r.bridge, rural:!piece.city });   // mosty aj mimo mesta (Hron, potoky, nadjazdy)
     }
   }
 
@@ -121,7 +121,7 @@ function buildWorld(roadsData, restData, boundsLL){
       }
     } else if(t.railway==='rail'){
       for(const run of clip(all)) for(const piece of splitCity(run)){
-        const pts=rdp(piece.pts,1.0); if(pts.length>=2) rails.push({ pts, bridge:piece.city && isBridge(t), city:piece.city,   // vlaky jazdia len po koľajach v meste
+        const pts=rdp(piece.pts,1.0); if(pts.length>=2) rails.push({ pts, bridge:isBridge(t), city:piece.city,   // vlaky jazdia len po koľajach v meste
           elec:!!t.electrified && t.electrified!=='no', usage:t.usage||t.service||null });
       }
     } else if(t.natural==='tree'){
