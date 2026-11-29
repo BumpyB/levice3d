@@ -115,7 +115,7 @@ function dnUpdateTrainLights(on){
     S.m.uniforms.uI.value=on*.3;
     S.L.intensity=on*6; S.L.position.set(a.x,a.y+2.2,a.z); S.L.target.position.set(a.x+dx*90,a.y-1,a.z+dz*90); S.L.target.updateMatrixWorld(); }
 }
-/* ---------- vrtuľník: pozičné svetlá, zábleskové majáky a svetlomet na hráča (svetlo je v scéne stále – počet svetiel sa nemení) ---------- */
+/* ---------- vrtuľník: pozičné svetlá, zábleskové majáky, modré policajné majáky a svetlomet na hráča (svetlo je v scéne stále – počet svetiel sa nemení) ---------- */
 function dnBuildHeliLights(){
   const L=new THREE.SpotLight(0xf4f8ff, 0, 420, .085, .45, .3); L.castShadow=false; scene.add(L); scene.add(L.target);
   const beamM=dnBeamMat(1); beamM.uniforms.uC.value.set(0xeef4ff);
@@ -125,16 +125,22 @@ function dnBuildHeliLights(){
   const spr=(col,sz)=>{ const m=new THREE.SpriteMaterial({ map:tex, color:col, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, opacity:0 });
     m.userData.glow=true; const sp=new THREE.Sprite(m); sp.scale.set(sz,sz,1); return sp; };
   DN.heli={ L, beam, beamM, on:false, t:0, s:{ red:spr(0xff2a20,1.5), green:spr(0x30ff60,1.5), tail:spr(0xffffff,1.1), top:spr(0xff1a10,2.6), bottom:spr(0xff1a10,2.6), search:spr(0xf4f8ff,3.4) } };
+  // modré policajné majáky: bežné (nie aditívne) prelínanie – vidno ich aj cez deň proti svetlej oblohe
+  const blue=sz=>{ const sp=spr(0x2a5cff,sz); sp.material.blending=THREE.NormalBlending; return sp; };
+  Object.assign(DN.heli.s,{ blueL:blue(3.4), blueR:blue(3.4), blueB:blue(3) });
 }
 function dnUpdateHeliLights(dt, on){
   const H=DN.heli; if(!H || typeof HELI==='undefined') return;
   const g=HELI.group, live=HELI.on && g && g.visible;
-  if(live && !H.on && HELI.lightPts){ for(const k in H.s){ H.s[k].position.fromArray(HELI.lightPts[k]); g.add(H.s[k]); } H.on=true; }
+  if(live && !H.on && HELI.lightPts){ for(const k in H.s) if(HELI.lightPts[k]){ H.s[k].position.fromArray(HELI.lightPts[k]); g.add(H.s[k]); } H.on=true; }
   if(!live){ H.L.intensity=0; H.beam.visible=false; return; }
   H.t+=dt;
   const flash=(H.t%1.1)<.09, flash2=((H.t+.55)%1.1)<.09;               // majáky blikajú striedavo ~1× za sekundu
   H.s.red.material.opacity=H.s.green.material.opacity=H.s.tail.material.opacity=on;
   H.s.top.material.opacity=flash? Math.max(.6,on) : 0; H.s.bottom.material.opacity=flash2? Math.max(.6,on) : 0;
+  // modré majáky: dvojité zábleskovanie vľavo/vpravo ako policajné auto (policeBeacons, police.js), spodný s oboma
+  const ph=(H.t*1.6)%1, Lon=ph<.12||(ph>.2&&ph<.32), Ron=(ph>.5&&ph<.62)||(ph>.7&&ph<.82);
+  H.s.blueL.material.opacity=Lon? 1 : 0; H.s.blueR.material.opacity=Ron? 1 : 0; H.s.blueB.material.opacity=Lon||Ron? .9 : 0;
   // svetlomet: v noci, keď je hráč do 450 m, mieri na auto
   const P=HELI.lightPts.search, src=g.localToWorld(new THREE.Vector3(P[0],P[1],P[2]));
   const ty=(car.y||groundH(car.x,car.z))+.5, dx=car.x-src.x, dy=ty-src.y, dz=car.z-src.z, d=Math.hypot(dx,dy,dz);

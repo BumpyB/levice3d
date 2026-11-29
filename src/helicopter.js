@@ -17,7 +17,8 @@ function heliMi8Build(){
   const tail=new THREE.Group(); tail.position.fromArray(D.tailAt); tail.add(part(D.tail)); g.add(tail);
   if(D.decal) D.decal.quads.forEach((q,i)=>g.add(heliMi8Decal(D.decal.text,q,i===0)));
   // svetlá (daynight.js): pozičné – červené vľavo (+x), zelené vpravo, biele na chvoste; zábleskové majáky hore/dole; svetlomet pod nosom
-  HELI.lightPts={ red:[1.34,-3.2,3], green:[-1.3,-3.2,3], tail:[.04,-1.6,-14.35], top:[.03,-1.6,-5], bottom:[.03,-4.5,-.5], search:[.03,-4.35,4.6] };
+  HELI.lightPts={ red:[1.34,-3.2,3], green:[-1.3,-3.2,3], tail:[.04,-1.6,-14.35], top:[.03,-1.6,-5], bottom:[.03,-4.5,-.5], search:[.03,-4.35,4.6],
+    blueL:[1.4,-2.35,3.6], blueR:[-1.4,-2.35,3.6], blueB:[.03,-4.25,1.2] };   // modré policajné majáky: boky kabíny pred pásom, pod trupom
   HELI.group=g; HELI.rotor=rotor; HELI.tail=tail; return true;
 }
 // nápis POLÍCIA so znakom polície (ako na Felicii, tools/felicia/convert.js) – nálepka na boku kabíny, znak vždy bližšie k predku
@@ -54,7 +55,7 @@ function spawnHelicopter(){
     const trot=new THREE.Group(); trot.position.set(.35,2.4,-15.2); g.add(trot);                                                  // chvostová vrtuľa
     for(let i=0;i<3;i++){ const b=new THREE.Mesh(new THREE.BoxGeometry(.06,1.9,.3),dark); b.rotation.x=i*Math.PI*2/3; trot.add(b); }
     for(const s of [-1,1]){ const sk=new THREE.Mesh(new THREE.CylinderGeometry(.1,.1,6,6).rotateX(Math.PI/2),dark); sk.position.set(s*1.6,-2.3,1); g.add(sk); }   // podvozok
-    HELI.lightPts={ red:[1.9,0,6], green:[-1.9,0,6], tail:[0,1.2,-15.6], top:[0,2.3,-2], bottom:[0,-2.3,0], search:[0,-1.9,7] };
+    HELI.lightPts={ red:[1.9,0,6], green:[-1.9,0,6], tail:[0,1.2,-15.6], top:[0,2.3,-2], bottom:[0,-2.3,0], search:[0,-1.9,7], blueL:[1.8,.6,5.5], blueR:[-1.8,.6,5.5], blueB:[0,-2.3,3] };
     HELI.group=g; HELI.rotor=rotor; HELI.tail=trot; scene.add(g);
   }
   Object.assign(HELI,{ on:true, x:car.x+800, z:car.z+800, y:groundH(car.x+800,car.z+800)+60, arrestT:0 }); HELI.group.visible=true; heliSoundStart();
