@@ -312,6 +312,7 @@ function bldEmit(b, bucket){
     b.yT=yT; b.yG=yG;
     if(st==='garage' && hs%3) wall.setHex(0xd8d6d0);
     if(b.station) wall.setHex(0xf1e7d3);
+    if(b.wallHex) wall.setHex(b.wallHex);   // pevná farba (areál Mochoviec)
     // steny: prízemie (+ sokel pod terénom), poschodia, atika
     for(let i=0;i<pts.length;i++){
       const a=pts[i], c=pts[(i+1)%pts.length], dx=c.x-a.x, dz=c.z-a.z, L=Math.hypot(dx,dz); if(L<1e-4) continue;

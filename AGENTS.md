@@ -31,6 +31,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 | `src/castle.js` | Levický hrad, fontána, popisky |
 | `src/tiles.js` | svet po dlaždiciach 400 m (`TILES`, `tilesInit`, `updateTiles`, `tilesEnsure`, `sceneAdd`) |
 | `src/klacany.js` | Hronské Kľačany: kostol, DUO, COOP Jednota, škola, obecný úrad, zastávky podľa fotiek (`buildKlacanyChurch`, `buildKlacanyLandmarks`), štart pred kostolom (`klacanySpawn`) |
+| `src/mochovce.js` | Jadrová elektráreň Mochovce: 8 chladiacich veží v plnej veľkosti s parou, 2 komíny, výšky a farby budov areálu (`mochInit`, `buildMochovce`, `updateMochovce`, štart `mochSpawn`) |
 | `src/forest.js` | lesy okolia: plocha korún zďaleka, stromy zblízka (`buildForestTile`, `forestTreesOn/Off`) |
 | `src/cars.js` | modely áut, `CAR_MODELS`, `loadCarKit()`, `useCar()`, `nextCar()` |
 | `src/physics.js` | `physics(dt)`, kolízie |
@@ -84,6 +85,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
   - `lidar-buildings.js`, `region-lidar.js`: časti striech z LLS ÚGKK SR.
   - `engine-m5.js`: 69 tabuliek pracovného cyklu motora BMW M5 E60 (720° kľuky, `L=1024` vzoriek, Int16 base64) pre `rpm` 1434–8300.
   - `horizon.js`: profil horizontu okolia + 8 veží Mochoviec.
+  - `mochovce-tex.js`: textúry z modelov SketchUp (`veze.skp` – betón veží, `mochovce.skp` – pruhy komína) ako data URL.
   - `music-main.js`, `music-chase.js`, `music-arrest.js`: 8-bit wav base64 slučky.
 - **Súradnice a výšky:** `project(lat, lon)` mapuje na `x` = východ, `z` = juh. Auto má smer `h`, dopredu `(cos h, sin h)`, modely majú predok `+z` (`rotation.y = Math.PI / 2 - h`). Výšky: `groundH(x, z)` = terén, `surfaceH(x, z, refY)` = mostovka/nájazd/terén s kontinuitou.
 - **Mesto vs. okolie:** Mesto = `WORLD_HALF` ±1600 m (`inCity(x, z)`). `mergeRegionOsm()` pridá okolie, `splitCity()` rozdelí cesty a koľaje (`r.rural`, `r.city`). `WORLD.bounds` drží auto v hraniciach mapy.
@@ -159,3 +161,14 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Reflektory vlakov (daynight.js):** `dnBuildTrainLights()` vytvorí vopred 2 sady (SpotLight 320 m + 2 kužele lúča 95 m, polomer 10 m + žiara 3 svetiel na čele), `dnUpdateTrainLights(on)` ich priradí idúcim vlakom (čelo = `curveAt(T.R.C, T.s)`). Lúč auta aj vlaku: spoločné `dnBeamGeo`/`dnBeamMat`.
 - **Zvuk vlakov (`data/sfx-train.js`, `updateTrainAudio()` v audio.js):** z nahrávky `~/Downloads/Czechoslovak locomotive (series 750 ⧸ 753 ⧸ 754)….mp3` (18 s): motor 0,6–3,6 s (slučka 2,65 s), klepot vagónov 8,6–15,9 s (horná priepusť 220 Hz, slučka 6,95 s); hlasitosť vyrovnaná, konce prelínané. Motor len dieselové lokomotívy (`l742|l753|l754`, do 450 m), klepot vagóny (`coach|eas|tank|cont|hab`, do 220 m, rýchlosť prehrávania podľa rýchlosti vlaku). Motorové jednotky 861/813 a elektrická 362 zatiaľ bez zvuku.
 - **Výber deň/noc v menu (`#timePick`, `START_TIMES`, `setStartTime` v main.js):** Deň = `DN.t=60` (dopoludnie), Noc = `DN.T*.7` (začiatok noci); scéna v menu sa prepne hneď, cyklus potom beží ďalej.
+
+### 2026-11-29 – Claude Code (etapa 4: Mochovce na skutočnom mieste)
+- **Vetva `linca`:** jej Mochovce boli na zlom mieste (48,17 / 18,53 – JZ od Levíc; skutočnosť ~11,5 km ZSZ pri Kalnej n. Hr.) a jej `sky.js` rušil stmievanie siluety zblízka – nič sa nezlučovalo, prevzatá len myšlienka štartu pri elektrárni a reaktorových budov v siluete.
+- **Dáta:** budovy areálu z hlavného API OSM (`region_bld.py --api 48.235,18.43,48.272,18.485` → `--js data/region-bld.js --add`; nová voľba `--add` pripíše k existujúcemu súboru, `KEEP` má aj `man_made`, `tower:type`; `--api` berie aj komíny `man_made=chimney`). LLS ÚGKK v areáli elektrárne **nie je** (roof-trace ho vynecháva) – pridaných len 93 striech z okolia (`lidar_buildings.py --area -10600 -5000 1500` zo štvorca `-480000_-1280000`, `lidar_encode.py --region --add` – pripíše bloky textovo, pôvodný súbor nie je čistý JSON).
+- **`world.js`:** budovy majú `man`, `tower`, `hgt` z OSM; komíny → `WORLD.chimneys` (stred, polomer, výška).
+- **`src/mochovce.js`:** veže `tower:type=cooling` (`b.custom='moch-tower'`, kolízia ostáva z pôdorysu) – hyperboloid podľa OSM (125 m, päta 98 m, vrch 0,67), betón z `veze.skp`, 44 dvojíc šikmých stĺpov, nádrž, prekážkové svetlá; para z 6 veží (bloky 1–3), komíny 100 m s pruhmi z `mochovce.skp`. Materiály s vlastným slabším oparom (`mochHaze`) – veže sú vidieť do `MOCH_NEAR` = 1700 m aj za hmlou. Výšky a farby hlavných budov podľa id v `MOCH_BLD` (odhad z leteckých fotiek, cez `b.lid`), ostatné budovy areálu bielo/červené (`b.wallHex`, nový háčik v `bldEmit`).
+- **Silueta (`sky.js`, `horizonTowers`):** veže už nie sú vrstva s paralaxou – každá sa kladie podľa skutočného smeru a vzdialenosti od kamery, 920 m pred kamerou (pred koncom hmly – terén skrytý v hmle ju nezakryje); z Levíc zveličené a rozostúpené ako doteraz (k=1), bližšie skutočná veľkosť; bližšie ako `MOCH_NEAR` ju nahradí skutočná veža. Pribudli 2 kvádre reaktorových budov (`MOCH.sil`).
+- **Menu:** štart MOCHOVCE (cesta západne od veží blokov 1 a 2, auto otočené k nim).
+- **Overenie:** `node --check` OK; headless Chromium s GPU – bez chýb, menu ~8 s, 60 FPS pri vežiach (~1,07 mil. trojuholníkov), snímky zblízka, z 2 km, z Kalnej, z Levíc, v noci.
+- **Zostáva:** areál je bez plota a vrátnice; budovy areálu nemajú vlastné fasády (červený plech, priemyselné okná – textúry sú v `mochovce.skp`); geometria z .skp (SketchUp 2026, binárny `model.dat`) sa nepoužila.
+

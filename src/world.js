@@ -80,7 +80,7 @@ function buildWorld(roadsData, restData, boundsLL){
   const plen=pts=>pts.reduce((s,p,i)=> i? s+Math.hypot(p.x-pts[i-1].x,p.z-pts[i-1].z):0,0);
 
   // --- cesty vo svete ---
-  const roads=[], buildings=[], waters=[], rails=[], parks=[], landmarks=[]; let busStation=null;
+  const roads=[], buildings=[], waters=[], rails=[], parks=[], landmarks=[], chimneys=[]; let busStation=null;
   const trees=[], treeRows=[], woods=[], sports=[], paved=[], pois=[], busStops=[], busLines=[], crossings=[], waterAreas=[];
   const ring=(all)=>{ const pts=openRing(all); if(pts.length<3 || !pts.some(p=>inBox(p,0))) return null; if(polyArea(pts)<0) pts.reverse(); return pts; };
   for(const r of allRoads){
@@ -103,6 +103,10 @@ function buildWorld(roadsData, restData, boundsLL){
     if(t.poi==='bus_stop'){ const p=all[0]; if(p && inBox(p,0)) busStops.push({ x:p.x, z:p.z, name:t.name||null }); continue; }   // autobusová zastávka
     if(t.poi==='bus_station'){ const p=all[0]; if(p && inBox(p,0)) busStation={ x:p.x, z:p.z, name:t.name||null }; continue; }   // autobusová stanica (prístrešky: buildBusStation)
     if(t.poi){ const p=all[0]; if(p && inBox(p,0)) pois.push({ x:p.x, z:p.z, kind:t.poi, name:t.name||null, brand:t.brand||null }); continue; }   // obchod / benzínka
+    if(t.man_made==='chimney' && t.building===undefined){   // komín (Mochovce): stred, polomer päty a výška z OSM
+      const pts=openRing(all); if(pts.length>=3 && inBox(pts[0],0)){ const c=centroid(pts); let r=0; for(const p of pts) r=Math.max(r,Math.hypot(p.x-c.x,p.z-c.z));
+        chimneys.push({ x:c.x, z:c.z, r, h:parseFloat(t.height)||60, id:w.id }); }
+      continue; }
     if(t.building!==undefined){
       const pts=openRing(all);
       if(pts.length<3 || !pts.some(p=>inBox(p,0))) continue;
@@ -114,7 +118,7 @@ function buildWorld(roadsData, restData, boundsLL){
       const lv=Math.min(14, parseInt(t['building:levels']||t.levels||'0')||0);   // 0 = neznáme (odhadne sa podľa typu)
       const levels=lv||(area>350? 4:2);
       buildings.push({ pts, cx:c.x, cz:c.z, area, levels, lv, kind:t.building, name:t.name||null, historic:t.historic||null,
-        type:t.building==='apartments'?'apt':'house', id:w.id });
+        type:t.building==='apartments'?'apt':'house', id:w.id, man:t.man_made||null, tower:t['tower:type']||null, hgt:parseFloat(t.height)||0 });
     } else if(t.natural==='water' || t.waterway==='riverbank' || /^(reservoir|basin)$/.test(t.landuse||'')){
       const pts=ring(all); if(pts) waterAreas.push({ pts, kind:t.water||t.landuse||'water', name:t.name||null });
     } else if(t.waterway){
@@ -324,7 +328,7 @@ function buildWorld(roadsData, restData, boundsLL){
   const anchor=castle? {x:castle.cx, z:castle.cz} : (fountain || {x:0,z:0});
   const spawn=pickSpawn(roadSegs, anchor.x, anchor.z, bldGrid);
 
-  WORLD={ roads, buildings, waters, rails, parks, landmarks, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
+  WORLD={ roads, buildings, waters, rails, parks, landmarks, chimneys, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
           minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, riverGrid, spawn, waterAreas, bounds };
   return WORLD;
 }

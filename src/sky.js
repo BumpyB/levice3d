@@ -23,30 +23,29 @@ function buildHorizon(){
     const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({ vertexColors:true, fog:false, side:THREE.DoubleSide }));
     m.frustumCulled=false; scene.add(m); HORIZON.layers.push({ o:m, f:1-R/H.d[b] });
   }
-  // chladiace veže (Iterson, 125 m) – pred vrstvou kopcov, v ktorej stoja
+  // chladiace veže (Iterson, 125 m) – nie sú vrstvou s paralaxou: každá sa kladie podľa skutočného smeru a vzdialenosti od kamery
+  // (updateHorizon); z Levíc zveličené ako kopce (stoja takmer za sebou – rozostúpené), bližšie skutočná veľkosť,
+  // do MOCH_NEAR ich nahradia skutočné veže (mochovce.js)
   if(H.tw && H.tw.length){
-    const Rt=RAD[1]-40,   // 8 veží: štvorica bloku 1+2 a rad bloku 3+4 severnejšie
-      D=H.tw.reduce((s,t)=>s+t[1],0)/H.tw.length, grp=new THREE.Group(); scene.add(grp);
-    HORIZON.layers.push({ o:grp, f:1-Rt/D });
-    // skutočná poloha elektrárne (priemer veží) – zblízka sa silueta skryje (veže v plnej veľkosti: etapa 4)
-    { let ax=0, az=0; for(const t of H.tw){ ax+=Math.sin(t[0]*deg)*t[1]; az+=-Math.cos(t[0]*deg)*t[1]; } HORIZON.twAt={ x:ax/H.tw.length, z:az/H.tw.length, grp, mats:[], fade:1 }; }
+    const grp=new THREE.Group(); scene.add(grp); HORIZON.tw=[]; HORIZON.EX=EX;
     const prof=[[48,0],[42,28],[35,62],[31,95],[31.5,112],[33,125]].map(([r,h])=>new THREE.Vector2(r,h));
     const geo=new THREE.LatheGeometry(prof,18), mat=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xd3d6d6).lerp(sky,.42), fog:false });
     const shade=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xb3b8ba).lerp(sky,.42), fog:false, side:THREE.BackSide });
-    mat.transparent=shade.transparent=true; HORIZON.twAt.mats.push(mat,shade);
     const pcv=texCanvas(64,64,(g)=>{ const gr=g.createRadialGradient(32,32,2,32,32,31); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.55,'rgba(250,251,252,.75)'); gr.addColorStop(1,'rgba(245,247,250,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); });
     const ptex=new THREE.CanvasTexture(pcv);
-    const azM=g=>{ const L=H.tw.filter(t=>(t[3]||0)===g); return L.reduce((s,t)=>s+t[0],0)/L.length; };   // stred skupiny (blok 1+2, blok 3+4)
-    for(const [az,d,base,gi] of H.tw){   // v skupine stoja z Levíc takmer za sebou – rozostúpené, aby boli vidieť všetky
-      const m=azM(gi||0), s=Rt/d, a=(m+(az-m)*2.4)*deg, x=Math.sin(a)*Rt, z=-Math.cos(a)*Rt, y=Rt*Math.tan(base*EX*deg);
-      const t=new THREE.Mesh(geo,mat); t.position.set(x,y,z); t.scale.set(s*1.5,s*EX*1.3,s*1.5); t.frustumCulled=false; grp.add(t);
-      const ti=new THREE.Mesh(geo,shade); ti.position.copy(t.position); ti.scale.copy(t.scale); ti.frustumCulled=false; grp.add(ti);   // vnútro (tmavšie)
-      const topY=y+125*s*EX*1.3;
-      for(let k=0;k<7;k++){   // para: obláčiky stúpajú a rozplývajú sa
+    const add=(x,z,gi,o)=>{ const T={ x, z, gi, o, puffs:[], gy:null }; for(const m of o) { m.frustumCulled=false; grp.add(m); } HORIZON.tw.push(T); return T; };
+    for(const [az,d,base,gi] of H.tw){
+      const x=Math.sin(az*deg)*d, z=-Math.cos(az*deg)*d;   // skutočná poloha veže (od stredu Levíc)
+      const T=add(x,z,gi||0,[new THREE.Mesh(geo,mat), new THREE.Mesh(geo,shade)]); T.hh=125;   // + vnútro (tmavšie)
+      if(typeof mochSteams!=='function' || mochSteams(x,z)) for(let k=0;k<7;k++){   // para: obláčiky stúpajú a rozplývajú sa
         const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:ptex, fog:false, transparent:true, depthWrite:false }));
-        sp.userData={ x, y:topY, z, s, ph:k/7+Math.random()*.05, w:.8+Math.random()*.4 }; sp.frustumCulled=false; grp.add(sp); HORIZON.puffs.push(sp);
+        sp.userData={ ph:k/7+Math.random()*.05, w:.8+Math.random()*.4 }; sp.frustumCulled=false; grp.add(sp); T.puffs.push(sp);
       }
     }
+    // hlavné výrobné bloky elektrárne (reaktorové budovy) – kvádre pri vežiach
+    if(typeof MOCH!=='undefined') for(const B of MOCH.sil){
+      const m=new THREE.Mesh(new THREE.BoxGeometry(B.w,B.h,B.d).translate(0,B.h/2,0), new THREE.MeshBasicMaterial({ color:new THREE.Color(B.col).multiplyScalar(.92).lerp(sky,.42), fog:false }));
+      m.rotation.y=-B.rot; const T=add(B.x,B.z,-1,[m]); T.hh=B.h; }
   }
 }
 function updateHorizon(dt){
@@ -56,12 +55,29 @@ function updateHorizon(dt){
   // kopcov pretínal krajinu pred autom (horizont prepočítaný podľa polohy: etapa 4)
   for(const L of HORIZON.layers){ let ox=c.x*(1-L.f), oz=c.z*(1-L.f); const l=Math.hypot(ox,oz), M=250;
     if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz); }
-  for(const sp of HORIZON.puffs){ const u=sp.userData, k=(HORIZON.t*.035*u.w+u.ph)%1, S=u.s;   // životnosť obláčika 0…1
-    sp.position.set(u.x+k*k*380*S, u.y+k*330*S*1.4, u.z+k*k*130*S);   // stúpa a vietor ho unáša na východ
-    const sz=(70+230*k)*S; sp.scale.set(sz*1.2,sz,1); sp.material.opacity=.85*Math.min(1,k*6)*(1-k)*(HORIZON.twAt? HORIZON.twAt.fade : 1); }
-  const A=HORIZON.twAt;
-  if(A){ const f=Math.max(0,Math.min(1,(Math.hypot(c.x-A.x,c.z-A.z)-4000)/2500));
-    if(f!==A.fade){ A.fade=f; A.grp.visible=f>0; for(const m of A.mats){ m.opacity=f; m.depthWrite=f>=1; } } }
+  if(HORIZON.tw) horizonTowers(c);
+}
+// silueta veží: smer a vzdialenosť od kamery; k = 0 nablízku (skutočný vzhľad) … 1 z Levíc (zveličené ako kopce, rozostúpené)
+// stojí tesne pred koncom hmly (920 m) – zakryť ju môže len viditeľný terén, nie ten skrytý v hmle (má farbu oblohy)
+function horizonTowers(c){
+  const Rt=920, EX=HORIZON.EX, near=typeof MOCH_NEAR!=='undefined'? MOCH_NEAR : 0, gm={};
+  for(const T of HORIZON.tw){ const k=T.gi<0? 'all' : T.gi, d=Math.hypot(T.x-c.x,T.z-c.z), g=gm[k]||(gm[k]={ sx:0, sz:0 });
+    g.sx+=(T.x-c.x)/d; g.sz+=(T.z-c.z)/d; if(T.gi>=0){ const a=gm.all||(gm.all={ sx:0, sz:0 }); a.sx+=(T.x-c.x)/d; a.sz+=(T.z-c.z)/d; } }
+  for(const T of HORIZON.tw){
+    const dx=T.x-c.x, dz=T.z-c.z, d=Math.hypot(dx,dz), on=d>=near;   // bližšie kreslí skutočnú vežu mochovce.js
+    for(const m of T.o) m.visible=on; for(const sp of T.puffs) sp.visible=on;
+    if(!on) continue;
+    if(T.gy===null) T.gy=groundH(T.x,T.z);
+    const k=Math.max(0,Math.min(1,(d-2500)/8000)), g=gm[T.gi<0? 'all' : T.gi], m=Math.atan2(g.sx,-g.sz);
+    let da=Math.atan2(dx,-dz)-m; da=Math.atan2(Math.sin(da),Math.cos(da));
+    const a=m+da*(1+1.4*k), s=Rt/d, sw=s*(1+.5*k), sh=s*(1+(EX*1.3-1)*k);
+    const el=Math.atan2(T.gy-c.y,d)*(1+(EX-1)*k), x=c.x+Math.sin(a)*Rt, z=c.z-Math.cos(a)*Rt, y=c.y+Rt*Math.tan(el);
+    for(const o of T.o){ o.position.set(x,y,z); o.scale.set(sw,sh,sw); }
+    const topY=y+T.hh*sh;
+    for(const sp of T.puffs){ const u=sp.userData, q=(HORIZON.t*.035*u.w+u.ph)%1;   // životnosť obláčika 0…1
+      sp.position.set(x+q*q*380*s, topY+q*330*s*1.4, z+q*q*130*s);   // stúpa a vietor ho unáša na východ
+      const sz=(70+230*q)*s; sp.scale.set(sz*1.2,sz,1); sp.material.opacity=.85*Math.min(1,q*6)*(1-q); }
+  }
 }
 // obloha ako detská kresba: usmievavé slniečko a obláčiky nakreslené „voskovkou“ (Sprite mimo hmly, idú s kamerou)
 const SKY={ sun:null, clouds:[], t:0 };

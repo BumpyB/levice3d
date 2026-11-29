@@ -84,12 +84,13 @@ initTouch();
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
-// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS); auto sa presunie hneď (menu ukazuje okolie)
+// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň); auto sa presunie hneď (menu ukazuje okolie)
 const START_PLACES=[
   { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
   { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
   { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
-  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) } ];
+  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
+  { key:'mochovce', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -290,6 +291,7 @@ function loop(tms){
   updateHelicopter(dt, state==='drive');
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
+  updateMochovce(dt);
 
   updateTransmission(dt);
   updateEngine();
@@ -346,6 +348,7 @@ async function boot(){
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
     bldInit();
+    mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     prepCrossings();
     buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
     tilesInit();
@@ -369,6 +372,7 @@ async function boot(){
     buildProtesters();
     buildKlacanyChurch();
     buildKlacanyLandmarks();
+    buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
     buildHorizon();
     buildSky();
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
