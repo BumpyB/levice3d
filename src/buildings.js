@@ -458,8 +458,11 @@ function buildTrees(){
     const zones=[];
     for(const p of w.parks||[]) if(/^(cemetery|allotments)$/.test(p.kind)) zones.push(p);
     for(const wd of w.woods||[]) zones.push(wd);
-    for(const zn of zones){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of zn.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } zn.bb=[x0,x1,z0,z1]; }
-    const zoneAt=(x,z)=>{ for(const zn of zones){ const b=zn.bb; if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&pointInPoly(x,z,zn.pts)) return zn.kind; } return null; };
+    // zóny v mriežke 250 m – stromov okolia sú státisíce, prechádzať pri každom všetky lesy by trvalo dlho
+    const ZC=250, zg=new Map();
+    for(const zn of zones){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of zn.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } zn.bb=[x0,x1,z0,z1];
+      for(let i=Math.floor(x0/ZC);i<=Math.floor(x1/ZC);i++) for(let j=Math.floor(z0/ZC);j<=Math.floor(z1/ZC);j++){ const k=i+','+j; let a=zg.get(k); if(!a) zg.set(k,a=[]); a.push(zn); } }
+    const zoneAt=(x,z)=>{ const a=zg.get(Math.floor(x/ZC)+','+Math.floor(z/ZC)); if(a) for(const zn of a){ const b=zn.bb; if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&pointInPoly(x,z,zn.pts)) return zn.kind; } return null; };
     for(const t of lid){
       if(t.x<w.minX+3||t.x>w.maxX-3||t.z<w.minZ+3||t.z>w.maxZ-3) continue;
       const k=zoneAt(t.x,t.z), rnd=Math.random();
@@ -518,19 +521,19 @@ function buildTrees(){
   console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+spots.length+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+n(t)).join(', ')+')');
 }
 let TREE_KIT=null;
-// stromoradie vysokých topoľov po oboch stranách Tlmačskej cesty mimo mesta (okolo ŽST Kľačany podľa reálnych DMP 1.0 stromov, inde procedurálne po ~10 m)
+// stromoradie vysokých topoľov po oboch stranách Tlmačskej cesty mimo mesta: skutočné stromy DMP 1.0 pri ceste sa
+// premenia na topole, procedurálne (~10 m) len tam, kde reálny strom nie je
 function roadPoplars(spots){
-  const inZst=(x,z)=> x>=-1688 && x<=-888 && z>=-3827 && z<=-3027;
-  // v okolí ŽST Kľačany premeň skutočné stromy z DMP 1.0 tesne pri Tlmačskej ceste na topole
-  for(const t of spots){ if(!inZst(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
+  for(const t of spots){ if(inCity(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
     const nr=nearestRoad(t.x,t.z); if(nr && nr.seg.road && nr.seg.road.name==='Tlmačská cesta' && nr.d<15){ t.type='poplar'; t.s=.85+Math.min(1,(t.cr||2.5)/4.5)*.3; } }
+  const near=[], realNear=(x,z)=>{ WORLD.treeGrid.query(x,z,near); for(const o of near) if(o.cr && Math.hypot(o.x-x,o.z-z)<9) return true; return false; };
   let rs=7; const rnd=()=>{ rs=(rs*16807)%2147483647; return rs/2147483647; };
   for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta' || !r.rural) continue;
     const off=(HW_CLASS[r.hw]||4)+3.2;
     for(const sd of [1,-1]) walkPolyline(r.pts, 10, rnd()*10, (x,z,dx,dz)=>{
       if(rnd()<.12) return;                                                        // medzery v stromoradí
       const px=x-dz*off*sd+(rnd()-.5)*1.2, pz=z+dx*off*sd+(rnd()-.5)*1.2;
-      if(inZst(px,pz)) return;                                                     // okolo ŽST Kľačany platia reálne DMP 1.0 stromy
+      if(realNear(px,pz)) return;                                                  // tu stojí skutočný strom z DMP 1.0
       const nr=nearestRoad(px,pz); if(nr && nr.seg.road!==r && nr.d<nr.seg.hw+5) return;   // križovatka / iná cesta
       if(!isFree(px,pz,2)) return;
       spots.push({ x:px, z:pz, type:'poplar', s:.85+rnd()*.3, r:.4, cr:2 }); });
