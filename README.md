@@ -1,6 +1,6 @@
 # Levice 3D
 
-Voľná jazda po Leviciach v prehliadači. Skutočné ulice, budovy, terén a stromy, autobusy Arriva na reálnych linkách MHD, vlaky, chodci, cyklisti – a polícia, ktorá ťa naháňa, keď to prešvihneš.
+Voľná jazda po Leviciach a okolí v prehliadači. Skutočné ulice, budovy, terén a stromy, mestské aj prímestské autobusy na reálnych linkách, vlaky po celom regióne, chodci, cyklisti – a polícia, ktorá ťa naháňa, keď to prešvihneš.
 
 **▶ Hrať:** https://bumpyb.github.io/levice3d/
 
@@ -8,13 +8,24 @@ Voľná jazda po Leviciach v prehliadači. Skutočné ulice, budovy, terén a st
 
 ![BMW M5 pred plavárňou na Tureckom rade](docs/plavaren.png)
 
+## Mapa
+
+Hrateľné územie (~394 km²): Levice, Tlmače a okolité obce od Hronského Beňadika po Jur nad Hronom, s EMO Mochovce na západnom okraji. Obrázok je nakreslený z dát hry – cesty podľa triedy, železnica, Hron a vodné plochy, lesy, budovy; červená čiara je hranica mapy.
+
+![Herná mapa – Levice a okolie s názvami obcí](docs/mapa.png)
+
 ## Čo v hre je
 
-- **Mesto podľa skutočnosti** – ulice a budovy z OpenStreetMap, výšky a strechy budov z leteckého laserového skenovania, terén DMR 5.0, ~36 000 stromov na skutočných miestach
-- **Landmarky** – Levický hrad, železničná stanica, Plaváreň, Poliklinika, Dom kultúry Družba, Námestie hrdinov, vežiaky pri Tureckom rade, stožiar Tesco
+- **Mesto aj okolie podľa skutočnosti** – Levice, Tlmače a vyše 40 obcí a osád na ~394 km²; ulice, cesty, polia, lesy, Hron a vodné plochy z OpenStreetMap, výšky a strechy budov z leteckého laserového skenovania, terén DMR 5.0, stromy na skutočných miestach (v meste ~36 000, v okolí ~190 000 mimo lesov)
+- **Landmarky v Leviciach** – Levický hrad, železničná stanica, Plaváreň, Poliklinika, Dom kultúry Družba, Námestie hrdinov s obeliskom a betónovými pergolami, vežiaky pri Tureckom rade, stožiar Tesco
+- **Hronské Kľačany podľa fotiek** – kostol, DUO, COOP Jednota, škola, obecný úrad s erbom, železničná zastávka, zastávky autobusov s plechovými búdami a ostrovným prístreškom na námestí; topole pozdĺž Tlmačskej cesty
+- **Štart** – na výber Levice, Hronské Kľačany (pred kostolom), Starý Tekov a Tlmače
+- **Mosty** – v meste aj v okolí (Hron pri Tlmačoch, nadjazdy, potoky) s nájazdmi a násypmi
 - **Okolie na horizonte** – siluety Štiavnických vrchov a Pohronského Inovca z reálneho terénu, chladiace veže Mochoviec s parou
-- **Autá** – Peugeot 307 (znie ako naftový traktor) a BMW M5 E60 so zvukom V10 z nahrávky, 7-stupňovou automatikou a plameňmi z výfuku
-- **Život v meste** – chodci (hovoria po slovensky, maďarsky a rómsky), cyklisti, autobusy Arriva, osobné aj nákladné vlaky ZSSK s cestujúcimi na nástupištiach
+- **Autá** – Peugeot 307 1.6 HDi a BMW M5 E60, oba so zvukom motora z nahrávky; M5 so 7-stupňovou automatikou a plameňmi z výfuku
+- **Autobusy** – mestské elektrobusy na linkách MHD a staršie prímestské Arriva na 8 linkách z AS Levice (Tlmače cez dediny aj po Tlmačskej ceste, Veľký Ďur, Malé Kozmálovce, Starý Hrádok, Čajkov, Drženice, Hronský Beňadik); stoja na skutočných zastávkach a čakajú pred závorami
+- **Železnica** – osobné aj nákladné vlaky ZSSK po celom regióne so zastávkami v obciach, cestujúci na nástupištiach v Leviciach, trakčné vedenie, závory na všetkých priecestiach s blikajúcimi svetlami a zvončekom nahratým v Hronských Kľačanoch
+- **Život na cestách** – chodci (hovoria po slovensky, maďarsky a rómsky), cyklisti v meste aj medzi obcami (pri sklopených závorách kľučkujú – a vlak ich môže zraziť)
 - **Polícia** – po 5 zrazených chodcoch ťa naháňajú hliadky zo všetkých strán, po ďalších 5 aj vrtuľník MI-8; ukryť sa dá v bezpečných domoch (žlté kruhy za budovami, treba v nich 2 s stáť)
 - **Hudba** – 8-bit slučky; vlastná hudba pri naháňačke a pri zatknutí
 
@@ -36,11 +47,11 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 
 ## Technicky
 
-- hra = [`levice-3d.html`](levice-3d.html) (HTML a CSS) + [`src/`](src/) (kód, rozdelený podľa častí hry) + [`lib/`](lib/) (Three.js) + [`data/`](data/) (mapa, terén, stromy, budovy, modely áut, hudba, zvuk motora); spolu ~10 MB
+- hra = [`levice-3d.html`](levice-3d.html) (HTML a CSS) + [`src/`](src/) (kód, rozdelený podľa častí hry) + [`lib/`](lib/) (Three.js) + [`data/`](data/) (mapa, terén, stromy, budovy, modely áut, hudba, zvuky); spolu ~19 MB
 - funguje aj offline – stačí stiahnuť repozitár a otvoriť `levice-3d.html` priamo zo súboru, nič sa nesťahuje z internetu
 - jeden súbor na posielanie poskladá `python3 tools/bundle.py` (→ `dist/levice-3d-jeden-subor.html`)
 - [Three.js](https://threejs.org/) r128, zvuk motora cez Web Audio (AudioWorklet)
-- poznámky k štruktúre kódu a postupy na pregenerovanie dát sú v [`CLAUDE.md`](CLAUDE.md), nástroje na prípravu dát v [`tools/`](tools/)
+- poznámky k štruktúre kódu a postupy na pregenerovanie dát sú v [`AGENTS.md`](AGENTS.md), nástroje na prípravu dát v [`tools/`](tools/)
 
 ### Vetvy
 
@@ -55,3 +66,4 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 - terén okolia pre horizont – [Terrarium elevation tiles](https://registry.opendata.aws/terrain-tiles/) (AWS Open Data)
 - hudba (8-bit úryvky): Lava Ruka – Z levických ulíc (feat. Navyk), Yaku & Esko – Predohra, L.U.Z.A. – Idú po mne (feat. Drvivá Menšina)
 - zvuk BMW M5: nahrávka „BMW M5 E60 – Koza Bobkov Dyno + Custom Exhaust“
+- zvuk Peugeot 307 1.6 HDi, autobusu Irisbus Crossway a zvonček priecestia v Hronských Kľačanoch: nahrávky
