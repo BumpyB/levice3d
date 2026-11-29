@@ -63,7 +63,7 @@ window.addEventListener('keydown', e=>{
   if(e.code==='Space' && state==='menu') startDrive();
   if(state==='menu' && !e.repeat && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(e.code)){   // výber auta v menu
     const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc), d=/Right|KeyD/.test(e.code)? 1 : -1;
-    if(ks.length>1) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
+    if(ks.length>1 && !JET.on) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
   if(e.code==='KeyM'){
     // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
     audio.musicOff=!audio.musicOff;
@@ -74,8 +74,8 @@ window.addEventListener('keydown', e=>{
     if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
-  if(e.code==='KeyR' && state==='drive') resetCar();
-  if(e.code==='KeyV' && !e.repeat) nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
+  if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetReset(); else resetCar(); }
+  if(e.code==='KeyV' && !e.repeat && !JET.on) nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
@@ -84,13 +84,14 @@ initTouch();
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
-// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň); auto sa presunie hneď (menu ukazuje okolie)
+// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), Tekovský Hrádok (letisko); auto sa presunie hneď (menu ukazuje okolie)
 const START_PLACES=[
   { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
   { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
   { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
   { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
-  { key:'mochovce', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() } ];
+  { key:'mochovce', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
+  { key:'letisko', label:'TEKOVSKÝ HRÁDOK', info:'stíhačka MiG-29', at:()=>letiskoSpawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -113,7 +114,7 @@ function buildPlacePick(){
 }
 function setStartPlace(key){
   const P=START_PLACES.find(p=>p.key===key), s=P&&P.at(); if(!s) return;
-  startPlace=key; placeCar(s.x,s.z,s.h); spawnAllPeds();
+  startPlace=key; placeCar(s.x,s.z,s.h); jetEnable(key==='letisko'); spawnAllPeds();   // na letisku stíhačka namiesto auta
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
 }
 // deň / noc na štarte (potom cyklus beží ďalej; v menu sa hneď prejaví na scéne)
@@ -145,7 +146,8 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
+  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: joystick = knipel, 🔥 forsáž, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok',6000);
+  else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
@@ -255,7 +257,7 @@ function updateCarMesh(dt){
 }
 
 function updateHUD(){
-  const sp=Math.hypot(car.vx,car.vz);
+  const sp=JET.on? JET.V : Math.hypot(car.vx,car.vz);
   elKm.textContent=Math.round(sp*3.6);
   elOdo.textContent=(odo/1000).toFixed(2).replace('.',',')+' km';
   const t=Math.floor(driveT);
@@ -272,7 +274,8 @@ function loop(tms){
   let dt=Math.min((tms-last)/1000,.033); last=tms;
 
   if(state==='drive'){
-    physics(dt/2); physics(dt/2);          // dva kroky fyziky na snímku (stabilnejší šmyk)
+    if(JET.on) jetUpdate(dt);              // stíhačka (Tekovský Hrádok)
+    else { physics(dt/2); physics(dt/2); }  // dva kroky fyziky na snímku (stabilnejší šmyk)
     driveT+=dt; odo+=Math.hypot(car.vx,car.vz)*dt;
     if(horn.nodes){ hornT-=dt; if(hornT<=0){ hornScare(); hornT=.6; } }
     updatePlace(dt);
@@ -293,11 +296,9 @@ function loop(tms){
   updateSafeHouses(dt);
   updateMochovce(dt);
 
-  updateTransmission(dt);
-  updateEngine();
-  updateCarMesh(dt);
-  updateCamera(dt);
-  updateTiles(car.x, car.z, IS_TOUCH? 2 : 3);   // dostavba dlaždíc okolo auta
+  if(JET.on){ if(carGroup) carGroup.visible=false; jetCamera(dt); }
+  else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
+  updateTiles(car.x, car.z, (IS_TOUCH? 2 : 3)+(JET.on? 2 : 0));   // stíhačka letí rýchlo – viac času na stavbu   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
@@ -349,6 +350,7 @@ async function boot(){
     await new Promise(r=>requestAnimationFrame(()=>r()));
     bldInit();
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
+    buildLetisko();        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
     buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
     tilesInit();
@@ -377,6 +379,7 @@ async function boot(){
     buildSky();
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
+    buildJet();                // MiG-29 pre štart na letisku Tekovský Hrádok
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
     initSkids();
     setLoad(95,'Púšťam chodcov na chodníky…');

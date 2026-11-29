@@ -215,6 +215,7 @@ function buildMochBuildings(){
     let pts=b.pts; if(polyArea(pts)<0) pts=pts.slice().reverse();      // jedno poradie → normála von = (dz, 0, −dx)
     let g0=1e9, g1=-1e9; for(const p of pts){ const g=groundH(p.x,p.z); g0=Math.min(g0,g); g1=Math.max(g1,g); }
     const guard=b.custom==='moch-guard', H=guard? 3.2 : mochBldHeight(b), yB=g0-.8, yT=g1+H, office=b.kind==='office';
+    b.yT=yT;   // výška strechy – zrážka so stíhačkou (jet.js)
     const body= b.wallHex===MOCH_RED || (b.wallHex && b.wallHex!==MOCH_WHITE && b.wallHex!==MOCH_GREY)? new THREE.Color(b.wallHex) : b.wallHex===MOCH_GREY? grey : white;
     const trim= body===white||body===grey? red : white, plinth=g1+(H>5? 1 : .6), fas=H>5? Math.min(1.6,H*.1) : 0;
     // pásy okien: hala každých 8 m (pás 2,6 m), kancelárie každé podlažie, vrátnica dookola presklená

@@ -179,6 +179,17 @@
   body.touch #panel { left:auto; right:50%; transform:translateX(50%); bottom:auto; top:8px; min-width:0; padding:6px 12px;
     border-left-width:1px; border-top:3px solid #ffd23f; display:flex; align-items:center; gap:12px; }
   body.touch #panel .speed { font-size:22px; }
+  /* stíhačka: žltý pás vľavo = ukazovateľ plynu (výška = plyn, oranžový pri forsáži); na mobile pás navrchu sa plní zľava */
+  #thrBar { display:none; position:absolute; left:-4px; top:-1px; bottom:-1px; width:4px; border-radius:12px 0 0 12px; overflow:hidden; background:rgba(255,210,63,.18); }
+  #thrFill { position:absolute; left:0; right:0; bottom:0; height:0; background:#ffd23f; transition:height .1s, background .15s; }
+  #thrBar.ab #thrFill { background:#ff7a1a; box-shadow:0 0 10px #ff7a1a; }
+  body.jet #panel { border-left-color:transparent; }
+  body.jet #thrBar { display:block; }
+  #thrTxt { display:none; font-size:12px; color:#aab4c2; margin-top:6px; }
+  body.jet #thrTxt { display:block; } body.jet #panel .nitro { display:none; }
+  body.touch.jet #panel { border-top-color:transparent; }
+  body.touch #thrBar { left:-1px; right:-1px; top:-3px; bottom:auto; width:auto; height:3px; border-radius:12px 12px 0 0; }
+  body.touch #thrFill { top:0; bottom:0; height:auto !important; width:0; transition:width .1s, background .15s; }
   body.touch #panel .rows { display:none; }
   #panel .hitsT { display:none; }
   body.touch #panel .hitsT { display:block; font-size:16px; font-weight:800; font-variant-numeric:tabular-nums; }
@@ -212,6 +223,8 @@
       <div id="altRow">Nadm. výška <b id="alt">–</b></div>
       <div>Zrazení chodci <b id="hits">0</b></div>
     </div>
+    <div id="thrBar"><div id="thrFill"></div></div>
+    <div id="thrTxt">Plyn <b id="thrPct">0 %</b></div>
     <div class="nitro"><span>Nitro</span><div id="nitroBar"><div id="nitroFill"></div></div><em id="nitroTxt">L-Shift</em></div>
   </div>
   <div id="topmsg"></div>
@@ -339,6 +352,9 @@
 <script src="src/forest.js"></script>
 <script src="src/klacany.js"></script>
 <script src="src/mochovce.js"></script>
+<script src="src/letisko.js"></script>
+<script src="src/jet.js"></script>
+<script src="src/moch-boom.js"></script>
 <script src="src/cars.js"></script>
 <script src="src/physics.js"></script>
 <script src="src/peds.js"></script>
