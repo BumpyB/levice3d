@@ -462,6 +462,7 @@ function buildTrees(){
     for(const t of lid){
       if(t.x<w.minX+3||t.x>w.maxX-3||t.z<w.minZ+3||t.z>w.maxZ-3) continue;
       const k=zoneAt(t.x,t.z), rnd=Math.random();
+      if(k && k!=='cemetery' && k!=='allotments' && !inCity(t.x,t.z)) continue;   // mimo mesta les z OSM kreslí forest.js – strom by bol dvakrát
       let type= t.r<1.2? 'bush'
         : k==='cemetery'? (rnd<.5?'conifer':'leaf')
         : k==='allotments'||k==='orchard'? (t.r<2.6&&rnd<.7?'fruit':'leaf')
