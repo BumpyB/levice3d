@@ -87,7 +87,9 @@ function buildWorld(roadsData, restData, boundsLL){
     for(const run of clip(r.raw)) for(const piece of splitCity(run)){
       const pts=rdp(piece.pts,1.2); if(pts.length<2) continue;
       // mimo mesta: cesta po teréne (mosty a nájazdy len v meste), bez chodníkov
-      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:r.bridge, rural:!piece.city });   // mosty aj mimo mesta (Hron, potoky, nadjazdy)
+      // mosty aj mimo mesta (Hron, nadjazdy); krátke mostíky na vedľajších cestách (jarky, kanáliky v obciach, napr. Kozárovce) idú po teréne
+      const minor=(RANK[r.hw]??5)>4, br=r.bridge && (piece.city || !minor || plen(pts)>=25);
+      roads.push({ pts, hw:r.hw, name:r.name, len:plen(pts), id:r.id, bridge:br, rural:!piece.city });
     }
   }
 

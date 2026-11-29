@@ -6,6 +6,11 @@
 // s lokomotívou 753 (ZSSK Cargo). Osobné zastavia v stanici, nákladné prejdú. Na bočných koľajach stoja odstavené súpravy.
 // Modely sú jednoduché kvádre a valce (jedna sieť na vozeň), lokálne +z = dopredu.
 const TRAINS={ routes:[], moving:[], parked:[], spawnT:8, mats:null, geo:{}, stopS:null };
+// stanice a zastávky okolia (OSM railway=station|halt): [meno, x, z] – osobné vlaky na nich zastavia
+const RAIL_STOPS=[['Kalná nad Hronom',-6180,1359],['Psiare',-3625,-12561],['Hronský Beňadik',-2856,-14254],['Tekovský Hrádok',-3350,6399],
+  ['Dolná Seč',-2302,4825],['Tlmače',-4396,-8240],['Kozárovce',-4740,-10509],['Veľké Kozmálovce',-3775,-7147],['Hronské Kľačany',-1325,-3396],
+  ['Tekovské Lužany',-2716,12915],['Volkovce',-10169,-14515],['Kozárovce zastávka',-6078,-10708],['Beša',-14681,8674],['Horný Pial',-11160,6312],
+  ['Lok',-9438,3445],['Jesenské údolie',-13502,6179]];
 const TC={ red:0xc8161e, lgrey:0xc3c7ca, dgrey:0x3a3e44, white:0xf0f0ec, cream:0xe6dcc2, grey:0x8a8f94, roof:0x6f747a, dark:0x1d262e, black:0x26272a,
   blue:0x1f4e9c, yellow:0xf2c200, brown:0x6b3a26, rust:0x7c4a2d, silver:0xa9afb5, orange:0xe0661c };
 // zlúči kvádre/valce do jednej geometrie s farbami vrcholov: [typ, šírka, výška, dĺžka, x, y, z, farba]
@@ -114,7 +119,6 @@ function railGraph(){
   const link=(a,b,pen)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b])+(pen||0); adj[a].push(b,d); adj[b].push(a,d); };
   const lines=[];
   for(const r of WORLD.rails){
-    if(r.city===false) continue;            // vlaky jazdia len v meste (koľaje okolia sú len na pohľad)
     const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : groundH, pts=[];
     for(let i=0;i<r.pts.length;i++){ const a=r.pts[i]; pts.push(a);                       // zhustenie po ~4 m (body na výhybky)
       if(i<r.pts.length-1){ const b=r.pts[i+1], n=Math.floor(Math.hypot(b.x-a.x,b.z-a.z)/4); for(let k=1;k<n;k++) pts.push({ x:a.x+(b.x-a.x)*k/n, z:a.z+(b.z-a.z)*k/n }); } }
@@ -149,19 +153,39 @@ function buildTrains(){
   if(!WORLD.rails || !WORLD.rails.length) return;
   const G=railGraph(), st=WORLD.buildings.find(b=>b.station), sx=st? st.cx : -526, sz=st? st.cz : 560;
   TRAINS.G=G;
-  // konce koľají na okraji mapy → trasy medzi nimi, ktoré idú popri stanici a nemajú ostré zlomy
-  const ends=[]; for(const L of G.lines) for(const k of [0,L.pts.length-1]){ const p=L.pts[k]; if(Math.max(Math.abs(p.x),Math.abs(p.z))>1575) ends.push(L.ids[k]); }      // len skutočné konce na okraji mapy (nie slepé koľaje)
-  for(let a=0;a<ends.length;a++) for(let b=a+1;b<ends.length;b++){
-    const nodes=roadPath(ends[a],ends[b],G); if(!nodes || nodes.length<20) continue;
+  // konce koľají na okraji sveta → trasy medzi nimi cez stanicu Levice (A* od každého konca k stanici, potom spojenie dvojíc)
+  const W=WORLD, edgeD=p=>Math.min(p.x-W.minX, W.maxX-p.x, p.z-W.minZ, W.maxZ-p.z);
+  // len skutočné konce tratí na okraji sveta (nie vlečky v poli za hranicou mapy); blízke konce (súbežné koľaje) len raz
+  const ends=[];
+  const outer=p=>edgeD(p)<120 || (W.bounds && !pointInPoly(p.x,p.z,W.bounds));
+  const endCount=new Map(); for(const L of G.lines) for(const k of [0,L.pts.length-1]) endCount.set(L.ids[k],(endCount.get(L.ids[k])||0)+1);
+  for(const L of G.lines) for(const k of [0,L.pts.length-1]){ const p=L.pts[k]; if(!outer(p)) continue;
+    if(L.r.usage && !/^(main|branch)$/.test(L.r.usage) && edgeD(p)>=120) continue;          // vlečky a koľajiská za hranicou mapy nie
+    if(endCount.get(L.ids[k])>1) continue;                                              // len skutočný koniec koľaje (nie spoj dvoch úsekov)
+    if(ends.some(e=>Math.hypot(G.X[e]-p.x,G.Z[e]-p.z)<600)) continue; ends.push(L.ids[k]); }
+  let sn=-1, sd=1e9; for(let i=0;i<G.X.length;i++){ const d=Math.hypot(G.X[i]-sx,G.Z[i]-sz); if(d<sd){ sd=d; sn=i; } }
+  const toSt=ends.map(e=>{ const nodes=roadPath(e,sn,G,600000); return nodes && nodes.length>20? { e, nodes } : null; }).filter(Boolean);
+  for(let a=0;a<toSt.length;a++) for(let b=a+1;b<toSt.length;b++){
+    const A=toSt[a].nodes, B=toSt[b].nodes;
+    // spoločný úsek pri stanici (obe idú po tej istej koľaji) → spoj v mieste, kde sa rozchádzajú
+    let k=0; while(k<A.length && k<B.length && A[A.length-1-k]===B[B.length-1-k]) k++;
+    const nodes=A.slice(0,A.length-k+1).concat(B.slice(0,B.length-k).reverse());
+    if(nodes.length<40) continue;
     const C=railCurve(G,nodes); let near=1e9, si=0, sharp=false;
     for(let i=0;i<C.length;i++){ const d=Math.hypot(C[i].x-sx,C[i].z-sz); if(d<near){ near=d; si=i; } }
     for(let i=4;i<C.length-4;i+=2){ const a1=Math.atan2(C[i].z-C[i-4].z,C[i].x-C[i-4].x), a2=Math.atan2(C[i+4].z-C[i].z,C[i+4].x-C[i].x);
-      if(Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)))>.6) sharp=true; }
+      if(Math.abs(Math.atan2(Math.sin(a2-a1),Math.cos(a2-a1)))>.6){ sharp=true; break; } }
     if(near>90 || sharp) continue;
     const e0=C[0], e1=C[C.length-1];
     if(TRAINS.routes.some(R=>Math.hypot(R.C[0].x-e0.x,R.C[0].z-e0.z)<30 && Math.hypot(R.C[R.C.length-1].x-e1.x,R.C[R.C.length-1].z-e1.z)<30)) continue;
-    TRAINS.routes.push({ C, len:C[C.length-1].s, stopS:C[si].s });
+    // zastávky na trase: Levice + stanice a zastávky okolia (OSM railway=station|halt) do 60 m od koľaje
+    const stops=[C[si].s];
+    for(const [nm,x,z] of RAIL_STOPS){ if(Math.hypot(x-sx,z-sz)<200) continue; let bd=60, bs=-1;
+      for(let i=0;i<C.length;i+=2){ const d=Math.hypot(C[i].x-x,C[i].z-z); if(d<bd){ bd=d; bs=C[i].s; } } if(bs>=0) stops.push(bs); }
+    stops.sort((p,q)=>p-q);
+    TRAINS.routes.push({ C, len:C[C.length-1].s, stopS:C[si].s, stops });
   }
+  console.log('Vlaky: '+TRAINS.routes.length+' trás, '+(TRAINS.routes.reduce((s2,R)=>s2+R.len,0)/1000).toFixed(0)+' km');
   // trať na Šurany (elektrifikovaná) = koniec najviac na západ; trolejové vedenie: stanica + táto trať
   let west=null; for(const R of TRAINS.routes) for(const e of [R.C[0],R.C[R.C.length-1]]) if(!west || e.x<west.x) west=e;
   TRAINS.westEnd=west;
@@ -188,7 +212,7 @@ function buildCatenary(G, sx, sz){
   if(!WR) return;
   const onW=(x,z)=>{ for(let i=0;i<WR.C.length;i+=2){ const p=WR.C[i]; if(Math.abs(p.x-x)<4 && Math.abs(p.z-z)<4) return true; } return false; };
   // elektrifikované úseky koľají: v staničnom obvode alebo priamo na trati na Šurany (po úsekoch – odbočky bez drôtu)
-  const elec=p=>Math.hypot(p.x-sx,p.z-sz)<RAD || onW(p.x,p.z);
+  const elec=p=>Math.hypot(p.x-sx,p.z-sz)<RAD || (inCity(p.x,p.z) && onW(p.x,p.z));   // mimo mesta vedenie kreslí buildRailCatenary
   TRAINS.catCovered=elec;                                   // zvyšok elektrifikovaných koľají: buildRailCatenary (rail-extras.js)
   const segs=[], wp=[];
   for(const L of G.lines) for(let i=1;i<L.pts.length;i++){ const a=L.pts[i-1], b=L.pts[i]; if(!elec(a) || !elec(b)) continue;
@@ -316,36 +340,50 @@ function updateTrains(dt, live){
     const M=TRAINS.moving;
     if(TRAINS.spawnT<=0 && M.length<2){
       const r=Math.random(); let kind= r<.4? '861' : r<.66? '813' : r<.84? '362' : 'freight';
-      const all=[]; for(const R0 of TRAINS.routes){ all.push(R0); all.push(R0.rev || (R0.rev={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS })); }
+      const rev=R0=>R0.rev || (R0.rev={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS, stops:R0.stops.map(q=>R0.len-q).sort((a,b)=>a-b) });
+      const all=[]; for(const R0 of TRAINS.routes){ all.push(R0); all.push(rev(R0)); }
       let ok=all;
-      if(M.length===1){ const O=M[0], o0=O.R.C[0];
-        if(O.s-O.len<O.R.stopS+150 || O.kind==='362') ok=[];
-        else { if(O.kind==='freight') kind='freight'; ok=all.filter(R=>Math.hypot(R.C[0].x-o0.x,R.C[0].z-o0.z)<30); } }
-      if(kind==='362'){ const W=TRAINS.westEnd; ok= W? ok.filter(R=>Math.hypot(R.C[0].x-W.x,R.C[0].z-W.z)<30) : []; if(!ok.length && !M.length) kind='861', ok=all; }
-      if(ok.length){ TRAINS.spawnT=40+Math.random()*30;
-        const R=ok[(Math.random()*ok.length)|0], T=makeTrain(kind, trainConsist(kind), R, 0); T.v= kind==='freight'? 16 : 20; M.push(T); }
-      else TRAINS.spawnT=3;
+      if(kind==='362'){ const W0=TRAINS.westEnd; ok= W0? ok.filter(R=>Math.hypot(R.C[0].x-W0.x,R.C[0].z-W0.z)<30) : []; if(!ok.length) kind='861', ok=all; }
+      // trasy, ktoré idú do 1,5 km od auta; vlak sa objaví ~1,8 km pred tým miestom (mimo dohľadu) a ide k autu
+      const cand=[]; for(const R of ok){ let bd=1e9, bs=0; for(let i=0;i<R.C.length;i+=5){ const d=Math.hypot(R.C[i].x-car.x,R.C[i].z-car.z); if(d<bd){ bd=d; bs=R.C[i].s; } }
+        if(bd<1500) cand.push({ R, s:bs }); }
+      const pickR= cand.length? cand[(Math.random()*cand.length)|0] : null;
+      const far=p=>M.every(O=>{ const c0=O.cars[0]; return c0.cx===undefined || Math.hypot(c0.cx-p.x,c0.cz-p.z)>2500; });
+      if(pickR){ const cons=trainConsist(kind), len=cons.reduce((s2,c)=>s2+TRAIN_TYPES[c[0]].L,0), R=pickR.R;
+        let head=Math.max(len+2, pickR.s-1800); if(kind==='362') head=Math.min(head, R.stopS-200);   // 362 musí doraziť do Levíc (tam obráti)
+        head=Math.max(len+2, head);
+        const p0=curveAt(R.C, head);
+        if(far(p0) && Math.hypot(p0.x-car.x,p0.z-car.z)>600){ TRAINS.spawnT=35+Math.random()*30;
+          const T=makeTrain(kind, cons, R, head); T.v= kind==='freight'? 16 : 20; T.ns=0; while(T.ns<R.stops.length && R.stops[T.ns]+len/2<head+5) T.ns++; M.push(T); }
+        else TRAINS.spawnT=3; }
+      else TRAINS.spawnT=5;
     }
   }
   for(let i=TRAINS.moving.length-1;i>=0;i--){ const T=TRAINS.moving[i];
     if(live){
       const freight=T.kind==='freight', vmax=freight? 16 : 22;
-      const stopAt=T.R.stopS+T.len/2;                                                   // čelo tak, aby stál stredom pri budove
+      // najbližšia zastávka pred vlakom (Levice: pri budove stanice, cestujúci; okolie: krátka zastávka)
+      const R=T.R, stops=R.stops||[R.stopS]; if(T.ns===undefined) T.ns=0;
+      const stopAt= T.ns<stops.length? stops[T.ns]+T.len/2 : Infinity, atLevice= T.ns<stops.length && Math.abs(stops[T.ns]-R.stopS)<1;
       if(T.state==='run'){
         let vt=vmax;
-        if(!freight && !T.stopped){ const rem=stopAt-T.s; if(rem<=0){ T.v=0; T.state='wait'; T.wait=28+Math.random()*14; T.extra=0; paxArrive(T); }
+        if(!freight && stopAt<Infinity){ const rem=stopAt-T.s;
+          if(rem<=0){ T.v=0; T.state='wait'; T.wait= atLevice? 28+Math.random()*14 : 12+Math.random()*8; T.extra=0; T.atLevice=atLevice; if(atLevice) paxArrive(T); }
           else vt=Math.min(vmax, Math.sqrt(2*.55*rem)+.3); }                              // brzdenie pred stanicou
         if(T.state==='run') T.v+=Math.max(-1.2*dt, Math.min(.5*dt, vt-T.v));
       } else if(T.state==='wait'){ T.wait-=dt;
-        if(T.wait<=0 && T.extra<15 && PAX.list.some(p=>p.st==='board' && p.T===T)){ T.extra+=dt; T.wait=.01; }   // počká na nastupujúcich
-        if(T.wait<=0){ T.state='run'; T.stopped=true; paxDepart(T);
-          if(T.kind==='362'){                                                       // osobný zo Šurian končí v Leviciach – ide späť
-            const R0=T.R, R=R0.back || (R0.back={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS });
-            T.s=R.len-(T.s-T.len); T.R=R; T.cars.reverse(); for(const c of T.cars) c.flip=c.flip? 0 : 1; }
+        if(T.atLevice && T.wait<=0 && T.extra<15 && PAX.list.some(p=>p.st==='board' && p.T===T)){ T.extra+=dt; T.wait=.01; }   // počká na nastupujúcich
+        if(T.wait<=0){ T.state='run'; T.stopped=true; T.ns++; if(T.atLevice) paxDepart(T);
+          if(T.kind==='362' && T.atLevice){                                                       // osobný zo Šurian končí v Leviciach – ide späť
+            const R0=T.R, R=R0.back || (R0.back={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS, stops:(R0.stops||[R0.stopS]).map(q=>R0.len-q).sort((a,b)=>a-b) });
+            T.s=R.len-(T.s-T.len); T.R=R; T.cars.reverse(); for(const c of T.cars) c.flip=c.flip? 0 : 1;
+            T.ns=0; while(T.ns<R.stops.length && R.stops[T.ns]+T.len/2<T.s+5) T.ns++; }
           trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); } }
       if(freight && !T.horned && Math.abs(T.s-T.R.stopS)<120){ T.horned=true; trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); }
       T.s+=T.v*dt;
-      if(T.s-T.len>T.R.len){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } TRAINS.moving.splice(i,1); continue; }
+      // koniec trasy, alebo ďaleko od auta a vzďaľuje sa → zmizne (uvoľní miesto pre ďalší vlak pri aute)
+      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>3200) T.gone=true; T.dPrev=dCar;
+      if(T.s-T.len>T.R.len || T.gone){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } TRAINS.moving.splice(i,1); continue; }
     }
     placeTrain(T);
   }
