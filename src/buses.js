@@ -145,7 +145,8 @@ function lineProject(L,x,z){
 // prímestské linky (OSM ich pri dedinách nemá): zastávky v poradí (lat, lon); trasa medzi nimi A* po cestách bez poľných
 // a vidieckych obslužných ciest; na tabuli len konečná (bez čísla linky); spiatočný smer = opačné poradie
 // v Leviciach na Tureckom rade: smer von z mesta pri vežiakoch, smer do mesta pri zastávke „Turecký rad“ (bližšie k AS)
-const REGION_TR_OUT=[48.219023,18.59964], REGION_TR_IN=[48.218036,18.598943];
+// obe pri označníku „Turecký rad“ (z OSM), každý smer na svojom páse delenej cesty
+const REGION_TR_OUT=[48.218036,18.598943], REGION_TR_IN=[48.218036,18.598943];
 const REGION_BUS_MAX=3;
 const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Tlmače', stops:[   // cez dediny: Hronské Kľačany – Starý Tekov – Veľké Kozmálovce – Tlmače
@@ -185,21 +186,37 @@ const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Hronský Beňadik', stops:[
     [48.2902914,18.5415872],                                                                       // Tlmače aut. st. (po Tlmačskej ceste)
     [48.3182086,18.5200315,'Kozárovce'],[48.345439,18.5588271,'Hronský Beňadik'] ] } ];            // Kozárovce nám., Hr. Beňadik nám.
+// smerovo delená cesta (dva súbežné jazdné pásy ako samostatné OSM čiary, napr. M. R. Štefánika): pás, ktorý má súbežný pás
+// s rovnakým menom po ľavej strane, je jednosmerný v smere bodov (jazda vpravo); OSM dáta hry značku oneway nemajú
+function busOneway(r){
+  if(r._ow!==undefined) return r._ow;
+  let L=0, Rr=0;
+  if(r.name && RANK[r.hw]<=5) for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], l=Math.hypot(b.x-a.x,b.z-a.z); if(l<4) continue;
+    const ux=(b.x-a.x)/l, uz=(b.z-a.z)/l, mx=(a.x+b.x)/2, mz=(a.z+b.z)/2;
+    for(const sg of WORLD.roadGrid.query(mx,mz,[])){ const o=sg.road; if(!o || o===r || o.name!==r.name) continue;
+      const ol=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, par=((sg.bx-sg.ax)*ux+(sg.bz-sg.az)*uz)/ol; if(Math.abs(par)<.9) continue;
+      const q=segClosest(mx,mz,sg.ax,sg.az,sg.bx,sg.bz); if(q.d<5 || q.d>30) continue;
+      const side=(q.x-mx)*-uz+(q.z-mz)*ux; if(par<0 && side<0) L++; else if(par<0 && side>0) Rr++; } }   // súbežný pás v protismere vľavo / vpravo
+  return r._ow= L>=2 && L>3*Rr? 1 : Rr>=2 && Rr>3*L? -1 : 0;
+}
 function regionBusLines(){
   const out=[], AS=WORLD.busStation; if(!AS) return out;
-  const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch
+  const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210), busOneway);   // + záliv zastávky v Kľačanoch; delené pásy jednosmerne
+  // trasa cez body (A* po grafe), smer tam aj späť zvlášť – na delenej ceste ide každý smer svojím pásom
+  const route=wp=>{ let nodes=[];
+    for(let i=1;i<wp.length;i++){ const a=nearestNode(wp[i-1].x,wp[i-1].z,G), b=nearestNode(wp[i].x,wp[i].z,G), path=a>=0&&b>=0? roadPath(a,b,G,400000) : null;
+      if(!path){ console.log('Prímestská linka: úsek '+i+' sa nenašiel'); return null; }
+      nodes=nodes.concat(nodes.length? path.slice(1) : path); }
+    const P=[]; for(const i of nodes){ const p={ x:G.X[i], z:G.Z[i] }; const q=P[P.length-1]; if(!q || Math.hypot(q.x-p.x,q.z-p.z)>.5) P.push(p); }
+    return P; };
   for(const R of REGION_BUS_ROUTES){
     const wp=[{ x:AS.x, z:AS.z }].concat(R.stops.map(q=>Array.isArray(q)? project(q[0],q[1]) : q));   // { x, z, via:true } = len prejazdový bod (nie zastávka)
-    let nodes=[], ok=true;
-    for(let i=1;i<wp.length;i++){ const a=nearestNode(wp[i-1].x,wp[i-1].z,G), b=nearestNode(wp[i].x,wp[i].z,G), path=a>=0&&b>=0? roadPath(a,b,G,400000) : null;
-      if(!path){ ok=false; console.log('Prímestská linka: úsek '+i+' sa nenašiel'); break; }
-      nodes=nodes.concat(nodes.length? path.slice(1) : path); }
-    if(!ok) continue;
-    let pts=[]; for(const i of nodes){ const p={ x:G.X[i], z:G.Z[i] }; const q=pts[pts.length-1]; if(!q || Math.hypot(q.x-p.x,q.z-p.z)>.5) pts.push(p); }
+    let pts=route(wp), backRaw=route(wp.slice().reverse());
+    if(!pts) continue; if(!backRaw) backRaw=pts.slice().reverse();
     // úsek trasy medzi koncami vynútenej čiary (v poradí jazdy) ňou nahradí (záliv)
     const force=(P,FF)=>{ if(!FF) return P; const F=FF.map(([x,z])=>({ x, z })), near=f=>{ let bi=-1, bd=20; P.forEach((p,i)=>{ const d=Math.hypot(p.x-f.x,p.z-f.z); if(d<bd){ bd=d; bi=i; } }); return bi; };
       const ia=near(F[0]), ib=near(F[F.length-1]); return ia>=0 && ib>ia? P.slice(0,ia).concat(F, P.slice(ib+1)) : P; };
-    const back=force(pts.slice().reverse(), R.forceBack); pts=force(pts, R.force);
+    const back=force(backRaw, R.forceBack); pts=force(pts, R.force);
     const stops=wp.slice(1).filter(q=>!q.via), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
     const sTo=stops.filter(q=>q.dir!=='back'), sBack=stops.filter(q=>q.dir!=='to');   // zastávky len pre jeden smer (dir)
     out.push({ ref:'', to:R.to, pts, stops:sTo.concat([tOut]), region:true, shelter:[tOut] },
@@ -294,13 +311,19 @@ function initBuses(){
 function regionStopShelters(){
   const done=[];
   for(const L of busNet.lines){ if(!L.shelter) continue;
-    for(const st of L.shelter){ if(done.some(d=>Math.hypot(d.x-st.x,d.z-st.z)<5)) continue; done.push(st);
+    for(const st of L.shelter){
       const q=lineProject(L,st.x,st.z); if(!q) continue;
       const p=lineAt(L,q.s), rx=-p.dz, rz=p.dx, nr=nearestRoad(p.x,p.z), hw=nr&&nr.d<9? nr.seg.hw : 3.5;
-      const c=nr&&nr.d<9? { x:nr.x, z:nr.z } : p, off=hw+2.6+(hw-Math.hypot(p.x-c.x,p.z-c.z))*0;
-      const x=c.x+rx*off, z=c.z+rz*off;
+      const c=nr&&nr.d<9? { x:nr.x, z:nr.z } : p, off=hw+2.6;
+      let x=c.x+rx*off, z=c.z+rz*off;
+      if(done.some(d=>Math.hypot(d.x-x,d.z-z)<5)) continue;           // spoločná zastávka viacerých liniek – len raz
+      // označník z OSM na tej istej strane do 25 m → búda hneď za ním (inak vlastný označník)
+      const pole=(WORLD.busStops||[]).filter(s=>s.px!==undefined && (s.px-c.x)*rx+(s.pz-c.z)*rz>0 && Math.hypot(s.px-x,s.pz-z)<25)
+        .sort((a,b)=>Math.hypot(a.px-x,a.pz-z)-Math.hypot(b.px-x,b.pz-z))[0];
+      if(pole){ x=pole.px+rx*1.9-p.dx*2.2; z=pole.pz+rz*1.9-p.dz*2.2; }
+      done.push({ x, z });
       plechBuda(x, z, Math.atan2(-rx,-rz), 3.6, 1.6, 2.3, { open:true });
-      klcStopSign(c.x+rx*(hw+.8)+p.dx*2.6, c.z+rz*(hw+.8)+p.dz*2.6, Math.atan2(-rx,-rz)); } }
+      if(!pole) klcStopSign(c.x+rx*(hw+.8)+p.dx*2.6, c.z+rz*(hw+.8)+p.dz*2.6, Math.atan2(-rx,-rz)); } }
 }
 // čakárne na zastávkach prímestských liniek v ďalších obciach (zastávka s menom obce; spoločná pre viac liniek len raz)
 function regionVillageShelters(){

@@ -10,13 +10,15 @@
 const POLICE={ on:false, next:5, start:5, units:[], addT:0, MAX:5, EVERY:10, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
 let ROADG=null;
 // filter (voliteľný) = ktoré cesty patria do grafu; vtedy sa graf len vráti (ROADG ostáva celý)
-function buildRoadGraph(filter){
+// oneway (voliteľný) = r → 1 jednosmerne v smere bodov, −1 proti, 0 obojsmerne (len pre trasy autobusov)
+function buildRoadGraph(filter, oneway){
   const idx=new Map(), X=[], Z=[], adj=[], RS=filter? WORLD.roads.filter(filter) : WORLD.roads, inG=filter? new Set(RS) : null;
   const id=p=>{ const k=Math.round(p.x*2)+','+Math.round(p.z*2); let i=idx.get(k);
     if(i===undefined){ i=X.length; idx.set(k,i); X.push(p.x); Z.push(p.z); adj.push([]); } return i; };
   const link=(a,b)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b]); adj[a].push(b,d); adj[b].push(a,d); };
-  for(const r of RS){ let prev=-1;
-    for(const p of r.pts){ const i=id(p); if(prev>=0) link(prev,i); prev=i; } }
+  const arc=(a,b)=>{ if(a===b) return; adj[a].push(b,Math.hypot(X[a]-X[b],Z[a]-Z[b])); };
+  for(const r of RS){ let prev=-1; const ow=oneway? oneway(r) : 0;
+    for(const p of r.pts){ const i=id(p); if(prev>=0){ if(ow>0) arc(prev,i); else if(ow<0) arc(i,prev); else link(prev,i); } prev=i; } }
   // križovatky bez spoločného bodu (zjednodušené OSM línie): koniec cesty do 8 m, vnútorný bod do 2 m
   // sa pripojí na najbližší úsek inej cesty cez nový uzol v mieste priemetu
   const segs=[];

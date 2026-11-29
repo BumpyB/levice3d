@@ -38,7 +38,9 @@ function lidarBuildings(){
     }
     return out; };
   const decAll=(X,city)=> Array.isArray(X)? X.flatMap(d=>dec(d,city)) : dec(X,city);
-  return decAll(window.LEVICE_LIDAR_BLD,true).concat(decAll(window.LEVICE_REGION_LIDAR_BLD,false));
+  // bloky okolia sa môžu prekrývať (doplnené obce) – rovnaká časť strechy len raz
+  const seen=new Set(), reg=decAll(window.LEVICE_REGION_LIDAR_BLD,false).filter(L=>{ const k=Math.round(L.cx*2)+','+Math.round(L.cz*2)+','+Math.round(L.area); if(seen.has(k)) return false; seen.add(k); return true; });
+  return decAll(window.LEVICE_LIDAR_BLD,true).concat(reg);
 }
 function toPts(w){ return (w.geometry||[]).filter(Boolean).map(g=>project(g.lat,g.lon)); }
 function openRing(pts){ // OSM uzavretý polygón má prvý bod = posledný
