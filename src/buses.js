@@ -161,7 +161,30 @@ const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Tlmače', stops:[   // po Tlmačskej ceste bez zachádzania do dedín
     { x:-1288, z:-3427, dir:'back' },                                                               // Hr. Kľačany ŽST (pri čakárni) – smer Levice
     { x:-1315, z:-3489, dir:'to' },                                                                // Hr. Kľačany ŽST – smer Tlmače za križovatkou
-    [48.2783208,18.5519635],[48.2902914,18.5415872] ] } ];                // V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
+    [48.2783208,18.5519635],[48.2902914,18.5415872] ] },                  // V. Kozmálovce Lesný závod, Tlmače aut. st. Tatravagónka
+  // ďalšie obce: zastávky z OSM (highway=bus_stop), tretí prvok = meno obce na čakárni (regionVillageShelters);
+  // poradie overené A* – vynechané zastávky na bočných vetvách, kam by autobus musel odbočiť a vracať sa
+  { from:'Levice', to:'Veľký Ďur', stops:[
+    [48.1962444,18.5427671,'Horná Seč'],                                                           // Horná Seč, Jednota
+    [48.2021362,18.521001,'Kalná nad Hronom'],[48.1995459,18.5161384,'Kalná nad Hronom'],          // Kalná n. Hr., Jednota a ZŠ
+    [48.2094388,18.4654273,'Veľký Ďur'],[48.2148049,18.4436323,'Veľký Ďur'] ] },                  // V. Ďur, Rohožnica a Horný Ďur
+  { from:'Levice', to:'Malé Kozmálovce', stops:[
+    [48.1962444,18.5427671],[48.2021362,18.521001],                                                // Horná Seč, Kalná n. Hr. Jednota
+    [48.2351434,18.520757,'Nový Tekov'],[48.2450257,18.5197592,'Nový Tekov'],[48.2495733,18.5150263,'Nový Tekov'],   // Marušová, kult. dom, OcÚ
+    [48.2735166,18.5100362,'Malé Kozmálovce'] ] },                                                 // M. Kozmálovce, Jednota
+  { from:'Levice', to:'Starý Hrádok', stops:[
+    [48.1672202,18.6615029,'Mýtne Ludany'],[48.1643315,18.6650725,'Mýtne Ludany'],                // M. Ludany RD a pošta
+    [48.1512669,18.6372075,'Starý Hrádok'] ] },
+  { from:'Levice', to:'Čajkov', stops:[
+    [48.2492241,18.6032034,'Podlužany'],                                                           // Podlužany, PD
+    [48.2666019,18.5964789,'Hronské Kosihy'],[48.2686598,18.5903479,'Hronské Kosihy'],             // H. Kosihy, nám. a Horná ul.
+    [48.286382,18.597997,'Čajkov'] ] },
+  { from:'Levice', to:'Drženice', stops:[
+    [48.2792083,18.6414809,'Nová Dedina'],[48.2828739,18.6481288,'Nová Dedina'],[48.2877255,18.6557132,'Nová Dedina'],   // Opatová, Gondovo Dolinka a Jednota
+    [48.2841638,18.6909576,'Drženice'],[48.286519,18.6957595,'Drženice'] ] },                     // Drženice, rázc. a obec
+  { from:'Levice', to:'Hronský Beňadik', stops:[
+    [48.2902914,18.5415872],                                                                       // Tlmače aut. st. (po Tlmačskej ceste)
+    [48.3182086,18.5200315,'Kozárovce'],[48.345439,18.5588271,'Hronský Beňadik'] ] } ];            // Kozárovce nám., Hr. Beňadik nám.
 function regionBusLines(){
   const out=[], AS=WORLD.busStation; if(!AS) return out;
   const G=buildRoadGraph(r=>r.hw!=='track' && (!(r.rural && r.hw==='service') || r.id===39975210));   // + záliv zastávky v Kľačanoch
@@ -262,6 +285,7 @@ function initBuses(){
   busGeo=buildBusGeometry();
   buildBusStops();
   regionStopShelters();
+  regionVillageShelters();
   for(let k=0;k<BUS_N;k++){ const B={ id:k, mesh:makeBusMesh() }; BUSES.push(B); busSpawn(B, k<4); }
   console.log('Autobusy: '+BUSES.filter(b=>b.active).length+' na '+busNet.lines.length+' trasách liniek ('+[...new Set(busNet.lines.map(L=>L.ref))].join(', ')+'), '+
     Math.round(busNet.total/1000)+' km, zastávok '+(WORLD.busStops||[]).length);
@@ -277,6 +301,15 @@ function regionStopShelters(){
       const x=c.x+rx*off, z=c.z+rz*off;
       plechBuda(x, z, Math.atan2(-rx,-rz), 3.6, 1.6, 2.3, { open:true });
       klcStopSign(c.x+rx*(hw+.8)+p.dx*2.6, c.z+rz*(hw+.8)+p.dz*2.6, Math.atan2(-rx,-rz)); } }
+}
+// čakárne na zastávkach prímestských liniek v ďalších obciach (zastávka s menom obce; spoločná pre viac liniek len raz)
+function regionVillageShelters(){
+  const done=[];
+  for(const R of REGION_BUS_ROUTES) for(const q of R.stops){
+    if(!Array.isArray(q) || !q[2]) continue;
+    const p=project(q[0],q[1]); if(done.some(d=>Math.hypot(d.x-p.x,d.z-p.z)<30)) continue; done.push(p);
+    villageStop(q[0],q[1],q[2],false);
+  }
 }
 // značky zastávok: stĺp + modro-biela tabuľa so symbolom autobusu + tabuľka s názvom
 function buildBusStops(){
