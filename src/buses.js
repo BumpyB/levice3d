@@ -384,11 +384,11 @@ function updateBuses(dt, live){
       for(const o of BUSES){ if(o===B || !o.active || Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30) continue;
         if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.3) continue;              // protiidúci (zákruta, úzky záliv) – minú sa, nečakajú na seba
         const a=ahead(o.x,o.z,2.2,1,28); if(a!==null) blk=Math.min(blk,a-BUS_L-2); }
-      // železničné priecestie: keď blikajú svetlá alebo sú závory dole, autobus zastaví pred závorou
-      for(const G of CROSSINGS.groups){ if(!G.blink && !(G.a>.1) || Math.abs(G.x-B.x)>60 || Math.abs(G.z-B.z)>60) continue;
+      // železničné priecestie: autobus stojí pred závorou od začiatku blikania, kým sa závory úplne nezdvihnú (+1 s)
+      for(const G of CROSSINGS.groups){ if(G.upT>1 || Math.abs(G.x-B.x)>60 || Math.abs(G.z-B.z)>60) continue;
         const a=ahead(G.x,G.z,8,0,60); if(a===null) continue;
         const along=Math.abs(fx*G.ux+fz*G.uz)>.3? Math.max(Math.abs(G.t0),Math.abs(G.t1)) : 6;
-        blk=Math.min(blk, a-along-BUS_AXF-2.5); }
+        const sb=a-along-BUS_AXF-2.5; if(sb>-1.5) blk=Math.min(blk,sb); }   // už za závorou (vošiel pred blikaním) – dôjde z priecestia
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));

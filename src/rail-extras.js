@@ -56,7 +56,7 @@ function buildCrossingBarriers(){
   const Z0=new THREE.Matrix4().makeScale(0,0,0); for(let i=0;i<items.length*2;i++) lamp.setMatrixAt(i,Z0);
   lamp.frustumCulled=false; scene.add(lamp);
   CROSSINGS.items=items; CROSSINGS.boom=IMs[2]; CROSSINGS.lamp=lamp;
-  CROSSINGS.groups=groups.map((G,gi)=>({ x:G.x, z:G.z, road:G.road, t0:G.t0, t1:G.t1, ux:G.ux, uz:G.uz, items:items.map((it,i)=>it.g===gi? i : -1).filter(i=>i>=0), a:.07, closed:false, t:0, prevD:1e9, blink:false }));
+  CROSSINGS.groups=groups.map((G,gi)=>({ x:G.x, z:G.z, road:G.road, t0:G.t0, t1:G.t1, ux:G.ux, uz:G.uz, items:items.map((it,i)=>it.g===gi? i : -1).filter(i=>i>=0), a:.07, closed:false, t:0, prevD:1e9, blink:false, upT:9 }));
   // kolízie (stĺpik)
   for(const it of items){ const pb={ pts:[0,1,2,3].map(k=>({ x:it.x+Math.cos(k*Math.PI/2)*.3, z:it.z+Math.sin(k*Math.PI/2)*.3 })), cx:it.x, cz:it.z, area:.3, levels:0, type:'barrier', noRender:true, id:'zav'+Math.round(it.x)+'_'+Math.round(it.z), rad:2 };
     W.buildings.push(pb); W.bldGrid.add(it.x,it.z,pb); }
@@ -96,6 +96,8 @@ function updateCrossings(dt){
     const blink=G.closed || G.a>.08;
     if(blink!==G.blink || blink){ G.blink=blink; lampDirty=true; }
     if(G.closed){ G.wait=(G.wait||0)+dt; } else G.wait=0;
+    // čas od úplného zdvihnutia závor (autobusy vyrazia až chvíľu po ňom)
+    G.upT= !G.closed && G.a<.0705? (G.upT||0)+dt : 0;
     const target= G.closed && G.wait>3? Math.PI/2 : .07, sp=dt*Math.PI/2/4;   // sklopenie/zdvihnutie ~4 s
     if(Math.abs(G.a-target)>1e-4){ G.a+= Math.max(-sp,Math.min(sp,target-G.a)); boomDirty=true;
       for(const i of G.items){ m.multiplyMatrices(C.items[i].base,crossingBoomLocal(G.a)); C.boom.setMatrixAt(i,m); } }
