@@ -359,6 +359,27 @@ function buildBusStops(){
   poles.instanceMatrix.needsUpdate=signs.instanceMatrix.needsUpdate=true; scene.add(poles); scene.add(signs);
 }
 
+// priecestia na trase linky (priesečníky s koľajami, zoradené podľa polohy na trase) – pre každé miesto zastavenia čelom pred závorou
+function busLineCrossings(L){
+  if(L.xings) return L.xings; if(!CROSSINGS.groups.length) return [];
+  const hits=[], P=L.pts;
+  for(let i=1;i<P.length;i++){ const A=P[i-1], B=P[i], sl=Math.hypot(B.x-A.x,B.z-A.z); if(sl<1e-6) continue;
+    for(const r of WORLD.rails){ if(r.bridge || r.deckH) continue;
+      for(let j=1;j<r.pts.length;j++){ const C=r.pts[j-1], D=r.pts[j];
+        if(Math.max(C.x,D.x)<Math.min(A.x,B.x) || Math.min(C.x,D.x)>Math.max(A.x,B.x) || Math.max(C.z,D.z)<Math.min(A.z,B.z) || Math.min(C.z,D.z)>Math.max(A.z,B.z)) continue;
+        const d=(B.x-A.x)*(D.z-C.z)-(B.z-A.z)*(D.x-C.x); if(Math.abs(d)<1e-9) continue;
+        const t=((C.x-A.x)*(D.z-C.z)-(C.z-A.z)*(D.x-C.x))/d, u=((C.x-A.x)*(B.z-A.z)-(C.z-A.z)*(B.x-A.x))/d;
+        if(t<0||t>1||u<0||u>1) continue;
+        const x=A.x+(B.x-A.x)*t, z=A.z+(B.z-A.z)*t, rl=Math.hypot(D.x-C.x,D.z-C.z)||1, sin=Math.abs(d)/(sl*rl);
+        let G=null, gd=25; for(const g of CROSSINGS.groups){ const e=Math.hypot(g.x-x,g.z-z); if(e<gd){ gd=e; G=g; } }
+        if(G) hits.push({ s:L.cum[i-1]+sl*t, G, dd:Math.min(9, 2.6+1.5/Math.max(.25,sin)) }); } } }
+  hits.sort((a,b)=>a.s-b.s); const out=[];
+  for(const h of hits){ const st=h.s-h.dd-1.5-BUS_AXF, o=out[out.length-1];
+    if(o && h.s-o.last<30){ o.last=h.s; if(!o.Gs.includes(h.G)) o.Gs.push(h.G); continue; }   // ďalšia koľaj toho istého priecestia
+    out.push({ stop:st, last:h.s, Gs:[h.G] }); }
+  return L.xings=out;
+}
+
 /* --- jazda --- */
 function updateBuses(dt, live){
   if(!busNet) return;
@@ -384,11 +405,11 @@ function updateBuses(dt, live){
       for(const o of BUSES){ if(o===B || !o.active || Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30) continue;
         if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.3) continue;              // protiidúci (zákruta, úzky záliv) – minú sa, nečakajú na seba
         const a=ahead(o.x,o.z,2.2,1,28); if(a!==null) blk=Math.min(blk,a-BUS_L-2); }
-      // železničné priecestie: autobus stojí pred závorou od začiatku blikania, kým sa závory úplne nezdvihnú (+1 s)
-      for(const G of CROSSINGS.groups){ if(G.upT>1 || Math.abs(G.x-B.x)>60 || Math.abs(G.z-B.z)>60) continue;
-        const a=ahead(G.x,G.z,8,0,60); if(a===null) continue;
-        const along=Math.abs(fx*G.ux+fz*G.uz)>.3? Math.max(Math.abs(G.t0),Math.abs(G.t1)) : 6;
-        const sb=a-along-BUS_AXF-2.5; if(sb>-1.5) blk=Math.min(blk,sb); }   // už za závorou (vošiel pred blikaním) – dôjde z priecestia
+      // železničné priecestie na trase linky: stojí pred závorou od začiatku blikania, kým sa závory úplne nezdvihnú (+1 s)
+      // (brzdí plynulo z diaľky, ~3 m/s² – nie ako pred inými prekážkami, kde by pri vyššej rýchlosti prešiel za závoru)
+      for(const X of busLineCrossings(L)){ const sb=X.stop-B.s; if(sb>90) break;
+        if(sb<-4 || X.Gs.every(G=>G.upT>1)) continue;                       // už je na priecestí (vošiel pred blikaním) – dôjde z neho
+        vT=Math.min(vT, Math.sqrt(6*Math.max(0,sb-.3))); }
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
