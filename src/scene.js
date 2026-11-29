@@ -1,7 +1,7 @@
 'use strict';
 // Levice 3D – Three.js scéna, 3D pásy ciest, čiar a koľají
 /* ---------------- 5. Three.js scéna ---------------- */
-let renderer, scene, camera, sun, carGroup, bodyGroup, wheels=[], skidMat;
+let renderer, scene, camera, sun, hemi, carGroup, bodyGroup, wheels=[], skidMat;
 const SKIDS=[]; const MAX_SKIDS=900;
 
 function initThree(){
@@ -14,7 +14,7 @@ function initThree(){
   const sky=0xbfd9e8; scene.background=new THREE.Color(sky); scene.fog=new THREE.Fog(sky,260,950);
   camera=new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .5, 2000);
   camera.position.set(0,10,-18);
-  const hemi=new THREE.HemisphereLight(0xdfeaf5, 0x9a9080, .62); scene.add(hemi);
+  hemi=new THREE.HemisphereLight(0xdfeaf5, 0x9a9080, .62); scene.add(hemi);
   sun=new THREE.DirectionalLight(0xfff2d8, .75);
   sun.position.set(60,90,40); sun.castShadow=true;
   sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0006;

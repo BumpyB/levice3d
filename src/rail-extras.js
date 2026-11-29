@@ -52,7 +52,7 @@ function buildCrossingBarriers(){
     items.forEach((it,i)=>{ m.multiplyMatrices(it.base,loc); IM.setMatrixAt(i,m); });
     IM.instanceMatrix.needsUpdate=true; IM.frustumCulled=false; scene.add(IM); IMs.push(IM); }
   // výstražné svetlá (2 na závoru, striedavo blikajú) – vypnuté = mierka 0
-  const lamp=new THREE.InstancedMesh(new THREE.CircleGeometry(.06,12), new THREE.MeshBasicMaterial({ color:0xff2a1a }), items.length*2);
+  const lamp=new THREE.InstancedMesh(new THREE.CircleGeometry(.06,12), (()=>{ const m=new THREE.MeshBasicMaterial({ color:0xff2a1a }); m.userData.glow=true; return m; })(), items.length*2);
   const Z0=new THREE.Matrix4().makeScale(0,0,0); for(let i=0;i<items.length*2;i++) lamp.setMatrixAt(i,Z0);
   lamp.frustumCulled=false; scene.add(lamp);
   CROSSINGS.items=items; CROSSINGS.boom=IMs[2]; CROSSINGS.lamp=lamp;

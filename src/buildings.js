@@ -20,6 +20,7 @@ function plaster(g,w,h,c){ g.fillStyle=c||'#f3f2ef'; g.fillRect(0,0,w,h);
 // okno: tieň špalety, sklo s odleskom, rám, priečky, parapet
 function win(g,x,y,w,h,o){
   o=o||{};
+  (g.canvas._win||(g.canvas._win=[])).push([x,y,w,h,!!o.light]);   // poloha okna – maska nočných okien (daynight.js)
   g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(x-3,y-3,w+6,h+5);
   const gr=g.createLinearGradient(x,y,x+w*.6,y+h);
   gr.addColorStop(0,o.light?'#8ea3b6':'#647a90'); gr.addColorStop(.5,o.light?'#4a5d70':'#2f3d4c'); gr.addColorStop(1,'#1c2530');

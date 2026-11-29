@@ -15,8 +15,12 @@ const BUS_SCHEMES={
   region:{ body:'#127f8a', roof:0x1a8f9a, unit:0x1a8f9a, unitL:3.4, stripe:'#e6a817', mask:null, logo:'#2b3138', cream:'#ece6d3' } };
 function busTextures(kind){
   const S=BUS_SCHEMES[kind];
-  const mk=(w,h,f)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; f(cv.getContext('2d'),w,h);
-    const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; };
+  const mk=(w,h,f)=>{ const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const g=cv.getContext('2d');
+    // okná (výplň BUS_GLASS) sa zapíšu aj do masky – v noci svietia (daynight.js)
+    const mc=document.createElement('canvas'); mc.width=w; mc.height=h; const mg=mc.getContext('2d'); mg.fillStyle='#000'; mg.fillRect(0,0,w,h); mg.fillStyle='#fff';
+    const fr=g.fillRect.bind(g); g.fillRect=(x,y,ww,hh)=>{ if(g.fillStyle===BUS_GLASS) mg.fillRect(x+2,y+2,ww-4,hh-4); fr(x,y,ww,hh); };
+    f(g,w,h); delete g.fillRect;
+    const t=new THREE.CanvasTexture(cv); t.dnMask=new THREE.CanvasTexture(mc); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; };
   const PXM=1024/BUS_L, PYM=256/BUS_H;                     // px na meter (bok)
   const X=m=>m*PXM, Y=m=>256-m*PYM;                         // m od zadku / od spodku
   const side=(g,right)=>{
@@ -69,7 +73,7 @@ function busTextures(kind){
 }
 // materiály karosérie podľa schémy (poradie ako busGeo.parts: pravý, ľavý, predok, zadok, strecha + strešná jednotka)
 function busSchemeMats(kind){
-  const T=busTextures(kind), S=BUS_SCHEMES[kind], mat=t=>new THREE.MeshLambertMaterial({ map:t });
+  const T=busTextures(kind), S=BUS_SCHEMES[kind], mat=t=>new THREE.MeshLambertMaterial({ map:t, emissiveMap:t.dnMask, emissive:0x000000 });
   return { body:[mat(T.right),mat(T.left),mat(T.front),mat(T.rear),new THREE.MeshLambertMaterial({ color:S.roof })], unit:new THREE.MeshLambertMaterial({ color:S.unit }), unitL:S.unitL };
 }
 function buildBusGeometry(){
@@ -101,7 +105,7 @@ function makeBusMesh(){
   for(const z of [BUS_AXF,BUS_AXR]) for(const sx of [-1,1]){
     const w=new THREE.Mesh(G.wheel,G.dark); w.position.set(sx*(BUS_W/2-.2),.5,z); grp.add(w);
     const h=new THREE.Mesh(G.hub,G.hubMat); h.position.set(sx*(BUS_W/2-.19),.5,z); grp.add(h); }
-  grp.userData={ parts, ru }; busScheme(grp,'city');
+  grp.userData={ parts, ru }; busScheme(grp,'city'); dnBusGlow(grp);
   scene.add(grp); return grp;
 }
 // prefarbenie autobusu podľa linky (mestská = elektrobus, prímestská = staršia Arriva); strešná jednotka: batérie / klimatizácia
@@ -270,7 +274,7 @@ function busSignMat(ref,to){
   while(fs>18 && g.measureText(dest).width>512-nw-12){ fs-=2; g.font='600 '+fs+'px "Segoe UI", Arial, sans-serif'; }
   g.textAlign='center'; g.fillText(dest, nw+(512-nw)/2, 42);
   const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  m=new THREE.MeshBasicMaterial({ map:t }); busSignCache.set(key,m); return m;
+  m=new THREE.MeshBasicMaterial({ map:t }); m.userData.glow=true; busSignCache.set(key,m); return m;   // LED tabuľa svieti aj v noci
 }
 function busSetLine(B,L){
   B.L=L; B.ns=0; busScheme(B.mesh, L.region? 'region' : 'city');

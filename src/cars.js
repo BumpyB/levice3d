@@ -374,10 +374,11 @@ async function loadCarKit(key, env){
   const size=bb.isEmpty()? new THREE.Vector3(1.8,1.5,4.3) : bb.getSize(new THREE.Vector3());
   // svetlá: brzdové pri brzdení, koncové slabo
   const lights=brake=>{
-    if(lights.last===brake) return; lights.last=brake;
-    if(mats.headReflector) mats.headReflector.emissiveIntensity=0;
+    const on=typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0;   // v noci zapnuté svetlá
+    if(lights.last===brake+on) return; lights.last=brake+on;
+    if(mats.headReflector) mats.headReflector.emissiveIntensity=on*2.6;
     if(mats.amber) mats.amber.emissiveIntensity=.05;
-    if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12;
+    if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12+on*.8;
     if(mats.brake3) mats.brake3.emissiveIntensity=brake? 3 : .05;
   };
   lights(false);

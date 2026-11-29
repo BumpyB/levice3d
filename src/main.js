@@ -183,7 +183,7 @@ function updateCamera(dt){
   const targetFov=58+Math.min(14,sp*.27)+(NITRO.active?7:0);
   camera.fov+=(targetFov-camera.fov)*.05; camera.updateProjectionMatrix();
   // slnko sleduje auto
-  sun.position.set(car.x+60,cy+90,car.z+40); sun.target.position.set(car.x,cy,car.z);
+  sun.position.set(car.x+DN.off.x,cy+DN.off.y,car.z+DN.off.z); sun.target.position.set(car.x,cy,car.z);
 }
 
 const carTilt={ p:0, r:0, br:0, bp:0, rv:0, pv:0, lon:0 };
@@ -262,7 +262,8 @@ function loop(tms){
     for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
   }
   document.body.classList.toggle('paused', state==='paused');   // trvalý nápis PAUZA
-  updatePeds(dt, state!=='paused');   // chodci chodia už aj v menu
+  updatePeds(dt, state!=='paused');
+  updateProtesters(dt, state==='drive');   // chodci chodia už aj v menu
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
@@ -278,6 +279,7 @@ function loop(tms){
   updateCamera(dt);
   updateTiles(car.x, car.z, IS_TOUCH? 2 : 3);   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
+  dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
   updateSkids();
   renderer.render(scene,camera);
@@ -346,10 +348,12 @@ async function boot(){
     buildShopDetails();
     buildTescoPylon();
     buildSquare();
+    buildProtesters();
     buildKlacanyChurch();
     buildKlacanyLandmarks();
     buildHorizon();
     buildSky();
+    dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
     initSkids();
@@ -359,6 +363,7 @@ async function boot(){
     initPeds();
     initCyclists();
     createSafeHouseMarkers();
+    dnInitLamps();             // pouličné lampy (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);

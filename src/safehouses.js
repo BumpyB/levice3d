@@ -39,9 +39,9 @@ function createSafeHouseMarkers(){
     if(!p){ console.log('Bezpečný dom nenájdený: '+sh.name); continue; }
     const hid=hiddenSpot(p, SAFE_MARKERS); if(hid){ p=hid; sh.name='Dvor za domami – '+hid.street; }   // zastrčené miesto za budovami
     const y=surfaceH(p.x,p.z,groundH(p.x,p.z)+1).h+ROAD_Y;
-    const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({ color:0xffcc00, transparent:true, opacity:.6, side:THREE.DoubleSide, depthWrite:false }));
+    const ring=new THREE.Mesh(ringGeo,new THREE.MeshBasicMaterial({ color:0xffcc00, transparent:true, opacity:.6, side:THREE.DoubleSide, depthWrite:false })); ring.material.userData.glow=true;
     ring.rotation.x=-Math.PI/2; ring.position.set(p.x,y+.12,p.z); scene.add(ring);
-    const beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({ color:0xffdd44, transparent:true, opacity:.15, side:THREE.DoubleSide, depthWrite:false }));
+    const beam=new THREE.Mesh(beamGeo,new THREE.MeshBasicMaterial({ color:0xffdd44, transparent:true, opacity:.15, side:THREE.DoubleSide, depthWrite:false })); beam.material.userData.glow=true;
     beam.position.set(p.x,y+40,p.z); scene.add(beam);
     ring.visible=beam.visible=false;   // svietia len počas naháňačky
     SAFE_MARKERS.push({ sh, x:p.x, z:p.z, ring, beam });

@@ -45,6 +45,7 @@ function tilesInit(){
 function* tileJobs(t){
   yield* buildGroundTile(t); yield;
   yield* buildRoadsTile(t); yield;
+  buildLampsTile(t);
   yield* buildBuildingsTile(t); yield;
   buildTreesTile(t);
   if(t.woods.length){ yield; yield* buildForestTile(t); }

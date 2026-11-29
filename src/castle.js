@@ -125,6 +125,6 @@ function addLabel(text,x,y,z){
   g.lineWidth=8; g.strokeStyle='rgba(0,0,0,.6)'; g.strokeText(text,256,48);
   g.fillStyle='#fff'; g.fillText(text,256,48);
   const tex=new THREE.CanvasTexture(cv);
-  const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false }));
+  const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false })); sp.material.userData.glow=true;   // popisok – čitateľný aj v noci
   sp.scale.set(16,3,1); sp.position.set(x,y,z); scene.add(sp);
 }
