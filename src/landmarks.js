@@ -659,4 +659,44 @@ function buildSquare(){
     const pb={ pts:[[-3,-3],[3,-3],[3,3],[-3,3]].map(([a,b])=>({ x:F.x+a, z:F.z+b })), cx:F.x, cz:F.z, area:36, levels:0, type:'pylon', noRender:true, id:-7902, rad:5 };
     WORLD.buildings.push(pb); WORLD.bldGrid.add(F.x,F.z,pb); }
 
+  // protestujúci na námestí – demonštranti s transparentmi "slušné Slovensko" a "RIP Ján Kuciak a Martina Kušnírová"
+  { const slogans=['slušné Slovensko','RIP Ján Kuciak a Martina Kušnírová'];
+    const SH=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a];
+    const PA=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e];
+    const SK=[0xf1c9a5,0xe3b48c,0xd7a27a,0xb57a52,0xf5d5b8];
+    const pick=a=>a[(Math.random()*a.length)|0];
+    const rnd=(a,b)=>a+Math.random()*(b-a);
+    for(let i=0;i<28;i++){
+      const a=Math.random()*Math.PI*2, r=rnd(4,13);
+      const px=C.x+Math.cos(a)*r, pz=C.z+Math.sin(a)*r;
+      if(!free(px,pz,.5)) continue;
+      const gy=groundH(px,pz);
+      // telo – jednoduchá postava z kvádrikov
+      const bodyM=new THREE.MeshLambertMaterial({ color:pick(SH) });
+      const legM=new THREE.MeshLambertMaterial({ color:pick(PA) });
+      const skinM=new THREE.MeshLambertMaterial({ color:pick(SK) });
+      const torso=new THREE.Mesh(new THREE.BoxGeometry(.35,.7,.2),bodyM);
+      torso.position.set(px,gy+1.0,pz); scene.add(torso);
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(.28,.8,.18),legM);
+      leg.position.set(px,gy+.4,pz); scene.add(leg);
+      const hd=new THREE.Mesh(new THREE.SphereGeometry(.11,6,5),skinM);
+      hd.position.set(px,gy+1.5,pz); scene.add(hd);
+      // ruky zdvihnuté s transparentom
+      for(const side of [-1,1]){
+        const arm=new THREE.Mesh(new THREE.BoxGeometry(.08,.65,.08),bodyM);
+        arm.position.set(px+side*.22,gy+1.4,pz); scene.add(arm); }
+      // transparent (každý druhý má iné heslo)
+      if(i%3!==0){
+        const slogan=pick(slogans);
+        const lines=slogan.length>18? [slogan.slice(0,18),slogan.slice(18)] : [slogan];
+        const tex=texCanvas(256,lines.length===1?96:144,(g,W,Hh)=>{
+          g.fillStyle='#f0f0f0'; g.fillRect(0,0,W,Hh);
+          g.strokeStyle='#333'; g.lineWidth=3; g.strokeRect(2,2,W-4,Hh-4);
+          g.fillStyle='#111'; g.font='bold '+(lines.length===1?'30':'22')+'px sans-serif'; g.textAlign='center';
+          lines.forEach((l,li)=>g.fillText(l,W/2,lines.length===1?58:48+li*44)); });
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(1.6,lines.length===1?.6:.9),new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(tex), side:THREE.DoubleSide }));
+        sign.position.set(px,gy+2.0,pz); sign.rotation.y=Math.random()*Math.PI*2; scene.add(sign);
+      }
+    } }
+
 }
