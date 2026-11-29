@@ -75,20 +75,52 @@ function dnBuildSky(){
   if(SKY.sun) SKY.sun.material.userData.glow=true;
 }
 
-/* ---------- reflektory auta (jedno kužeľové svetlo pred autom – počet svetiel v scéne sa nemení) ---------- */
-function dnBuildHeadlight(){
-  const L=new THREE.SpotLight(0xfff1d6, 0, 200, .4, .5, .5); L.castShadow=false;
-  scene.add(L); scene.add(L.target); DN.head=L;
-  // viditeľný lúč v ovzduší: dva aditívne kužele z reflektorov, slabnú do diaľky a k okrajom
-  const len=38, g=new THREE.ConeGeometry(4.2, len, 28, 1, true); g.translate(0,-len/2,0); g.rotateX(-Math.PI/2);   // vrchol v reflektore, otvára sa do +z
+// kužeľ lúča: vrchol v reflektore, otvára sa do +z
+function dnBeamGeo(r, len){ const g=new THREE.ConeGeometry(r, len, 28, 1, true); g.translate(0,-len/2,0); g.rotateX(-Math.PI/2); return g; }
+// lúč slabne do diaľky a k okrajom (stred lúča – kolmo na pohľad – hustejší)
+function dnBeamMat(len){
   const m=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false,
     uniforms:{ uI:{ value:0 }, uL:{ value:len }, uC:{ value:new THREE.Color(0xfff1d6) } },
     vertexShader:`uniform float uL; varying float vT; varying vec3 vN, vV;
       void main(){ vT=position.z/uL; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
     fragmentShader:`uniform float uI; uniform vec3 uC; varying float vT; varying vec3 vN, vV;
-      void main(){ float e=pow(abs(dot(normalize(vN),normalize(vV))),1.6);   // stred lúča (kolmo na pohľad) hustejší ako okraje
+      void main(){ float e=pow(abs(dot(normalize(vN),normalize(vV))),1.6);
         float a=uI*e*pow(1.-clamp(vT,0.,1.),1.7)*smoothstep(0.,.06,vT); gl_FragColor=vec4(uC*a,1.); }` });
-  m.userData.glow=true;
+  m.userData.glow=true; return m;
+}
+/* ---------- reflektory vlakov: 2 sady vopred (najviac 2 idúce vlaky), väčší kužeľ ako auto ---------- */
+function dnBuildTrainLights(){
+  const len=95, g=dnBeamGeo(10,len), glowTex=new THREE.CanvasTexture(texCanvas(64,64,c=>{ const gr=c.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba(255,250,235,1)'); gr.addColorStop(.3,'rgba(255,240,200,.55)'); gr.addColorStop(1,'rgba(255,230,180,0)'); c.fillStyle=gr; c.fillRect(0,0,64,64); }));
+  DN.trainLights=[0,1].map(()=>{
+    const L=new THREE.SpotLight(0xfff4e0, 0, 320, .32, .5, .4); L.castShadow=false; scene.add(L); scene.add(L.target);
+    const m=dnBeamMat(len), grp=new THREE.Group(); grp.visible=false;
+    const gm=new THREE.SpriteMaterial({ map:glowTex, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); gm.userData.glow=true;
+    for(const sd of [-1,1]){ const c=new THREE.Mesh(g,m); c.position.set(sd*.62,1.45,.2); c.rotation.x=.01; c.frustumCulled=false; c.renderOrder=5; grp.add(c);
+      const sp=new THREE.Sprite(gm); sp.position.set(sd*.62,1.45,.25); sp.scale.set(1.3,1.3,1); grp.add(sp); }
+    const top=new THREE.Sprite(gm); top.position.set(0,3.55,.25); top.scale.set(1.1,1.1,1); grp.add(top);   // horné svetlo nad oknami
+    scene.add(grp); return { L, m, grp, T:null };
+  });
+}
+function dnUpdateTrainLights(on){
+  const P=DN.trainLights; if(!P || typeof TRAINS==='undefined') return;
+  const list=TRAINS.moving.filter(T=>T.cars[0] && T.cars[0].mesh.visible);
+  for(const S of P) if(S.T && !list.includes(S.T)) S.T=null;              // vlak zmizol → sada sa uvoľní
+  for(const T of list) if(!P.some(S=>S.T===T)){ const S=P.find(S=>!S.T); if(S) S.T=T; }
+  for(const S of P){ const T=S.T;
+    if(!T || on<=.01){ S.grp.visible=false; S.L.intensity=0; continue; }
+    const a=curveAt(T.R.C,T.s-.3), b=curveAt(T.R.C,T.s+3);                // čelo vlaku a smer jazdy
+    let dx=b.x-a.x, dz=b.z-a.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
+    S.grp.visible=true; S.grp.position.set(a.x,a.y,a.z); S.grp.rotation.y=Math.atan2(dx,dz);
+    S.m.uniforms.uI.value=on*.3;
+    S.L.intensity=on*6; S.L.position.set(a.x,a.y+2.2,a.z); S.L.target.position.set(a.x+dx*90,a.y-1,a.z+dz*90); S.L.target.updateMatrixWorld(); }
+}
+/* ---------- reflektory auta (jedno kužeľové svetlo pred autom – počet svetiel v scéne sa nemení) ---------- */
+function dnBuildHeadlight(){
+  const L=new THREE.SpotLight(0xfff1d6, 0, 200, .4, .5, .5); L.castShadow=false;
+  scene.add(L); scene.add(L.target); DN.head=L;
+  // viditeľný lúč v ovzduší: dva aditívne kužele z reflektorov, slabnú do diaľky a k okrajom
+  const len=38, g=dnBeamGeo(4.2,len), m=dnBeamMat(len);
   const beams=new THREE.Group(); beams.visible=false;
   for(const s of [-1,1]){ const c=new THREE.Mesh(g,m); c.userData.side=s; c.rotation.x=.012; c.frustumCulled=false; c.renderOrder=5; beams.add(c); }
   DN.beams=beams; DN.beamM=m;
@@ -222,7 +254,7 @@ function dnBusGlow(mesh){
 
 /* ---------- hlavný krok ---------- */
 function dnInit(){
-  dnBuildSky(); dnBuildHeadlight(); dnPatchBuildings(); dnPatchTrains(); dnScanTint();
+  dnBuildSky(); dnBuildHeadlight(); dnBuildTrainLights(); dnPatchBuildings(); dnPatchTrains(); dnScanTint();
 }
 function dnUpdate(dt, run){
   if(run) DN.t=(DN.t+dt)%DN.T;
@@ -271,6 +303,9 @@ function dnUpdate(dt, run){
       // odrazy dennej oblohy (envMap) by v noci svietili na chróme a laku
       K.group.traverse(o=>{ const m=o.isMesh && o.material; if(!m || m.envMapIntensity===undefined) return;
         if(m.userData.env0===undefined) m.userData.env0=m.envMapIntensity; m.envMapIntensity=m.userData.env0*(1-.8*on); }); } }
+  dnUpdateTrainLights(on);
+  // tabule obcí: reflexná fólia cez deň svetlá, v noci len v reflektoroch
+  if(typeof CITY_SIGNS!=='undefined') for(const m of CITY_SIGNS.tex.values()) m.emissiveIntensity=.4*L;
   // lampy
   if(DN.lampKit){ const K=DN.lampKit, lo=Math.max(0,Math.min(1,(N-.3)/.45));
     K.poolM.visible=K.haloM.visible=lo>.01; K.poolM.opacity=lo*.8; K.haloM.opacity=lo;

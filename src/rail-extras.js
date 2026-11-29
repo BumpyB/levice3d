@@ -81,15 +81,28 @@ function crossingBell(vol){
 }
 // závory podľa vlakov: blíži sa vlak (do 260 m a približuje sa, alebo je na priecestí) → svetlá blikajú, po 3 s sa ramená sklopia;
 // keď vlak prejde → ramená sa zdvihnú, svetlá zhasnú
+// priecestia na trase vlaku: poloha s pozdĺž trasy (body trasy C sú po 2 m), počíta sa raz pre každú trasu
+function railCrossingsOnRoute(R){
+  if(R.xings) return R.xings;
+  R.xings=[];
+  for(const G of CROSSINGS.groups){ let best=1e9, bi=-1;
+    for(let i=0;i<R.C.length;i++){ const p=R.C[i], d=(p.x-G.x)**2+(p.z-G.z)**2; if(d<best){ best=d; bi=i; } }
+    if(best<12*12) R.xings.push({ G, s:bi*2 }); }
+  return R.xings;
+}
 function updateCrossings(dt){
   const C=CROSSINGS; if(!C.groups.length) return;
   C.t+=dt; const cars=[];
   for(const T of TRAINS.moving) for(const c of T.cars) if(c.cx!==undefined && c.mesh.visible) cars.push(c);
   const m=new THREE.Matrix4(), Z0=new THREE.Matrix4().makeScale(0,0,0), on=(C.t%1)<.5;
   let boomDirty=false, lampDirty=false;
+  // vlak stojaci v zastávke pred priecestím: závory ostanú dole, kým neodíde (priecestie do 300 m pred čelom)
+  const hold=new Set();
+  for(const T of TRAINS.moving){ if(T.state!=='wait') continue;
+    const xs=railCrossingsOnRoute(T.R); for(const x of xs) if(x.s>T.s-T.len-5 && x.s<T.s+300) hold.add(x.G); }
   for(const G of C.groups){
     let d=1e9; for(const c of cars){ const e=Math.hypot(c.cx-G.x,c.cz-G.z)-c.L/2; if(e<d) d=e; }
-    const want= d<20 || (d<260 && d<G.prevD-.05);
+    const want= d<20 || (d<260 && d<G.prevD-.05) || hold.has(G);
     G.prevD=d;
     if(want){ G.closed=true; G.t=0; } else if(G.closed){ G.t+=dt; if(G.t>2) G.closed=false; }
     // svetlá blikajú, kým je priecestie zatvorené alebo sa rameno ešte nezdvihlo

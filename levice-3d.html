@@ -49,6 +49,14 @@
     letter-spacing:4px; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.35); }
   #pauseBanner span { display:block; margin-top:6px; color:#dbe6f5; font-size:15px; font-weight:600; letter-spacing:1px; }
   body.paused #pauseBanner { display:block; }
+  /* názov obce pri vjazde (rovnaké okno ako pauza, samo zmizne) */
+  #villageBanner { position:fixed; left:50%; top:30%; transform:translate(-50%,-50%) scale(.92); z-index:29; pointer-events:none; opacity:0;
+    transition:opacity .45s, transform .45s; padding:16px 40px; border-radius:18px; background:rgba(12,18,28,.78); color:#ffd23f;
+    font:800 40px "Segoe UI",Arial,sans-serif; letter-spacing:2px; text-align:center; box-shadow:0 6px 30px rgba(0,0,0,.35); white-space:nowrap; }
+  #villageBanner.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
+  #villageBanner span { display:block; margin-top:4px; color:#dbe6f5; font-size:17px; font-weight:600; letter-spacing:1px; }
+  #villageBanner span:empty { display:none; }
+  body.paused #villageBanner { opacity:0; }
   body.touch #pauseBanner span { display:none; }
   #chase { position:absolute; top:122px; left:50%; transform:translateX(-50%); display:none; white-space:nowrap;
     background:rgba(150,10,16,.85); border:2px solid #ff4a4a; color:#fff; font-weight:800; font-size:16px; letter-spacing:.5px;
@@ -207,6 +215,7 @@
     <div class="nitro"><span>Nitro</span><div id="nitroBar"><div id="nitroFill"></div></div><em id="nitroTxt">L-Shift</em></div>
   </div>
   <div id="topmsg"></div>
+  <div id="villageBanner"><b></b><span></span></div>
   <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie</span></div>
   <div id="chase"></div>
   <div id="street"></div>
@@ -242,6 +251,7 @@
     <div class="car">PEUGEOT 307</div>
     <div class="pick" id="carPick"></div>
     <div class="pick" id="placePick"></div>
+    <div class="pick" id="timePick"></div>
     <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
     <div class="keys">
       <div><b>Riadenie</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> alebo <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></div>
@@ -303,6 +313,7 @@
 <script src="data/music-chase.js"></script>
 <!-- zvonček priecestia: nahrávka z Hronských Kľačian (úsek bez hluku áut) -->
 <script src="data/sfx-crossing.js"></script>
+<script src="data/sfx-train.js"></script>
 <script src="data/lidar-buildings.js"></script>
 <!-- zvuk motora BMW M5 E60 (V10), Peugeot 307 1.6 HDi a prímestského autobusu Irisbus Crossway -->
 <script src="data/engine-m5.js"></script>
@@ -310,6 +321,7 @@
 <script src="data/engine-bus.js"></script>
 <!-- horizont okolia: profil kopcov z terénu (Terrarium z10, ±60 km), uhly v stotinách stupňa v 3 pásmach, veže Mochoviec -->
 <script src="data/horizon.js"></script>
+<script src="data/city-limits.js"></script>
 <!-- kód hry (src/, v tomto poradí) -->
 <script src="src/util.js"></script>
 <script src="src/world.js"></script>
@@ -329,6 +341,7 @@
 <script src="src/buses.js"></script>
 <script src="src/trains.js"></script>
 <script src="src/rail-extras.js"></script>
+<script src="src/city-limits.js"></script>
 <script src="src/police.js"></script>
 <script src="src/helicopter.js"></script>
 <script src="src/safehouses.js"></script>

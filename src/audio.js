@@ -246,6 +246,7 @@ function updateEngine(){
   audio.nitro.gn.gain.setTargetAtTime(on?.11:0, audio.ctx.currentTime, on?.03:.12);
   audio.nitro.bp.frequency.setTargetAtTime(1100+rpm*.25, audio.ctx.currentTime, .05);
   updateBusAudio();
+  updateTrainAudio();
 }
 // zvuk prímestského autobusu (Irisbus Crossway): slučka z nahrávky, hlasitosť podľa vzdialenosti a otáčky podľa rýchlosti
 function updateBusAudio(){
@@ -272,6 +273,38 @@ function updateBusAudio(){
     audio.busEng.src.playbackRate.setTargetAtTime(.96+sp*.72, t, .12);
     audio.busEng.lp.frequency.setTargetAtTime(1100+sp*1600, t, .12);
   }
+}
+
+// vlaky: motor dieselovej lokomotívy (rady 742/753/754) a klepot kolies vagónov – slučky z nahrávky (data/sfx-train.js),
+// hlasitosť podľa vzdialenosti najbližšej takej lokomotívy/vagóna, výška a filter podľa rýchlosti
+const TRAIN_DIESEL_TYPES=/^l(742|753|754)$/, TRAIN_WAGON_TYPES=/^(coach|eas|tank|cont|hab)$/;
+function updateTrainAudio(){
+  const d=window.LEVICE_SFX_TRAIN; if(!audio.ctx || !d || !d.loco || typeof TRAINS==='undefined') return;
+  const c=audio.ctx;
+  if(!audio.train){
+    const mk=b64=>{ const bin=atob(b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
+      const a=new Int16Array(u.buffer), buf=c.createBuffer(1,a.length,d.sr), ch=buf.getChannelData(0); for(let i=0;i<a.length;i++) ch[i]=a[i]/32768;
+      const src=c.createBufferSource(); src.buffer=buf; src.loop=true;
+      const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2500;
+      const gn=c.createGain(); gn.gain.value=0; src.connect(lp); lp.connect(gn); gn.connect(audio.master); src.start(); return { src, lp, gn }; };
+    audio.train={ loco:mk(d.loco), wag:mk(d.wagons) };
+  }
+  let dl=1e9, vl=0, dw=1e9, vw=0;
+  if((state==='drive'||state==='menu') && !audio.muted){
+    for(const T of TRAINS.moving) for(const k of T.cars){ if(k.cx===undefined || !k.mesh.visible) continue;
+      const e=Math.max(0, Math.hypot(k.cx-car.x, k.cz-car.z)-k.L/2);
+      if(TRAIN_DIESEL_TYPES.test(k.type)){ if(e<dl){ dl=e; vl=T.v; } }
+      else if(TRAIN_WAGON_TYPES.test(k.type) && T.v>.5){ if(e<dw){ dw=e; vw=T.v; } } }
+  }
+  const t=c.currentTime, L=audio.train.loco, W=audio.train.wag;
+  // motor: počuť do ~450 m, stojaca lokomotíva len volnobeh (tichšie, nižšie)
+  const gl= dl<450? .32*Math.pow(1-dl/450,1.6)*(.55+.45*Math.min(1,vl/8)) : 0;
+  L.gn.gain.setTargetAtTime(gl, t, .15);
+  if(gl>0){ L.src.playbackRate.setTargetAtTime(.82+.3*Math.min(1,vl/20), t, .3); L.lp.frequency.setTargetAtTime(600+3400*Math.pow(1-dl/450,2), t, .2); }
+  // vagóny: do ~220 m, rýchlosť klepotu podľa rýchlosti vlaku (nahrávka ~60 km/h)
+  const gw= dw<220? .38*Math.pow(1-dw/220,1.8)*Math.min(1,vw/6) : 0;
+  W.gn.gain.setTargetAtTime(gw, t, .15);
+  if(gw>0){ W.src.playbackRate.setTargetAtTime(Math.max(.45,Math.min(1.4,vw/16.5)), t, .3); W.lp.frequency.setTargetAtTime(900+5000*Math.pow(1-dw/220,2), t, .2); }
 }
 
 // výstrely z výfuku pri podraďovaní: krátke dunivé „puky“ (šum cez dolnú priepusť)

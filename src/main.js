@@ -115,6 +115,23 @@ function setStartPlace(key){
   startPlace=key; placeCar(s.x,s.z,s.h); spawnAllPeds();
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
 }
+// deň / noc na štarte (potom cyklus beží ďalej; v menu sa hneď prejaví na scéne)
+const START_TIMES=[{ key:'day', label:'☀️ DEŇ', info:'dopoludnie', t:()=>60 }, { key:'night', label:'🌙 NOC', info:'reflektory, lampy, svietiace okná', t:()=>DN.T*.7 }];
+let startTime='day';
+function buildTimePick(){
+  const box=document.getElementById('timePick'); if(!box || typeof DN==='undefined') return;
+  box.innerHTML='';
+  for(const P of START_TIMES){ const bt=document.createElement('button'); bt.dataset.time=P.key;
+    bt.innerHTML='<b>'+P.label+'</b><span>'+P.info+'</span>';
+    bt.addEventListener('click', e=>{ e.stopPropagation(); setStartTime(P.key); });
+    if(P.key===startTime) bt.classList.add('sel'); box.appendChild(bt); }
+  const h=document.createElement('div'); h.className='pickHint'; h.textContent='Denná doba'; box.after(h);
+}
+function setStartTime(key){
+  const P=START_TIMES.find(p=>p.key===key); if(!P) return;
+  startTime=key; DN.t=P.t();
+  for(const bt of document.querySelectorAll('#timePick button')) bt.classList.toggle('sel', bt.dataset.time===key);
+}
 function startDrive(){
   initAudio();
   if(audio.ctx&&audio.ctx.state==='suspended') audio.ctx.resume();
@@ -264,6 +281,7 @@ function loop(tms){
   document.body.classList.toggle('paused', state==='paused');   // trvalý nápis PAUZA
   updatePeds(dt, state!=='paused');
   updateProtesters(dt, state==='drive');   // chodci chodia už aj v menu
+  updateVillageBanner(dt);   // názov obce pri vjazde
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTrains(dt, state!=='paused'); // vlaky
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
@@ -364,6 +382,7 @@ async function boot(){
     initCyclists();
     createSafeHouseMarkers();
     dnInitLamps();             // pouličné lampy (stavajú ich dlaždice)
+    initCitySigns();           // tabule začiatku a konca obce (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
@@ -371,6 +390,7 @@ async function boot(){
     initBuses();
     buildMiniMap();
     buildPlacePick();
+    buildTimePick();
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
     document.getElementById('overlayLoad').style.display='none';
