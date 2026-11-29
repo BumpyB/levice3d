@@ -53,6 +53,58 @@ function bboxOf(o, m){
 function bbHitsTile(o, t, m){ const b=bboxOf(o,m); return b[1]>=t.x0 && b[0]<=t.x0+TILE_SIZE && b[3]>=t.z0 && b[2]<=t.z0+TILE_SIZE; }
 // jednoduchý generátor náhodných čísel so semienkom (dlaždica sa vždy nakreslí rovnako)
 function seededRnd(seed){ let a=seed>>>0; return ()=>{ a=(a+0x6D2B79F5)>>>0; let t=a; t=Math.imul(t^t>>>15,t|1); t^=t+Math.imul(t^t>>>7,t|61); return ((t^t>>>14)>>>0)/4294967296; }; }
+// farby polí: zrelé obilie, mladé obilie, repka, kukurica, zoraná pôda, strnisko, lúka, slnečnica
+const FIELD_COLS=['#d8c77e','#c9bd78','#b9c06f','#9fbe68','#8db563','#a7a96a','#9c8a62','#8b7656','#c5b27a','#a2b66a','#d2c98c','#7fa75a'];
+function fieldHash(a,b,c){ let h=Math.imul(a|0,73856093)^Math.imul(b|0,19349663)^Math.imul(c|0,83492791); h=Math.imul(h^(h>>>13),1274126177); return ((h^(h>>>16))>>>0)/4294967296; }
+// mozaika políčok okolia v svetových súradniciach (spojitá cez hranice dlaždíc): pásy 70–170 m šírky, delené na 180–520 m dĺžky,
+// smer sa mení po blokoch 1,6 km; polopriehľadne cez trávu (lúky, medze zostanú zelenkasté)
+function groundParcels(g,t,X,Z,ppm){
+  const T=TILE_SIZE, B=1600, cx=t.x0+T/2, cz=t.z0+T/2;
+  const bi0=Math.floor((t.x0-250)/B), bi1=Math.floor((t.x0+T+250)/B), bj0=Math.floor((t.z0-250)/B), bj1=Math.floor((t.z0+T+250)/B);
+  for(let bj=bj0;bj<=bj1;bj++) for(let bi=bi0;bi<=bi1;bi++){
+    const th=(fieldHash(bi,bj,1)-.5)*1.6, ux=Math.cos(th), uz=Math.sin(th), vx=-uz, vz=ux;      // smer pásov v bloku
+    const bx0=bi*B, bz0=bj*B;
+    g.save(); g.beginPath(); g.rect(X(bx0),Z(bz0),B*ppm,B*ppm); g.clip();                        // blok
+    // súradnice stredu dlaždice v osiach bloku
+    const du=(cx-bx0)*ux+(cz-bz0)*uz, dv=(cx-bx0)*vx+(cz-bz0)*vz, R=T*.75+20;
+    let v=-B*1.5, k=0;
+    while(v<B*1.5){ const w=70+fieldHash(bi,bj,100+k)*100, vm=v+w/2;
+      if(vm>dv-R-w && vm<dv+R+w){
+        let u=-B*1.5-fieldHash(bi,bj,200+k)*300, m=0;
+        while(u<B*1.5){ const L=180+fieldHash(k,m,bi*31+bj)*340;
+          if(u+L>du-R && u<du+R){ const hh=fieldHash(bi*7+k,bj*7+m,3), col=FIELD_COLS[Math.floor(hh*FIELD_COLS.length)];
+            const P=(a,b)=>[X(bx0+ux*a+vx*b),Z(bz0+uz*a+vz*b)], m1=1.5;                     // medza 1,5 m
+            const q=[P(u+m1,v+m1),P(u+L-m1,v+m1),P(u+L-m1,v+w-m1),P(u+m1,v+w-m1)];
+            if(!inCity(bx0+ux*(u+L/2)+vx*vm, bz0+uz*(u+L/2)+vz*vm)){
+              g.globalAlpha=.55+fieldHash(k,m,9)*.3; g.fillStyle=col; g.beginPath(); g.moveTo(...q[0]); for(let i=1;i<4;i++) g.lineTo(...q[i]); g.closePath(); g.fill();
+              // brázdy pozdĺž pásu
+              g.globalAlpha=.08; g.strokeStyle='#3b3424'; g.lineWidth=1; g.beginPath();
+              for(let b=v+3;b<v+w-2;b+=3.5){ const a0=P(u+m1,b), a1=P(u+L-m1,b); g.moveTo(...a0); g.lineTo(...a1); } g.stroke(); g.globalAlpha=1; } }
+          u+=L; m++; } }
+      v+=w; k++; }
+    g.restore(); }
+}
+// OSM pole (farmland/lúka) rozdelené na pásy rôznych plodín v smere podľa id poľa; volá sa s orezaním na polygón
+function fieldStrips(g,t,X,Z,ppm,p){
+  const id=hashStr(String(p.id||p.pts[0].x+'_'+p.pts[0].z)), th=fieldHash(id,1,2)*Math.PI, ux=Math.cos(th), uz=Math.sin(th), vx=-uz, vz=ux;
+  const [x0,x1,z0,z1]=bboxOf(p), ox=(x0+x1)/2, oz=(z0+z1)/2, Rr=Math.hypot(x1-x0,z1-z0)/2+5;
+  const meadow=p.kind!=='farmland';
+  let v=-Rr, k=0;
+  while(v<Rr){ const w=(meadow? 90 : 45)+fieldHash(id,k,5)*(meadow? 120 : 110);
+    const P=(a,b)=>[X(ox+ux*a+vx*b),Z(oz+uz*a+vz*b)];
+    // len pásy, ktoré zasahujú do dlaždice; pás sa delí aj po dĺžke (150–450 m) na políčka rôznych plodín
+    const mx=ox+vx*(v+w/2), mz=oz+vz*(v+w/2);
+    if(Math.abs((mx-(t.x0+TILE_SIZE/2))*vx+(mz-(t.z0+TILE_SIZE/2))*vz)<TILE_SIZE*.75+w){
+      let u=-Rr-fieldHash(id,k,8)*200, m=0;
+      while(u<Rr){ const L=150+fieldHash(id,k*13+m,9)*300, hh=fieldHash(id,k*17+m,6);
+        const col= meadow? ['#8bb866','#9cbd71','#93b56a','#a3bf73','#86ad60'][Math.floor(hh*5)] : FIELD_COLS[Math.floor(hh*FIELD_COLS.length)];
+        const q=[P(u+.8,v+.8),P(u+L-.8,v+.8),P(u+L-.8,v+w-.8),P(u+.8,v+w-.8)];
+        g.fillStyle=col; g.beginPath(); g.moveTo(...q[0]); for(let i=1;i<4;i++) g.lineTo(...q[i]); g.closePath(); g.fill();
+        if(!meadow){ g.globalAlpha=.08; g.strokeStyle='#3b3424'; g.lineWidth=1; g.beginPath();
+          for(let b=v+3;b<v+w-1;b+=3.5){ const a0=P(u+.8,b), a1=P(u+L-.8,b); g.moveTo(...a0); g.lineTo(...a1); } g.stroke(); g.globalAlpha=1; }
+        u+=L; m++; } }
+    v+=w; k++; }
+}
 function* groundTileTexture(t){
   const w=WORLD, T=TILE_SIZE, ppm=GROUND_PPM, cw=Math.round(T*ppm), ch=cw;
   const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
@@ -74,8 +126,10 @@ function* groundTileTexture(t){
   yield;
   // polia, parky, trávniky, cintoríny, záhradky, lesíky, ihriská, parkoviská (OSM)
   const cityT=tileIsCity(t);
+  if(!cityT){ groundParcels(g,t,X,Z,ppm); yield; }     // okolie: mozaika políčok (aj tam, kde OSM nemá polia)
   for(const p of w.parks){ if(!hit(p,2) || (cityT && /^(residential|industrial|farmyard)$/.test(p.kind))) continue;   // mesto ostáva ako predtým
     g.fillStyle=GROUND_GC[p.kind]||'#86b260'; path(p.pts,true); g.fill();
+    if(!cityT && /^(farmland|meadow|grassland)$/.test(p.kind)){ g.save(); path(p.pts,true); g.clip(); fieldStrips(g,t,X,Z,ppm,p); g.restore(); }
     if(p.kind==='cemetery'){                     // hroby: malé sivé obdĺžniky v riadkoch (bez orezávania – rýchle)
       const [x0,x1,z0,z1]=bboxOf(p);
       g.fillStyle='#b9b4aa';
