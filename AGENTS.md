@@ -113,3 +113,9 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
      - v `src/audio.js` pridané `updateBusAudio()`, ktoré pri jazde (`state==='drive'`) prehráva zvuk najbližšieho prímestského autobusu do 85 m s útlmom podľa vzdialenosti a zmenou výšky/filtra podľa rýchlosti.
 - **Overenie:** `node --check` pre všetky `src/*.js` a `data/engine-*.js` prešiel bez chýb; `python3 tools/bundle.py` vygeneroval `dist/levice-3d-jeden-subor.html` (46 skriptov, 14,1 MB); v headless Chromiu (Playwright s GPU, blokovaná sieť) hra nabehla do `state === 'menu'` bez chýb v konzole (`poplars: 1247`, `p307Tables: 42`, `busSr: 16000` a overené všetky 4 smery prímestských liniek na zastávkach pri ŽST Hr. Kľačany).
 - **Zostáva:** Sluchová kontrola nových zvukov (Peugeot 307 a Irisbus Crossway) priamo v prehliadači.
+
+### 2026-11-29 – Claude Code (pokračovanie po limite Antigravity)
+- Antigravity o 02:47 narazil na limit (obnova o ~7 dní). Stihol `tools/lidar_encode.py` (bloky 5 km) a dáta okolia pre 10 obcí: `data/region-bld.js` (OSM budovy), `data/region-trees.js` (57 919 stromov DMP), `data/region-lidar.js`.
+- Pre 3 obce (súbory `caka`, `rykyncice`, `santovka`) chýbali LLS strechy – pregenerované `tools/lidar_buildings.py --area … 1300` zo všetkých 4 štvorcov Freemap (`/tmp/lidar_osm/`), zlúčené bez duplikátov → 11 739 častí striech okolia.
+- Overenie: hra nabehne bez chýb (~4 s), v 9 obciach sú budovy, LLS strechy aj stromy.
+- **Zostáva:** prímestské autobusové linky a zastávky v ďalších obciach, trate/vlaky do okolia.
