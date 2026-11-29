@@ -334,7 +334,7 @@ function buildWorld(roadsData, restData, boundsLL){
   const centerSpawn=pickSpawn(roadSegs, 0, 0, bldGrid);
 
   WORLD={ roads, buildings, waters, rails, parks, landmarks, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
-          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, spawn,
+          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, riverGrid, spawn, waterAreas, bounds,
           spawnLocations:[
             { name:'Levický hrad', loc:spawn },
             { name:'Mochovce JEDNOTKA', loc:mochSpawn || spawn },
