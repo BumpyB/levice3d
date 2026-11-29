@@ -123,4 +123,4 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Obce na nových linkách:** doplnené budovy OSM (hlavné API OSM `--api`, Overpass bol preťažený), LLS strechy a stromy DMP pre Veľký Ďur, Malé Kozmálovce, Starý Hrádok, Podlužany, Hronské Kosihy, Čajkov, Novú Dedinu, Drženice a Hronský Beňadik. Okolie má teraz 12 139 budov OSM, 20 601 častí striech LLS a 121 885 stromov DMP. Nové dáta sa pridali k existujúcim (región sa nesťahoval celý znova).
 - `src/buildings.js` `buildTrees()`: stromy DMP mimo mesta v lesoch z OSM sa vynechajú – tie kreslí `forest.js` (inak by tam boli dvakrát, ~22 000 stromov).
 - Načítanie hry ~5,3 s (predtým ~3,9 s), JS heap ~390 MB.
-- **Zostáva:** trate/vlaky do okolia; obce bez budov mimo liniek (napr. Krškany, Kalinčiakovo, Lok, Ondrejovce, Bajka, Turá, Tekovské Nemce…).
+- **Zostáva:** trate/vlaky do okolia; obce bez budov mimo liniek (napr. Krškany, Kalinčiakovo, Lok, Ondrejovce, Bajka, Turá…).
