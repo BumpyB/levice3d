@@ -7,13 +7,28 @@ import sys,json,base64,struct
 region=sys.argv[1]=='--region'; d=[]
 for f in (sys.argv[2:] if region else sys.argv[1:2]): d+=json.load(open(f))
 ox,oz=(-1600,-2600) if region else (0,0)
-RS={'flat':0,'gabled':1,'hipped':2,'pyramidal':3,'skillion':4,'':5}; a=[]
-for b in d:
-  p=b['p']
-  if len(p)>3000: continue
-  q=[(round((x-ox)*10),round((z-oz)*10)) for x,z in p]
-  a+= [len(q), round(b['h']*10), RS.get(b['rs'],5)+(8 if b['ro']=='across' else 0), round(b['rh']*10), q[0][0], q[0][1]]
-  for i in range(1,len(q)): a+= [q[i][0]-q[i-1][0], q[i][1]-q[i-1][1]]
-assert all(-32768<=v<32768 for v in a)
-b64=base64.b64encode(struct.pack('<%dh'%len(a),*a)).decode()
-print('window.%s={"n":%d,%s"src":"LLS: \\u00daGKK SR (roof-trace, Freemap Slovakia)",b64:"%s"};'%('LEVICE_REGION_LIDAR_BLD' if region else 'LEVICE_LIDAR_BLD',len(d),('"ox":%d,"oz":%d,'%(ox,oz)) if region else '',b64))   # → data/lidar-buildings.js
+RS={'flat':0,'gabled':1,'hipped':2,'pyramidal':3,'skillion':4,'':5}
+def pack(items, cx, cz):
+  a=[]
+  for b in items:
+    p=b['p']
+    if len(p)>3000: continue
+    q=[(round((x-cx)*10),round((z-cz)*10)) for x,z in p]
+    vals=[len(q), round(b['h']*10), RS.get(b['rs'],5)+(8 if b['ro']=='across' else 0), round(b['rh']*10), q[0][0], q[0][1]]
+    for i in range(1,len(q)): vals+=[q[i][0]-q[i-1][0], q[i][1]-q[i-1][1]]
+    if not all(-32768<=v<32768 for v in vals): continue
+    a+=vals
+  return {'n':len(items),'ox':cx,'oz':cz,'src':'LLS: \u00daGKK SR (roof-trace, Freemap Slovakia)','b64':base64.b64encode(struct.pack('<%dh'%len(a),*a)).decode()}
+
+if region:
+  # rozdeľ do 5 km blokov, aby sa súradnice v 0,1 m vždy zmestili do Int16 (±3276 m od ox, oz)
+  buckets={}
+  for b in d:
+    cx0=round(b['p'][0][0]/5000)*5000; cz0=round(b['p'][0][1]/5000)*5000
+    buckets.setdefault((cx0,cz0),[]).append(b)
+  chunks=[pack(items,cx0,cz0) for (cx0,cz0),items in sorted(buckets.items())]
+  out_obj=chunks[0] if len(chunks)==1 else chunks
+  print('window.LEVICE_REGION_LIDAR_BLD='+json.dumps(out_obj,separators=(',',':'))+';')
+else:
+  obj=pack(d,0,0); del obj['ox']; del obj['oz']
+  print('window.LEVICE_LIDAR_BLD='+json.dumps(obj,separators=(',',':'))+';')   # → data/lidar-buildings.js

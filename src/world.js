@@ -37,7 +37,8 @@ function lidarBuildings(){
       out.push({ pts, h, rs:SH[f&7]||'flat', across:!!(f&8), rh, area:A, cx:c.x, cz:c.z });
     }
     return out; };
-  return dec(window.LEVICE_LIDAR_BLD,true).concat(dec(window.LEVICE_REGION_LIDAR_BLD,false));
+  const decAll=(X,city)=> Array.isArray(X)? X.flatMap(d=>dec(d,city)) : dec(X,city);
+  return decAll(window.LEVICE_LIDAR_BLD,true).concat(decAll(window.LEVICE_REGION_LIDAR_BLD,false));
 }
 function toPts(w){ return (w.geometry||[]).filter(Boolean).map(g=>project(g.lat,g.lon)); }
 function openRing(pts){ // OSM uzavretý polygón má prvý bod = posledný
