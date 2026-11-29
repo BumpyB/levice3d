@@ -523,6 +523,46 @@ function buildDruzba(){
   for(let k=0;k<4;k++){ const d=4.4-k*1.1; box(Fd+d/2,Fw*.32,g0-.3+k*.16,d,14,.4,stone); }
 }
 
+// protestujúci na Námestí hrdinov: skupina ľudí s transparentmi
+function buildProtesters(){
+  const C=WORLD.squareC; if(!C) return;
+  // pozície protestujúcich – kruh okolo stredu námestia
+  const positions=[];
+  for(let i=0;i<15;i++){
+    const angle=i/15*Math.PI*2;
+    const r=8+Math.random()*3;   // rozostúpené v kruhu s polomerom ~8-11 m
+    positions.push({ x:C.x+Math.cos(angle)*r, z:C.z+Math.sin(angle)*r });
+  }
+  // farby oblečenia (pestro)
+  const cols=[0x3a6ea5, 0xc74b50, 0x2d8659, 0xe8a33d, 0x7c5cbf, 0xd45ba0, 0x4fa4e0, 0xf0c040];
+  for(let i=0;i<positions.length;i++){
+    const p=positions[i], gy=groundH(p.x,p.z);
+    // telo (box)
+    const torso=new THREE.Mesh(new THREE.BoxGeometry(.35,.9,.25), new THREE.MeshLambertMaterial({ color:cols[i%cols.length] }));
+    torso.position.set(p.x,gy+.85,p.z); scene.add(torso);
+    // hlava
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.14,8,6), new THREE.MeshLambertMaterial({ color:0xf0d9b5 }));
+    head.position.set(p.x,gy+1.45,p.z); scene.add(head);
+    // nohy
+    for(const s of [-.08,.08]){
+      const leg=new THREE.Mesh(new THREE.BoxGeometry(.12,.7,.1), new THREE.MeshLambertMaterial({ color:0x3a3a3a }));
+      leg.position.set(p.x+s,gy+.35,p.z); scene.add(leg); }
+    // transparent (držiak + plátno)
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.015,.015,1.6,4), new THREE.MeshLambertMaterial({ color:0x8a7a5a }));
+    pole.position.set(p.x+.25,gy+1.3,p.z); scene.add(pole);
+    const slogans=['Slušné Slovensko','RIP Jan Kuciak a Martina Kušnírová'];
+    const slogan=slogans[i%2];
+    const tex=texCanvas(256,96,(g,W,H)=>{ g.fillStyle='#fff'; g.fillRect(0,0,W,H);
+      g.strokeStyle='#333'; g.lineWidth=3; g.strokeRect(2,2,W-4,H-4);
+      g.fillStyle='#1a1a1a'; g.font='bold 22px sans-serif'; g.textAlign='center';
+      // rozdeliť na dva riadky ak je dlhé
+      if(slogan.length>20){ const half=slogan.indexOf(' '); g.fillText(slogan.slice(0,half||slogan.length),W/2,36);
+        g.fillText(slogan.slice(half+1),W/2,68); } else g.fillText(slogan,W/2,H/2+8); });
+    const banner=new THREE.Mesh(new THREE.PlaneGeometry(.8,.3), new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(tex), side:THREE.DoubleSide }));
+    banner.position.set(p.x+.25,gy+2.1,p.z); banner.rotation.y=Math.random()*Math.PI*2; scene.add(banner);
+  }
+}
+
 // Námestie hrdinov: pamätník (obelisk) na mieste OSM historic=memorial, dláždený kruh so sústrednými pásmi,
 // biele kolonády so vstupnými bránami, fontána s plytkým bazénom
 // Námestie hrdinov podľa leteckej snímky: v strede (bod pamätníka z OSM) dláždený kruh so sústrednými pásmi, z neho dláždené

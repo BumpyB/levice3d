@@ -23,20 +23,31 @@ function buildHorizon(){
     const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({ vertexColors:true, fog:false, side:THREE.DoubleSide }));
     m.frustumCulled=false; scene.add(m); HORIZON.layers.push({ o:m, f:1-R/H.d[b] });
   }
-  // chladiace veže (Iterson, 125 m) – pred vrstvou kopcov, v ktorej stoja
+  // chladiace veže Mochoviec (Iterson, 125 m) + reaktory – pred vrstvou kopcov
   if(H.tw && H.tw.length){
     const Rt=RAD[1]-40,   // 8 veží: štvorica bloku 1+2 a rad bloku 3+4 severnejšie
       D=H.tw.reduce((s,t)=>s+t[1],0)/H.tw.length, grp=new THREE.Group(); scene.add(grp);
     HORIZON.layers.push({ o:grp, f:1-Rt/D });
-    // skutočná poloha elektrárne (priemer veží) – zblízka sa silueta skryje (veže v plnej veľkosti: etapa 4)
-    { let ax=0, az=0; for(const t of H.tw){ ax+=Math.sin(t[0]*deg)*t[1]; az+=-Math.cos(t[0]*deg)*t[1]; } HORIZON.twAt={ x:ax/H.tw.length, z:az/H.tw.length, grp, mats:[], fade:1 }; }
-    const prof=[[48,0],[42,28],[35,62],[31,95],[31.5,112],[33,125]].map(([r,h])=>new THREE.Vector2(r,h));
-    const geo=new THREE.LatheGeometry(prof,18), mat=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xd3d6d6).lerp(sky,.42), fog:false });
+    // presnejší profil chladiacej veže (konický hyperboloid s výrazným okrajom)
+    const prof=[[48,0],[42,28],[35,62],[31.2,95],[31.8,108],[32.5,118],[33.5,122],[34,125]].map(([r,h])=>new THREE.Vector2(r,h));
+    const geo=new THREE.LatheGeometry(prof,20), mat=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xd3d6d6).lerp(sky,.42), fog:false });
     const shade=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xb3b8ba).lerp(sky,.42), fog:false, side:THREE.BackSide });
-    mat.transparent=shade.transparent=true; HORIZON.twAt.mats.push(mat,shade);
+    // reaktorová budova (cylindrická ochranná obálka) – vedľa každého páru veží
+    const rGeo=new THREE.CylinderGeometry(25,25,45,16), rMat=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xc8ccc9).lerp(sky,.38), fog:false });
+    // pomocná budova (turbínová hala) – vedľa reaktora
+    const aGeo=new THREE.BoxGeometry(40,25,60), aMat=new THREE.MeshBasicMaterial({ color:new THREE.Color(0xbdc0bd).lerp(sky,.40), fog:false });
     const pcv=texCanvas(64,64,(g)=>{ const gr=g.createRadialGradient(32,32,2,32,32,31); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.55,'rgba(250,251,252,.75)'); gr.addColorStop(1,'rgba(245,247,250,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); });
     const ptex=new THREE.CanvasTexture(pcv);
     const azM=g=>{ const L=H.tw.filter(t=>(t[3]||0)===g); return L.reduce((s,t)=>s+t[0],0)/L.length; };   // stred skupiny (blok 1+2, blok 3+4)
+    // reaktory a pomocné budovy – jeden na každý blok (4 bloky = 4 reaktory)
+    for(let bi=0;bi<4;bi++){
+      const m=azM(bi<2?0:1), d=D, s=Rt/d, a=(m+0.015*(bi%2?-1:1))*deg, x=Math.sin(a)*Rt, z=-Math.cos(a)*Rt;
+      const y=Rt*Math.tan(0.3*EX*deg);   // výška podľa terénu (približne)
+      // reaktorová budova – väčšia pre viditeľnosť na diaľku
+      const rb=new THREE.Mesh(rGeo,rMat); rb.position.set(x,y+22,z); rb.scale.set(s*3,s*EX*1.5,s*3); rb.frustumCulled=false; grp.add(rb);
+      // pomocná budova (turbínová hala, vedľa reaktora)
+      const ab=new THREE.Mesh(aGeo,aMat); ab.position.set(x+50*s,y+12,z); ab.scale.set(s*3,s*EX*1.2,s*3); ab.frustumCulled=false; grp.add(ab);
+    }
     for(const [az,d,base,gi] of H.tw){   // v skupine stoja z Levíc takmer za sebou – rozostúpené, aby boli vidieť všetky
       const m=azM(gi||0), s=Rt/d, a=(m+(az-m)*2.4)*deg, x=Math.sin(a)*Rt, z=-Math.cos(a)*Rt, y=Rt*Math.tan(base*EX*deg);
       const t=new THREE.Mesh(geo,mat); t.position.set(x,y,z); t.scale.set(s*1.5,s*EX*1.3,s*1.5); t.frustumCulled=false; grp.add(t);
@@ -64,7 +75,8 @@ function updateHorizon(dt){
     if(f!==A.fade){ A.fade=f; A.grp.visible=f>0; for(const m of A.mats){ m.opacity=f; m.depthWrite=f>=1; } } }
 }
 // obloha ako detská kresba: usmievavé slniečko a obláčiky nakreslené „voskovkou“ (Sprite mimo hmly, idú s kamerou)
-const SKY={ sun:null, clouds:[], t:0 };
+const SKY={ sun:null, moon:null, clouds:[], t:0, cycleT:0, isNight:false };
+const DAY_NIGHT_PERIOD=900;   // 15 min cyklu (polovica deň, polovica noc)
 function crayonLine(g, pts, col, w, passes){   // nerovná čiara voskovkou: niekoľko trasí s chvením
   g.strokeStyle=col; g.lineCap='round'; g.lineJoin='round';
   for(let k=0;k<(passes||3);k++){ g.lineWidth=w*(.7+Math.random()*.5); g.globalAlpha=.55+Math.random()*.35; g.beginPath();
@@ -93,6 +105,28 @@ function sunTexture(){
     crayonLine(g,sm,'#7a3a12',9,3);                                                                                   // úsmev
   });
 }
+// mesiac: plný biely kotúč s krátermi a jemným žltým odtieňom, ako slniečko – ale nočný
+function moonTexture(){
+  const cv=document.createElement('canvas'); cv.width=cv.height=256;
+  const g=cv.getContext('2d'), c=cv.width/2, r=c-10;
+  // žltý odtieň okolo (svetlo mesiaca)
+  const gl=g.createRadialGradient(c,c,r*.85, c,c,r*1.3);
+  gl.addColorStop(0,'rgba(245,240,215,.9)'); gl.addColorStop(.7,'rgba(230,225,200,.25)'); gl.addColorStop(1,'rgba(200,195,180,0)');
+  g.fillStyle=gl; g.beginPath(); g.arc(c,c,r*1.3,0,Math.PI*2); g.fill();
+  // kotúč
+  const gr=g.createRadialGradient(c-20,c-20,r*.3, c,c,r);
+  gr.addColorStop(0,'#f8f5e8'); gr.addColorStop(.6,'#edeae0'); gr.addColorStop(1,'#dcd9cf');
+  g.fillStyle=gr; g.beginPath(); g.arc(c,c,r,0,Math.PI*2); g.fill();
+  // krátery (svetlé okraje, tmavé stredy)
+  const craters=[[45,60,18],[180,75,14],[120,150,22],[85,190,10],[160,130,12],[100,90,8]];
+  for(const [x,y,s] of craters){
+    const cg=g.createRadialGradient(x-s*.3,y-s*.3,s*.2, x,y,s);
+    cg.addColorStop(0,'#c5c2b8'); cg.addColorStop(.7,'#dcd9cf'); cg.addColorStop(1,'#eae7dd');
+    g.fillStyle=cg; g.beginPath(); g.arc(x,y,s,0,Math.PI*2); g.fill();
+  }
+  return cv;
+}
+
 function cloudTexture(face){   // detský obláčik: rovný spodok, navrchu hrbolčeky (najväčší v strede)
   return texCanvas(512,256,g=>{
     const base=200, v=.85+Math.random()*.3;
@@ -119,6 +153,10 @@ function buildSky(){
   const L=new THREE.Vector3(60,0,40).normalize(), el=10*Math.PI/180, D=2150;
   SKY.sunDir=new THREE.Vector3(L.x*Math.cos(el),Math.sin(el),L.z*Math.cos(el));
   SKY.sun=mk(new THREE.CanvasTexture(sunTexture())); SKY.sun.scale.set(380,380,1);
+  // mesiac: oproti slnku (azimut + π)
+  SKY.moonDir=new THREE.Vector3(-SKY.sunDir.x, SKY.sunDir.y, -SKY.sunDir.z);
+  SKY.moon=mk(new THREE.CanvasTexture(moonTexture())); SKY.moon.scale.set(280,280,1); SKY.moon.visible=false;
+  // oblaky – rovnaké cez deň aj v noci (ako detská kresba)
   const texs=[cloudTexture(true),cloudTexture(false),cloudTexture(false),cloudTexture(true),cloudTexture(false)].map(c=>new THREE.CanvasTexture(c));
   for(let i=0;i<14;i++){ const s=mk(texs[i%texs.length]), w=260+Math.random()*220;
     s.scale.set(w,w/2,1); s.userData={ az:i/14*Math.PI*2+Math.random()*.3, el:(4+Math.random()*10)*Math.PI/180, d:2050+Math.random()*150, sp:.004+Math.random()*.004 };
@@ -127,8 +165,37 @@ function buildSky(){
 function updateSky(dt){
   if(!SKY.sun) return;
   const c=camera.position; SKY.t+=dt;
-  SKY.sun.position.set(c.x+SKY.sunDir.x*2150, c.y+SKY.sunDir.y*2150, c.z+SKY.sunDir.z*2150);
-  SKY.sun.material.rotation=Math.sin(SKY.t*.6)*.06;   // jemne sa kolíše
+  // deň/noc cyklus: polovica periódy je deň, polovica noc
+  SKY.cycleT=(SKY.cycleT+dt)%DAY_NIGHT_PERIOD;
+  const half=DAY_NIGHT_PERIOD/2;
+  const wasNight=SKY.isNight;
+  SKY.isNight=SKY.cycleT>=half;
+
+  // farba oblohy a hmly podľa fázy cyklu
+  let skyColor, fogNear=260, fogFar=950;
+  if(SKY.isNight){
+    skyColor=new THREE.Color(0x1a2438);   // tmavomodrá noc
+    fogNear=200; fogFar=700;              // v noci hmla bližšie (menší výhľad)
+  }else{
+    skyColor=new THREE.Color(0xbfd9e8);   // denná modrá
+  }
+  scene.background=skyColor;
+  if(scene.fog){ scene.fog.color.copy(skyColor); scene.fog.near=fogNear; scene.fog.far=fogFar; }
+
+  // smerové svetlo (slnko/mesiac) – intenzita a farba
+  if(SKY.isNight){
+    SKY.sun.visible=false; SKY.moon.visible=true;
+    SKY.moon.position.set(c.x+SKY.moonDir.x*2150, c.y+SKY.moonDir.y*2150, c.z+SKY.moonDir.z*2150);
+    SKY.moon.material.rotation=Math.sin(SKY.t*.4)*.04;
+    // mesiac: slabé studené svetlo
+    if(typeof sun!=='undefined'){ sun.intensity=.18; sun.color.set(0xc8d4e8); }
+  }else{
+    SKY.sun.visible=true; SKY.moon.visible=false;
+    SKY.sun.position.set(c.x+SKY.sunDir.x*2150, c.y+SKY.sunDir.y*2150, c.z+SKY.sunDir.z*2150);
+    SKY.sun.material.rotation=Math.sin(SKY.t*.6)*.06;   // jemne sa kolíše
+    if(typeof sun!=='undefined'){ sun.intensity=.75; sun.color.set(0xfff2d8); }
+  }
+
   for(const s of SKY.clouds){ const u=s.userData; u.az+=u.sp*dt;   // obláčiky pomaly plávajú
     s.position.set(c.x+Math.sin(u.az)*Math.cos(u.el)*u.d, c.y+Math.sin(u.el)*u.d, c.z-Math.cos(u.az)*Math.cos(u.el)*u.d); }
 }

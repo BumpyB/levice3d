@@ -2,6 +2,7 @@
 // Levice 3D – stav hry, ovládanie, slučka, štart
 /* ---------------- 10. stav hry, ovládanie, smyčka ---------------- */
 let state='loading';   // loading | menu | drive | paused
+let spawnIdx=0;        // index vybraného miesta štartu
 let odo=0, driveT=0, hits=0;
 // počítadlo zrazených chodcov (HUD: riadok v paneli, na mobile 💥 vedľa rýchlosti)
 function addHit(){
@@ -89,7 +90,11 @@ const START_PLACES=[
   { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
   { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
   { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
-  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) } ];
+  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
+  { key:'mochovce', label:'MOCHOVICE (JEDNOTKA)', info:'pri jadrovom reaktore', at:()=>{ const s=roadSpawnAt(48.173359,18.535902); if(s) return s; // záloha: najďalej JZ smerujúci úsek cesty (smerom k Mochovciam)
+    let best=null, bd=-1e9; for(const sg of WORLD.roadSegs){ const mx=(sg.ax+sg.bx)/2, mz=(sg.az+sg.bz)/2; if(mx>0||mz<0) continue; // len JZ kvadrant
+      const score=-mx+mz; if(score>bd){ bd=score; best={ x:mx, z:mz, h:Math.atan2(sg.bz-sg.az,sg.bx-sg.ax) }; } }
+    return best||WORLD.spawn; } } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -271,6 +276,7 @@ function loop(tms){
   updateHelicopter(dt, state==='drive');
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
+  updateLocationSigns();
 
   updateTransmission(dt);
   updateEngine();
@@ -346,6 +352,7 @@ async function boot(){
     buildShopDetails();
     buildTescoPylon();
     buildSquare();
+    buildProtesters();
     buildKlacanyChurch();
     buildKlacanyLandmarks();
     buildHorizon();
@@ -359,6 +366,7 @@ async function boot(){
     initPeds();
     initCyclists();
     createSafeHouseMarkers();
+    initLocations();
     setLoad(96,'Staviam mesto okolo auta…');
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);

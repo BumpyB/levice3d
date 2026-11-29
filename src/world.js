@@ -322,8 +322,24 @@ function buildWorld(roadsData, restData, boundsLL){
   const anchor=castle? {x:castle.cx, z:castle.cz} : (fountain || {x:0,z:0});
   const spawn=pickSpawn(roadSegs, anchor.x, anchor.z, bldGrid);
 
+  // ďalšie miesta štartu: Mochovce JEDNOTKA (pri reaktore), centrum mesta
+  let mochSpawn=null;
+  { const P=project(48.1697,18.5328);           // skutočná poloha jadrovej elektrárne Mochovce
+    for(const sg of roadGrid.query(P.x,P.z,[])){ if(!sg.road||sg.road.hw==='track'||sg.road.bridge) continue;
+      const q=segClosest(P.x,P.z,sg.ax,sg.az,sg.bx,sg.bz); mochSpawn={ x:q.x, z:q.z, h:Math.atan2(sg.bz-sg.az,sg.bx-sg.ax) }; break; } }
+  if(!mochSpawn){ // záloha: najďalej JZ smerujúci úsek cesty (smerom k Mochovciam)
+    let best=null, bd=-1e9; for(const sg of roadSegs){ const mx=(sg.ax+sg.bx)/2, mz=(sg.az+sg.bz)/2; if(mx>0||mz<0) continue;
+      const score=-mx+mz; if(score>bd){ bd=score; best={ x:mx, z:mz, h:Math.atan2(sg.bz-sg.az,sg.bx-sg.ax) }; } }
+    mochSpawn=best; }
+  const centerSpawn=pickSpawn(roadSegs, 0, 0, bldGrid);
+
   WORLD={ roads, buildings, waters, rails, parks, landmarks, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
-          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, riverGrid, spawn, waterAreas, bounds };
+          minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, spawn,
+          spawnLocations:[
+            { name:'Levický hrad', loc:spawn },
+            { name:'Mochovce JEDNOTKA', loc:mochSpawn || spawn },
+            { name:'Centrum mesta', loc:centerSpawn || spawn }
+          ] };
   return WORLD;
 }
 // miesto štartu: úsek cesty 55–120 m od bodu x,z, ktorý k nemu smeruje a výhľad nezakrýva budova
