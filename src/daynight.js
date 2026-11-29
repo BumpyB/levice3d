@@ -77,8 +77,21 @@ function dnBuildSky(){
 
 /* ---------- reflektory auta (jedno kužeľové svetlo pred autom – počet svetiel v scéne sa nemení) ---------- */
 function dnBuildHeadlight(){
-  const L=new THREE.SpotLight(0xfff1d6, 0, 75, .62, .45, 1.2); L.castShadow=false;
+  const L=new THREE.SpotLight(0xfff1d6, 0, 200, .4, .5, .5); L.castShadow=false;
   scene.add(L); scene.add(L.target); DN.head=L;
+  // viditeľný lúč v ovzduší: dva aditívne kužele z reflektorov, slabnú do diaľky a k okrajom
+  const len=38, g=new THREE.ConeGeometry(4.2, len, 28, 1, true); g.translate(0,-len/2,0); g.rotateX(-Math.PI/2);   // vrchol v reflektore, otvára sa do +z
+  const m=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, side:THREE.DoubleSide, fog:false,
+    uniforms:{ uI:{ value:0 }, uL:{ value:len }, uC:{ value:new THREE.Color(0xfff1d6) } },
+    vertexShader:`uniform float uL; varying float vT; varying vec3 vN, vV;
+      void main(){ vT=position.z/uL; vec4 mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`uniform float uI; uniform vec3 uC; varying float vT; varying vec3 vN, vV;
+      void main(){ float e=pow(abs(dot(normalize(vN),normalize(vV))),1.6);   // stred lúča (kolmo na pohľad) hustejší ako okraje
+        float a=uI*e*pow(1.-clamp(vT,0.,1.),1.7)*smoothstep(0.,.06,vT); gl_FragColor=vec4(uC*a,1.); }` });
+  m.userData.glow=true;
+  const beams=new THREE.Group(); beams.visible=false;
+  for(const s of [-1,1]){ const c=new THREE.Mesh(g,m); c.userData.side=s; c.rotation.x=.012; c.frustumCulled=false; c.renderOrder=5; beams.add(c); }
+  DN.beams=beams; DN.beamM=m;
 }
 
 /* ---------- materiály, ktoré nesvietia samy (MeshBasic, sprity): stmavia sa farbou ---------- */
@@ -243,14 +256,21 @@ function dnUpdate(dt, run){
   DN.uNight.value=Math.max(0,(N-.35)/.65);
   // reflektory hráčovho auta
   const on=Math.max(0,Math.min(1,(N-.25)/.4));
-  if(DN.head){ DN.head.intensity=on*2.4;
+  if(DN.head){ DN.head.intensity=on*5;
     if(on>0){ const fx=Math.cos(car.h), fz=Math.sin(car.h), hl=CAR_HL||2.2, y=car.y;
-      DN.head.position.set(car.x+fx*hl,y+.75,car.z+fz*hl); DN.head.target.position.set(car.x+fx*(hl+28),y-1.2,car.z+fz*(hl+28)); DN.head.target.updateMatrixWorld(); } }
+      DN.head.position.set(car.x+fx*hl,y+1.3,car.z+fz*hl); DN.head.target.position.set(car.x+fx*(hl+70),y-.9,car.z+fz*(hl+70)); DN.head.target.updateMatrixWorld(); } }   // vyššie a plochejšie → dosvieti ďalej
+  if(DN.beams && typeof carGroup!=='undefined' && carGroup){
+    if(DN.beams.parent!==carGroup){ carGroup.add(DN.beams);
+      for(const c of DN.beams.children) c.position.set(c.userData.side*Math.max(.45,(CAR_HW||.93)-.28), .68, (CAR_HL||2.2)-.12); }
+    DN.beams.visible=on>.01; DN.beamM.uniforms.uI.value=on*.4; }
   // svetlá všetkých modelov áut (hráč + polícia): reflektory a koncové svetlá
   const kn=Math.round(on*20); if(kn!==DN.lastKitN){ DN.lastKitN=kn;
     for(const k in CAR_MODELS){ const K=CAR_MODELS[k].kit; if(!K || !K.mats) continue; if(K.lights) K.lights.last=undefined;
       if(K.mats.headReflector) K.mats.headReflector.emissiveIntensity=on*2.6;
-      if(K.mats.tail && K.lights!==carLights) K.mats.tail.emissiveIntensity=.12+on*.8; } }
+      if(K.mats.tail && K.lights!==carLights) K.mats.tail.emissiveIntensity=.12+on*.8;
+      // odrazy dennej oblohy (envMap) by v noci svietili na chróme a laku
+      K.group.traverse(o=>{ const m=o.isMesh && o.material; if(!m || m.envMapIntensity===undefined) return;
+        if(m.userData.env0===undefined) m.userData.env0=m.envMapIntensity; m.envMapIntensity=m.userData.env0*(1-.8*on); }); } }
   // lampy
   if(DN.lampKit){ const K=DN.lampKit, lo=Math.max(0,Math.min(1,(N-.3)/.45));
     K.poolM.visible=K.haloM.visible=lo>.01; K.poolM.opacity=lo*.8; K.haloM.opacity=lo;

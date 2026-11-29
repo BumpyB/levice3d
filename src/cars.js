@@ -312,6 +312,26 @@ function setCarPlates(M, body, bodyP, mats){
     }
   }
 }
+// BMW má materiál reflektora aj na kľučkách, lište strechy a kufra → v noci svietili; trojuholníky mimo
+// prednej časti dostanú vlastný nesvietiaci chróm (samostatná sieť, rovnaká poloha)
+function splitCarChrome(group, refl){
+  const meshes=[]; group.traverse(o=>{ if(o.isMesh && o.material===refl) meshes.push(o); });
+  for(const o of meshes){
+    const g=o.geometry, P=g.attributes.position; g.computeBoundingBox();
+    const zMin=g.boundingBox.max.z-.7, idx=g.index? g.index.array : null, n=idx? idx.length : P.count;
+    const front=[], rest=[];
+    for(let i=0;i<n;i+=3){
+      const a=idx?idx[i]:i, b=idx?idx[i+1]:i+1, c=idx?idx[i+2]:i+2;
+      const cz=(P.getZ(a)+P.getZ(b)+P.getZ(c))/3, cy=(P.getY(a)+P.getY(b)+P.getY(c))/3;
+      (cz>zMin && cy<1? front : rest).push(a,b,c);
+    }
+    if(!rest.length) continue;
+    const g2=g.clone(); g2.setIndex(rest); g.setIndex(front);
+    const chrome=refl.clone(); chrome.name='chromeTrim'; chrome.emissive.setRGB(0,0,0);
+    const m2=new THREE.Mesh(g2, chrome); m2.castShadow=o.castShadow;
+    m2.position.copy(o.position); m2.quaternion.copy(o.quaternion); m2.scale.copy(o.scale); o.parent.add(m2);
+  }
+}
 async function loadCarKit(key, env){
   const M=CAR_MODELS[key], b64=M.b64();
   if(!b64) throw new Error('model '+M.name+' chýba');
@@ -339,6 +359,7 @@ async function loadCarKit(key, env){
     m.needsUpdate=true;
   });
   if(M.plate) setCarPlates(M, body, bodyP, mats);
+  if(mats.headReflector) splitCarChrome(group, mats.headReflector);
   if(mats.headLens) mats.headLens.depthWrite=false;
   if(mats.glass) mats.glass.depthWrite=true;
   // plamene nitra: modré kužele pri každej koncovke výfuku (+ iskry z modelu BMW)
