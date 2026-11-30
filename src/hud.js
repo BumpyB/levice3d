@@ -90,10 +90,12 @@ function miniChunk(i,j,LY){
 // štvorce v dosahu minimapy; chýbajúci sa dokreslí (najviac jeden za snímku, inak jeho miesto ostane prázdne)
 function miniChunksAround(x,z,r,build,LY,rz){
   LY=LY||MINI_NEAR; rz=rz||r; const CH=LY.ch, CA=LY.cache, out=[]; let made=0;
+  // limit pamäte nikdy pod počet práve viditeľných štvorcov – inak by sa na veľkej obrazovke navzájom vyhadzovali (preblikávanie)
+  const need=(Math.floor((z+rz)/CH)-Math.floor((z-rz)/CH)+1)*(Math.floor((x+r)/CH)-Math.floor((x-r)/CH)+1), lim=Math.max(LY.max||40, need+12);
   for(let j=Math.floor((z-rz)/CH); j<=Math.floor((z+rz)/CH); j++) for(let i=Math.floor((x-r)/CH); i<=Math.floor((x+r)/CH); i++){
     const k=i+','+j; let c=CA.get(k);
     if(!c && made<(build|0)){ c=miniChunk(i,j,LY); CA.set(k,c); made++;
-      if(CA.size>(LY.max||40)) CA.delete(CA.keys().next().value); }
+      if(CA.size>lim) CA.delete(CA.keys().next().value); }
     if(c){ CA.delete(k); CA.set(k,c); out.push([i,j,c]); }   // naposledy použité na koniec
   }
   return out;
