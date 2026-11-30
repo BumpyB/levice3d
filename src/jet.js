@@ -206,11 +206,12 @@ function buildJet(){
   JET.abrkParts=[];
   for(const up of [1,-1]){ const hg=new THREE.Group(); hg.position.set(0,up*.19,Z(14.9)); G.add(hg);
     const pm=new THREE.Mesh(new THREE.BoxGeometry(.34,.03,.72).translate(0,up*.015,-.36),M); pm.castShadow=true; hg.add(pm); JET.abrkParts.push({ g:hg, up }); }
-  // pozičné svetlá: červené vľavo (+x), zelené vpravo, biele vzadu
-  for(const [x,y,z,c] of [[5.6,-.1,-1.9,0xff2020],[-5.6,-.1,-1.9,0x20ff40],[1.72,.12,-5.15,0xffffff]]){
+  // pozičné svetlá: červené na ľavom konci krídla (+x), zelené na pravom, biele hore pri odtokovej hrane ľavej smerovky (striedajú sa – jetMesh);
+  // červené zábleskové majáky – na chrbte medzi kabínou a kýlmi a pod trupom pri hlavnom podvozku (rytmus podľa videa MiG-29AS – jetMesh)
+  for(const [x,y,z,c,beacon] of [[5.6,-.1,-1.9,0xff2020],[-5.6,-.1,-1.9,0x20ff40],[1.72+Math.sin(.105)*2.2,2.19,Z(15.74),0xffffff],[0,.62,Z(9.6),0xff3010,true],[0,-.28,Z(10.5),0xff3010,true]]){
     const sm=new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); })),
       color:c, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); sm.userData.glow=true;
-    const sp=new THREE.Sprite(sm); sp.position.set(x,y,z); sp.scale.set(1.2,1.2,1); G.add(sp); JET.lights.push(sp); }
+    const sp=new THREE.Sprite(sm); sp.position.set(x,y,z); const ls=beacon? 1.2 : c===0xffffff? .5 : .24; sp.scale.set(ls,ls,1); sp.userData.beacon=!!beacon; sp.userData.fin= c===0xffffff; G.add(sp); JET.lights.push(sp); }
   G.visible=false; scene.add(G); JET.group=G; JET.built=true;
 }
 
@@ -471,8 +472,14 @@ function jetMesh(dt){
   const dl=typeof DN!=='undefined'? DN.L : 1, night=dl<.5;
   JET.navMode= dl<.35? 1 : dl<.6? 2 : 0;
   JET.landMode= !JET.gear? 0 : (JET.ground && JET.V<17)? 1 : 2;
-  const nm=JET.navMode, flashOn=nm!==3 || (performance.now()%1000)<500;
-  for(const l of JET.lights){ l.visible=nm>0 && flashOn; l.material.opacity= nm===2? .3 : 1; }
+  // majáky: výbojkový stroboskop, oba naraz – záblesk 50 ms každých 1,43 s (~42/min, zmerané z videa slovenského MiG-29AS),
+  // svietia aj cez deň (kým stíhačka nie je zničená); pozičné svetlá v cykle 2 s (podľa videa MiG-29AS): biele na kýle 0–0,7 s,
+  // konce krídel 0,7–1,2 s, potom 0,8 s nesvieti nič (režim 3 = blikanie všetkých naraz ostáva len v kóde)
+  const nm=JET.navMode, now=performance.now(), strobe=(now%1430)<50, dim= nm===2? .3 : 1, pn=(now%2000)/1000;
+  for(const l of JET.lights){
+    if(l.userData.beacon){ l.visible=JET.crashT<=0 && strobe; l.material.opacity=1; continue; }
+    const on= nm===3? (now%1000)<500 : l.userData.fin? pn<.7 : (pn>=.7 && pn<1.2);
+    l.visible=nm>0 && on; l.material.opacity=dim; }
   // pristávacie svetlá: rolovacie = len jedno (ľavé), všetky = obe
   JET.landLights.forEach((l,i)=>{ l.visible=dl<.6 && JET.gear && JET.crashT<=0 && (JET.landMode===2 || (JET.landMode===1 && i===0)); });
 }
