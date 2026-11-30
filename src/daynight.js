@@ -350,7 +350,17 @@ function dnUpdate(dt, run){
   DN.uNight.value=Math.max(0,(N-.35)/.65);
   // reflektory hráčovho auta
   const on=Math.max(0,Math.min(1,(N-.25)/.4));
-  if(DN.head){ DN.head.intensity=on*5;
+  // stíhačka: pristávacie svetlá na vnútorných krytoch hlavného podvozku (walkaround MiG-29A) – svietia len s vysunutým podvozkom
+  const jetOn=typeof JET!=='undefined' && JET.on;
+  if(DN.head && jetOn){
+    // vo výške zem nesvieti (skutočné pristávacie svetlo z desiatok metrov zem takmer neosvetlí): plné do 4 m nad zemou, nad ~35 m zhasne
+    const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z)-JET.gearH, hk=Math.max(0,Math.min(1,1-(agl-4)/31));
+    const lm=JET.landMode===2? 1 : JET.landMode===1? .45 : 0;   // prepínač: vyp / rolovacie (slabšie) / všetky
+    const lo=(JET.gear && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on))? on*hk*lm : 0; DN.head.intensity=lo*5;
+    if(lo>0){ const F=new THREE.Vector3(0,0,1).applyQuaternion(JET.q), U=new THREE.Vector3(0,1,0).applyQuaternion(JET.q), P=JET.pos;
+      DN.head.position.set(P.x+F.x*.6-U.x*1.1, P.y+F.y*.6-U.y*1.1, P.z+F.z*.6-U.z*1.1);   // medzi krytmi hlavného podvozku
+      DN.head.target.position.set(P.x+F.x*90-U.x*9, P.y+F.y*90-U.y*9, P.z+F.z*90-U.z*9); DN.head.target.updateMatrixWorld(); } }
+  else if(DN.head){ DN.head.intensity=on*5;
     if(on>0){ const fx=Math.cos(car.h), fz=Math.sin(car.h), hl=CAR_HL||2.2, y=car.y;
       DN.head.position.set(car.x+fx*hl,y+1.3,car.z+fz*hl); DN.head.target.position.set(car.x+fx*(hl+70),y-.9,car.z+fz*(hl+70)); DN.head.target.updateMatrixWorld(); } }   // vyššie a plochejšie → dosvieti ďalej
   if(DN.beams && typeof carGroup!=='undefined' && carGroup){

@@ -5,7 +5,7 @@
 // Q/E smerovka (na zemi predné koleso),
 // medzerník brzdy, G podvozok, R raketa. Dotyk: joystick = knipel, NITRO = forsáž, RUČNÁ = brzdy, plyn sám.
 // Model: predok +z, hore +y, vpravo −x; počiatok 2 m nad zemou pri vysunutom podvozku (kolesá na y = −2).
-const JET={ arcade:(()=>{ try{ return localStorage.getItem('levice3dJetArcade')!=='0'; }catch(e){ return true; } })(),   /* predvolená arkáda, kým hráč nezvolí simuláciu (X) */ surf:[], nozzles:[], cs:{ p:0, r:0, y:0 }, nozR:.46, on:false, built:false, group:null, pos:new THREE.Vector3(), q:new THREE.Quaternion(), V:0, thr:0, ab:false, gear:true, ground:true,
+const JET={ navMode:1, landMode:2, arcade:(()=>{ try{ return localStorage.getItem('levice3dJetArcade')!=='0'; }catch(e){ return true; } })(),   /* predvolená arkáda, kým hráč nezvolí simuláciu (X) */ surf:[], nozzles:[], cs:{ p:0, r:0, y:0 }, nozR:.46, on:false, built:false, group:null, pos:new THREE.Vector3(), q:new THREE.Quaternion(), V:0, thr:0, ab:false, gear:true, ground:true,
   sink:0, crashT:0, gearH:2.0, cam:new THREE.Vector3(), camUp:new THREE.Vector3(0,1,0), flames:[], gearParts:[], lights:[] };
 // výkony ako skutočný MiG-29 pri zemi (2 × RD-33: 2 × 50 kN, s forsážou 2 × 81 kN, ~15 t): odlepenie ~260 km/h (zdvihnutie
 // predného kolesa ~240), plný plyn ~1 080 km/h (M 0,88), s forsážou ~1 500 km/h (M 1,22); rozbeh motora ~3 s (m/s)
@@ -173,7 +173,12 @@ function buildJet(){
     const strut=top-(-2+r);
     const s2=add(new THREE.CylinderGeometry(.07,.07,strut,6),metal,m=>m.position.set(x,top-strut/2,z));
     const w=add(new THREE.CylinderGeometry(r,r,.26,14).rotateZ(Math.PI/2),tyre,m=>m.position.set(x,-2+r,z)); if(!x) JET.noseWheel=w;   // predné koleso sa natáča (jetUpdate)
-    JET.gearParts.push(s2,w); }
+    JET.gearParts.push(s2,w); if(!x) JET.noseParts=[s2,w]; }
+  // pristávacie svetlá na vnútorných krytoch hlavného podvozku (svietia v noci s vysunutým podvozkom – jetMesh)
+  JET.landLights=[];
+  { const lm=new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,250,230,.8)'); gr.addColorStop(1,'rgba(255,240,200,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); })),
+      transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); lm.userData.glow=true;
+    for(const sx of [-1,1]){ const sp=new THREE.Sprite(lm); sp.position.set(sx*1.05,-1.05,Z(10.2)); sp.scale.set(1.3,1.3,1); G.add(sp); JET.landLights.push(sp); JET.gearParts.push(sp); } }
   // znaky: štátny znak navrchu krídel a na vonkajšej strane kýlov, číslo na kýloch
   const ems=new THREE.MeshBasicMaterial({ map:jetDecalTex('emblem'), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 });
   const num=new THREE.MeshBasicMaterial({ map:jetDecalTex('num'), transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2 });
@@ -243,11 +248,11 @@ function jetEnable(on){
   TILES.R_FULL= on && !IS_TOUCH? 2500 : Infinity;   // 2,5–4 km zjednodušené dlaždice (terén, cesty, budovy, lesy)
   camera.far= on && !IS_TOUCH? 4500 : 4000; camera.updateProjectionMatrix();
   if(on){ jetReset(); if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.05); }
-  else { jetSound(0,false); jetCameraOff(); }
+  else { jetSound(0,false); jetCameraOff(); if(JET_WARN.el) for(const k in JET_WARN.items) JET_WARN.items[k].classList.remove('on'); }
 }
 function jetReset(){
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomEnd(); return; }   // R počas cutscény ju ukončí (mochBoomEnd zavolá jetReset znova)
-  JET.reactor=null;
+  JET.reactor=null; JET.collapseT=0; for(const p of JET.noseParts||[]) p.visible=true;
   const s=letiskoSpawn(); if(!s) return;
   JET.pos.set(s.x, groundH(s.x,s.z)+JET.gearH, s.z); JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-s.h);
   JET.V=0; JET.thr=0; JET.ab=false; JET.gear=true; JET.ground=true; JET.sink=0; JET.crashT=0; JET.group.visible=true;
@@ -271,6 +276,7 @@ function jetUpdate(dt){
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomUpdate(dt); return; }
   jetMissilesUpdate(dt);
   if(JET.reactorHitT>0 && (JET.reactorHitT-=dt)<=0){ const b=JET.reactorHit; JET.reactorHit=null; mochBoomStart(b); return; }   // raketa v reaktore → cutscéna
+  if(JET.collapseT>0){ jetNoseCollapseStep(dt); return; }
   if(JET.crashT>0){ JET.crashT-=dt; jetBoom(dt);
     if(JET.reactor && JET.crashT<1.4){ const b=JET.reactor; JET.reactor=null; JET.crashT=0; if(JET_BOOM.g) JET_BOOM.g.visible=false; mochBoomStart(b); return; }   // po ~2 s výbuchu cutscéna z Levíc
     if(JET.crashT<=0){ jetReset(); showMsg('✈️ Nová stíhačka na dráhe',1500); } jetSound(0,false); return; }
@@ -309,7 +315,10 @@ function jetUpdate(dt){
     // mimo spevnenej plochy (dráha, rolovacie dráhy, plochy) na zemi: kolesá sa zaboria a stíhačka havaruje
     const onPaved=letiskoOnPaved(JET.pos.x,JET.pos.z), onGrass=!onPaved && letiskoOnGrass(JET.pos.x,JET.pos.z);   // tráva letiska je bezpečná (väčšie valivé trenie)
     if(onGrass) JET.V=Math.max(0,JET.V-1.2*dt);
-    if(!JET.arcade && JET.V>6 && !onPaved && !onGrass){ JET.offT=(JET.offT||0)+dt; if(JET.offT>.25){ JET.offT=0; jetCrash('💥 Havária – stíhačka zišla z dráhy'); return; } } else JET.offT=0;
+    if(!JET.arcade && JET.V>6 && !onPaved && !onGrass){ JET.offT=(JET.offT||0)+dt;
+      if(JET.offT>.25){ JET.offT=0;
+        if(JET.V*3.6<100){ jetNoseCollapse(); return; }          // pomaly: zlomí sa predné koleso, nevybuchne
+        jetCrash('💥 Havária – stíhačka zišla z dráhy'); return; } } else JET.offT=0;
     JET.alpha=pitch;
     // vzlet, keď vztlak pri uhle nábehu = sklon nosa prevýši tiaž
     if(stickY>0 && (JET.arcade? JET.V>55 && pitch>.05 : JET_KL*JET.V*JET.V*jetCL(pitch)>9.81)){ JET.ground=false;   /* vzlet len keď pilot ťahá knipel (po dosadnutí neodskočí) */ JET.aHold=pitch; JET.vel.set(hx/hl*JET.V,.5,hz/hl*JET.V); showMsg('🛫 Vzlet! G zasunie podvozok',1600); }
@@ -365,7 +374,7 @@ function jetUpdate(dt){
     jetRot(0,1,0,(-rud*.35-beta*3)*eff*dt,true);   // smerovka + smerová stabilita (nos za letom)
     _jF.set(0,0,1).applyQuaternion(JET.q); _jU.set(0,1,0).applyQuaternion(JET.q); _jR.set(-1,0,0).applyQuaternion(JET.q);
     alpha=Math.atan2(-vh.dot(_jU),vh.dot(_jF)); JET.alpha=alpha;
-    const Lm=JET_KL*V*V*jetCL(alpha), dI=JET_KI*(Lm/9.81)**2/Math.max(40,V)**2;
+    const Lm=JET_KL*V*V*jetCL(alpha), dI=JET_KI*(Lm/9.81)**2/Math.max(40,V)**2; JET.nLoad=Lm/9.81;   // preťaženie (výstrahy)
     const ld=new THREE.Vector3().copy(_jU).addScaledVector(vh,-_jU.dot(vh)); if(ld.lengthSq()>1e-6) ld.normalize();
     const acc=new THREE.Vector3().copy(_jF).multiplyScalar(thrust).addScaledVector(ld,Lm).addScaledVector(vh,-(drag+dI)); acc.y-=9.81;
     JET.vel.addScaledVector(acc,dt);
@@ -404,7 +413,7 @@ function jetUpdate(dt){
   // hmla podľa výšky: dlaždice sú v lietadle postavené do TILES.R_LOAD (2,5 km), vo výške sa hmla odsúva až k nim
   if(scene.fog){ const alt=JET.pos.y-gH, k=Math.min(1,Math.max(0,alt-40)/300), F=TILES.R_LOAD-100;
     scene.fog.far=Math.min(F,1500+k*(F-1500)); scene.fog.near=500+k*(F*.45-500); }
-  jetMesh(dt); jetSound(JET.spool,JET.ab); jetThrottleHud();
+  jetMesh(dt); jetSound(JET.spool,JET.ab); jetThrottleHud(); jetWarnings(dt);
 }
 // zrážka s budovou (výška z postavenej dlaždice), chladiacou vežou alebo komínom
 // prekážka v bode: { kind:'bld'|'tower'|'chim', b } alebo null (budovy s výškou z dlaždice / areálu Mochoviec)
@@ -456,7 +465,16 @@ function jetMesh(dt){
     if(on) JET.vapor.material.map.offset.x+=dt*.6;   // prúžky sa pohybujú
     for(const w of JET.wingVapor){ w.visible=on; w.material.opacity=o*.9; } }
   for(const f of JET.flames){ f.visible=JET.ab; if(JET.ab){ const s=(.85+Math.random()*.3)*(f.userData.k||1); f.scale.set(s,s,.8+JET.thr*.4+Math.random()*.2); } }
-  const night=typeof DN!=='undefined' && DN.L<.5; for(const l of JET.lights) l.visible=night;   // navigačné svetlá len v noci
+  // svetlá automaticky (ako by ich prepínal pilot – polohy prepínačov podľa manuálu DCS MiG-29A):
+  // navigačné: noc 100 %, súmrak / svitanie stlmené 10 %, deň vyp; pristávacie (len s podvozkom): pri rolovaní do ~60 km/h
+  // len rolovacie, pri rozjazde, vzlete a pristávaní všetky
+  const dl=typeof DN!=='undefined'? DN.L : 1, night=dl<.5;
+  JET.navMode= dl<.35? 1 : dl<.6? 2 : 0;
+  JET.landMode= !JET.gear? 0 : (JET.ground && JET.V<17)? 1 : 2;
+  const nm=JET.navMode, flashOn=nm!==3 || (performance.now()%1000)<500;
+  for(const l of JET.lights){ l.visible=nm>0 && flashOn; l.material.opacity= nm===2? .3 : 1; }
+  // pristávacie svetlá: rolovacie = len jedno (ľavé), všetky = obe
+  JET.landLights.forEach((l,i)=>{ l.visible=dl<.6 && JET.gear && JET.crashT<=0 && (JET.landMode===2 || (JET.landMode===1 && i===0)); });
 }
 // havária: výbuch (záblesk + dym), po 3,5 s nová stíhačka na dráhe
 // výbuch: ohnivé gule (aditívne) a dym zo spritov; jeden pre haváriu stíhačky, ďalšie z bazéna pre rakety
@@ -485,14 +503,17 @@ function jetBoom(dt){ if(JET_BOOM.B) jetBoomStep(JET_BOOM.B,dt); }
 
 /* ---------- rakety (R): odpálenie spod krídel striedavo, raketový motor zrýchľuje do 700 m/s, dymová stopa, zásah zeme,
    budovy, veže alebo komína = výbuch; zásah reaktorovej budovy Mochoviec → po 1,8 s cutscéna s hríbom ---------- */
-const JET_MIS={ list:[], booms:[], puffs:[], pi:0, side:1, cd:0, geo:null };
+const JET_MIS={ list:[], booms:[], puffs:[], sparks:[], si:0, pi:0, side:1, cd:0, geo:null };
 function jetMissileMesh(){
   const g=new THREE.Group(), body=new THREE.MeshLambertMaterial({ color:0xd9dbd6 }), dark=new THREE.MeshLambertMaterial({ color:0x3a3d40 });
   const tube=new THREE.CylinderGeometry(.09,.09,2.9,8); tube.rotateX(Math.PI/2); g.add(new THREE.Mesh(tube,body));
   const nose=new THREE.ConeGeometry(.09,.4,8); nose.rotateX(Math.PI/2); nose.translate(0,0,1.65); g.add(new THREE.Mesh(nose,dark));
   for(let i=0;i<4;i++){ const f=new THREE.Mesh(new THREE.BoxGeometry(.02,.42,.38),dark); f.position.z=-1.2; f.rotation.z=i*Math.PI/2; f.position.x=Math.sin(i*Math.PI/2)*.18; f.position.y=Math.cos(i*Math.PI/2)*.18; g.add(f); }
   const fm=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xffb050, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); fm.userData.glow=true;
-  const fl=new THREE.Sprite(fm); fl.position.z=-1.7; fl.scale.set(1.6,1.6,1); g.add(fl);
+  const fl=new THREE.Sprite(fm); fl.position.z=-1.7; fl.scale.set(2.6,2.6,1); g.add(fl);
+  // jasný bod motora so stálou veľkosťou na obrazovke – raketu vidno aj ďaleko a v noci
+  const pm=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xffd090, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, sizeAttenuation:false }); pm.userData.glow=true;
+  const pt=new THREE.Sprite(pm); pt.position.z=-1.8; pt.scale.set(.022,.022,1); g.add(pt);
   scene.add(g); return g;
 }
 function jetFire(){
@@ -524,6 +545,8 @@ function jetMissilesUpdate(dt){
       else if(hit.kind!=='ground') showMsg('🎯 Zásah!',900); }
   }
   for(const B of JET_MIS.booms) jetBoomStep(B,dt);
+  for(const K of JET_MIS.sparks){ if(!K.visible) continue; const k=(K.userData.t+=dt)/.45; if(k>=1){ K.visible=false; continue; }
+    const sz=1.4+k*1.6; K.scale.set(sz,sz,1); K.material.opacity=.9*(1-k); }
   for(const P of JET_MIS.puffs){ if(!P.visible) continue; const u=P.userData; u.t+=dt;
     const k=u.t/2.4; if(k>=1){ P.visible=false; continue; } const sz=1.6+k*7; P.scale.set(sz,sz,1); P.material.opacity=.55*(1-k); P.position.y+=dt*.6; }
 }
@@ -531,6 +554,11 @@ function jetMisPuff(p){
   let P=JET_MIS.puffs[JET_MIS.pi];
   if(!P){ P=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xe6e6e2, transparent:true, depthWrite:false })); P.userData={ t:0 }; scene.add(P); JET_MIS.puffs.push(P); }
   JET_MIS.pi=(JET_MIS.pi+1)%400; P.position.copy(p); P.userData.t=0; P.visible=true; P.material.opacity=.55; P.scale.set(1.6,1.6,1);
+  // žiariaca stopa plameňa za raketou (rýchlo dohasína) – v noci je dym tmavý, stopu vidno vďaka nej
+  let K=JET_MIS.sparks[JET_MIS.si];
+  if(!K){ const m=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xff9a40, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); m.userData.glow=true;
+    K=new THREE.Sprite(m); K.userData={ t:0 }; scene.add(K); JET_MIS.sparks.push(K); }
+  JET_MIS.si=(JET_MIS.si+1)%200; K.position.copy(p); K.userData.t=0; K.visible=true;
 }
 // zvuky: odpálenie (syčanie šumu), výbuch (hlboký šum s doznievaním)
 function jetSfx(kind, vol){
@@ -652,3 +680,110 @@ function jetChuteDrag(dt){
   return 0;
 }
 function jetChuteRemove(){ const C=JET_CHUTE; if(C.g){ if(C.g.parent) C.g.parent.remove(C.g); C.g.visible=false; } C.state=0; }
+
+/* ---------- výstražný systém (len simulácia, vo vzduchu): panel výstrah hore v strede + zvukové signály (vlastné tóny).
+   Červené (súrne, opakovaný rýchly tón): ŤAHAJ HORE (náraz do terénu do 6 s), PÁD (uhol nábehu blízko kritického / malá rýchlosť),
+   PREŤAŽENIE (> 8 g). Oranžové (raz dvojtón): PODVOZOK (nízko, pomaly, klesá, podvozok hore), RÝCHLOSŤ PODVOZKA (podvozok dole
+   nad 550 km/h), VÝŠKA (pod 60 m nad terénom bez podvozku). ---------- */
+const JET_WARN={ el:null, items:{}, beepT:0, last:{}, sayT:0, voice:undefined };
+const JET_WARN_DEF=[
+  ['pullup','ŤAHAJ HORE','r'], ['stall','PÁD','r'], ['over_g','PREŤAŽENIE','r'],
+  ['gear','PODVOZOK','a'], ['gearspd','RÝCHLOSŤ PODVOZKA','a'], ['alt','VÝŠKA','a'] ];
+function jetWarnBuild(){
+  const css=document.createElement('style'); css.textContent=
+    '#jetWarn{position:fixed;left:50%;top:14px;transform:translateX(-50%);display:flex;gap:6px;z-index:7;pointer-events:none}'+
+    'body.touch #jetWarn{top:62px}'+
+    '#jetWarn .w{display:none;font:800 13px sans-serif;letter-spacing:.06em;padding:5px 10px;border-radius:5px;border:2px solid;background:rgba(10,8,6,.78)}'+
+    '#jetWarn .w.on{display:block}'+
+    '#jetWarn .w.r{color:#ff4636;border-color:#ff4636;animation:jwBlink .5s steps(2) infinite}'+
+    '#jetWarn .w.a{color:#ffb020;border-color:#ffb020}'+
+    '@keyframes jwBlink{50%{opacity:.25}}';
+  document.head.appendChild(css);
+  const el=document.createElement('div'); el.id='jetWarn'; document.body.appendChild(el); JET_WARN.el=el;
+  for(const [k,txt,c] of JET_WARN_DEF){ const d=document.createElement('div'); d.className='w '+c; d.textContent=txt; el.appendChild(d); JET_WARN.items[k]=d; }
+}
+function jetWarnTone(freqs, dur, vol){
+  if(!audio.ctx || audio.muted) return; const c=audio.ctx, t=c.currentTime;
+  freqs.forEach((f,i)=>{ const o=c.createOscillator(), g=c.createGain(); o.type='square'; o.frequency.value=f;
+    const t0=t+i*dur; g.gain.setValueAtTime(0,t0); g.gain.linearRampToValueAtTime(vol,t0+.01); g.gain.setValueAtTime(vol,t0+dur*.8); g.gain.linearRampToValueAtTime(0,t0+dur);
+    o.connect(g); g.connect(audio.master); o.start(t0); o.stop(t0+dur+.02); });
+}
+function jetWarnings(dt){
+  if(!JET_WARN.el) jetWarnBuild();
+  const live=JET.on && state==='drive' && !JET.arcade && !JET.ground && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on);
+  const W={};
+  if(live){
+    const kmh=JET.V*3.6, agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z)-JET.gearH, vy=JET.vel? JET.vel.y : 0;
+    // náraz do terénu: čas do dotyku pri súčasnom klesaní (aj terén pred stíhačkou o 3 s)
+    const F=_jF.set(0,0,1).applyQuaternion(JET.q), ax=JET.pos.x+F.x*JET.V*3, az=JET.pos.z+F.z*JET.V*3, aglA=JET.pos.y-groundH(ax,az)-JET.gearH;
+    const tti= vy<-1? agl/-vy : 1e9, landing=JET.gear && kmh<380 && vy>-6;
+    W.pullup=!landing && (tti<6 || aglA<5+Math.max(0,-vy)*1.5);
+    W.stall=(JET.alpha||0)>JET_AMAX*.85 || (kmh<220 && agl>15);
+    W.over_g=(JET.nLoad||0)>8;
+    W.gear=!JET.gear && agl<150 && kmh<350 && vy<-1;
+    W.gearspd=JET.gear && kmh>550;
+    W.alt=!JET.gear && agl<60 && !W.pullup;
+  }
+  let red=false, newAmber=false;
+  for(const [k,,c] of JET_WARN_DEF){ const on=!!W[k]; JET_WARN.items[k].classList.toggle('on',on);
+    if(on && c==='r') red=true; if(on && c==='a' && !JET_WARN.last[k]) newAmber=true; JET_WARN.last[k]=on; }
+  // zvuk: červené – rýchle pípanie (opakovane), oranžové – dvojtón pri vzniku
+  JET_WARN.beepT-=dt;
+  if(red && JET_WARN.beepT<=0){ JET_WARN.beepT=.42; jetWarnTone(W.pullup? [1250,1250] : W.stall? [880,700] : [1000],.11,.06); }
+  if(!red) JET_WARN.beepT=0;
+  if(newAmber) jetWarnTone([660,880],.16,.05);
+  // hlas po slovensky: najsúrnejšia červená sa opakuje každé ~2,5 s, oranžová raz pri vzniku
+  JET_WARN.sayT-=dt;
+  const top=JET_WARN_DEF.find(([k,,c])=>c==='r' && W[k]);
+  if(top && (JET_WARN.sayT<=0 || JET_WARN.lastTop!==top[0])){ JET_WARN.sayT=2.5; jetSayKey(top[0],true); }   // nová výstraha hneď, tá istá každé 2,5 s
+  else if(!top && newAmber){ const a=JET_WARN_DEF.find(([k,,c])=>c==='a' && W[k]); if(a) jetSayKey(a[0],false); }
+  JET_WARN.lastTop=top? top[0] : null;
+  if(!top && !Object.values(W).some(Boolean) && JET_WARN.speaking){ JET_WARN.speaking=false; try{ speechSynthesis.cancel(); }catch(e){} try{ JET_WARN.src && JET_WARN.src.stop(); }catch(e){} JET_WARN.sayT=0; }
+}
+const JET_WARN_SAY={ pullup:'Ťahaj hore! Ťahaj hore!', stall:'Pád! Pád!', over_g:'Preťaženie!', gear:'Podvozok!', gearspd:'Rýchlosť podvozka!', alt:'Výška!' };
+// syntéza reči prehliadača: slovenský hlas (inak český); bez nich mlčí (len tóny) – anglický hlas by slovo skomolil
+function jetSayVoice(){
+  if(typeof speechSynthesis==='undefined') return null;
+  const vs=speechSynthesis.getVoices(); if(!vs.length) return undefined;   // hlasy sa ešte načítavajú
+  return vs.find(v=>/^sk/i.test(v.lang)) || vs.find(v=>/^cs/i.test(v.lang)) || null;
+}
+// nahraté hlásenia (data/voice-warnings.js, eSpeak NG) cez Web Audio; bez nich syntéza reči prehliadača
+function jetSayKey(k, urgent){
+  const D=window.LEVICE_VOICE_WARN; if(!D || !D[k] || !audio.ctx || audio.muted){ jetSay(JET_WARN_SAY[k],urgent); return; }
+  const B=JET_WARN.buf||(JET_WARN.buf={});
+  const play=()=>{ if(JET_WARN.src && urgent){ try{ JET_WARN.src.stop(); }catch(e){} }
+    const c=audio.ctx, s=c.createBufferSource(); s.buffer=B[k]; const f=c.createBiquadFilter(); f.type='bandpass'; f.frequency.value=1500; f.Q.value=.6;   // znie ako z prilby
+    const g=c.createGain(); g.gain.value=1.6; s.connect(f); f.connect(g); g.connect(audio.master); s.start(); JET_WARN.src=s; JET_WARN.speaking=true; };
+  if(B[k]) return play();
+  if(B[k+'_l']) return; B[k+'_l']=true;
+  const bin=atob(D[k].split(',')[1]), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i);
+  audio.ctx.decodeAudioData(u.buffer).then(b=>{ B[k]=b; play(); }).catch(()=>{});
+}
+function jetSay(text, urgent){
+  if(audio.muted || typeof speechSynthesis==='undefined') return;
+  if(JET_WARN.voice===undefined || JET_WARN.voice===null && !JET_WARN.voiceChecked){ const v=jetSayVoice(); if(v!==undefined){ JET_WARN.voice=v; JET_WARN.voiceChecked=true; } }
+  if(!JET_WARN.voice) return;
+  try{ if(urgent) speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(text); u.voice=JET_WARN.voice; u.lang=JET_WARN.voice.lang; u.rate=urgent? 1.25 : 1.1; u.pitch=1.15; u.volume=.9;
+    speechSynthesis.speak(u); JET_WARN.speaking=true; }catch(e){}
+}
+
+// zlomené predné koleso: stíhačka mimo dráhy pod 100 km/h – nos klesne na zem, rýchlo zastaví (dre o zem), po 2 s späť na letisko
+function jetNoseCollapse(){
+  JET.collapseT=2; JET.collapseK=0; JET.thr=0; JET.spool=Math.min(JET.spool||0,.2); JET.ab=false;
+  for(const p of JET.noseParts||[]) p.visible=false;
+  JET.shake=.7; if(typeof thud==='function') thud(.8); showMsg('💢 Zlomené predné koleso! Späť na letisko…',2000);
+}
+function jetNoseCollapseStep(dt){
+  JET.collapseT-=dt; JET.collapseK=Math.min(1,(JET.collapseK||0)+dt/.3);
+  JET.V=Math.max(0,JET.V-22*dt);                                           // nos dre o zem
+  const F=_jF.set(0,0,1).applyQuaternion(JET.q), hl=Math.hypot(F.x,F.z)||1, yaw=Math.atan2(F.x,F.z);
+  JET.pos.x+=F.x/hl*JET.V*dt; JET.pos.z+=F.z/hl*JET.V*dt;
+  // nos (7 m pred stredom) klesne o ~1,6 m: sklon −0,22 rad, stred trochu nižšie
+  const pitch=-.22*JET.collapseK; JET.q.setFromEuler(new THREE.Euler(-pitch,yaw,0,'YXZ'));
+  JET.pos.y=groundH(JET.pos.x,JET.pos.z)+JET.gearH-.3*JET.collapseK;
+  JET.shake=Math.max(JET.shake||0, JET.V>3? .25 : 0); JET.shake=Math.max(0,JET.shake-dt*1.4);
+  car.x=JET.pos.x; car.z=JET.pos.z; car.y=JET.pos.y-JET.gearH;
+  jetMesh(dt); jetSound(JET.spool,false); jetThrottleHud(); jetWarnings(dt);
+  if(JET.collapseT<=0){ jetReset(); showMsg('✈️ Nová stíhačka na dráhe',1500); }
+}
