@@ -79,7 +79,7 @@ function buildLetisko(){
   // hangár, lietadlá, rukáv
   if(hb){ hb.custom='lzt-hangar'; buildLztHangar(LZT.hangar); }
   if(LZT.hangar){ const H=LZT.hangar;
-    lztPlane(H.p(-14,26), Math.atan2(H.fx,H.fz), 0xc8202a);              // nosom k dráhe
+    lztPlane(H.p(-14,26), Math.atan2(H.fx,H.fz), 0xc8202a, 'OM-M999');   // nosom k dráhe
     lztPlane(H.p(10,30), Math.atan2(H.fx,H.fz)+.5, 0x1f4f9c); }
   lztWindsock(along(L*.42,-24));
   buildLztApproach(A, -ux, -uz, nx, nz, E);
@@ -149,7 +149,14 @@ function buildLztHangar(H){
   LZT.hangarGrp=grp;
 }
 // ľahké hornoplošné lietadlo (všeobecný 4-miestny typ): trup, kabína, krídlo so vzperami, chvost, vrtuľa, podvozok; predok = +z
-function lztPlaneModel(trim){
+// imatrikulácia: tmavý text na priehľadnom plátne (boky zadnej časti trupu, spodok ľavého krídla)
+function lztRegMat(reg){
+  const cv=document.createElement('canvas'); cv.width=512; cv.height=96; const c=cv.getContext('2d');
+  c.fillStyle='#15181c'; c.font='700 82px Arial, Helvetica, sans-serif'; c.textAlign='center'; c.textBaseline='middle'; c.fillText(reg,256,52);
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=4;
+  return new THREE.MeshLambertMaterial({ map:t, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 });
+}
+function lztPlaneModel(trim, reg){
   const g=new THREE.Group(), white=new THREE.MeshLambertMaterial({ color:0xf4f4f1 }), tr=new THREE.MeshLambertMaterial({ color:trim }),
     glass=new THREE.MeshLambertMaterial({ color:0x2b3a46 }), dark=new THREE.MeshLambertMaterial({ color:0x222324 }), grey=new THREE.MeshLambertMaterial({ color:0x9aa0a4 });
   const add=(geo,m,x,y,z,rx,ry,rz)=>{ const o=new THREE.Mesh(geo,m); o.position.set(x,y,z); o.rotation.set(rx||0,ry||0,rz||0); o.castShadow=true; g.add(o); return o; };
@@ -170,10 +177,13 @@ function lztPlaneModel(trim){
   add(new THREE.BoxGeometry(1.8,.16,.05),dark,0,1.25,3.62,0,0,.4);
   for(const [x,z,r] of [[-1.2,.9,.3],[1.2,.9,.3],[0,3.0,.25]]){ const w=new THREE.CylinderGeometry(r,r,.16,10); w.rotateZ(Math.PI/2); add(w,dark,x,r,z);
     add(new THREE.BoxGeometry(.06,1.0-r,.06),grey,x*.75,.5+r/2,z); }
+  if(reg){ const rm=lztRegMat(reg), tilt=Math.atan(.33/5.6);   // trup sa dozadu zužuje (polomer .55 → .22 na 5,6 m)
+    for(const sx of [-1,1]){ const m=add(new THREE.PlaneGeometry(1.2,.225),rm,sx*.345,1.33,-1.7,0,sx*(Math.PI/2+tilt),0); m.castShadow=false; }
+    const u=add(new THREE.PlaneGeometry(3.6,.675),rm,3.0,2.2,1.15,Math.PI/2,0,Math.PI); u.castShadow=false; }   // pod ľavým krídlom, vrch písmen k nábežnej hrane
   return g;
 }
-function lztPlane(p, h, trim){
-  const m=lztPlaneModel(trim); m.position.set(p.x,groundH(p.x,p.z)+.05,p.z); m.rotation.y=h; scene.add(m);
+function lztPlane(p, h, trim, reg){
+  const m=lztPlaneModel(trim, reg); m.position.set(p.x,groundH(p.x,p.z)+.05,p.z); m.rotation.y=h; scene.add(m);
   // kolízia: trup (krídlo je nad autom)
   const fx=Math.sin(h), fz=Math.cos(h), sx=fz, sz=-fx, pts=[[-.6,-3.6],[.6,-3.6],[.6,3.8],[-.6,3.8]].map(([a,b])=>({ x:p.x+sx*a+fx*b, z:p.z+sz*a+fz*b }));
   if(polyArea(pts)<0) pts.reverse();
