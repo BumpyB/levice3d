@@ -4,7 +4,7 @@
    Model podľa medzimestského/mestského autobusu (12 m, 2 nápravy) v tyrkysovom laku dopravcu
    (farby a nápis, nie logo). Jazdia vpravo po skutočných trasách liniek MHD Levice (OSM relácie route=bus),
    zastavujú na zastávkach svojej linky, na konečnej postoja a brzdia pred autom, chodcami aj iným autobusom. */
-const BUS_N=10, BUS_L=12.1, BUS_W=2.55, BUS_H=3.05, BUS_AXF=3.4, BUS_AXR=-2.72, BUS_WB=6.12;
+const BUS_N=5, BUS_L=12.1, BUS_W=2.55, BUS_H=3.05, BUS_AXF=3.4, BUS_AXR=-2.72, BUS_WB=6.12;
 const BUSES=[];
 let busNet=null, busGeo=null;
 const BUS_TEAL='#13a6c6', BUS_TEAL_D='#0e8fb0', BUS_GLASS='#16222b';
@@ -151,7 +151,7 @@ function lineProject(L,x,z){
 // v Leviciach na Tureckom rade: smer von z mesta pri vežiakoch, smer do mesta pri zastávke „Turecký rad“ (bližšie k AS)
 // obe pri označníku „Turecký rad“ (z OSM), každý smer na svojom páse delenej cesty
 const REGION_TR_OUT=[48.218036,18.598943], REGION_TR_IN=[48.218036,18.598943];
-const REGION_BUS_MAX=3;
+const REGION_BUS_MAX=2;
 const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Tlmače', stops:[   // cez dediny: Hronské Kľačany – Starý Tekov – Veľké Kozmálovce – Tlmače
     { x:-1288, z:-3427, dir:'back' },                                                               // Hr. Kľačany ŽST (pri čakárni) – smer Levice
@@ -285,8 +285,8 @@ function busSetLine(B,L){
   if(!B.sign){ B.sign=new THREE.Mesh(new THREE.PlaneGeometry(BUS_W-.36,.34)); B.sign.position.set(0,2.725,BUS_L/2+.015); B.mesh.children[0].add(B.sign); }
   B.sign.material=busSignMat(L.ref,L.to);
 }
-// v noci jazdí v Leviciach a okolí len máloktorý autobus: noc najviac 2 (z toho 1 prímestský), súmrak/svitanie 5, cez deň všetky (BUS_N)
-function busNightCap(){ const L=typeof DN!=='undefined'? DN.L : 1; return L<.35? { all:2, region:1 } : L<.6? { all:5, region:2 } : { all:BUS_N, region:REGION_BUS_MAX }; }
+// v noci jazdí v Leviciach a okolí len máloktorý autobus: noc najviac 2 (z toho 1 prímestský), súmrak/svitanie 3, cez deň všetky (BUS_N = 5)
+function busNightCap(){ const L=typeof DN!=='undefined'? DN.L : 1; return L<.35? { all:2, region:1 } : L<.6? { all:3, region:1 } : { all:BUS_N, region:REGION_BUS_MAX }; }
 function busSpawn(B, nearCar){
   const LS=busNet.lines, cap=busNightCap();
   if(BUSES.filter(o=>o!==B && o.active).length>=cap.all){ B.active=false; return false; }

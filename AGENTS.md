@@ -338,3 +338,11 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Mosty (`bridgeRoadsKeepDir`, bridges.js):** `rampChains` ukladal nájazdy a zvyšky rozdelených ciest v poradí línie mosta (často otočené proti OSM) – po zavedení jednosmeriek z OSM to zablokovalo Turecký rad. Pôvodné body (`r._p0`) sa pamätajú a kúsky proti pôvodnému smeru sa otočia (aj `deckH`).
 - NPC autá na jednom páse delenej cesty (primary/secondary jednosmerka) jazdia v pravom pruhu (odsadenie 0,4·hw).
 - Overenie (headless Chromium s GPU): smer všetkých úsekov Štefánikovej a kruhového objazdu podľa OSM; 400 náhodných trás NPC áut po tejto ceste – 0 v protismere, všetky vpravo; v grafe áut ostalo 8 z 3 445 krátkych hrán proti smeru (prekrývajúce sa cesty v OSM); prímestské linky znovu idú cez Turecký rad (búdy oboch smerov stoja); bez chýb v konzole.
+
+### 2026-11-30 – Claude Code (menej autobusov, viac áut)
+- **Autobusy (buses.js):** `BUS_N` 10 → 5, prímestských najviac 2 (`REGION_BUS_MAX`); súmrak/svitanie 3 (1 prímestský), noc 2 (1 prímestský).
+- **NPC autá (traffic.js):** `TRAFFIC.N` 6 → 14 (mobil 4 → 7), súmrak 60 %, noc 30 % (`trafficCap`); vypúšťajú sa každých 0,8 s (predtým 1,5 s), za budovou alebo za hráčom už od 110 m (na dohľad stále až od 330 m), rozostup pri vzniku 45 m.
+- Overenie (headless Chromium s GPU, 1280 × 720): po ~24 s jazdí 13–14 áut a 5 autobusov, 60 FPS, ~930–1 000 volaní kreslenia (predtým ~830), bez chýb.
+
+## Plán do budúcna
+- **Rolls-Royce Phantom (čierny) – najvzácnejšie NPC auto:** vymodelovať (procedurálne ako Hummer, `src/traffic.js` + vlastný súbor modelu), v premávke len výnimočne (zriedkavejší ako Hummer, najviac 1 naraz). **Náraz do neho** = okamžite naháňačka: polícia (`startPolice`) aj vrtuľník hneď (`spawnHelicopter`, bez čakania na `HELI_AT` zrazených). **Keď ťa chytia** (`arrestSequence`): namiesto prepustenia pred kostolom v centre (`releaseAtChurch`) ťa prefackajú tak, že skončíš v nemocnici – nová scéna zatknutia a štart pri poliklinike / nemocnici Levice.

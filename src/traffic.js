@@ -11,7 +11,7 @@ function trafficInit(){
   const K=CAR_MODELS.police && CAR_MODELS.police.kit; if(!K || !WORLD || !WORLD.roads) return;
   // len cesty pre autá (bez tracku, service, obytných zón a peších ciest)
   TRAFFIC.G=buildRoadGraph(r=>(RANK[r.hw]??9)<=6, typeof busOneway==='function'? busOneway : null);
-  TRAFFIC.N=IS_TOUCH? 4 : 6;
+  TRAFFIC.N=IS_TOUCH? 7 : 14;   // viac áut, menej autobusov
   for(let i=0;i<TRAFFIC.N;i++) TRAFFIC.cars.push(trafficMakeCar(K, i));
   // Hummery H2: jazdia len zriedka (biely s orlom, žltý), jeden parkuje pred Deska barom
   for(const sc of IS_TOUCH? ['eagle'] : ['eagle','yellow']) TRAFFIC.cars.push(trafficMakeHummer(sc));
@@ -84,11 +84,11 @@ function trafficPointAt(C, s){
 function trafficSpawn(C){
   const G=TRAFFIC.G, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
   for(let t=0;t<60;t++){ const n=(Math.random()*G.X.length)|0; if(G.adj[n].length<2) continue;
-    const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<170 || d>420) continue;
+    const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<110 || d>420) continue;
     const behind=(dx*fx+dz*fz)/d<-.2, hidden=behind || losBlocked(car.x,car.z,G.X[n],G.Z[n]);
-    if(!hidden && d<330) continue;
+    if(!hidden && d<330) continue;   // za budovou aj bližšie (od 110 m), na dohľad len ďaleko v hmle
     let near=1e9; for(const o of TRAFFIC.cars) if(o.active) near=Math.min(near, Math.hypot(o.x-G.X[n],o.z-G.Z[n]));
-    if(near<70) continue;
+    if(near<45) continue;
     const sc=Math.random()+Math.min(near,200)/200; if(sc>bs){ bs=sc; best=n; } }
   if(best<0) return false;
   const A=G.adj[best], nb=A[((Math.random()*A.length/2)|0)*2];
@@ -106,7 +106,7 @@ function trafficDespawn(C){ C.active=false; C.g.visible=false; C.pts=null; }
 // počet áut podľa dennej doby (v noci menej) – ako autobusy
 function trafficCap(){
   const L=typeof DN!=='undefined' && DN.L!==undefined? DN.L : 1;
-  return L<.35? 2 : L<.6? Math.min(4,TRAFFIC.N) : TRAFFIC.N;
+  return L<.35? Math.ceil(TRAFFIC.N*.3) : L<.6? Math.ceil(TRAFFIC.N*.6) : TRAFFIC.N;
 }
 function updateTraffic(dt, live){
   if(!TRAFFIC.ok){ if(WORLD && WORLD.roadGrid && CAR_MODELS.police && CAR_MODELS.police.kit) trafficInit(); if(!TRAFFIC.ok) return; }
@@ -114,7 +114,7 @@ function updateTraffic(dt, live){
   const cap=trafficCap(), on=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.25)/.4)) : 0;
   let nAct=0; for(const C of TRAFFIC.cars) if(C.active && !C.park) nAct++;
   if(live){ TRAFFIC.spawnT-=dt;
-    if(nAct<cap && TRAFFIC.spawnT<=0){ TRAFFIC.spawnT=1.5; const C=trafficPickFree(); if(C && trafficSpawn(C)) nAct++; } }
+    if(nAct<cap && TRAFFIC.spawnT<=0){ TRAFFIC.spawnT=.8; const C=trafficPickFree(); if(C && trafficSpawn(C)) nAct++; } }
   for(const C of TRAFFIC.cars){
     if(!C.active) continue;
     if(C.park){ C.g.visible=Math.hypot(C.x-car.x,C.z-car.z)<1500; if(live && C.kn) trafficKnockStep(C, dt, true); continue; }   // zaparkovaný Hummer – pohne sa len po náraze
