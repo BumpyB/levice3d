@@ -17,6 +17,7 @@ function prepareBridges(){
   const par=items.map((_,i)=>i), find=i=>par[i]===i? i : (par[i]=find(par[i]));
   for(let i=0;i<items.length;i++) for(let j=i+1;j<items.length;j++) if(touch(items[i],items[j])) par[find(i)]=find(j);
   const comps=new Map(); items.forEach((it,i)=>{ const c=find(i); if(!comps.has(c)) comps.set(c,[]); comps.get(c).push(it); });
+  for(const r of W.roads) r._p0=r.pts;   // pôvodné poradie bodov (smer jednosmerky z OSM) – nájazdy ho môžu otočiť
   const C=[];
   for(const list of comps.values()){
     // konce mosta: konce úsekov, ktoré nenadväzujú na iný úsek toho istého mosta (tam je násyp / breh)
@@ -40,6 +41,7 @@ function prepareBridges(){
   // cestné mosty + priľahlé cesty (nájazdy) → jeden plynulý pozdĺžny profil; terén pri nájazdoch sa doň zarovná
   ruralBridgeEmbankments(C);   // okolie: násypy pri koncoch mostov (DEM 25 m ich nemá → mostovka by padala do údolia)
   const chains=rampChains(C);
+  bridgeRoadsKeepDir(W);
   if(chains.length) reindexRoads();
   shapeTerrain(chains);
   // konce nájazdov (na ne musí mostovka nadviazať presne)
@@ -132,6 +134,14 @@ const RAMP_LEN=45;   // dĺžka nájazdu na každej strane mosta (m)
 // mimo mesta je terén z hrubého DEM (25 m) bez násypov: konce mosta ležia v údolí a mostovka/nájazd by kopírovali jeho dno.
 // Pre každý cestný most mimo mesta: profil terénu po osi mosta predĺženej o 100 m na oboch koncoch; priehlbiny pri koncoch
 // (vyšší terén na oboch stranách) sa vyplnia so sklonom 5 % – terén okolia pod predĺžením (nie pod mostom) sa zdvihne.
+// nájazdy a zvyšky ciest za nimi majú body v poradí línie mosta – vráti im pôvodný smer cesty (jednosmerky, oneway.js)
+function bridgeRoadsKeepDir(W){
+  for(const r of W.roads){ const P0=r._p0; delete r._p0; if(!P0 || r.pts===P0 || r.pts.length<2) continue;
+    const m=Math.max(1,r.pts.length>>1), a=r.pts[m-1], b=r.pts[m], mx=(a.x+b.x)/2, mz=(a.z+b.z)/2;
+    let bd=1e18, dot=0; for(let i=1;i<P0.length;i++){ const d=pointSegDist(mx,mz,P0[i-1].x,P0[i-1].z,P0[i].x,P0[i].z);
+      if(d<bd){ bd=d; dot=(b.x-a.x)*(P0[i].x-P0[i-1].x)+(b.z-a.z)*(P0[i].z-P0[i-1].z); } }
+    if(dot<0){ r.pts=r.pts.slice().reverse(); if(r.deckH) r.deckH=r.deckH.slice().reverse(); r.len=r.pts.reduce((t,p,i)=>i? t+Math.hypot(p.x-r.pts[i-1].x,p.z-r.pts[i-1].z) : 0, 0); delete r._dp; } }
+}
 function ruralBridgeEmbankments(C){
   if(typeof RDEM==='undefined' || !RDEM.ok) return;
   const R=RDEM, S=R.step;
@@ -200,7 +210,7 @@ function rampChains(C){
         let L=0, k=1; for(;k<best.P.length;k++){ const l=Math.hypot(best.P[k].x-best.P[k-1].x,best.P[k].z-best.P[k-1].z); if(L+l>=rem) break; L+=l; }
         const a=best.P[k-1], b=best.P[k], l=Math.hypot(b.x-a.x,b.z-a.z)||1, t=(rem-L)/l, cp={ x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t };
         const rampP=[...best.P.slice(0,k), cp], restP=[cp, ...best.P.slice(k)];
-        const R={ pts:rampP, hw:best.r.hw, name:best.r.name, id:best.r.id, bridge:false, len:plen(rampP) };
+        const R={ pts:rampP, hw:best.r.hw, name:best.r.name, id:best.r.id, bridge:false, len:plen(rampP), _p0:best.r._p0 };
         best.r.pts=restP; best.r.len=plen(restP); W.roads.push(R); used.add(R);
         steps.push({ kind:'road', r:R, P:rampP }); acc=RAMP_LEN; break;
       }

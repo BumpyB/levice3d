@@ -24,11 +24,17 @@ function buildRoadGraph(filter, oneway){
   const segs=[];
   for(const r of RS) r.pts.forEach((p,k)=>{ const end=k===0||k===r.pts.length-1;
     const out=[]; WORLD.roadGrid.query(p.x,p.z,out); let best=null, bd=end? 8 : 2;
-    for(const sg of out){ if(sg.road===r || (inG && !inG.has(sg.road))) continue; const d=pointSegDist(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz); if(d<bd){ bd=d; best=sg; } }
-    if(best) segs.push([p,best]); });
-  for(const [p,sg] of segs){
+    const owR=oneway? oneway(r) : 0, p0=k>0? r.pts[k-1] : p, p1=k>0? p : r.pts[1];
+    for(const sg of out){ if(sg.road===r || (inG && !inG.has(sg.road))) continue;
+      const d=pointSegDist(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz), owS=owR && d>2? oneway(sg.road) : 0;
+      if(owS){ const ux=(p1.x-p0.x)*owR, uz=(p1.z-p0.z)*owR, sl=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1;   // protismerný pás delenej cesty bokom – nie otočka cez stred
+        if((ux*(sg.bx-sg.ax)+uz*(sg.bz-sg.az))*owS/((Math.hypot(ux,uz)||1)*sl)<-.8) continue; }
+      if(d<bd){ bd=d; best=sg; } }
+    if(best) segs.push([p,best,owR? owR*(k===0? -1 : k===r.pts.length-1? 1 : 0) : 0]); });   // +1 = koniec jednosmerky (len von), −1 = začiatok (len dnu)
+  for(const [p,sg,io] of segs){
     const i=id(p), a=id({x:sg.ax,z:sg.az}), b=id({x:sg.bx,z:sg.bz}), c=segClosest(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz);
-    const q=id({x:c.x,z:c.z}); link(i,q); link(q,a); link(q,b); }
+    const q=id({x:c.x,z:c.z}), ow=oneway? oneway(sg.road) : 0; if(io>0) arc(i,q); else if(io<0) arc(q,i); else link(i,q);
+    if(ow>0){ arc(a,q); arc(q,b); } else if(ow<0){ arc(b,q); arc(q,a); } else { link(q,a); link(q,b); } }   // na jednosmernom úseku len v smere jazdy
   const grid=makeGrid(50); for(let i=0;i<X.length;i++) grid.add(X[i],Z[i],i);
   const G={ X, Z, adj, grid }; if(!filter) ROADG=G; return G;
 }

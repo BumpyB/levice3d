@@ -190,14 +190,15 @@ const REGION_BUS_ROUTES=[
   { from:'Levice', to:'Hronský Beňadik', stops:[
     [48.2902914,18.5415872],                                                                       // Tlmače aut. st. (po Tlmačskej ceste)
     [48.3182086,18.5200315,'Kozárovce'],[48.345439,18.5588271,'Hronský Beňadik'] ] } ];            // Kozárovce nám., Hr. Beňadik nám.
-// smerovo delená cesta (dva súbežné jazdné pásy ako samostatné OSM čiary, napr. M. R. Štefánika): pás, ktorý má súbežný pás
-// s rovnakým menom po ľavej strane, je jednosmerný v smere bodov (jazda vpravo); OSM dáta hry značku oneway nemajú
+// jednosmerná cesta: podľa data/oneway.js (OSM oneway, kruhové objazdy); bez dát odhad delenej cesty – pás, ktorý má súbežný pás
+// s rovnakým menom a triedou po ľavej strane, je jednosmerný v smere bodov (jazda vpravo)
 function busOneway(r){
   if(r._ow!==undefined) return r._ow;
+  if(window.LEVICE_ONEWAY && r.id>0) return r._ow=LEVICE_ONEWAY[r.id]||0;   // skutočné značky OSM (tools/oneway.py); odhad nižšie len bez dát
   let L=0, Rr=0;
   if(r.name && RANK[r.hw]<=5) for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], l=Math.hypot(b.x-a.x,b.z-a.z); if(l<4) continue;
     const ux=(b.x-a.x)/l, uz=(b.z-a.z)/l, mx=(a.x+b.x)/2, mz=(a.z+b.z)/2;
-    for(const sg of WORLD.roadGrid.query(mx,mz,[])){ const o=sg.road; if(!o || o===r || o.name!==r.name) continue;
+    for(const sg of WORLD.roadGrid.query(mx,mz,[])){ const o=sg.road; if(!o || o===r || o.name!==r.name || RANK[o.hw]!==RANK[r.hw]) continue;   // protismerný pás má rovnakú triedu (nie obslužná cesta s rovnakým menom)
       const ol=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, par=((sg.bx-sg.ax)*ux+(sg.bz-sg.az)*uz)/ol; if(Math.abs(par)<.9) continue;
       const q=segClosest(mx,mz,sg.ax,sg.az,sg.bx,sg.bz); if(q.d<5 || q.d>30) continue;
       const side=(q.x-mx)*-uz+(q.z-mz)*ux; if(par<0 && side<0) L++; else if(par<0 && side>0) Rr++; } }   // súbežný pás v protismere vľavo / vpravo
@@ -223,8 +224,11 @@ function regionBusLines(){
     const back=force(backRaw, R.forceBack); pts=force(pts, R.force);
     const stops=wp.slice(1).filter(q=>!q.via), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
     const sTo=stops.filter(q=>q.dir!=='back'), sBack=stops.filter(q=>q.dir!=='to');   // zastávky len pre jeden smer (dir)
-    out.push({ ref:'', to:R.to, pts, stops:sTo.concat([tOut]), region:true, shelter:[tOut] },
-             { ref:'', to:R.from, pts:back, stops:sBack.concat([tIn]), region:true, shelter:[tIn] });
+    // zastávka Turecký rad len pre linky, ktoré idú okolo nej (inak by sa premietla na najbližšie miesto trasy – napr. križovatku)
+    const near=(P,t)=>{ for(let i=1;i<P.length;i++) if(segClosest(t.x,t.z,P[i-1].x,P[i-1].z,P[i].x,P[i].z).d<40) return true; return false; };   // protismerný pás je ~22 m od bodu
+    const tO=near(pts,tOut)? [tOut] : [], tI=near(back,tIn)? [tIn] : [];
+    out.push({ ref:'', to:R.to, pts, stops:sTo.concat(tO), region:true, shelter:tO },
+             { ref:'', to:R.from, pts:back, stops:sBack.concat(tI), region:true, shelter:tI });
   }
   return out;
 }
@@ -421,6 +425,7 @@ function updateBuses(dt, live){
         if(sb<-4 || X.Gs.every(G=>G.upT>1)) continue;                       // už je na priecestí (vošiel pred blikaním) – dôjde z neho
         vT=Math.min(vT, Math.sqrt(6*Math.max(0,sb-.3))); }
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
+      if(TRAFFIC.ok) for(const C of TRAFFIC.cars){ if(!C.active || Math.abs(C.x-B.x)>30 || Math.abs(C.z-B.z)>30 || Math.cos(C.h)*fx+Math.sin(C.h)*fz<.2) continue; const a=ahead(C.x,C.z,2.2,-1,26); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // NPC autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
       // zastávky linky: zabrzdí k tabuli a postojí 5–9 s

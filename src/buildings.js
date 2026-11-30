@@ -189,6 +189,7 @@ function bldInit(){
     const U=project(48.240927,18.569618); let ub=null, ud=8;
     for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id)) || b.area<300) continue; const d=Math.hypot(b.cx-U.x,b.cz-U.z); if(d<ud){ ud=d; ub=b; } }
     if(ub) ub.custom='klc-urad'; }
+  for(const b of WORLD.buildings) if(b.id===DESKA_ID) b.custom='deska-bar';   // Deska bar – vlastný model (buildDeskaBar)
   for(const b of WORLD.buildings){
     if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
       b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
@@ -255,6 +256,27 @@ function bldChurchTower(b, eave){
   return [{ pts, h:top+(b.kind==='chapel'? 3 : 7), rs:'pyramidal', rh:b.kind==='chapel'? 3 : 7 }];
 }
 // jedna budova: steny, strecha, veže, prejazdy (bucket(b, materiál) = kam pridať trojuholníky)
+// vysoká, štíhla a kompaktná časť LLS bez typu (pôdorys ~ kruh, výška ≥ 4× priemer pôdorysu) = komín
+function bldIsChimney(b){
+  if(b._chim!==undefined) return b._chim;
+  const L=b.lid, o=b.obb; let r=false;
+  if(L && !b.custom && !b.vez && !b.druzba && (b.kind||'yes')==='yes' && b.area<120 && L.h>=40 && L.h>=4*Math.sqrt(b.area) && o && o.b/o.a>.6) r=true;
+  return b._chim=r;
+}
+// tehlový komín: zužujúci sa 16-boký valec, tmavší pás a koruna navrchu
+function bldEmitChimney(b, B, C){
+  let g0=1e9; for(const p of b.pts) g0=Math.min(g0,groundH(p.x,p.z));
+  const N=16, r0=Math.sqrt(b.area/Math.PI)*.85, r1=r0*.55, y0=g0-.5, yT=g0+b.lid.h, yB=yT-3.2;
+  const ring=(y)=>{ const t=(y-y0)/(yT-y0), r=r0+(r1-r0)*t, out=[]; for(let i=0;i<=N;i++){ const a=i/N*Math.PI*2; out.push({ x:b.cx+Math.cos(a)*r, z:b.cz+Math.sin(a)*r, a }); } return out; };
+  const band=(ya,yb,hex)=>{ C.setHex(hex); const A=ring(ya), Z=ring(yb);
+    for(let i=0;i<N;i++){ const a=A[i], c=A[i+1], am=(a.a+c.a)/2, n=[Math.cos(am),0,Math.sin(am)], u0=i/N*6, u1=(i+1)/N*6;
+      const a0=[a.x,ya,a.z], c0=[c.x,ya,c.z], a1=[Z[i].x,yb,Z[i].z], c1=[Z[i+1].x,yb,Z[i+1].z];   // poradie ako bWallQuad – stena smeruje von
+      bTri(B,a0,c1,c0,n,[u0,ya/4],[u1,yb/4],[u1,ya/4],C); bTri(B,a0,a1,c1,n,[u0,ya/4],[u0,yb/4],[u1,yb/4],C); } };
+  band(y0,yB-5,0x9c5f48); band(yB-5,yB-3.8,0x6e4234); band(yB-3.8,yB,0x9c5f48); band(yB,yT,0x3b302c);
+  C.setHex(0x1c1a19); const T=ring(yT);                                   // tmavý otvor navrchu
+  for(let i=0;i<N;i++) bTri(B,[b.cx,yT-.05,b.cz],[T[i+1].x,yT,T[i+1].z],[T[i].x,yT,T[i].z],[0,1,0],[0,0],[0,0],[0,0],C);
+  b.yT=yT; b.yG=g0;
+}
 function bldEmit(b, bucket){
   const tri=bTri, wallQuad=bWallQuad, wall=_bWall, roof=_bRoof, cen=BLD_CEN, palette=BLD_PAL, panelPal=BLD_PANEL_PAL, roofs=BLD_ROOFS, dry=bucket(b,0)===BLD_SINK;
   {
@@ -277,6 +299,7 @@ function bldEmit(b, bucket){
       }
       return;
     }
+    if(bldIsChimney(b)){ bldEmitChimney(b, bucket(b,M_FLAT), wall); return; }   // továrenský komín z LLS (Textilka) – nie fasáda paneláku
     let [st,lv]=buildingStyle(b,cen); const S=BSTY[st];
     let g0=groundH(b.cx,b.cz), g1=g0; for(const p of pts){ const gh=groundH(p.x,p.z); if(gh<g0) g0=gh; if(gh>g1) g1=gh; }
     // budova pod nadjazdom: len po spodok mostovky, príliš nízku vynechaj (b.ghost určí bldInit)

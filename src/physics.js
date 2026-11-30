@@ -122,6 +122,7 @@ function physics(dt){
       if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; }
     }
   }
+  trafficCollide();                                          // NPC autá
   busCollide();                                              // autobusy Arriva
   // stromy (kmeň = kruh)
   if(WORLD.treeGrid){

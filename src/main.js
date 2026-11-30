@@ -315,6 +315,7 @@ function loop(tms){
   updateProtesters(dt, state==='drive');   // chodci chodia už aj v menu
   updateVillageBanner(dt);   // názov obce pri vjazde
   updateBuses(dt, state!=='paused');  // autobusy tiež
+  updateTraffic(dt, state!=='paused');   // NPC autá (Felicie)
   updateTrains(dt, state!=='paused'); // vlaky
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
@@ -402,7 +403,9 @@ async function boot(){
     staticBuild(buildShopDetails);
     staticBuild(buildTescoPylon);
     staticBuild(buildSquare);
+    staticBuild(buildDeskaBar);
     buildProtesters();
+    buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
