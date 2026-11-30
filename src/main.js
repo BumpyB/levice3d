@@ -59,7 +59,7 @@ function initTouch(){
 }
 window.addEventListener('keydown', e=>{
   if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyG|KeyB|KeyM|KeyV|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
-  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
+  if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();   // Tab = veľká mapa (nie presun fokusu)
   keys[e.code]=true;
   if(e.code==='Space' && state==='menu') startDrive();
   if(state==='menu' && !e.repeat && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(e.code)){   // výber auta v menu
@@ -82,6 +82,7 @@ window.addEventListener('keydown', e=>{
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
 window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOff(); });
 initTouch();
+document.getElementById('mini').addEventListener('click', ()=>{ if(state==='drive'||state==='paused') BIGMAP.touchOn=!BIGMAP.touchOn; });   // dotyk: veľká mapa
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
