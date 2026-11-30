@@ -17,7 +17,7 @@ function mochBoomStart(hit){
   let ext=0; for(const p of H.pts) ext=Math.max(ext,(p.x-H.cx)*ux+(p.z-H.cz)*uz);
   const cx=H.cx+ux*(ext-3), cz=H.cz+uz*(ext-3), cy=top+2.6;   // oči nad atikou a lamelami
   Object.assign(BOOM,{ on:true, t:0, cam:{ x:cx, y:cy, z:cz }, target:{ x:tx, z:tz, gy:groundH(tx,tz) }, ux, uz, boomed:false, placed:false, fov0:camera.fov });
-  JET.group.visible=false; JET.V=0; jetSound(0,false);
+  JET.group.visible=false; JET.V=0; jetSound(0,false); jetFogReset();   // bežná hmla (silueta veží stojí pred jej koncom)
   car.x=cx; car.z=cz; car.vx=car.vz=0; car.y=groundH(cx,cz);
   if(TILES.list.length) tilesEnsure(cx,cz,700);
   mochBoomBuild(); BOOM.grp.visible=false;
@@ -107,6 +107,7 @@ function mochBoomEnd(){
   if(!BOOM.on) return;
   BOOM.on=false; BOOM.grp.visible=false; if(SKY.clouds) for(const cl of SKY.clouds) cl.visible=true; document.body.classList.remove('cutscene');
   BOOM.el.flash.style.opacity=0; BOOM.el.cap.style.opacity=0; camera.fov=BOOM.fov0||62; camera.updateProjectionMatrix();
+  JET.reactorHit=null; for(const M of JET_MIS.list){ M.on=false; M.g.visible=false; }
   jetReset(); showMsg('✈️ Nová stíhačka na dráhe',1800);
 }
 window.addEventListener('keydown',e=>{ if(BOOM.on && BOOM.t>1 && /^(Space|Enter|Escape)$/.test(e.code)){ e.preventDefault(); BOOM.t=Math.max(BOOM.t,BOOM.END-1.1); } });

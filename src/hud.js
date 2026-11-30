@@ -35,13 +35,16 @@ const miniCv=document.getElementById('mini'), mctx=miniCv.getContext('2d');
 const MINI_S=.36;   // px na meter (~600 m na šírku)
 // minimapa po štvorcoch 800 m (celá mapa okolia by bola obrovské plátno): kreslia sa podľa potreby okolo auta
 const MINI_CH=800, MINI_CACHE=new Map();
+// vzdialená vrstva pre stíhačku: ~6 km na šírku, štvorce 3 km bez budov (zastavané plochy sú podklad – obce vidno podľa ciest)
+const MINI_FAR={ s:.036, ch:3000, cache:new Map(), far:true }, MINI_NEAR={ s:MINI_S, ch:MINI_CH, cache:MINI_CACHE, far:false };
 let miniRoads=null;
 function buildMiniMap(){
   miniRoads=WORLD.roads.slice().sort((a,b)=>RANK[b.hw]-RANK[a.hw]);
-  MINI_CACHE.clear();
+  MINI_CACHE.clear(); MINI_FAR.cache.clear();
 }
-function miniChunk(i,j){
-  const w=WORLD, s=MINI_S, x0=i*MINI_CH, z0=j*MINI_CH, P=Math.ceil(MINI_CH*s);
+function miniChunk(i,j,LY){
+  LY=LY||MINI_NEAR; const MINI_CH=LY.ch, far=LY.far;
+  const w=WORLD, s=LY.s, x0=i*MINI_CH, z0=j*MINI_CH, P=Math.ceil(MINI_CH*s);
   const cv=document.createElement('canvas'); cv.width=cv.height=P;
   const g=cv.getContext('2d');
   const X=x=>(x-x0)*s, Z=z=>(z-z0)*s;
@@ -66,7 +69,7 @@ function miniChunk(i,j){
   g.fillStyle='#d8d5ce'; for(const pv of w.paved){ if(hit(pv)){ path(pv.pts,true); g.fill(); } }
   // budovy
   g.fillStyle='#cfc8b8';
-  for(const b of w.buildings){ if(b.noRender || !hit(b)) continue; path(b.pts,true); g.fill(); }
+  if(!far) for(const b of w.buildings){ if(b.noRender || !hit(b)) continue; path(b.pts,true); g.fill(); }
   // voda
   g.fillStyle='#aad3e8'; for(const wa of w.waterAreas||[]){ if(hit(wa)){ path(wa.pts,true); g.fill(); } }
   for(const wtr of w.waters){ if(!hit(wtr,20)) continue; g.strokeStyle='#aad3e8'; g.lineWidth=Math.max(1.5,(WATER_HW[wtr.kind]||4)*2*s); path(wtr.pts); g.stroke(); }
@@ -75,8 +78,8 @@ function miniChunk(i,j){
   for(const r of w.rails){ if(hit(r)){ path(r.pts); g.stroke(); } }
   g.setLineDash([]);
   // cesty
-  for(const r of miniRoads){ if(!hit(r,10)) continue;
-    g.strokeStyle=r.hw==='track'?'#d9c9a4':RANK[r.hw]<=4?'#e8c25f':'#ffffff'; g.lineWidth=Math.max(r.hw==='track'?1:1.4,(HW_CLASS[r.hw]||3)*2*s);
+  for(const r of miniRoads){ if(!hit(r,10) || (far && (r.hw==='track' || r.hw==='service'))) continue;
+    g.strokeStyle=r.hw==='track'?'#d9c9a4':RANK[r.hw]<=4?'#e8c25f':'#ffffff'; g.lineWidth=far? (RANK[r.hw]<=4? 1.6 : .9) : Math.max(r.hw==='track'?1:1.4,(HW_CLASS[r.hw]||3)*2*s);
     path(r.pts); g.stroke(); }
   // hrad, fontána
   const dot=(x,z,c)=>{ g.fillStyle=c; g.strokeStyle='#333'; g.lineWidth=1; g.beginPath(); g.arc(X(x),Z(z),4,0,Math.PI*2); g.fill(); g.stroke(); };
@@ -85,22 +88,24 @@ function miniChunk(i,j){
   return cv;
 }
 // štvorce v dosahu minimapy; chýbajúci sa dokreslí (najviac jeden za snímku, inak jeho miesto ostane prázdne)
-function miniChunksAround(x,z,r,build){
-  const out=[]; let made=false;
-  for(let j=Math.floor((z-r)/MINI_CH); j<=Math.floor((z+r)/MINI_CH); j++) for(let i=Math.floor((x-r)/MINI_CH); i<=Math.floor((x+r)/MINI_CH); i++){
-    const k=i+','+j; let c=MINI_CACHE.get(k);
-    if(!c && build && !made){ c=miniChunk(i,j); MINI_CACHE.set(k,c); made=true;
-      if(MINI_CACHE.size>40) MINI_CACHE.delete(MINI_CACHE.keys().next().value); }
-    if(c){ MINI_CACHE.delete(k); MINI_CACHE.set(k,c); out.push([i,j,c]); }   // naposledy použité na koniec
+function miniChunksAround(x,z,r,build,LY){
+  LY=LY||MINI_NEAR; const CH=LY.ch, CA=LY.cache, out=[]; let made=false;
+  for(let j=Math.floor((z-r)/CH); j<=Math.floor((z+r)/CH); j++) for(let i=Math.floor((x-r)/CH); i<=Math.floor((x+r)/CH); i++){
+    const k=i+','+j; let c=CA.get(k);
+    if(!c && build && !made){ c=miniChunk(i,j,LY); CA.set(k,c); made=true;
+      if(CA.size>40) CA.delete(CA.keys().next().value); }
+    if(c){ CA.delete(k); CA.set(k,c); out.push([i,j,c]); }   // naposledy použité na koniec
   }
   return out;
 }
 function renderMini(){
-  const W=216, H=170, cx=108, cy=108, s=MINI_S, w=WORLD;
+  const jet=typeof JET!=='undefined' && JET.on, LY=jet? MINI_FAR : MINI_NEAR;
+  const W=216, H=170, cx=108, cy=jet? 92 : 108, s=LY.s, w=WORLD;
   mctx.fillStyle='#8fae6e'; mctx.fillRect(0,0,W,H);
   const rot=-Math.PI/2-car.h;
   mctx.save(); mctx.translate(cx,cy); mctx.rotate(rot);
-  if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,440,true)) mctx.drawImage(c, (i*MINI_CH-car.x)*s, (j*MINI_CH-car.z)*s);
+  if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,true,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
+  if(jet) miniFarMarks(s, rot);
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -114,7 +119,7 @@ function renderMini(){
     mctx.fillStyle=(performance.now()%500)<250? '#ff2a2a' : '#2a5bff'; mctx.strokeStyle='#fff'; mctx.lineWidth=1.5;
     mctx.beginPath(); mctx.arc(x,z,5,0,Math.PI*2); mctx.fill(); mctx.stroke(); }
   mctx.restore();
-  // auto
+  // auto / stíhačka
   mctx.save(); mctx.translate(cx,cy);
   mctx.fillStyle='#ff4d4d'; mctx.beginPath();
   mctx.moveTo(0,-7); mctx.lineTo(5,5); mctx.lineTo(-5,5); mctx.closePath(); mctx.fill();
@@ -127,4 +132,27 @@ function renderMini(){
   mctx.fillStyle='rgba(20,26,36,.85)'; mctx.beginPath(); mctx.arc(sx,sy,8,0,Math.PI*2); mctx.fill();
   mctx.fillStyle='#fff'; mctx.font='700 11px Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='middle';
   mctx.fillText('S',sx,sy+.5);
+  miniScaleBar(s, H);
+}
+// mierka vľavo dole: najväčšia „okrúhla“ dĺžka do ~70 px
+function miniScaleBar(s, H){
+  let m=0; for(const v of [50,100,200,250,500,1000,2000,2500,5000]) if(v*s<=70) m=v;
+  const L=m*s, x=10, y=H-12;
+  mctx.fillStyle='rgba(20,26,36,.75)'; mctx.fillRect(x-4,y-15,L+8+34,21);
+  mctx.strokeStyle='#fff'; mctx.lineWidth=2; mctx.beginPath(); mctx.moveTo(x,y-4); mctx.lineTo(x,y); mctx.lineTo(x+L,y); mctx.lineTo(x+L,y-4); mctx.stroke();
+  mctx.fillStyle='#fff'; mctx.font='700 10px Segoe UI, sans-serif'; mctx.textAlign='left'; mctx.textBaseline='middle';
+  mctx.fillText(m>=1000? (m/1000)+' km' : m+' m', x+L+5, y-3);
+}
+// pri stíhačke: názvy obcí (vodorovne, nezávisle od otočenia mapy), letisko a Mochovce
+function miniFarMarks(s, rot){
+  if(typeof VILLAGE_FLY!=='undefined' && !VILLAGE_FLY.list && typeof villageFlyInit==='function') villageFlyInit();
+  const pts=[]; for(const P of (typeof VILLAGE_FLY!=='undefined' && VILLAGE_FLY.list)||[]) if(P.kind==='village'||P.kind==='town') pts.push([P.x,P.z,P.name,P.kind==='town']);
+  if(typeof LZT!=='undefined' && LZT.built){ const R=lztLL(LZT_RWY); pts.push([(R[0].x+R[1].x)/2,(R[0].z+R[1].z)/2,'✈ letisko',true]); }
+  if(typeof MOCH!=='undefined' && MOCH.towers.length) pts.push([MOCH.towers[0].x,MOCH.towers[0].z,'☢ Mochovce',true]);
+  for(const [x,z,name,big] of pts){ const dx=(x-car.x)*s, dz=(z-car.z)*s; if(dx*dx+dz*dz>170*170) continue;
+    mctx.save(); mctx.translate(dx,dz); mctx.rotate(-rot);
+    mctx.fillStyle='#333'; mctx.beginPath(); mctx.arc(0,0,big? 2.6 : 2,0,Math.PI*2); mctx.fill();
+    mctx.font=(big?'700 10px':'600 9px')+' Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='bottom';
+    mctx.lineWidth=3; mctx.strokeStyle='rgba(255,255,255,.85)'; mctx.strokeText(name,0,-3); mctx.fillStyle='#1d2430'; mctx.fillText(name,0,-3);
+    mctx.restore(); }
 }

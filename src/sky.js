@@ -54,13 +54,14 @@ function updateHorizon(dt){
   // paralaxa: vrstva je posunutá voči kamere o −c·(1−f); ďaleko od mesta (okolie) najviac o 250 m, inak by prstenec
   // kopcov pretínal krajinu pred autom (horizont prepočítaný podľa polohy: etapa 4)
   for(const L of HORIZON.layers){ let ox=c.x*(1-L.f), oz=c.z*(1-L.f); const l=Math.hypot(ox,oz), M=250;
-    if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz); }
+    if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz);
+    L.o.scale.setScalar(scene.fog? Math.max(1,(scene.fog.far+250)/1650) : 1); }   // pri väčšom dohľade (stíhačka) prstenec kopcov za koncom hmly
   if(HORIZON.tw) horizonTowers(c);
 }
 // silueta veží: smer a vzdialenosť od kamery; k = 0 nablízku (skutočný vzhľad) … 1 z Levíc (zveličené ako kopce, rozostúpené)
-// stojí tesne pred koncom hmly (920 m) – zakryť ju môže len viditeľný terén, nie ten skrytý v hmle (má farbu oblohy)
+// stojí tesne pred koncom hmly (920 m, v lietadle ďalej) – zakryť ju môže len viditeľný terén, nie ten skrytý v hmle (má farbu oblohy)
 function horizonTowers(c){
-  const Rt=920, EX=HORIZON.EX, near=typeof MOCH_NEAR!=='undefined'? MOCH_NEAR : 0, gm={};
+  const Rt=scene.fog? Math.max(920,scene.fog.far-30) : 920, EX=HORIZON.EX, near=typeof MOCH_NEAR!=='undefined'? MOCH_NEAR : 0, gm={};
   for(const T of HORIZON.tw){ const k=T.gi<0? 'all' : T.gi, d=Math.hypot(T.x-c.x,T.z-c.z), g=gm[k]||(gm[k]={ sx:0, sz:0 });
     g.sx+=(T.x-c.x)/d; g.sz+=(T.z-c.z)/d; if(T.gi>=0){ const a=gm.all||(gm.all={ sx:0, sz:0 }); a.sx+=(T.x-c.x)/d; a.sz+=(T.z-c.z)/d; } }
   for(const T of HORIZON.tw){

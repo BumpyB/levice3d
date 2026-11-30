@@ -30,13 +30,20 @@ function citySignMat(main, sub, hu, end){
   return m;
 }
 
+// maďarský názov len pre obce s oficiálnym dvojjazyčným označením (nariadenie vlády č. 35/2023 Z. z., data/hu-names.js) –
+// OSM name:hu majú aj obce, ktoré dvojjazyčné tabule nemajú (napr. Hronské Kľačany)
+function officialHuName(obec, cast){
+  const H=window.LEVICE_HU_NAMES; if(!H) return '';
+  return cast? (H.casti[obec+'|'+cast]||'') : (H.obce[obec]||'');
+}
 function initCitySigns(){
   const D=window.LEVICE_CITY_LIMITS; if(!D || !D.length) return;
   const sh=o=>{ o.userData.shared=true; return o; };
   CITY_SIGNS.kit={ post:sh(new THREE.CylinderGeometry(.03,.03,1,6)), plate:sh(new THREE.BoxGeometry(1,1,.03)),
     postM:sh(new THREE.MeshLambertMaterial({ color:0x9ea3a6 })), backM:sh(new THREE.MeshLambertMaterial({ color:0x8a8f92 })) };
   const q=[];
-  for(const [lat,lon,obec,cast,hu,clat,clon] of D){
+  for(const [lat,lon,obec,cast,,clat,clon] of D){
+    const hu=officialHuName(obec,cast);
     const p=project(lat,lon), c=project(clat,clon);
     if(p.x<WORLD.minX+5||p.x>WORLD.maxX-5||p.z<WORLD.minZ+5||p.z>WORLD.maxZ-5) continue;
     const nr=nearestRoad(p.x,p.z); if(!nr || nr.d>25) continue;
@@ -79,9 +86,33 @@ function buildCitySignsTile(t){
 }
 
 // okno s názvom obce: auto prejde tabuľou „začiatok obce“ smerom do obce (do 20 m od miesta tabule)
+// let stíhačkou: obce z OSM (data/places.js, tools/places.py) – bublina pri vlete nad obec (do polomeru podľa druhu miesta),
+// znova až po vzdialení (hysterézia); časti Levíc (neighbourhood) sa vynechajú – nad mestom by sa striedali každú chvíľu
+const VILLAGE_FLY={ list:null, cur:null };
+function villageFlyInit(){
+  const D=window.LEVICE_PLACES||[], R={ town:1300, village:650, suburb:500, hamlet:350 }, L=[];
+  for(const [lat,lon,name,,kind] of D){ if(!R[kind]) continue; const p=project(lat,lon); L.push({ x:p.x, z:p.z, name, hu:'', kind, r:R[kind] }); }
+  for(const P of L) if(P.kind==='suburb'||P.kind==='hamlet'){   // časť obce: pod názvom obec, ku ktorej patrí (najbližšia obec/mesto)
+    let best=null, bd=1e9; for(const Q of L) if(Q.kind==='village'||Q.kind==='town'){ const d=Math.hypot(Q.x-P.x,Q.z-P.z)-(Q.kind==='town'? 2000 : 0); if(d<bd){ bd=d; best=Q; } }
+    P.parent=best && bd<2500? best.name : ''; }
+  for(const P of L) P.hu= P.parent? officialHuName(P.parent,P.name) : officialHuName(P.name,'');
+  VILLAGE_FLY.list=L;
+}
+function villageFlyUpdate(el, C){
+  if(!VILLAGE_FLY.list) villageFlyInit();
+  let best=null, bk=1e9; for(const P of VILLAGE_FLY.list){ const k=Math.hypot(car.x-P.x,car.z-P.z)/P.r; if(k<bk){ bk=k; best=P; } }   // najbližšie vzhľadom na veľkosť
+  const cur=VILLAGE_FLY.cur;
+  if(cur && Math.hypot(car.x-cur.x,car.z-cur.z)>cur.r*1.4) VILLAGE_FLY.cur=null;
+  if(best && bk<1 && best!==VILLAGE_FLY.cur && (!VILLAGE_FLY.cur || bk<Math.hypot(car.x-VILLAGE_FLY.cur.x,car.z-VILLAGE_FLY.cur.z)/VILLAGE_FLY.cur.r*.7)){
+    VILLAGE_FLY.cur=best;
+    el.firstChild.textContent=best.name; el.lastChild.textContent=[best.parent,best.hu].filter(Boolean).join(' · ');
+    el.classList.add('show'); C.bannerT=3.2; }
+}
 function updateVillageBanner(dt){
-  const C=CITY_SIGNS, el=document.getElementById('villageBanner'); if(!el || !C.entries.length) return;
-  if(state==='drive'){
+  const C=CITY_SIGNS, el=document.getElementById('villageBanner'); if(!el) return;
+  if(state==='drive' && typeof JET!=='undefined' && JET.on && !(typeof BOOM!=='undefined' && BOOM.on) && JET.crashT<=0 && !JET.ground) villageFlyUpdate(el, C);
+  else if(typeof JET!=='undefined' && JET.on) VILLAGE_FLY.cur=null;   // na dráhe / po havárii: pri ďalšom vzlete znova od začiatku
+  if(state==='drive' && !(typeof JET!=='undefined' && JET.on)){
     for(const E of C.entries){
       const dx=car.x-E.x, dz=car.z-E.z; if(Math.abs(dx)>60 || Math.abs(dz)>60){ E.prev=null; continue; }
       const a=dx*E.ux+dz*E.uz, side=Math.abs(-dx*E.uz+dz*E.ux);

@@ -74,7 +74,7 @@ window.addEventListener('keydown', e=>{
     if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
-  if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetReset(); else resetCar(); }
+  if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetFire(); else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba)
   if(e.code==='KeyV' && !e.repeat && !JET.on) nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
@@ -146,7 +146,7 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: joystick = knipel, 🔥 forsáž, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok',6000);
+  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: joystick = knipel, 🔥 forsáž, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
