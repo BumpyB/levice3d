@@ -295,11 +295,11 @@ function buildLampsTile(t){
     const px=l.x+l.ax*2.6, pz=l.z+l.az*2.6; let py=-1e9; for(const [ox,oz] of [[0,0],[5,0],[-5,0],[0,5],[0,-5]]) py=Math.max(py,groundH(px+ox,pz+oz));
     m.compose(v.set(px,py+.32,pz),qt,one); Q.setMatrixAt(i,m);
     halo[i*3]=hx; halo[i*3+1]=gy+7.25; halo[i*3+2]=hz; });
-  for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; IM.computeBoundingSphere && IM.computeBoundingSphere(); sceneAdd(IM); }
+  for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; IM.computeBoundingSphere && IM.computeBoundingSphere(); sceneAdd(IM); (t.lod||(t.lod=[])).push(IM); }
   // InstancedMesh v r128 nemá vlastnú obálku – frustum culling podľa dlaždice by ich mohol skryť; radšej bez neho
   for(const IM of [P,A,H,Q]) IM.frustumCulled=false;
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.BufferAttribute(halo,3));
-  const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts);
+  const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts); (t.lod||(t.lod=[])).push(pts);
 }
 
 /* ---------- autobusy: svetlá vpredu a vzadu (sprity), okná cez emisnú masku textúry ---------- */

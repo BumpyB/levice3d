@@ -29,7 +29,7 @@ function mochBoomBuild(){
   if(BOOM.grp) return;
   const tex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ for(let i=0;i<26;i++){ const x=40+Math.random()*48, y=40+Math.random()*48, r=18+Math.random()*26, gr=g.createRadialGradient(x,y,1,x,y,r);
     gr.addColorStop(0,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); } }));
-  const G=new THREE.Group(); scene.add(G); BOOM.grp=G;
+  const G=new THREE.Group(); G.visible=false; scene.add(G); BOOM.grp=G;   // skrytý až do cutscény (165 spritov)
   const mk=(add,color)=>{ const m=new THREE.SpriteMaterial({ map:tex, color, transparent:true, depthWrite:false, fog:false, blending:add? THREE.AdditiveBlending : THREE.NormalBlending });
     if(add) m.userData.glow=true; const s=new THREE.Sprite(m); s.frustumCulled=false; s.renderOrder=add? 3 : 2; G.add(s); return s; };   // renderOrder: nad obláčikmi oblohy (−2)
   // úlohy obláčikov: stĺp, prstenec klobúka (2 vrstvy), kupola, prízemný prstenec

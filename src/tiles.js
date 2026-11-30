@@ -3,7 +3,7 @@
 // (časovo rozložené na viac snímok), vzdialené dlaždice sa uvoľnia. Kolízie, graf ciest a ostatné
 // dáta (WORLD) sú pre celú mapu naraz; jedinečné stavby (stanica, hrad, mosty…) sa stavajú raz pri štarte.
 const TILE_SIZE=400;
-const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, frame:0, built:0 };
+const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0 };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
 let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
 function sceneAdd(o){ (TILE_PARENT||scene).add(o); }
 
@@ -45,6 +45,7 @@ function tilesInit(){
 function* tileJobs(t){
   yield* buildGroundTile(t); yield;
   yield* buildRoadsTile(t); yield;
+  if(t.lite){ yield* buildBuildingsTile(t); if(t.woods.length){ yield; yield* buildForestTile(t); } return; }   // ďaleko: bez lámp, tabúľ a stromov
   buildLampsTile(t);
   buildCitySignsTile(t);
   yield* buildBuildingsTile(t); yield;
@@ -55,11 +56,21 @@ function* tileJobs(t){
 function tileStart(t){ t.group=new THREE.Group(); t.group.name='tile '+t.key; scene.add(t.group); t.gen=tileJobs(t); t.state=1; }
 function tileStep(t){
   TILE_PARENT=t.group;
-  try{ if(t.gen.next().done){ t.gen=null; t.state=2; TILES.built++; } }
+  try{ if(t.gen.next().done){ t.gen=null; t.state=2; TILES.built++; if(t.oldGroup){ tileDisposeGroup(t.oldGroup); t.oldGroup=null; } } }   // stará (zjednodušená) verzia zmizne až keď je nová hotová
   finally{ TILE_PARENT=null; }
 }
-function tileFinish(t){ if(t.state===2) return; if(t.state===0) tileStart(t); while(t.state===1) tileStep(t); }
+function tileFinish(t){ if(t.state===2 && !t.lite) return; if(t.state===2) tileUnload(t); if(t.state===0){ t.lite=false; tileStart(t); } while(t.state===1) tileStep(t); }
+function tileDisposeGroup(g){
+  scene.remove(g);
+  g.traverse(o=>{
+    if(o.geometry && !o.geometry.userData.shared) o.geometry.dispose();
+    if(o.isInstancedMesh && o.dispose) o.dispose();
+    const ms=o.material? (Array.isArray(o.material)? o.material : [o.material]) : [];
+    for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
+  });
+}
 function tileUnload(t){
+  if(t.oldGroup){ tileDisposeGroup(t.oldGroup); t.oldGroup=null; }
   if(t.state===0) return;
   if(t.gen){ t.gen.return(); t.gen=null; }
   const g=t.group; scene.remove(g);
@@ -69,7 +80,7 @@ function tileUnload(t){
     const ms=o.material? (Array.isArray(o.material)? o.material : [o.material]) : [];
     for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
   });
-  t.group=null; t.ftrees=null; t.canopy=null; t.state=0; if(TILES.cur===t) TILES.cur=null;
+  t.group=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
 }
 // hneď postav všetko do vzdialenosti r (štart, presun auta)
 function tilesEnsure(x,z,r){
@@ -85,9 +96,16 @@ async function tilesBoot(x,z,onProgress){
   }
 }
 // každú snímku: dostav najbližšiu chýbajúcu dlaždicu (kúsky práce, kým neminie `budget` ms), vzdialené uvoľni
+// drobnosti dlaždice (stromy, lampy) sa ďaleko skryjú – za hmlou ich takmer nevidno a stoja veľa trojuholníkov a volaní kreslenia
+// (hlavne v lietadle, kde je postavených ~160 dlaždíc); hranica = koniec hmly + 100 m, najviac 1 150 m od okraja dlaždice
+function tilesLod(x,z){
+  const R=Math.min(1150,(scene.fog? scene.fog.far : 950)+100);
+  for(const t of TILES.list){ if(!t.lod) continue; const on=tileDist(t,x,z)<R; if(t.lodOn===on) continue; t.lodOn=on; for(const o of t.lod) o.visible=on; }
+}
 function updateTiles(x,z,budget){
   const T=TILES;
-  if(++T.frame%20===0) for(const t of T.list) if(t.state && tileDist(t,x,z)>T.R_KEEP) tileUnload(t);
+  if(T.frame%10===0) tilesLod(x,z);
+  if(++T.frame%20===0) for(const t of T.list){ const d=tileDist(t,x,z); if(t.state && d>T.R_KEEP) tileUnload(t); else if(t.state===2 && t.lite && d<T.R_FULL-150 && !t.oldGroup){ t.oldGroup=t.group; t.group=null; t.lod=null; t.lodOn=undefined; t.canopy=null; t.state=0; t.lite=false; } }   // zjednodušenú prestav naplno – stará ostane, kým nie je nová hotová (inak by preblikla)   // zjednodušenú blízko prestav naplno
   const t0=performance.now();
   // lesy: stromy zblízka / plocha korún zďaleka (jedna zmena za snímku)
   if(T.frame%5===0){
@@ -103,7 +121,7 @@ function updateTiles(x,z,budget){
       let best=null, bd=T.R_LOAD;
       for(const t of T.list){ if(t.state===2) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
       T.cur=best; if(!best) return;
-      if(best.state===0) tileStart(best);
+      if(best.state===0){ best.lite=bd>T.R_FULL; tileStart(best); }
     }
     tileStep(T.cur);
   }while(performance.now()-t0<budget);

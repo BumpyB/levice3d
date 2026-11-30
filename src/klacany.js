@@ -712,7 +712,7 @@ function klcPeeGuy(x, z, rot){
 function buildKlcParkedCar(){
   const P=WORLD.klcParked, M=CAR_MODELS.p307; if(!P || !M || !M.kit) return;
   const g=M.kit.group.clone(true); g.traverse(o=>{ if(o.isSprite || o.isLight) o.visible=false; });
-  g.visible=true; g.position.set(P.x,groundH(P.x,P.z),P.z); g.rotation.set(0,Math.PI/2-P.h,0); scene.add(g);
+  g.visible=true; g.position.set(P.x,groundH(P.x,P.z),P.z); g.rotation.set(0,Math.PI/2-P.h,0); scene.add(g); g.userData.cullR=5; FOG_CULL.push(g);   // za hmlou sa nekreslí
   const hl=M.kit.hl||2.2, hw=M.kit.hw||.9, c=Math.cos(P.h), sn=Math.sin(P.h);
   const pb={ pts:[[-hl,-hw],[hl,-hw],[hl,hw],[-hl,hw]].map(([a,b])=>({ x:P.x+a*c-b*sn, z:P.z+a*sn+b*c })), cx:P.x, cz:P.z, area:4*hl*hw, levels:0, type:'parked', noRender:true, id:'pezo', rad:4 };
   if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(P.x,P.z,pb);

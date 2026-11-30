@@ -31,12 +31,6 @@
   #nitroFill.active { box-shadow:0 0 10px #7fe0ff; }
   #panel .rows b { color:#fff; float:right; margin-left:14px; font-variant-numeric:tabular-nums;
     max-width:170px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  #logo {
-    position:absolute; left:16px; top:14px; background:rgba(10,14,20,.78);
-    border:1px solid rgba(255,255,255,.14); border-radius:12px; padding:8px 14px;
-  }
-  #logo .t1 { font-size:16px; font-weight:800; color:#ffd23f; letter-spacing:1px; }
-  #logo .t2 { font-size:11.5px; color:#aab4c2; margin-top:1px; }
   #topmsg {
     position:absolute; top:70px; left:50%; transform:translateX(-50%);
     background:rgba(10,14,20,.85); border:1px solid rgba(255,255,255,.18);
@@ -174,8 +168,18 @@
   .tsmall { position:absolute; right:calc(10px + env(safe-area-inset-right)); top:8px;
     display:flex; gap:8px; pointer-events:none; }
   .tsmall .tbtn { position:static; width:46px; height:46px; font-size:20px; }
+  .tsmall .jetOnly { display:none; } body.jet .tsmall .jetOnly { display:flex; }
+  /* stíhačka na mobile: zvislý posuvník plynu (0 % dole – 100 % hore), forsáž = tlačidlo 🔥 (namiesto nitra) */
+  #thrSlider { display:none; position:absolute; right:calc(218px + env(safe-area-inset-right)); bottom:calc(22px + env(safe-area-inset-bottom));
+    width:54px; height:190px; border-radius:27px; pointer-events:auto; touch-action:none; background:rgba(10,14,20,.55); border:2px solid rgba(255,255,255,.3); }
+  body.touch.jet #thrSlider { display:block; }
+  #thrSlider .lbl { position:absolute; left:0; right:0; top:-16px; color:#fff; font:800 10px sans-serif; text-align:center; letter-spacing:.5px; text-shadow:0 1px 3px #000; }
+  #thrSlider .fill { position:absolute; left:4px; right:4px; bottom:4px; border-radius:4px 4px 22px 22px; background:rgba(255,210,63,.35); }
+  #thrSlider .knob { position:absolute; left:3px; right:3px; height:26px; margin-bottom:-13px; border-radius:13px;
+    background:radial-gradient(circle at 40% 35%, #fff3b8, #ffd23f 55%, #c99a12); box-shadow:0 3px 10px rgba(0,0,0,.5);
+    color:#3a2a00; font:800 11px sans-serif; text-align:center; line-height:26px; }
+  #thrSlider.ab .knob {   /* pri zapnutej forsáži */ background:radial-gradient(circle at 40% 35%, #ffe0b0, #ff7a1a 60%, #b8400a); color:#fff; }
   body.touch #hint { display:none; }
-  body.touch #logo { display:none; }
   body.touch #panel { left:auto; right:50%; transform:translateX(50%); bottom:auto; top:8px; min-width:0; padding:6px 12px;
     border-left-width:1px; border-top:3px solid #ffd23f; display:flex; align-items:center; gap:12px; }
   body.touch #panel .speed { font-size:22px; }
@@ -212,7 +216,6 @@
 <canvas id="game"></canvas>
 
 <div id="hud">
-  <div id="logo"><div class="t1">🚗 LEVICE 3D</div><div class="t2">Voľná jazda po Leviciach · Peugeot 307 · mapa © OpenStreetMap contributors · terén DMR 5.0, stromy DMP 1.0, budovy LLS © ÚGKK SR</div></div>
   <div id="panel">
     <div class="speed"><span id="kmh">0</span><small>km/h</small></div>
     <div class="hitsT">💥 <span id="hitsT">0</span></div>
@@ -237,7 +240,7 @@
     <b>Šípky / WASD</b> – plyn a riadenie<br>
     <b>Medzerník / B</b> – ručná brzda (drift) · <b>H</b> – klaksón<br>
     <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-    <b>V</b> – iné auto (Peugeot 307 / BMW M5)<br>
+    <b>V</b> – iné auto (Peugeot 307 / BMW M5) · <b>Ctrl</b> – pohľad dozadu<br>
     <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
   </div>
 </div>
@@ -246,10 +249,12 @@
   <div id="joy"><div id="knob"></div></div>
   <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
   <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
+  <div id="thrSlider"><div class="lbl">PLYN</div><div class="fill"></div><div class="knob">0</div></div>
   <div class="tsmall">
     <div class="tbtn" data-key="KeyH" title="klaksón">📯</div>
     <div class="tbtn" data-key="KeyV" title="iné auto">🚗</div>
     <div class="tbtn" data-key="KeyR" title="späť na cestu">↩️</div>
+    <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
     <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
     <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>
   </div>
@@ -371,6 +376,7 @@
 <script src="src/police-units.js"></script>
 <script src="src/hud.js"></script>
 <script src="src/audio.js"></script>
+<script src="src/batch.js"></script>
 <script src="src/main.js"></script>
 </body>
 </html>

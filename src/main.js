@@ -58,6 +58,7 @@ function initTouch(){
   cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
 }
 window.addEventListener('keydown', e=>{
+  if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyG|KeyB|KeyM|KeyV|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
   keys[e.code]=true;
   if(e.code==='Space' && state==='menu') startDrive();
@@ -146,7 +147,7 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: joystick = knipel, 🔥 forsáž, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa',6000);
+  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník = plyn, 🔥 forsáž, joystick = knipel, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa, X arkáda/simulácia',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
@@ -256,6 +257,18 @@ function updateCarMesh(dt){
   if(carLights) carLights(!!car.braking && sp>.3 && state==='drive');      // brzdové svetlá
 }
 
+// pohľad dozadu: kým je stlačený Ctrl, kamera stojí pred vozidlom a pozerá späť (na vozidlo a čo ide za ním, napr. polícia);
+// po pustení sa hneď vráti za vozidlo (camPos / JET.cam sa nemenia)
+function lookBackCamera(){
+  if(!(keys['ControlLeft']||keys['ControlRight']) || state!=='drive') return;
+  if(JET.on){ if(JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on)) return;
+    const F=new THREE.Vector3(0,0,1).applyQuaternion(JET.q), U=new THREE.Vector3(0,1,0).applyQuaternion(JET.q), P=JET.pos;
+    camera.position.set(P.x+F.x*24+U.x*5, P.y+F.y*24+U.y*5, P.z+F.z*24+U.z*5); camera.up.copy(U);
+    camera.lookAt(P.x-F.x*40, P.y-F.y*40, P.z-F.z*40); return; }
+  const dx=Math.cos(car.h), dz=Math.sin(car.h), cy=carGroup? carGroup.position.y : car.y;
+  const x=car.x+dx*7, z=car.z+dz*7; camera.up.set(0,1,0);
+  camera.position.set(x, Math.max(cy+2.6, groundH(x,z)+1.5), z); camera.lookAt(car.x-dx*25, cy+1, car.z-dz*25);
+}
 function updateHUD(){
   const sp=JET.on? JET.V : Math.hypot(car.vx,car.vz);
   elKm.textContent=Math.round(sp*3.6);
@@ -270,7 +283,22 @@ function updateHUD(){
 const elNitro=document.getElementById('nitroFill'), elNitroTxt=document.getElementById('nitroTxt');
 
 let last=performance.now();
+// prispôsobivé rozlíšenie: keď snímky trvajú dlho (slabšia grafika, veľa dlaždíc v lietadle), zníži sa pomer pixelov
+// po krokoch 0,125 (najmenej 0,75 maxima); keď je rezerva, po chvíli sa vráti (strop = pôvodný pomer)
+const DYNRES={ max:0, cur:0, acc:0, n:0, t:0, cool:0 };
+function dynResUpdate(ms){
+  const D=DYNRES; if(!D.max){ D.max=D.cur=renderer.getPixelRatio(); }
+  if(state!=='drive' || ms>250) return;          // menu, pauza, prepnutie karty – neráta sa
+  D.acc+=ms; D.n++; D.t+=ms/1000; D.cool-=ms/1000;
+  if(D.t<2) return;
+  const avg=D.acc/D.n; D.acc=D.n=D.t=0;
+  let to=D.cur;
+  if(avg>20 && D.cur>Math.max(.75,D.max*.6)) { to=Math.max(Math.max(.75,D.max*.6),D.cur-.125); D.cool=8; }
+  else if(avg<17.4 && D.cur<D.max && D.cool<=0){ to=Math.min(D.max,D.cur+.125); D.cool=10; }
+  if(to!==D.cur){ D.cur=to; renderer.setPixelRatio(to); renderer.setSize(innerWidth,innerHeight,false); }
+}
 function loop(tms){
+  dynResUpdate(tms-last);
   let dt=Math.min((tms-last)/1000,.033); last=tms;
 
   if(state==='drive'){
@@ -295,9 +323,11 @@ function loop(tms){
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
   updateMochovce(dt);
+  if((++FOG_CULL.frame||(FOG_CULL.frame=1))%10===0) fogCullUpdate();
 
   if(JET.on){ if(carGroup) carGroup.visible=false; jetCamera(dt); }
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
+  lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
   updateTiles(car.x, car.z, (IS_TOUCH? 2 : 3)+(JET.on? 2 : 0));   // stíhačka letí rýchlo – viac času na stavbu   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
@@ -350,30 +380,31 @@ async function boot(){
     await new Promise(r=>requestAnimationFrame(()=>r()));
     bldInit();
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
-    buildLetisko();        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
+    staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
     buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
     tilesInit();
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
-    buildStation();
-    buildPool();
-    buildPoliklinika();
-    buildDruzba();
-    buildTowerBlocks();
-    buildCastle();
+    staticBuild(buildStation);
+    staticBuild(buildPool);
+    staticBuild(buildPoliklinika);
+    staticBuild(buildDruzba);
+    staticBuild(buildTowerBlocks);
+    staticBuild(buildCastle);
     buildFountain();
-    buildBridges();
+    staticBuild(buildBridges);
     buildTrains();
     buildCrossingBarriers();   // závory na všetkých priecestiach
     buildRailCatenary();       // trakčné vedenie elektrifikovaných tratí mimo staničného obvodu
-    buildBusStation();
-    buildShopDetails();
-    buildTescoPylon();
-    buildSquare();
+    staticBuild(buildBusStation);
+    staticBuild(buildShopDetails);
+    staticBuild(buildTescoPylon);
+    staticBuild(buildSquare);
     buildProtesters();
-    buildKlacanyChurch();
-    buildKlacanyLandmarks();
+    staticBuild(buildKlacanyChurch);
+    staticBuild(buildKlacanyLandmarks);
+    staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
     buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
     buildHorizon();
     buildSky();
@@ -397,6 +428,7 @@ async function boot(){
     initBuses();
     buildMiniMap();
     buildPlacePick();
+    jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     buildTimePick();
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));

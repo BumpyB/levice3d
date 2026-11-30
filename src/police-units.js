@@ -97,7 +97,7 @@ function updatePolice(dt, live){
   const P=POLICE, K0=policeKit(); if(!K0) return;
   if(!P.on){ if(P.parkT>0) updateParkedPolice(dt, K0); return; }
   const psp=Math.hypot(car.vx,car.vz);
-  // každých 10 s ďalšie auto (najviac 5)
+  // každých 20 s ďalšie auto (najviac 3)
   if(live && P.units.length<P.MAX){ P.addT+=dt;
     if(P.addT>=P.EVERY){ P.addT=0; if(spawnPoliceUnit()) showMsg('🚨 Ďalšia policajná hliadka!', 2200); } }
   let near=null, dist=1e9;
@@ -116,14 +116,17 @@ function updatePolice(dt, live){
     for(let a=0;a<P.units.length;a++) for(let b=a+1;b<P.units.length;b++){ const A=P.units[a], B=P.units[b], d=Math.hypot(B.x-A.x,B.z-A.z);
       if(d<3.6 && d>1e-3){ const nx=(B.x-A.x)/d, nz=(B.z-A.z)/d, push=(3.6-d)/2; A.x-=nx*push; A.z-=nz*push; B.x+=nx*push; B.z+=nz*push; A.v*=.9; B.v*=.9; } }
     // zatknutie / útek (podľa najbližšieho auta)
-    if(dist<=10){ P.caughtT+=dt; if(P.caughtT>2.5){ arrestSequence(); return; } }          // do 10 m aj za jazdy
-    else P.caughtT=Math.max(0,P.caughtT-dt*.5);
-    if(dist>450) P.lostT+=dt; else P.lostT=0;
-    if(P.lostT>6 || dist>1100){ P.next=hits+5; stopPolice(); showMsg('😎 Ušiel si polícii! Ďalšia naháňačka po '+P.next+' zrazených.', 3500); return; }
+    // zatknutie len keď hráč stojí alebo sa plazí (do ~20 km/h) pri hliadke – za jazdy sa nedá (kto ide, môže ujsť)
+    if(dist<=8 && psp<5.5){ P.caughtT+=dt; if(P.caughtT>3){ arrestSequence(); return; } }
+    else P.caughtT=Math.max(0,P.caughtT-dt*1.5);
+    // útek: autá ďalej ako 350 m počas 5 s; keď letí vrtuľník, musí byť aj on ďalej ako 1 000 m (inak ťa stále vidí)
+    const heliSees=HELI.on && (HELI.dist===undefined || HELI.dist<=1000);
+    if(dist>350 && !heliSees) P.lostT+=dt; else P.lostT=0;
+    if(P.lostT>5 || (dist>1000 && !heliSees)){ P.next=hits+5; stopPolice(); showMsg('😎 Ušiel si polícii! Ďalšia naháňačka po '+P.next+' zrazených.', 3500); return; }
   }
   const el=document.getElementById('chase'), n=P.units.length; el.classList.add('on');
-  el.textContent= P.caughtT>.3? '🚨 STOJ! Polícia ťa má – '+Math.max(0,2.5-P.caughtT).toFixed(1)+' s'
-    : '🚨 POLÍCIA'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(6-P.lostT)+' s':'')+(HELI.on? ' · 🚁 '+Math.round(HELI.dist)+' m' : '');
+  el.textContent= P.caughtT>.3? '🚨 STOJ! Polícia ťa má – '+Math.max(0,3-P.caughtT).toFixed(1)+' s'
+    : '🚨 POLÍCIA'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(5-P.lostT)+' s':'')+(HELI.on? ' · 🚁 '+Math.round(HELI.dist)+' m' : '');
   // siréna (podľa najbližšieho auta)
   const S=P.siren; if(S){ const t=audio.ctx.currentTime, dx=car.x-near.x, dz=car.z-near.z; S.t-=dt;
     if(S.t<=0){ S.t=.55; S.hi=!S.hi; S.o.frequency.setTargetAtTime(S.hi?587:440,t,.01); }
@@ -176,12 +179,12 @@ function driveUnit(P, dt, dist, psp){
   let a=Math.atan2(tz-P.z,tx-P.x)-P.h; a=Math.atan2(Math.sin(a),Math.cos(a));
   const rev=P.revT>0; if(rev){ P.revT-=dt; a=-a; }
   const smax=.62; P.steer+=(Math.max(-smax,Math.min(smax,a*1.6))-P.steer)*Math.min(1,dt*7);
-  // rýchlosť: na dohľad ~160 km/h (ďaleko až 180), mimo výhľadu až ~200 km/h
-  const vmax= seen? 44+Math.max(0,Math.min(6,(dist-90)/12)) : 56;
+  // rýchlosť: na dohľad ~137 km/h (ďaleko až ~150), mimo výhľadu ~166 km/h – Peugeot (187 km/h) im na rovinke ujde, BMW ľahko
+  const vmax= seen? 38+Math.max(0,Math.min(4,(dist-90)/15)) : 46;
   let vt= rev? -6 : Math.min(vmax, 7+(vmax-6)*Math.max(0,1-Math.abs(a)/1.1), 8+(vmax-2)*Math.max(0,1-turn/1.4));   // pred zákrutou spomalí
-  if(!rev && sight) vt=Math.min(vt, psp+8+dist*.5);
+  if(!rev && sight) vt=Math.min(vt, psp+5+dist*.3);   // dobiehajú pomalšie
   if(!rev && sight && dist<10) vt=Math.min(vt, psp+Math.max(0,(dist-5)*1.8));     // pri aute drží rýchlosť (nevrazí doňho)
-  P.v+=Math.max(-14*dt, Math.min((seen?8:12)*dt, vt-P.v));
+  P.v+=Math.max(-14*dt, Math.min((seen?6:9)*dt, vt-P.v));
   const ox=P.x, oz=P.z;
   P.h+=P.v*Math.tan(P.steer)/2.54*dt;
   P.x+=Math.cos(P.h)*P.v*dt; P.z+=Math.sin(P.h)*P.v*dt;
@@ -195,6 +198,6 @@ function driveUnit(P, dt, dist, psp){
     const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, push=(R-d2)/2;
     car.x+=nx*push; car.z+=nz*push; P.x-=nx*push; P.z-=nz*push;
     const rv=(car.vx-Math.cos(P.h)*P.v)*nx+(car.vz-Math.sin(P.h)*P.v)*nz;
-    if(rv<0){ car.vx-=rv*.8*nx; car.vz-=rv*.8*nz; P.v*=.6; if(-rv>3) thud(Math.min(1,-rv/15)); }
+    if(rv<0){ car.vx-=rv*.5*nx; car.vz-=rv*.5*nz; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); }
   }
 }

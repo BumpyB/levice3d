@@ -144,7 +144,7 @@ function buildRailCatenary(){
         masts.push({ x:mx, z:mz, y:groundH(mx,mz), ry:railY(r,x,z), tx:-nx, tz:-nz }); break; } });
   }
   if(wires.length){ const wg=new THREE.BufferGeometry(); wg.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));
-    scene.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({ color:0x2b2b2b }))); }
+    scene.add(new THREE.LineSegments(wg,catenaryWireMat())); }
   if(!masts.length) return;
   const conc=new THREE.MeshLambertMaterial({ color:0x9fa29e }), steel=new THREE.MeshLambertMaterial({ color:0x8a8f93 }), ins=new THREE.MeshLambertMaterial({ color:0x3a2f2a });
   const parts=[   // lokálne: +x = smer ku koľaji

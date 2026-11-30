@@ -58,14 +58,16 @@ function buildLetisko(){
   lztMesh(G, lztFlatMat(grassT,0xffffff,-1), 1);
   // spevnené plochy: dráha 12 m, rozšírenie 28 × 28 m na JV konci, rolovacie dráhy 7 m, plocha pred hangárom, plocha pri vjazde
   const C=buf(), cuv=(x,z)=>ruv(x,z,5), RW=buf();
+  // spevnené plochy pre stíhačku (o kúsok širšie – kolesá smú prejsť cez okraj); mimo nich na zemi = havária (jet.js)
+  LZT.paved=[lztStrip(A,E,7.5,6), [along(L-30,-15.5),along(L+3,-15.5),along(L+3,15.5),along(L-30,15.5)]];
   lztDrape(RW, lztStrip(A,E,6,0), 6, .07, cuv);
   lztDrape(RW, [along(L-28,-14),along(L+1,-14),along(L+1,14),along(L-28,14)], 6, .07, cuv);
-  for(const tw of LZT_TWY){ const P=lztLL(tw); for(let i=0;i+1<P.length;i++) lztDrape(C, lztStrip(P[i],P[i+1],3.5,3.5), 6, .07, cuv); }
+  for(const tw of LZT_TWY){ const P=lztLL(tw); for(let i=0;i+1<P.length;i++){ lztDrape(C, lztStrip(P[i],P[i+1],3.5,3.5), 6, .07, cuv); LZT.paved.push(lztStrip(P[i],P[i+1],5,5)); } }
   const hb=WORLD.buildings.find(b=>b.id===LZT_HANGAR_ID);
   if(hb){ // plocha pred hangárom: od prednej steny 50 m k dráhe (ortofoto)
     const H=lztHangarFrame(hb, A, nx, nz); LZT.hangar=H;
-    lztDrape(C, [H.p(-H.L/2-2,0),H.p(H.L/2+2,0),H.p(H.L/2+2,50),H.p(-H.L/2-2,50)], 6, .07, cuv); }
-  lztDrape(C, [lztOrtho(650,600),lztOrtho(728,548),lztOrtho(768,700),lztOrtho(705,725)], 6, .07, cuv);
+    lztDrape(C, [H.p(-H.L/2-2,0),H.p(H.L/2+2,0),H.p(H.L/2+2,50),H.p(-H.L/2-2,50)], 6, .07, cuv); LZT.paved.push([H.p(-H.L/2-3,0),H.p(H.L/2+3,0),H.p(H.L/2+3,51),H.p(-H.L/2-3,51)]); }
+  lztDrape(C, [lztOrtho(650,600),lztOrtho(728,548),lztOrtho(768,700),lztOrtho(705,725)], 6, .07, cuv); LZT.paved.push([lztOrtho(650,600),lztOrtho(728,548),lztOrtho(768,700),lztOrtho(705,725)]);
   // budova z OSM (way 73712358) už nestojí – na ortofote je na jej mieste len betónová plocha
   const gone=WORLD.buildings.find(b=>b.id===73712358); if(gone){ gone.ghost=true; lztDrape(C, gone.pts, 6, .07, cuv); }
   lztMesh(RW, lztFlatMat(concT,0xa9a8a3,-2), 2); lztMesh(C, lztFlatMat(concT,0xffffff,-2), 2);
@@ -80,6 +82,7 @@ function buildLetisko(){
     lztPlane(H.p(-14,26), Math.atan2(H.fx,H.fz), 0xc8202a);              // nosom k dráhe
     lztPlane(H.p(10,30), Math.atan2(H.fx,H.fz)+.5, 0x1f4f9c); }
   lztWindsock(along(L*.42,-24));
+  buildLztApproach(A, -ux, -uz, nx, nz, E);
   LZT.built=true;
   console.log('Letisko Tekovský Hrádok: dráha '+Math.round(L)+' m'+(hb? ', hangár':''));
 }
@@ -188,6 +191,41 @@ function lztWindsock(p){
   WORLD.buildings.push(pb); WORLD.bldGrid.add(p.x,p.z,pb);
 }
 // štart na prahu dráhy (JV koniec), auto smeruje po dráhe na severozápad
+/* ---------- približovacie svetlá na severozápad od dráhy (smer príletu na dráhu SZ → JV): 600 m rad svetiel na stĺpoch
+   v osi dráhy každých 30 m, priečky pri 150 a 300 m, bežiace záblesky („zajačik“) k prahu, zelené svetlá prahu, biele
+   okrajové svetlá dráhy. Sprity bez útlmu veľkosťou (stále rovnaká veľkosť na obrazovke) a mimo hmly – vidno ich zo 4 km.
+   Svietia len pri stíhačke. ---------- */
+function buildLztApproach(A, dx, dz, nx, nz, E){
+  const pts=[], strobes=[], green=[], edge=[], poles=[];
+  const P=(s,t)=>({ x:A.x+dx*s+nx*t, z:A.z+dz*s+nz*t });
+  for(let s=30;s<=600;s+=30){ for(const t of [-1.5,0,1.5]) pts.push(P(s,t)); strobes.push(P(s,0)); poles.push(P(s,0)); }
+  for(const s of [150,300]) for(let t=-15;t<=15;t+=3) if(Math.abs(t)>2){ pts.push(P(s,t)); poles.push(P(s,t)); }
+  for(let t=-7.5;t<=7.5;t+=2.5) green.push(P(3,t));
+  const L=Math.hypot(E.x-A.x,E.z-A.z); for(let s=0;s<=L;s+=40) for(const t of [-7,7]) edge.push(P(-s,t));
+  const tex=new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.4,'rgba(255,255,255,.7)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); }));
+  const grp=new THREE.Group(); grp.visible=false; scene.add(grp); LZT.lights={ grp, strobes:[], t:0 };
+  const spr=(p,h,color,size)=>{ const m=new THREE.SpriteMaterial({ map:tex, color, transparent:true, depthWrite:false, fog:false, sizeAttenuation:false, blending:THREE.AdditiveBlending });
+    m.userData.glow=true; const s=new THREE.Sprite(m); s.position.set(p.x,groundH(p.x,p.z)+h,p.z); s.scale.set(size,size,1); s.renderOrder=5; grp.add(s); return s; };
+  for(const p of pts) spr(p,3.2,0xfff1c8,.016);
+  for(const p of green) spr(p,.4,0x40ff70,.014);
+  for(const p of edge) spr(p,.4,0xffffff,.01);
+  for(const p of strobes.reverse()) LZT.lights.strobes.push(spr(p,3.6,0xffffff,.05));   // od najvzdialenejšieho k prahu
+  // stĺpy svetiel (svetlo je 3,2 m nad terénom)
+  const pg=new THREE.CylinderGeometry(.06,.08,3.2,6); pg.translate(0,1.6,0);
+  const IM=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({ color:0xd8d8d0 }),poles.length), m4=new THREE.Matrix4();
+  poles.forEach((p,i)=>{ m4.makeTranslation(p.x,groundH(p.x,p.z),p.z); IM.setMatrixAt(i,m4); }); grp.add(IM);
+}
+function letiskoLightsUpdate(dt){
+  const Lg=LZT.lights; if(!Lg) return;
+  Lg.grp.visible=typeof JET!=='undefined' && JET.on;
+  if(!Lg.grp.visible) return;
+  Lg.t=(Lg.t+dt)%1;                                   // zajačik: 2 záblesky za sekundu od konca radu k prahu
+  const n=Lg.strobes.length, k=Math.floor(Lg.t*2*n)%n;
+  Lg.strobes.forEach((s,i)=>s.visible= i===k);
+}
+// tráva letiska (obrys aeroway=aerodrome z OSM): tu stíhačka smie rolovať aj mimo betónu bez havárie
+function letiskoOnGrass(x,z){ if(!LZT.areaPoly) LZT.areaPoly=lztLL(LZT_AREA); return pointInPoly(x,z,LZT.areaPoly); }
+function letiskoOnPaved(x,z){ return (LZT.paved||[]).some(P=>pointInPoly(x,z,P)); }
 function letiskoSpawn(){
   if(!LZT.built) return null;
   const R=lztLL(LZT_RWY), A=R[0], E=R[1], L=Math.hypot(E.x-A.x,E.z-A.z), ux=(A.x-E.x)/L, uz=(A.z-E.z)/L;

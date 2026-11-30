@@ -447,7 +447,6 @@ function useCar(key, quiet){
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;
   carGroup.visible=true;
-  const t2=document.querySelector('#logo .t2'); if(t2) t2.textContent='Voľná jazda po Leviciach · '+M.name+' · mapa © OpenStreetMap contributors · terén DMR 5.0, stromy DMP 1.0, budovy LLS © ÚGKK SR';
   const cl=document.querySelector('.card .car'); if(cl) cl.textContent=M.label;
   for(const bt of document.querySelectorAll('#carPick button')) bt.classList.toggle('sel', bt.dataset.car===key);
   if(!quiet) showMsg('🚗 '+M.name+' – '+M.info, 2200);

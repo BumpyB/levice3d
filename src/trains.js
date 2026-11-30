@@ -206,6 +206,17 @@ function buildTrains(){
 }
 // trakčné vedenie: na stanici portály cez všetky elektrifikované koľaje, na trati na Šurany stožiare s ramenom;
 // nad každou koľajou trolejový drôt (5,6 m) a nosné lano (6,9 m) ako čiary
+// materiál drôtov trakčného vedenia: čiara má vždy 1 px, takže by na diaľku bola rovnako „hrubá“ ako zblízka – priehľadnosť
+// klesá so vzdialenosťou (plná do 30 m, zmizne okolo 240 m), farba ako tmavá oceľ; jeden zdieľaný materiál
+let CATENARY_WIRE_MAT=null;
+function catenaryWireMat(){
+  if(CATENARY_WIRE_MAT) return CATENARY_WIRE_MAT;
+  const m=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, uniforms:{ uCol:{ value:new THREE.Color(0x2b2b2b) } },
+    vertexShader:'varying float vD; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vD=-mv.z; gl_Position=projectionMatrix*mv; }',
+    fragmentShader:'uniform vec3 uCol; varying float vD; void main(){ float a=.9*(1.0-smoothstep(30.0,240.0,vD)); if(a<.01) discard; gl_FragColor=vec4(uCol,a); }' });
+  m.userData.shared=true; m.userData.glow=true;   // farba sa v noci nemení cez dnScanTint (ShaderMaterial nemá .color)
+  return CATENARY_WIRE_MAT=m;
+}
 function buildCatenary(G, sx, sz){
   const RAD=430, west=TRAINS.westEnd; if(!west) return;
   const WR=TRAINS.routes.find(R=>Math.hypot(R.C[0].x-west.x,R.C[0].z-west.z)<30 || Math.hypot(R.C[R.C.length-1].x-west.x,R.C[R.C.length-1].z-west.z)<30);
@@ -221,7 +232,7 @@ function buildCatenary(G, sx, sz){
     if(i%3===0) wp.push(b.x,yb+5.6,b.z, b.x,yb+6.9,b.z); }                                 // závesy
   if(!segs.length) return;
   const wg=new THREE.BufferGeometry(); wg.setAttribute('position',new THREE.Float32BufferAttribute(wp,3));
-  scene.add(new THREE.LineSegments(wg,new THREE.LineBasicMaterial({ color:0x2b2b2b })));
+  scene.add(new THREE.LineSegments(wg,catenaryWireMat()));
   // stožiare a priečniky (jedna InstancedMesh kvádrov s mierkou a farbou)
   const box=[], add=(x,y,z,sxx,syy,szz,h,col)=>box.push([x,y,z,sxx,syy,szz,h,col]);
   const mast=(x,z,h)=>{ const g=groundH(x,z); add(x,g+4.3,z,.35,8.8,.35,h,0x8d9296); };
@@ -382,7 +393,7 @@ function updateTrains(dt, live){
       if(freight && !T.horned && Math.abs(T.s-T.R.stopS)<120){ T.horned=true; trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); }
       T.s+=T.v*dt;
       // koniec trasy, alebo ďaleko od auta a vzďaľuje sa → zmizne (uvoľní miesto pre ďalší vlak pri aute)
-      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>camera.far+200) T.gone=true;   // až za dohľadom kamery (vidno ho aj ako siluetu na horizonte) T.dPrev=dCar;
+      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>camera.far+200) T.gone=true; T.dPrev=dCar;   // až za dohľadom kamery (vidno ho aj ako siluetu na horizonte)
       if(T.s-T.len>T.R.len || T.gone){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } TRAINS.moving.splice(i,1); continue; }
     }
     placeTrain(T);

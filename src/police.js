@@ -7,7 +7,7 @@
 // Hliadky mimo výhľadu hráča nenarážajú do budov, idú rýchlejšie, zaseknuté sa objavia znova za hráčom
 // a zaostávajúce (> 300 m) sa po svojej trase dotiahnu na ~170 m.
 // x, z, h, parkT = odstavená Felicia po prepustení (model jednotky 0)
-const POLICE={ on:false, next:5, start:5, units:[], addT:0, MAX:5, EVERY:10, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
+const POLICE={ on:false, next:5, start:5, units:[], addT:0, MAX:3, EVERY:20, pool:[], x:0, z:0, y:0, h:0, caughtT:0, lostT:0, parkT:0, siren:null };
 let ROADG=null;
 // filter (voliteľný) = ktoré cesty patria do grafu; vtedy sa graf len vráti (ROADG ostáva celý)
 // oneway (voliteľný) = r → 1 jednosmerne v smere bodov, −1 proti, 0 obojsmerne (len pre trasy autobusov)

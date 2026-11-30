@@ -561,7 +561,7 @@ function buildTreesTile(t){
     put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : t.type==='poplar'? poplars : bushes, col);
   }
   for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
-  t.group.add(grp);
+  t.group.add(grp); (t.lod||(t.lod=[])).push(grp);   // ďaleko sa skryje (tilesLod)
 }
 
 /* --- obchody a benzínky: vzhľad podľa značky (farby a nápis, nie logá) --- */
