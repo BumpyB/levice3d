@@ -281,15 +281,18 @@ function busSetLine(B,L){
   if(!B.sign){ B.sign=new THREE.Mesh(new THREE.PlaneGeometry(BUS_W-.36,.34)); B.sign.position.set(0,2.725,BUS_L/2+.015); B.mesh.children[0].add(B.sign); }
   B.sign.material=busSignMat(L.ref,L.to);
 }
+// v noci jazdí v Leviciach a okolí len máloktorý autobus: noc najviac 2 (z toho 1 prímestský), súmrak/svitanie 5, cez deň všetky (BUS_N)
+function busNightCap(){ const L=typeof DN!=='undefined'? DN.L : 1; return L<.35? { all:2, region:1 } : L<.6? { all:5, region:2 } : { all:BUS_N, region:REGION_BUS_MAX }; }
 function busSpawn(B, nearCar){
-  const LS=busNet.lines;
+  const LS=busNet.lines, cap=busNightCap();
+  if(BUSES.filter(o=>o!==B && o.active).length>=cap.all){ B.active=false; return false; }
   for(let t=0;t<60;t++){
     let k=Math.random()*busNet.total, L=LS[0]; for(const M of LS){ if((k-=M.len)<=0){ L=M; break; } }   // dlhšie trasy častejšie
     const s=Math.random()*Math.max(1,L.len-40), p=lineAt(L,s), d=Math.hypot(p.x-car.x,p.z-car.z);
     if(nearCar && (d<220 || d>650)) continue;
     if(BUSES.some(o=>o!==B && o.active && Math.hypot(o.x-p.x,o.z-p.z)<45)) continue;
     // prímestské linky premávajú zriedka: na každom smere linky najviac 1 autobus, spolu najviac REGION_BUS_MAX
-    if(L.region && (BUSES.some(o=>o!==B && o.active && o.L===L) || BUSES.filter(o=>o!==B && o.active && o.L && o.L.region).length>=REGION_BUS_MAX)) continue;
+    if(L.region && (BUSES.some(o=>o!==B && o.active && o.L===L) || BUSES.filter(o=>o!==B && o.active && o.L && o.L.region).length>=cap.region)) continue;
     busSetLine(B,L);
     const nr=nearestRoad(p.x,p.z), rd=nr && nr.d<9 && nr.seg.road;
     Object.assign(B,{ s, v:0, active:true, stopT:0, layT:0, trail:[], y:rd && rd.deckH? deckAtRoad(rd,p.x,p.z) : groundH(p.x,p.z) });
@@ -388,6 +391,9 @@ function busLineCrossings(L){
 function updateBuses(dt, live){
   if(!busNet) return;
   const cfx=Math.cos(car.h), cfz=Math.sin(car.h);
+  // nad limit pre dennú dobu (v noci) zmizne autobus ďaleko od hráča (> 250 m – nevidno ho miznúť)
+  const cap=busNightCap(); let nAct=BUSES.filter(o=>o.active).length;
+  if(nAct>cap.all) for(const B of BUSES){ if(nAct<=cap.all) break; if(B.active && Math.hypot(B.x-car.x,B.z-car.z)>250){ B.active=false; B.mesh.visible=false; nAct--; } }
   for(const B of BUSES){
     if(!B.active || Math.hypot(B.x-car.x,B.z-car.z)>900){ if(live && Math.random()<.02) busSpawn(B,true); if(!B.active){ B.mesh.visible=false; continue; } }
     B.mesh.visible=true;
