@@ -221,7 +221,7 @@ function buildJet(){
     add(new THREE.BoxGeometry(.06,ph,pl),pylM,m=>m.position.set(sx*a,wyB-ph/2,Z(zc-.1)));
     const mg=jetMissileMesh(big,true); mg.position.set(sx*a,wyB-ph-r-.02,Z(zc)); G.add(mg);
     JET.stores.push({ g:mg, big, on:true }); }
-  G.visible=false; scene.add(G); JET.group=G; JET.built=true;
+  G.visible=false; G.userData.sat=true; scene.add(G); JET.group=G; JET.built=true;
 }
 
 // stíhačka namiesto auta (štart Tekovský Hrádok)
@@ -349,7 +349,7 @@ function jetUpdate(dt){
     const sinkA=Math.max(0,55-JET.V)*.5; if(sinkA>0 && _jF.y>-.5) jetRot(_jR.x,_jR.y,_jR.z,-sinkA/55*.6*dt,false);
     JET.pos.addScaledVector(_jF,JET.V*dt); JET.pos.y-=sinkA*dt;
     JET.vel.copy(_jF).multiplyScalar(JET.V); JET.alpha=0;
-    const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=IS_TOUCH? 600 : 1000;
+    const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=satAvailable()? SAT.ceil : IS_TOUCH? 600 : 1000;
     if(agl>CEIL){ JET.pos.y-=Math.min(40,(agl-CEIL)*.8)*dt; if(_jF.y>0) jetRot(_jR.x,_jR.y,_jR.z,-Math.min(.6,(agl-CEIL)*.01)*dt,false); }
     const gh=groundH(JET.pos.x,JET.pos.z);
     if(JET.pos.y<gh+JET.gearH){
@@ -390,10 +390,10 @@ function jetUpdate(dt){
     const acc=new THREE.Vector3().copy(_jF).multiplyScalar(thrust).addScaledVector(ld,Lm).addScaledVector(vh,-(drag+dI)); acc.y-=9.81;
     JET.vel.addScaledVector(acc,dt);
     JET.V=JET.vel.length();
-    // strop ~1 000 m nad terénom: vyššie sa zem stráca v hmle (dlaždice sú postavené do ~2,5 km) – stíhačku mäkko stiahne dole
-    const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=IS_TOUCH? 600 : 1000;
+    // strop nad terénom: 6 km so satelitným pohľadom (satellite.js), bez neho ~1 km (vyššie by zem zmizla v hmle) – stíhačku mäkko stiahne dole
+    const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=satAvailable()? SAT.ceil : IS_TOUCH? 600 : 1000;
     if(agl>CEIL){ JET.vel.y=Math.min(JET.vel.y,(CEIL-agl)*.8); if(_jF.y>0) jetRot(_jR.x,_jR.y,_jR.z,-Math.min(.6,(agl-CEIL)*.01)*dt,false);
-      if(!JET.ceilMsg){ JET.ceilMsg=true; showMsg('Výškový strop '+CEIL+' m – vyššie by zem zmizla v hmle',2200); } } else if(agl<CEIL*.75) JET.ceilMsg=false;
+      if(!JET.ceilMsg){ JET.ceilMsg=true; showMsg('Výškový strop '+CEIL+' m nad terénom',2200); } } else if(agl<CEIL*.75) JET.ceilMsg=false;
     JET.pos.addScaledVector(JET.vel,dt);
     // dotyk so zemou: pristátie na hlavné kolesá (podvozok, klesanie do ~5 m/s, malý náklon, nos nie pod obzorom) alebo havária
     const gh=groundH(JET.pos.x,JET.pos.z);
@@ -498,7 +498,7 @@ function jetMesh(dt){
 let JET_PUFF_TEX=null;
 function jetPuffTex(){ return JET_PUFF_TEX||(JET_PUFF_TEX=new THREE.CanvasTexture(texCanvas(64,64,g=>{ const gr=g.createRadialGradient(32,32,2,32,32,31); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); }))); }
 function jetMakeBoom(){
-  const B={ g:new THREE.Group(), parts:[], t:9, k:1 }; scene.add(B.g); B.g.visible=false;
+  const B={ g:new THREE.Group(), parts:[], t:9, k:1 }; B.g.userData.sat=true; scene.add(B.g); B.g.visible=false;
   for(let i=0;i<14;i++){ const fire=i<5, m=new THREE.SpriteMaterial({ map:jetPuffTex(), color:fire? 0xffa040 : 0x3a3633, transparent:true, depthWrite:false, blending:fire? THREE.AdditiveBlending : THREE.NormalBlending, fog:false });
     if(fire) m.userData.glow=true; const s=new THREE.Sprite(m); s.userData={ fire, dx:(Math.random()-.5)*2, dz:(Math.random()-.5)*2, up:4+Math.random()*8 }; B.g.add(s); B.parts.push(s); }
   return B;
@@ -536,7 +536,7 @@ function jetMissileMesh(big,onJet){
   // jasný bod motora so stálou veľkosťou na obrazovke – raketu vidno aj ďaleko a v noci
   const pm=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xffd090, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, sizeAttenuation:false }); pm.userData.glow=true;
   const pt=new THREE.Sprite(pm); pt.position.z=-h-.35; pt.scale.set(.022,.022,1); g.add(pt);
-  scene.add(g); return g;
+  g.userData.sat=true; scene.add(g); return g;
 }
 function jetFire(){
   if(!JET.on || JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on) || JET_MIS.cd>0) return;
@@ -579,12 +579,12 @@ function jetMissilesUpdate(dt){
 }
 function jetMisPuff(p){
   let P=JET_MIS.puffs[JET_MIS.pi];
-  if(!P){ P=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xe6e6e2, transparent:true, depthWrite:false })); P.userData={ t:0 }; scene.add(P); JET_MIS.puffs.push(P); }
+  if(!P){ P=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xe6e6e2, transparent:true, depthWrite:false })); P.userData={ t:0, sat:true }; scene.add(P); JET_MIS.puffs.push(P); }
   JET_MIS.pi=(JET_MIS.pi+1)%400; P.position.copy(p); P.userData.t=0; P.visible=true; P.material.opacity=.55; P.scale.set(1.6,1.6,1);
   // žiariaca stopa plameňa za raketou (rýchlo dohasína) – v noci je dym tmavý, stopu vidno vďaka nej
   let K=JET_MIS.sparks[JET_MIS.si];
   if(!K){ const m=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xff9a40, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); m.userData.glow=true;
-    K=new THREE.Sprite(m); K.userData={ t:0 }; scene.add(K); JET_MIS.sparks.push(K); }
+    K=new THREE.Sprite(m); K.userData={ t:0, sat:true }; scene.add(K); JET_MIS.sparks.push(K); }
   JET_MIS.si=(JET_MIS.si+1)%200; K.position.copy(p); K.userData.t=0; K.visible=true;
 }
 // zvuky: odpálenie (syčanie šumu), výbuch (hlboký šum s doznievaním)
@@ -700,7 +700,7 @@ function jetChuteDrag(dt){
     C.g.scale.set(s*w,s/w,.4+.6*C.inf); C.g.rotation.z=Math.sin(performance.now()*.004)*.05;
     if(JET.V<7 || !JET.ground){ // odhodenie: ostane v scéne na mieste, splaskne
       const wp=new THREE.Vector3(); C.g.getWorldPosition(wp); const wq=new THREE.Quaternion(); C.g.getWorldQuaternion(wq);
-      JET.group.remove(C.g); scene.add(C.g); C.g.position.copy(wp); C.g.quaternion.copy(wq); C.state=2; C.t=0; }
+      JET.group.remove(C.g); C.g.userData.sat=true; C.g.userData.satL=false; scene.add(C.g); C.g.position.copy(wp); C.g.quaternion.copy(wq); C.state=2; C.t=0; }
     return 2.5e-3*JET.V*JET.V*C.inf; }   // pri 260 km/h ~13 m/s² (1,3 g), s rýchlosťou klesá (∝ v²)
   if(C.state===2){ C.t+=dt; const k=Math.min(1,C.t/1.5); C.g.scale.set(1+k*.3,Math.max(.08,1-k),Math.max(.15,1-k*.8));
     C.g.position.y=Math.max(groundH(C.g.position.x,C.g.position.z)+.2, C.g.position.y-dt*1.5); if(C.t>20){ jetChuteRemove(); } }

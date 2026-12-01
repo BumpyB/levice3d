@@ -96,7 +96,7 @@ function buildMochovce(){
   for(const T of MOCH.towers){
     const P=mochTowerProfile(T.r, T.h), geo=new THREE.LatheGeometry(P.pts,56);
     let gy=1e9; for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; gy=Math.min(gy,groundH(T.x+Math.cos(a)*T.r,T.z+Math.sin(a)*T.r)); }
-    const grp=new THREE.Group(); grp.position.set(T.x,gy,T.z); scene.add(grp); T.grp=grp; T.gy=gy;
+    const grp=new THREE.Group(); grp.position.set(T.x,gy,T.z); grp.userData.sat=true; scene.add(grp); T.grp=grp; T.gy=gy;
     grp.add(new THREE.Mesh(geo,outer), new THREE.Mesh(geo,inner));
     // stĺpy pod plášťom: dvojice šikmých stĺpov (tvar X) po obvode
     const n=44, hC=P.y0+.6, cg=new THREE.BoxGeometry(.9,1,.9), cols=new THREE.InstancedMesh(cg,colM,n*2), m4=new THREE.Matrix4(), q=new THREE.Quaternion(), ax=new THREE.Vector3();
@@ -112,15 +112,15 @@ function buildMochovce(){
       sp.position.set(Math.cos(a)*rt,T.h+1,Math.sin(a)*rt); grp.add(sp); }
     // para: obláčiky stúpajú z koruny, vietor ich unáša na východ (ako na siluete)
     if(T.steam) for(let k=0;k<12;k++){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:ptex, fog:false, transparent:true, depthWrite:false }));
-      sp.userData={ T, ph:k/12+Math.random()*.04, w:.85+Math.random()*.3 }; sp.frustumCulled=false; scene.add(sp); MOCH.puffs.push(sp); }
+      sp.userData={ T, ph:k/12+Math.random()*.04, w:.85+Math.random()*.3, sat:true }; sp.frustumCulled=false; scene.add(sp); MOCH.puffs.push(sp); }
   }
   // komíny: kužeľ s červeno-bielymi pruhmi (textúra z mochovce.skp), navrchu prekážkové svetlá
   const chTex=mochTex('chimney',3,1), chM=mochHaze(new THREE.MeshPhongMaterial({ map:chTex, shininess:0 }));
   for(const C of MOCH.chims){
     const gy=groundH(C.x,C.z), rb=Math.min(C.r,4.6), rt=rb*.55, g=new THREE.CylinderGeometry(rt,rb,C.h,28,1,true);
-    const m=new THREE.Mesh(g,chM); m.position.set(C.x,gy+C.h/2-.5,C.z); scene.add(m);
-    const cap=new THREE.Mesh(new THREE.CircleGeometry(rt,20),dark); cap.rotation.x=-Math.PI/2; cap.position.set(C.x,gy+C.h-.5,C.z); scene.add(cap);
-    for(let k=0;k<3;k++){ const a=k/3*Math.PI*2, sp=new THREE.Sprite(lightMat); sp.scale.set(3,3,1); sp.position.set(C.x+Math.cos(a)*rt,gy+C.h,C.z+Math.sin(a)*rt); scene.add(sp); }
+    const m=new THREE.Mesh(g,chM); m.position.set(C.x,gy+C.h/2-.5,C.z); m.userData.sat=true; scene.add(m);
+    const cap=new THREE.Mesh(new THREE.CircleGeometry(rt,20),dark); cap.rotation.x=-Math.PI/2; cap.position.set(C.x,gy+C.h-.5,C.z); cap.userData.sat=true; scene.add(cap);
+    for(let k=0;k<3;k++){ const a=k/3*Math.PI*2, sp=new THREE.Sprite(lightMat); sp.scale.set(3,3,1); sp.position.set(C.x+Math.cos(a)*rt,gy+C.h,C.z+Math.sin(a)*rt); sp.userData.sat=true; scene.add(sp); }
     C.mesh=m;
     const pb={ pts:[0,1,2,3,4,5,6,7].map(k=>({ x:C.x+Math.cos(k/8*Math.PI*2)*rb, z:C.z+Math.sin(k/8*Math.PI*2)*rb })), cx:C.x, cz:C.z, area:3*rb*rb, levels:0, type:'column', noRender:true, id:'chim'+C.id, rad:rb+2 };
     WORLD.buildings.push(pb); WORLD.bldGrid.add(C.x,C.z,pb);
@@ -131,13 +131,21 @@ function buildMochovce(){
   buildMochBuildings(); buildMochSite();
   console.log('Mochovce: '+MOCH.towers.length+' veží, '+MOCH.chims.length+' komíny, '+MOCH.nBld+' budov areálu, plot '+(MOCH.fenceLen|0)+' m, '+MOCH.nGates+' brán, '+MOCH.nLift+' závor, '+(MOCH.nLamps|0)+' lámp');
 }
-// každý snímok: skutočné veže len nablízku (ďalej silueta), para
+// skutočné veže, komíny a budovy len nablízku (ďalej silueta); v satelitnom pohľade zo stíhačky z celej mapy (silueta je skrytá).
+// satRender (satellite.js) to pri prelínaní prepína pre každý z dvoch pohľadov zvlášť
+function mochSatVisible(sat){
+  if(!MOCH.towers.length) return;
+  const c=camera.position;
+  for(const T of MOCH.towers) T.grp.visible=sat || Math.hypot(T.x-c.x,T.z-c.z)<MOCH_NEAR;
+  for(const C of MOCH.chims) C.mesh.visible=sat || Math.hypot(C.x-c.x,C.z-c.z)<MOCH_NEAR+400;
+  if(MOCH.site){ const v=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z)<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v || sat; }
+  for(const sp of MOCH.puffs) sp.visible=sp.userData.T.grp.visible;
+}
+// každý snímok: viditeľnosť (mochSatVisible), lampy, para
 function updateMochovce(dt){
   if(!MOCH.towers.length) return;
   const c=camera.position; MOCH.t+=dt;
-  for(const T of MOCH.towers) T.grp.visible=Math.hypot(T.x-c.x,T.z-c.z)<MOCH_NEAR;
-  for(const C of MOCH.chims) C.mesh.visible=Math.hypot(C.x-c.x,C.z-c.z)<MOCH_NEAR+400;
-  if(MOCH.site){ const v=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z)<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v; }
+  mochSatVisible(typeof SAT!=='undefined' && SAT.on);
   if(MOCH.lampM && typeof DN!=='undefined'){ const K=MOCH.lampM, lo=Math.max(0,Math.min(1,(DN.N-.3)/.45));   // ako pouličné lampy
     K.poolM.visible=K.haloM.visible=lo>.01; K.poolM.opacity=lo*.75; K.haloM.opacity=lo; K.headM.color.setRGB(.6+.38*lo,.63+.35*lo,.64+.36*lo); }
   for(const sp of MOCH.puffs){ const u=sp.userData, T=u.T; sp.visible=T.grp.visible; if(!sp.visible) continue;
@@ -247,7 +255,7 @@ function buildMochBuildings(){
       mochQuad(BP,a,c,yT-.15,yT+.15,[dz/len,0,-dx/len],0,len/4,0,.08,white); }
   }
   const grp=new THREE.Group(); grp.add(mochBufMesh(BP,mPlate), mochBufMesh(BW,mWin), mochBufMesh(BC,mConc), mochBufMesh(BR,mConc));
-  if(BG.pos.length) grp.add(mochBufMesh(BG,mGuard)); scene.add(grp); MOCH.bldGrp=grp;
+  if(BG.pos.length) grp.add(mochBufMesh(BG,mGuard)); grp.userData.sat=true; scene.add(grp); MOCH.bldGrp=grp;
 }
 
 /* ---------- plot (pletivo s ostnatým drôtom), betónové múry, brány a závory z OSM; plot má kolíziu, pri bránach a cestách je otvor ---------- */
@@ -340,7 +348,7 @@ function buildMochLamps(site, roads, roadDist){
     const ux=(B.x-A.x)/len, uz=(B.z-A.z)/len, rx=-uz, rz=ux, off=R.hw+1.2;
     for(let d=17; d<len; d+=34){ const cx=A.x+ux*d, cz=A.z+uz*d; if(!mochInPlant(cx,cz)) continue;
       const x=cx+rx*off, z=cz+rz*off; if(free(x,z)) L.push({ x, z, ax:-rx, az:-rz, flood:false }); } }
-  MOCH.nLamps=L.length; if(!L.length) return;
+  MOCH.nLamps=L.length; MOCH.lampPts=L; if(!L.length) return;   // polohy aj pre nočnú svetelnú mapu satelitu
   const glowTex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ const gr=g.createRadialGradient(64,64,0,64,64,64);
     gr.addColorStop(0,'rgba(245,250,255,1)'); gr.addColorStop(.25,'rgba(215,232,255,.6)'); gr.addColorStop(1,'rgba(200,220,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); }));
   const poolTex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ const gr=g.createRadialGradient(64,64,0,64,64,64);

@@ -330,13 +330,14 @@ function loop(tms){
   if(JET.on){ if(carGroup) carGroup.visible=false; jetCamera(dt); }
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
   lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
+  satUpdate(dt);   // stíhačka nad 1 km: satelitný pohľad (ortofoto na teréne)
   jetHudDraw();   // HUD stíhačky (zameriavač, sklon, náklon) – po konečnej polohe kamery
   updateTiles(car.x, car.z, (IS_TOUCH? 2 : 3)+(JET.on? 2 : 0));   // stíhačka letí rýchlo – viac času na stavbu   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
   updateSkids();
-  renderer.render(scene,camera);
+  if(!satRender()) renderer.render(scene,camera);   // stíhačka nad 1 km: satelit / prelínanie (satellite.js)
   renderMini();
   updateHUD();
   requestAnimationFrame(loop);

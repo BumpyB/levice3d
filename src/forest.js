@@ -84,6 +84,7 @@ function forestTreesOn(t){
 }
 function forestTreesOff(t){
   const g=t.ftrees; if(!g) return;
-  t.group.remove(g); g.traverse(o=>{ if(o.isInstancedMesh && o.dispose) o.dispose(); });
+  if(t.group) t.group.remove(g);   // dlaždica už mohla byť uvoľnená (rýchly let / presun)
+  g.traverse(o=>{ if(o.isInstancedMesh && o.dispose) o.dispose(); });
   t.ftrees=null; if(t.canopy) t.canopy.visible=true;
 }

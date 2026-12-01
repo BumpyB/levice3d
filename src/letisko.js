@@ -213,7 +213,7 @@ function buildLztApproach(A, dx, dz, nx, nz, E){
   for(let t=-7.5;t<=7.5;t+=2.5) green.push(P(3,t));
   const L=Math.hypot(E.x-A.x,E.z-A.z); for(let s=0;s<=L;s+=40) for(const t of [-7,7]) edge.push(P(-s,t));
   const tex=new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.4,'rgba(255,255,255,.7)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); }));
-  const grp=new THREE.Group(); grp.visible=false; scene.add(grp); LZT.lights={ grp, strobes:[], t:0 };
+  const grp=new THREE.Group(); grp.visible=false; grp.userData.sat=true; scene.add(grp); LZT.lights={ grp, strobes:[], t:0 };
   const spr=(p,h,color,size)=>{ const m=new THREE.SpriteMaterial({ map:tex, color, transparent:true, depthWrite:false, fog:false, sizeAttenuation:false, blending:THREE.AdditiveBlending });
     m.userData.glow=true; const s=new THREE.Sprite(m); s.position.set(p.x,groundH(p.x,p.z)+h,p.z); s.scale.set(size,size,1); s.renderOrder=5; grp.add(s); return s; };
   for(const p of pts) spr(p,3.2,0xfff1c8,.016);
