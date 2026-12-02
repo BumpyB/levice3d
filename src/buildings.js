@@ -574,15 +574,19 @@ function buildTreesTile(t){
   const trunks=mk(K.trunk,K.trunkMat,cnt(t=>t.type!=='bush')), crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
         cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush')), poplars=mk(K.poplar,K.leafMat,cnt(t=>t.type==='poplar'));
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
-  const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); };
-  for(const t of list){
+  let parts=null;
+  const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); parts.push({ im, i }); };
+  const reg=[];
+  for(const t of list){ parts=[];
     const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s;
     q.setFromAxisAngle(up,t.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*t.sy,k); m4.compose(p,q,s);
     if(t.type==='poplar'){ s.set(k*1.3,k*2.6,k*1.3); m4.compose(p,q,s); put(trunks); s.set(k,k*t.sy,k); m4.compose(p,q,s); }   // vyšší a hrubší kmeň
     else if(t.type!=='bush') put(trunks);
     col.setHSL(t.col[0],t.col[1],t.col[2]);
     put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : t.type==='poplar'? poplars : bushes, col);
+    if(t.r) reg.push([t,parts,p.clone()]);   // stromy s kmeňom (kolízia) sa dajú zraziť
   }
+  if(typeof knockRegister==='function') for(const [t,ps,pv] of reg) knockRegister(t,'tree',ps,pv);
   for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
   t.group.add(grp); (t.lod||(t.lod=[])).push(grp);   // ďaleko sa skryje (tilesLod)
 }

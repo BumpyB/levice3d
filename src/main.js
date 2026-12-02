@@ -198,6 +198,7 @@ function updateCamera(dt){
   camPos.x+=(tx-camPos.x)*k; camPos.y+=(ty-camPos.y)*k; camPos.z+=(tz-camPos.z)*k;
   camPos.y=Math.max(camPos.y, groundH(camPos.x,camPos.z)+1.5);   // kamera sa nezaborí do kopca
   camera.position.copy(camPos);
+  if(look.shake>0){ const s=look.shake*.35; camera.position.x+=(Math.random()-.5)*s; camera.position.y+=(Math.random()-.5)*s; camera.position.z+=(Math.random()-.5)*s; look.shake=Math.max(0,look.shake-dt*1.8); }   // otras po náraze (knock.js)
   const f=Math.max(0,Math.cos(look.yaw));            // pri pohľade spredu/zboku mierime na auto
   lookPos.set(car.x+dx*5*f,cy+1.2,car.z+dz*5*f);
   camera.lookAt(lookPos);
@@ -325,6 +326,7 @@ function loop(tms){
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
   updateMochovce(dt);
+  updateKnock(dt);   // padajúce zrazené lampy, tabule a stromy (knock.js)
   if((++FOG_CULL.frame||(FOG_CULL.frame=1))%10===0) fogCullUpdate();
 
   if(JET.on){ if(carGroup) carGroup.visible=false; jetCamera(dt); }

@@ -90,6 +90,7 @@ function physics(dt){
   for(const b of out){
     if(Math.hypot(b.cx-car.x,b.cz-car.z)>b.rad+2) continue;
     if(b.canopy || b.ghost) continue;                        // prístrešok / lávka / vynechaná budova pod mostom
+    if(b.knock && (b.knock.fallen || b.knock._fallDir)) continue;                  // zrazená lampa / tabuľa leží
     if(b.type==='pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
     if(b.yT!==undefined && b.yT<car.y+.2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
     if(b.passages){                                          // prejazd budovou: auto drží v tuneli
@@ -113,6 +114,7 @@ function physics(dt){
       if(q.d<md){ md=q.d; mx=q.x; mz=q.z; }
     }
     const inside=pointInPoly(car.x,car.z,b.pts);
+    if((inside || md<1.35) && b.knock && b.knock._kn && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
     if(inside || md<1.35){
       let nx=car.x-mx, nz=car.z-mz; const L=Math.hypot(nx,nz);
       if(L>1e-6){ nx/=L; nz/=L; } else { nx=0; nz=1; }
@@ -128,7 +130,9 @@ function physics(dt){
   if(WORLD.treeGrid){
     const tr=[]; WORLD.treeGrid.query(car.x,car.z,tr);
     for(const t of tr){
+      if(t.fallen || t._fallDir) continue;                     // zrazený strom leží
       let nx=car.x-t.x, nz=car.z-t.z; const d=Math.hypot(nx,nz), R=1.35+t.r;
+      if(d<R && d>1e-6 && t._kn && knockHit(t,'tree',t.x,t.z)) continue;   // strom spadne (knock.js)
       if(d<R && d>1e-6){ nx/=d; nz/=d; car.x=t.x+nx*R; car.z=t.z+nz*R;
         const vn=car.vx*nx+car.vz*nz; if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; } }
     }

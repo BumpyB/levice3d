@@ -263,7 +263,7 @@ function dnInitLamps(){
       acc=(acc+L)%step; } }
   for(const l of out){ const t=tileAt(l.x,l.z); if(!t) continue; (t.lamps||(t.lamps=[])).push(l); n++;
     // stĺp – kolízia ako stĺpik závory
-    const pb={ pts:[0,1,2,3].map(k=>({ x:l.x+Math.cos(k*Math.PI/2)*.22, z:l.z+Math.sin(k*Math.PI/2)*.22 })), cx:l.x, cz:l.z, area:.2, levels:0, type:'barrier', noRender:true, id:'lamp'+Math.round(l.x)+'_'+Math.round(l.z), rad:1.5 };
+    const pb={ pts:[0,1,2,3].map(k=>({ x:l.x+Math.cos(k*Math.PI/2)*.22, z:l.z+Math.sin(k*Math.PI/2)*.22 })), cx:l.x, cz:l.z, area:.2, levels:0, type:'barrier', noRender:true, id:'lamp'+Math.round(l.x)+'_'+Math.round(l.z), rad:1.5, knock:l, knockKind:'lamp' };
     W.bldGrid.add(l.x,l.z,pb); }
   // spoločné geometrie a materiály (dlaždice ich pri uvoľnení nemažú)
   const sh=o=>{ o.userData.shared=true; return o; };
@@ -300,6 +300,7 @@ function buildLampsTile(t){
   for(const IM of [P,A,H,Q]) IM.frustumCulled=false;
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts); (t.lod||(t.lod=[])).push(pts);
+  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i }],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ im:Q, i }],{ pts, i }));   // zraziteľná lampa
 }
 
 /* ---------- autobusy: svetlá vpredu a vzadu (sprity), okná cez emisnú masku textúry ---------- */
