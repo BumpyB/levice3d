@@ -45,6 +45,7 @@ function tilesInit(){
 function* tileJobs(t){
   yield* buildGroundTile(t); yield;
   yield* buildRoadsTile(t); yield;
+  buildPowerTile(t, !!t.lite);   // stožiare a vodiče (power.js); zjednodušená dlaždica len vysoké stožiare
   if(t.lite){ yield* buildBuildingsTile(t); if(t.woods.length){ yield; yield* buildForestTile(t); } return; }   // ďaleko: bez lámp, tabúľ a stromov
   buildLampsTile(t);
   buildCitySignsTile(t);

@@ -438,6 +438,7 @@ function jetObstacleAt(x,y,z){
   for(const b of _jQB){ if(b.yT===undefined || b.noRender || !b.pts || y-1>b.yT) continue; if(pointInPoly(x,z,b.pts)) return { kind:'bld', b }; }
   if(typeof MOCH!=='undefined'){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
     for(const C of MOCH.chims) if(Math.hypot(x-C.x,z-C.z)<C.r+4 && y<groundH(C.x,C.z)+C.h) return { kind:'chim' }; }
+  if(typeof powerObstacleAt==='function') return powerObstacleAt(x,y,z);   // stožiare a vodiče elektrických vedení
   return null;
 }
 function jetIsReactor(h){ return h && h.kind==='bld' && typeof MOCH_REACTOR_IDS!=='undefined' && MOCH_REACTOR_IDS.has(h.b.id); }
@@ -445,7 +446,7 @@ function jetHitObstacle(){
   const p=JET.pos, h=jetObstacleAt(p.x,p.y,p.z); if(!h) return false;
   if(h.kind==='bld') JET.pos.addScaledVector(_jF.set(0,0,1).applyQuaternion(JET.q),-(6+JET.V*.05));   // výbuch pred stenou (inak ho zakryje budova)
   if(jetIsReactor(h)){ jetCrash('💥 Náraz do reaktorovej budovy!'); JET.reactor=h.b; return true; }   // najprv výbuch stíhačky, potom cutscéna
-  jetCrash(h.kind==='tower'? '💥 Havária – chladiaca veža' : h.kind==='chim'? '💥 Havária – komín' : '💥 Havária – náraz do budovy'); return true;
+  jetCrash(h.kind==='tower'? '💥 Havária – chladiaca veža' : h.kind==='chim'? '💥 Havária – komín' : h.kind==='wire'? '💥 Havária – náraz do elektrického vedenia' : h.kind==='ptower'? '💥 Havária – stožiar vysokého napätia' : '💥 Havária – náraz do budovy'); return true;
 }
 // ukazovateľ plynu v paneli vľavo dole (zvislý pás; na mobile vodorovný navrchu)
 // mobil: posuvník plynu (levice-3d.html #thrSlider) – 0 % dole … 100 % hore, ťahom prstom; plyn ostane, kde ho pustíš.

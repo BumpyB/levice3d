@@ -427,6 +427,7 @@ async function boot(){
     createSafeHouseMarkers();
     dnInitLamps();             // pouličné lampy (stavajú ich dlaždice)
     initCitySigns();           // tabule začiatku a konca obce (stavajú ich dlaždice)
+    initPower();               // elektrické vedenia (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
