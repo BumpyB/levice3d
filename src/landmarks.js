@@ -390,9 +390,10 @@ function buildTescoPylon(){
   const pb={ pts:[[-1.1,-1.1],[1.1,-1.1],[1.1,1.1],[-1.1,1.1]].map(([a,b])=>({ x:x+a, z:z+b })), cx:x, cz:z, area:4.8, levels:0, type:'pylon', noRender:true, id:-7900, rad:2 };
   WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb);
 }
-// Poliklinika (nemocnica na kopci): krídla s pásovými oknami a béžovými parapetnými panelmi (klimatizácie),
-// južné konce krídel ako biele veže so stĺpcom okien, medzi nimi nižší stred z vlnitého plechu s hrdzavými šmuhami,
-// dole presklený parter a markíza s nápisom POLIKLINIKA, na streche antény
+// Pavilón A nemocnice (Nemocnica AGEL Levice, v kóde „poliklinika“) po rekonštrukcii – podľa fotiek z webu nemocnice
+// (nemocnicalevice.agel.sk) a TASR: krídla so svetlosivými panelmi a pásovými oknami, predné konce krídel ako svetlosivé veže
+// so stĺpcom okien, medzi nimi stred obložený drevom so zelenou stenou a nápisom POLIKLINIKA (na fotke AGEL – podľa želania
+// používateľa ostáva pôvodný nápis), dole presklený parter a drevená strieška s nápisom POLIKLINIKA, na streche antény
 function buildPoliklinika(){
   const b=WORLD.buildings.find(q=>q.poli); if(!b || !b.poliParts) return;
   const parts=b.poliParts.filter(L=>L.area>15).map(L=>{ let p=rdp(L.pts.concat([L.pts[0]]),.5); p.pop(); if(p.length<3 || polyArea(p)<=0) p=L.pts; return { ...L, p }; });
@@ -409,40 +410,56 @@ function buildPoliklinika(){
   b.yT=Math.max(...parts.map(L=>L.top)); b.yG=g0+4.5; b.obb=footprintOBB(b.pts,b.area);
   const inside=(x,z,self)=>{ for(const L of parts) if(L!==self && pointInPoly(x,z,L.p)) return L; return null; };
   const WHITE_D=dMax-13;                                         // biele veže: posledných ~13 m krídel vpredu
+  // čelo stredu (zelená stena, strieška) = jeho stena najviac otočená k zastávke (zastávka je od čela šikmo)
+  let midFace=null; if(mid) for(let i=0;i<mid.p.length;i++){ const a=mid.p[i], c=mid.p[(i+1)%mid.p.length], Le=Math.hypot(c.x-a.x,c.z-a.z); if(Le<6) continue;
+    const sc=((c.z-a.z)*fx-(c.x-a.x)*fz)/Le; if(!midFace || sc>midFace.sc) midFace={ a, sc, nx:(c.z-a.z)/Le, nz:-(c.x-a.x)/Le }; }
+  const FX=midFace? midFace.nx : fx, FZ=midFace? midFace.nz : fz;   // smer čela budovy (veže a parter vpredu)
+  const depF=p=>(p.x-cx)*FX+(p.z-cz)*FZ; let dMaxF=-1e9; for(const L of parts) for(const q of L.p) dMaxF=Math.max(dMaxF,depF(q));
+  const WHITE_F=dMaxF-13;   // svetlosivé veže: posledných ~13 m krídel pri čele
   let midFront=null;
   for(const L of parts){
     for(let i=0;i<L.p.length;i++){
       const a=L.p[i], c=L.p[(i+1)%L.p.length], Le=Math.hypot(c.x-a.x,c.z-a.z); if(Le<.4) continue;
       const nx=(c.z-a.z)/Le, nz=-(c.x-a.x)/Le, mx=(a.x+c.x)/2+nx*.6, mz=(a.z+c.z)/2+nz*.6, nb=inside(mx,mz,L);
       if(nb && nb.top>=L.top-.3) continue;
-      const gb=Math.min(groundH(a.x,a.z),groundH(c.x,c.z)), yb= nb? nb.top-.2 : gb-.6, front=nx*fx+nz*fz;
-      if(L.role==='mid' && front>.7 && (!midFront || Le>midFront.Le)) midFront={ a, c, Le, nx, nz, gb };
+      const gb=Math.min(groundH(a.x,a.z),groundH(c.x,c.z)), yb= nb? nb.top-.2 : gb-.6, front=nx*FX+nz*FZ;
+      const face=L.role==='mid' && midFace && a===midFace.a;
+      if(face) midFront={ a, c, Le, nx, nz, gb };
       facadeWall(a,c,yb,L.top,14,(g,W,H,sx,R,sy,Lw)=>{
         const hy=m=>R(gb+m), topM=L.top-gb, P=u=>({ x:c.x+(a.x-c.x)*u/Lw, z:c.z+(a.z-c.z)*u/Lw });   // u od ľavého okraja (koniec c)
         const n=Math.max(4,Math.round((topM-4.6-1.2)/3.5)), fh=(topM-4.6-1.2)/n, F=k=>4.6+k*fh;
         // parter: presklený (vpredu obchody) / omietka
         g.fillStyle='#d6d1c6'; g.fillRect(0,hy(4.6),W,H-hy(4.6));
         if(L.role==='mid'){
-          g.fillStyle='#9ea3a6'; g.fillRect(0,0,W,hy(4.6));                                          // vlnitý plech
-          for(let x=0;x<W;x+=Math.max(2,.16*sx)){ g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(x,0,1,hy(4.6)); }
-          for(let k=0;k<Lw/3;k++){ const x=Math.random()*W, w=(.3+Math.random()*.8)*sx, y=Math.random()*hy(8); const gr=g.createLinearGradient(0,y,0,y+hy(4.6)*.6);
-            gr.addColorStop(0,'rgba(150,80,40,.0)'); gr.addColorStop(.2,'rgba(150,80,40,.35)'); gr.addColorStop(1,'rgba(150,80,40,0)'); g.fillStyle=gr; g.fillRect(x,y,w,hy(4.6)*.6); }
-          if(front<.7){ for(let k=0;k<n;k++){ const y=F(k); g.fillStyle='#3b4247'; g.fillRect(.15*Lw*sx,hy(y+fh-.4),Math.min(3,Lw*.3)*sx,(fh-1.4)*sy);   // lodžie/balkóny schodiska
+          g.fillStyle='#d3ae84'; g.fillRect(0,0,W,hy(4.6));                                          // drevený obklad (zvislé lamely)
+          for(let x=0;x<W;x+=Math.max(2,.2*sx)){ g.fillStyle=(Math.round(x/(.2*sx))%3)? 'rgba(90,55,25,.10)' : 'rgba(255,235,200,.12)'; g.fillRect(x,0,Math.max(1,.08*sx),hy(4.6)); }
+          for(let y=0;y<hy(4.6);y+=Math.max(2,1.2*sy)){ g.fillStyle='rgba(80,50,20,.12)'; g.fillRect(0,y,W,1); }
+          if(face){                                                                                      // zelená stena a nápis (fotka)
+            const x0=Lw*.2*sx, x1=Lw*.8*sx, yT=hy(topM-6.5), yB=hy(6.2);
+            g.fillStyle='#3f5e2c'; g.fillRect(x0,yT,x1-x0,yB-yT);
+            for(let k=0;k<(x1-x0)*(yB-yT)/30;k++){ const x=x0+Math.random()*(x1-x0), y=yT+Math.random()*(yB-yT), r=1+Math.random()*3;
+              g.fillStyle=['#5b7d38','#2f4a22','#76924a','#4c6b30','#6a5a35'][k%5]; g.beginPath(); g.arc(x,y,r,0,7); g.fill(); }
+            const fy=hy(topM-3.4); let fs=3.2*sy; g.font='700 '+Math.round(fs)+'px Arial, sans-serif';   // nápis POLIKLINIKA (namiesto AGEL – želanie používateľa)
+            const tw=g.measureText('POLIKLINIKA').width; if(tw>W*.92){ fs*=W*.92/tw; g.font='700 '+Math.round(fs)+'px Arial, sans-serif'; }
+            g.textAlign='center'; g.textBaseline='middle'; g.fillStyle='#4f97c9'; g.fillText('POLIKLINIKA',W/2,fy);
+            for(let k=0;k<4;k++) glassRect(g,(Lw*.3+k*Lw*.12)*sx,hy(topM-.9),Lw*.06*sx,.7*sy,'#e8eaea',1); }   // okienka pod atikou
+          if(!face && front<.7){ for(let k=0;k<n;k++){ const y=F(k); g.fillStyle='#3b4247'; g.fillRect(.15*Lw*sx,hy(y+fh-.4),Math.min(3,Lw*.3)*sx,(fh-1.4)*sy);   // lodžie/balkóny schodiska
             g.fillStyle='#e4e4e0'; g.fillRect(.15*Lw*sx,hy(y+1.1),Math.min(3,Lw*.3)*sx,.12*sy); } }
-        } else for(let u=0;u<Lw;u+=.5){ const q=P(u+.25), white= L.role==='white' || dep(q)>WHITE_D;
+        } else for(let u=0;u<Lw;u+=.5){ const q=P(u+.25), white= L.role==='white' || depF(q)>WHITE_F;
           if(!white){                                                                                  // pásové okná
             for(let k=0;k<n;k++){ const y=F(k);
-              g.fillStyle='#d9cfb4'; g.fillRect(u*sx,hy(y+1.25),.5*sx+1,1.25*sy);                       // parapetný panel
+              g.fillStyle='#d6d9da'; g.fillRect(u*sx,hy(y+1.25),.5*sx+1,1.25*sy);                       // parapetný panel
               g.fillStyle='rgba(0,0,0,.15)'; g.fillRect(u*sx,hy(y+1.25),.5*sx+1,1);
-              g.fillStyle='#d0c6ab'; g.fillRect(u*sx,hy(y+fh),.5*sx+1,(fh-1.25-1.7)*sy);                // nadokenný panel
+              g.fillStyle='#cdd1d2'; g.fillRect(u*sx,hy(y+fh),.5*sx+1,(fh-1.25-1.7)*sy);                // nadokenný panel
               const hs=(Math.floor(u/1.25)*31+k*17)%11, gl=hs<2? '#e9e9e4' : hs<4? '#5a6a75' : '#3c4a55';
               g.fillStyle=gl; g.fillRect(u*sx,hy(y+1.25+1.7),.5*sx+1,1.7*sy);
               if(Math.abs(u/1.25-Math.round(u/1.25))<.21) facWinMark(g,u*sx,hy(y+1.25+1.7),1.25*sx,1.7*sy);   // nočné okno po module 1,25 m
               g.fillStyle='#f2f2ef'; if(Math.abs(u/1.25-Math.round(u/1.25))<.21) g.fillRect(u*sx,hy(y+1.25+1.7),2,1.7*sy);
               if((Math.floor(u)*13+k*7)%19===0){ g.fillStyle='#f0f0ee'; g.fillRect(u*sx,hy(y+1.15),.45*sx,.35*sy); }   // klimatizácia
             }
-          } else { g.fillStyle='#e3e5e6'; g.fillRect(u*sx,0,.5*sx+1,hy(4.6));
-            g.fillStyle='rgba(0,0,0,.05)'; if(Math.round(u*2)%6===0) g.fillRect(u*sx,0,1,hy(4.6)); }
+          } else { g.fillStyle='#dcdfe0'; g.fillRect(u*sx,0,.5*sx+1,hy(4.6));                        // svetlosivé fasádne panely
+            g.fillStyle='rgba(0,0,0,.07)'; if(Math.round(u*2)%6===0) g.fillRect(u*sx,0,1,hy(4.6));
+            for(let k=0;k<=n;k++){ g.fillStyle='rgba(0,0,0,.06)'; g.fillRect(u*sx,hy(F(k)),.5*sx+1,1); } }
         }
         // biele veže vpredu: stĺpec okien uprostred čela
         if(L.role!=='mid' && front>.7 && Lw>6){ const uc=Lw/2;
@@ -457,12 +474,15 @@ function buildPoliklinika(){
     }
     flatRoof(L.p,L.top,0x7c7a76);
   }
-  // markíza s nápisom POLIKLINIKA a presklený vstup
+  // drevená strieška s nápisom POLIKLINIKA, pod ňou tmavý pás „Pavilón A“ (fotky) a presklený vstup
   if(midFront){ const e=midFront, w=Math.min(e.Le+4,24), mx=(e.a.x+e.c.x)/2, mz=(e.a.z+e.c.z)/2, gy=e.gb;
     const G=new THREE.Group(); G.position.set(mx,gy,mz); G.rotation.y=Math.atan2(e.nx,e.nz); scene.add(G);   // lokálne +z = von
-    const cv=texCanvas(1024,96,(g,W,Hc)=>{ g.fillStyle='#ecebe6'; g.fillRect(0,0,W,Hc); g.fillStyle='#4f97c9'; g.font='bold 60px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('POLIKLINIKA',W*.38,Hc*.55); });
-    const t=new THREE.CanvasTexture(cv), pl=new THREE.MeshLambertMaterial({ color:0xecebe6 }), sm=new THREE.MeshLambertMaterial({ map:t });
-    const can=new THREE.Mesh(new THREE.BoxGeometry(w,1.3,3.2),[pl,pl,pl,pl,sm,pl]); can.position.set(0,4.5,1.6); can.castShadow=true; G.add(can);
+    const cv=texCanvas(1700,128,(g,W,Hc)=>{ g.fillStyle='#d3ae84'; g.fillRect(0,0,W,Hc*.74);
+      for(let x=0;x<W;x+=10){ g.fillStyle=(x/10)%3? 'rgba(90,55,25,.10)' : 'rgba(255,235,200,.14)'; g.fillRect(x,0,4,Hc*.74); }
+      g.fillStyle='#3a3d40'; g.fillRect(0,Hc*.74,W,Hc*.26); g.fillStyle='#f0f0ec'; g.font='600 20px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('Pavilón A',W/2,Hc*.87);
+      g.fillStyle='#4f97c9'; g.textAlign='center'; g.font='700 84px Arial, sans-serif'; g.fillText('POLIKLINIKA',W/2,Hc*.39); });
+    const t=new THREE.CanvasTexture(cv), pl=new THREE.MeshLambertMaterial({ color:0xd3ae84 }), sm=new THREE.MeshLambertMaterial({ map:t });
+    const can=new THREE.Mesh(new THREE.BoxGeometry(w,1.6,3.2),[pl,pl,pl,pl,sm,pl]); can.position.set(0,4.6,1.6); can.castShadow=true; G.add(can);
     const gcv=texCanvas(512,160,g=>{ glassRect(g,0,0,512,160,'#c9ccce',8); g.fillStyle='rgba(30,35,40,.35)'; g.fillRect(0,40,512,120); });
     const gl=new THREE.Mesh(new THREE.BoxGeometry(Math.min(w-4,10),3.6,.3),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(gcv) })); gl.position.set(0,1.8,.2); G.add(gl);
     for(const s of [-1,1]){ const col=new THREE.Mesh(new THREE.BoxGeometry(.5,3.9,.5),pl); col.position.set(s*(w/2-.6),1.95,2.9); G.add(col); }
@@ -471,6 +491,60 @@ function buildPoliklinika(){
   const mm=new THREE.MeshLambertMaterial({ color:0x8a8c8e });
   for(const L of big) for(let k=0;k<2;k++){ const q=L.p[(k*3+1)%L.p.length], ix=L.cx-q.x, iz=L.cz-q.z, il=Math.hypot(ix,iz)||1;
     const m=new THREE.Mesh(new THREE.CylinderGeometry(.06,.08,4+k*2,6),mm); m.position.set(q.x+ix/il*2.5,L.top+2+k,q.z+iz/il*2.5); scene.add(m); }
+}
+// Pavilóny B a C nemocnice AGEL Levice podľa pohľadov z projektu rekonštrukcie (nemocnicalevice.agel.sk, „Plán obnovy“, 2023):
+// výšky od ±0 = vstup pavilónu A (B +10,88 m, schodisková veža B +13,72 m, C +17,8 m, nadstavba C +20,4 m) – LLS má pri B chybných 37 m.
+// B: biela omietka, pásové okná na každom podlaží (na svahu na juh pribúdajú podlažia), vstup na severe, sivá schodisková veža na východe.
+// C: sivé panely, dlhé strany s pásovými oknami medzi plnými koncami a tenkým dreveným lemom, čelá s drevenými nárožiami,
+// presklenou stredovou časťou a stĺpcami okien, na streche sivá nadstavba s presklením.
+const NSP_B_ID=58382175, NSP_C_ID=58389060;
+function nspMark(){ for(const b of WORLD.buildings){ if(b.id===NSP_B_ID) b.custom='nsp-b'; else if(b.id===NSP_C_ID) b.custom='nsp-c'; } }
+function nspRibbon(g,x0,x1,yT,h,pane){   // pásové okno: tmavé sklo s bielymi rámami po ~pane m (x v px, pane v px)
+  g.fillStyle='#e9eae7'; g.fillRect(x0-2,yT-2,x1-x0+4,h+4);
+  for(let x=x0;x<x1-2;x+=pane){ const w=Math.min(pane,x1-x)-3; const gr=g.createLinearGradient(x,yT,x+w,yT+h); gr.addColorStop(0,'#3c4b56'); gr.addColorStop(.5,'#6d8594'); gr.addColorStop(1,'#34424c');
+    g.fillStyle=gr; g.fillRect(x+1.5,yT,w,h); facWinMark(g,x+1.5,yT,w,h); }
+}
+function nspBox(cx,cz,ux,uz,hu,hv,y0,y1,draw){   // kváder zo štyroch stien facadeWall + strecha
+  const nx=-uz, nz=ux, P=sesCcw([[-hu,-hv],[hu,-hv],[hu,hv],[-hu,hv]].map(([u,v])=>({ x:cx+ux*u+nx*v, z:cz+uz*u+nz*v })));
+  for(let i=0;i<4;i++){ const a=P[i], c=P[(i+1)%4]; facadeWall(a,c,y0,y1,12,(g,W,H,sx,R,sy,Lw)=>draw(g,W,H,sx,R,sy,Lw,i)); }
+  flatRoof(P,y1,0x86888a);
+}
+function buildNspPavilions(){
+  const A=WORLD.buildings.find(q=>q.poli), zero0=A? groundH(A.cx,A.cz) : null;
+  for(const b of WORLD.buildings){ if(b.custom!=='nsp-b' && b.custom!=='nsp-c') continue;
+    const isC=b.custom==='nsp-c', pts=sesCcw(b.pts), o=footprintOBB(pts,b.area); if(!o) continue;
+    let gmin=1e9, gmax=-1e9; for(const p of pts){ const g=groundH(p.x,p.z); gmin=Math.min(gmin,g); gmax=Math.max(gmax,g); }
+    const zero= zero0!==null? Math.max(zero0-2,Math.min(zero0,gmax)) : gmax, top=zero+(isC? 17.8 : 10.88);
+    b.yT=top+(isC? 2.6 : 2.85);
+    for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length], Le=Math.hypot(c.x-a.x,c.z-a.z); if(Le<.4) continue;
+      const lng=Math.abs(((c.x-a.x)*o.ux+(c.z-a.z)*o.uz)/Le)>.7 && Le>12, nz=-(c.x-a.x)/Le, gb=Math.min(groundH(a.x,a.z),groundH(c.x,c.z));
+      facadeWall(a,c,gmin-.6,top,12,(g,W,H,sx,R,sy,Lw)=>{
+        g.fillStyle= isC? '#a9abac' : '#eeeeea'; g.fillRect(0,0,W,H);
+        if(isC){
+          for(let y=top-3.4;y>gb;y-=3.4){ g.fillStyle='rgba(0,0,0,.06)'; g.fillRect(0,R(y),W,1); }               // škáry panelov
+          const wood=(x0,x1)=>{ g.fillStyle='#c9a27a'; g.fillRect(x0*sx,0,(x1-x0)*sx,H); g.fillStyle='rgba(90,55,25,.12)'; for(let x=x0;x<x1;x+=.25) g.fillRect(x*sx,0,1,H); };
+          if(lng){ for(let y=top-2.2;y-1.3>gb+.3;y-=3.4) nspRibbon(g,Lw*.1*sx+6,Lw*.9*sx-6,R(y),1.3*sy,1.25*sx);
+            wood(Lw*.1-.18,Lw*.1+.18); wood(Lw*.9-.18,Lw*.9+.18); }
+          else if(Le>6){ wood(0,Lw*.09); wood(Lw*.91,Lw);
+            for(let y=top-.4;y-2.6>gb;y-=3.4){ glassRect(g,Lw*.33*sx,R(y),Lw*.33*sx,2.8*sy,'#d5d8da',Math.max(2,Math.round(Lw*.33/1.3)));
+              for(const u of [.27,.69]) glassRect(g,Lw*u*sx,R(y-.6),1*sx,1.9*sy,'#d5d8da',1); } }
+        } else {
+          if(lng){ for(let y=top-1.6;y-1.8>gb+.4;y-=3.5) nspRibbon(g,.8*sx,(Lw-.8)*sx,R(y),1.8*sy,1.2*sx);
+            if(nz<-.6){ const uc=Lw/2; glassRect(g,(uc-3)*sx,R(gb+3.2),6*sx,3.2*sy,'#c9ccce',4); g.fillStyle='#8f9294'; g.fillRect((uc-3.6)*sx,R(gb+3.9),7.2*sx,.7*sy); } }   // vstup na severe
+          else for(let y=top-1.6;y-1.4>gb+.4;y-=3.5) for(const u of [.3,.7]) if(Lw>4) glassRect(g,(Lw*u-.6)*sx,R(y),1.2*sx,1.4*sy,'#e9eae7',1);
+        }
+        g.fillStyle= isC? '#9a9c9d' : '#dcddda'; g.fillRect(0,0,W,.35*sy);                                         // atika
+      }); }
+    flatRoof(pts,top,0x8a8c8e);
+    if(isC)   // nadstavba: sivá, na jednej strane presklená
+      nspBox(o.cx,o.cz,o.ux,o.uz,o.a*.42,o.b*.45,top,top+2.6,(g,W,H,sx,R,sy,Lw,i)=>{ g.fillStyle='#9c9ea0'; g.fillRect(0,0,W,H);
+        if(i%2===0) glassRect(g,.1*W,.25*H,.45*W,.6*H,'#d5d8da',Math.max(2,Math.round(Lw*.45/1.3))); });
+    else {    // schodisková veža na východnom konci
+      const e=o.ux>=0? 1 : -1, cx=o.cx+o.ux*e*(o.a-3.3), cz=o.cz+o.uz*e*(o.a-3.3);
+      nspBox(cx,cz,o.ux,o.uz,3.3,3.6,gmin-.6,zero+13.72,(g,W,H,sx,R,sy,Lw)=>{ g.fillStyle='#a3a5a6'; g.fillRect(0,0,W,H);
+        for(let y=zero+12.2;y-1.6>gmin;y-=3.5) glassRect(g,(Lw/2-.6)*sx,R(y),1.2*sx,1.6*sy,'#d5d8da',1); });
+    }
+  }
 }
 // Dom kultúry Družba (Námestie hrdinov): časti z LLS – presklená hala nad ustúpeným betónovým prízemím s nápisom,
 // betónová javisková veža s mriežkou okienok, nižšie presklené krídla, široké schodisko k námestiu

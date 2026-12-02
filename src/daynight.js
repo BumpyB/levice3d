@@ -131,9 +131,9 @@ function dnBuildHeliLights(){
 }
 function dnUpdateHeliLights(dt, on){
   const H=DN.heli; if(!H || typeof HELI==='undefined') return;
-  const g=HELI.group, live=HELI.on && g && g.visible;
+  const g=HELI.group, live=HELI.air && g && g.visible;   // svetlá len vo vzduchu a pri roztáčaní (nie na heliporte)
   if(live && !H.on && HELI.lightPts){ for(const k in H.s) if(HELI.lightPts[k]){ H.s[k].position.fromArray(HELI.lightPts[k]); g.add(H.s[k]); } H.on=true; }
-  if(!live){ H.L.intensity=0; H.beam.visible=false; return; }
+  if(!live){ H.L.intensity=0; H.beam.visible=false; for(const k in H.s) H.s[k].material.opacity=0; return; }
   H.t+=dt;
   const flash=(H.t%1.1)<.09, flash2=((H.t+.55)%1.1)<.09;               // majáky blikajú striedavo ~1× za sekundu
   H.s.red.material.opacity=H.s.green.material.opacity=H.s.tail.material.opacity=on;

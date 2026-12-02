@@ -389,7 +389,9 @@ async function boot(){
     bldInit();
     vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
+    nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
     abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
+    sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
@@ -400,6 +402,8 @@ async function boot(){
     staticBuild(buildStation);
     staticBuild(buildPool);
     staticBuild(buildPoliklinika);
+    staticBuild(buildNspPavilions);   // pavilóny B a C nemocnice AGEL Levice
+    heliPadInit();         // heliport v areáli nemocnice, na ňom Mi-8 (helicopter.js)
     staticBuild(buildDruzba);
     staticBuild(buildTowerBlocks);
     staticBuild(buildCastle);
@@ -419,6 +423,7 @@ async function boot(){
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
+    buildSes();            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js

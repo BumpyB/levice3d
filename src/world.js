@@ -113,7 +113,7 @@ function buildWorld(roadsData, restData, boundsLL){
       let area=polyArea(pts);
       if(area<0) pts.reverse();
       area=Math.abs(area);
-      if(area<8 || area>25000) continue;
+      if(area<8 || area>(t.building==='industrial'? 60000 : 25000)) continue;   // veľké výrobné haly (SES Tlmače) aj nad 2,5 ha
       const c=centroid(pts);
       const lv=Math.min(14, parseInt(t['building:levels']||t.levels||'0')||0);   // 0 = neznáme (odhadne sa podľa typu)
       const levels=lv||(area>350? 4:2);
@@ -182,6 +182,7 @@ function buildWorld(roadsData, restData, boundsLL){
     }
     let n=0;
     for(const b of buildings){ const P=b.lparts; if(!P) continue; delete b.lparts;
+      if(typeof factoryKeepParts==='function' && factoryKeepParts(b.cx,b.cz)) b.sesParts=P;   // SES Tlmače a Textilka: haly z jednotlivých častí LLS (ses.js)
       if(/^Plaváre/.test(b.name||'')){ b.pool=true; b.poolParts=P; }   // plaváreň kreslí buildPool() z jednotlivých častí
       if(b.kind==='hospital' && b.levels>=8 && P.some(L=>L.h>30)){ b.poli=true; b.poliParts=P; }   // poliklinika: buildPoliklinika()
       let main=P[0], cov=0; for(const L of P){ cov+=L.area; if(L.area>main.area) main=L; }

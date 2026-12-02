@@ -435,7 +435,7 @@ function jetUpdate(dt){
 const _jQB=[];
 function jetObstacleAt(x,y,z){
   _jQB.length=0; WORLD.bldGrid.query(x,z,_jQB);
-  for(const b of _jQB){ if(b.yT===undefined || b.noRender || !b.pts || y-1>b.yT) continue; if(pointInPoly(x,z,b.pts)) return { kind:'bld', b }; }
+  for(const b of _jQB){ if(b.yT===undefined || b.noRender || !b.pts || y-1>b.yT || (b.heliPark && !HELI.parked)) continue; if(pointInPoly(x,z,b.pts)) return { kind:'bld', b }; }
   if(typeof MOCH!=='undefined'){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
     for(const C of MOCH.chims) if(Math.hypot(x-C.x,z-C.z)<C.r+4 && y<groundH(C.x,C.z)+C.h) return { kind:'chim' }; }
   if(typeof farmObstacleAt==='function'){ const f=farmObstacleAt(x,y,z); if(f) return f; }   // kombajny, traktory a vlečky (farm.js)

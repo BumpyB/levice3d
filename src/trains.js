@@ -285,16 +285,26 @@ function buildBusStation(){
   // zoskupenie do radov podľa priečnej súradnice
   const rows=[]; for(const p of pts.slice().sort((a,b)=>(a.x*nx+a.z*nz)-(b.x*nx+b.z*nz))){ const v=p.x*nx+p.z*nz, r=rows[rows.length-1];
     if(r && Math.abs(v-r.v)<4){ r.p.push(p); r.v=(r.v*(r.p.length-1)+v)/r.p.length; } else rows.push({ v, p:[p] }); }
+  const R=[];
+  for(const r of rows){ if(r.p.length<2) continue;
+    const us=r.p.map(p=>p.x*ux+p.z*uz), u0=Math.min(...us)-7, u1=Math.max(...us)+7, um=(u0+u1)/2;
+    R.push({ cx:ux*um+nx*r.v, cz:uz*um+nz*r.v, ux, uz, len:u1-u0 }); }
+  busShelterRows(R, 14, 9);
+}
+// rady prístreškov ako na AS Levice (tyrkysové oceľové stĺpy, dlhá strecha – vrch modrý, spodok sivý, nástupište) a asfaltová plocha
+// okolo nich; rad = { cx, cz (stred), ux, uz (smer radu), len }; padU/padV = presah asfaltu za konce radov / do strán (m).
+// Používa ho AS Levice (buildBusStation) aj autobusová stanica Tlmače (ses.js)
+function busShelterRows(rows, padU, padV){
+  if(!rows.length) return;
   const teal=new THREE.MeshLambertMaterial({ color:0x1f9e98 }), roofM=new THREE.MeshLambertMaterial({ color:0xa7b2b3 }), plat=new THREE.MeshLambertMaterial({ color:0xb9b6ae });
   const parts={ col:[], beam:[], roof:[], plat:[] };
-  for(const r of rows){ if(r.p.length<2) continue;
-    const us=r.p.map(p=>p.x*ux+p.z*uz), u0=Math.min(...us)-7, u1=Math.max(...us)+7, len=u1-u0, um=(u0+u1)/2;
-    const cx=ux*um+nx*r.v, cz=uz*um+nz*r.v, h=Math.atan2(uz,ux), g=groundH(cx,cz);
-    parts.plat.push([cx,g+.09,cz,2.6,.18,len,h]);
-    for(let k=0;k<=Math.floor(len/5);k++){ const u=u0+k*(len/Math.floor(len/5)), x=ux*u+nx*r.v, z=uz*u+nz*r.v, gy=groundH(x,z);
+  for(const r of rows){
+    const len=r.len, h=Math.atan2(r.uz,r.ux), nx=-r.uz, nz=r.ux, g=groundH(r.cx,r.cz), n=Math.max(1,Math.floor(len/5));
+    parts.plat.push([r.cx,g+.09,r.cz,2.6,.18,len,h]);
+    for(let k=0;k<=n;k++){ const u=-len/2+k*(len/n), x=r.cx+r.ux*u, z=r.cz+r.uz*u, gy=groundH(x,z);
       parts.col.push([x,gy+1.85,z,.28,3.7,.28,h]); parts.beam.push([x,gy+3.75,z,4.4,.22,.18,h]); }
-    parts.beam.push([cx,g+3.62,cz,.2,.25,len,h]);
-    parts.roof.push([cx,g+3.92,cz,4.6,.12,len+.6,h]);
+    parts.beam.push([r.cx,g+3.62,r.cz,.2,.25,len,h]);
+    parts.roof.push([r.cx,g+3.92,r.cz,4.6,.12,len+.6,h]);
   }
   const mk=(list,mat)=>{ if(!list.length) return; const IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,list.length);
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), v=new THREE.Vector3(), sc=new THREE.Vector3();
@@ -305,9 +315,10 @@ function buildBusStation(){
     for(const sd of [-1,1]) edge.push([x+ex*sd*a/2,y-.05,z+ez*sd*a/2,.12,.3,d,h]); }
   mk(parts.col,teal); mk(parts.beam,teal); mk(parts.roof,roofM); mk(parts.plat,plat); mk(edge,teal);
   mk(parts.roof.map(([x,y,z,a,b,d,h])=>[x,y+.075,z,a-.05,.03,d-.05,h]), new THREE.MeshLambertMaterial({ color:0x5ab4cc }));   // vrch strechy modrý (ortofoto), spodok sivý
-  // asfaltová plocha stanice (mriežka po 4 m kopíruje terén) – obdĺžnik okolo radov v ich smere
-  const allU=[], allV=[]; for(const r of rows) for(const p of r.p){ allU.push(p.x*ux+p.z*uz); allV.push(r.v); }
-  const U0=Math.min(...allU)-14, U1=Math.max(...allU)+14, V0=Math.min(...allV)-9, V1=Math.max(...allV)+9;
+  // asfaltová plocha stanice (mriežka po 4 m kopíruje terén) – obdĺžnik okolo radov v smere prvého radu
+  const ux=rows[0].ux, uz=rows[0].uz, nx=-uz, nz=ux, allU=[], allV=[];
+  for(const r of rows) for(const s of [-1,1]){ const x=r.cx+r.ux*s*r.len/2, z=r.cz+r.uz*s*r.len/2; allU.push(x*ux+z*uz); allV.push(x*nx+z*nz); }
+  const U0=Math.min(...allU)-padU+7, U1=Math.max(...allU)+padU-7, V0=Math.min(...allV)-padV, V1=Math.max(...allV)+padV;
   const nu=Math.ceil((U1-U0)/4), nv=Math.ceil((V1-V0)/4), pos=[], idx=[];
   for(let j=0;j<=nv;j++) for(let i=0;i<=nu;i++){ const u=U0+(U1-U0)*i/nu, v=V0+(V1-V0)*j/nv, x=ux*u+nx*v, z=uz*u+nz*v; pos.push(x,groundH(x,z)+.035,z); }
   for(let j=0;j<nv;j++) for(let i=0;i<nu;i++){ const a=j*(nu+1)+i, b=a+1, c=a+nu+1, d=c+1; idx.push(a,c,b, b,c,d); }
