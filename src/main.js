@@ -386,6 +386,7 @@ async function boot(){
     await new Promise(r=>requestAnimationFrame(()=>r()));
     bldInit();
     vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
+    churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
@@ -411,6 +412,7 @@ async function boot(){
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
+    staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     staticBuild(buildKlacanyChurch);
