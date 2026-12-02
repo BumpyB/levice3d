@@ -1,11 +1,11 @@
 # tabule začiatku/konca obce z OSM (node traffic_sign=city_limit) + stredy obcí (place=*) → data/city-limits.js
 # python3 tools/city_limits.py > data/city-limits.js   (Overpass; pri preťažení skúsi záložný server)
 import json, math, re, sys, time, urllib.request, urllib.parse
-S,W,N,E=48.10,18.42,48.37,18.74   # obdĺžnik okolo hranice mapy (export.gpx)
+S,W,N,E=48.088,18.393,48.378,18.751   # obdĺžnik okolo hranice mapy (tools/hranica.gpx)
 Q=f'''[out:json][timeout:120];
 (node["traffic_sign"="city_limit"]({S},{W},{N},{E});
  node["place"~"^(city|town|village|hamlet|suburb|quarter|neighbourhood|isolated_dwelling|locality)$"]({S-.05},{W-.05},{N+.05},{E+.05}););out;'''
-for url in ('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'):
+for url in ('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'):
   try:
     req=urllib.request.Request(url, urllib.parse.urlencode({'data':Q}).encode(), {'User-Agent':'levice3d-tools'})
     d=json.load(urllib.request.urlopen(req, timeout=180)); break

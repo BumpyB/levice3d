@@ -5,7 +5,7 @@
 """
 import sys, json, urllib.request, urllib.parse
 
-S, W, N, E = 48.105, 18.42, 48.372, 18.74          # obal hranice mapy (export.gpx) s rezervou
+S, W, N, E = 48.088, 18.393, 48.378, 18.751          # obal hranice mapy (tools/hranica.gpx) s rezervou
 Q = f'[out:json][timeout:90];node["place"~"^(town|village|suburb|hamlet|quarter|neighbourhood)$"]["name"]({S},{W},{N},{E});out;'
 data = None
 for url in ('https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://overpass.private.coffee/api/interpreter'):

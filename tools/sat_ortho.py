@@ -7,8 +7,10 @@ from PIL import Image
 cache=sys.argv[1]; os.makedirs(cache,exist_ok=True)
 M=float(sys.argv[2]) if len(sys.argv)>2 else 8.; Q=int(sys.argv[3]) if len(sys.argv)>3 else 78
 lat0,lon0=48.21632,18.60009; M_LAT=111320; M_LON=111320*math.cos(math.radians(lat0))
-# rozsah = mriežka LEVICE_REGION_DEM (x0, z0, step 25, nx 1012, nz 1239)
-X0,Z0=-14225.,-18100.; X1,Z1=X0+1011*25,Z0+1238*25
+# rozsah = mriežka LEVICE_REGION_DEM (x0, z0, step, nx, nz) z data/region-dem.js
+import re
+_g=json.loads(re.search(r'LEVICE_REGION_DEM=(\{.*?),b64:',open(os.path.join(os.path.dirname(__file__),'..','data','region-dem.js')).read()).group(1)+'}')
+X0,Z0=float(_g['x0']),float(_g['z0']); X1,Z1=X0+(_g['nx']-1)*_g['step'],Z0+(_g['nz']-1)*_g['step']
 W,H=math.ceil((X1-X0)/M),math.ceil((Z1-Z0)/M); X1,Z1=X0+W*M,Z0+H*M
 SRC=4096; BLK=10240.   # blok 10,24 km → 2,5 m/px zdroja
 B="https://zbgis.skgeodesy.sk/zbgis/rest/services/Ortofoto/MapServer/export"

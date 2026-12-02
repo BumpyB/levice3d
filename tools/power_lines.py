@@ -12,7 +12,7 @@ Výstup (kompaktne):
 """
 import sys, json, urllib.request, urllib.parse
 
-BBOX = (48.105, 18.415, 48.375, 18.74)   # S, W, N, E – hranica mapy (LEVICE_REGION_OSM.bounds) s rezervou
+BBOX = (48.088, 18.393, 48.378, 18.751)   # S, W, N, E – hranica mapy (LEVICE_REGION_OSM.bounds) s rezervou
 Q = '[out:json][timeout:240];(way["power"~"^(line|minor_line)$"](%s,%s,%s,%s);node["power"~"^(tower|pole|portal)$"](%s,%s,%s,%s);way["power"="substation"](%s,%s,%s,%s););out body;>;out skel qt;' % (BBOX*3)
 
 if len(sys.argv) > 1:

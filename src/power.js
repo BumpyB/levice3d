@@ -74,7 +74,7 @@ function initPower(){
     n.kind= inSub || n.typ===3? 'none' : (n.typ===1 || n.typ===0) && !n.minor? (n.kv>=220? 't400' : 't110') : 'pole';
     const S=POWER_SPEC[n.kind]; if(n.h>4 && S.H) n.sc=Math.max(.6,Math.min(1.6,n.h/S.H));
   }
-  POWER.nodes=N; POWER.grid=makeGrid(100); const kit=POWER.kit={ geo:{}, mat:null, wHV:powerWireMat(60,900), wLV:powerWireMat(30,260) };
+  POWER.nodes=N; POWER.grid=makeGrid(100); const kit=POWER.kit={ geo:{}, mat:null, wHV:powerWireMat(30,320), wLV:powerWireMat(30,240) };
   // vodiče: pre každé pole medzi dvoma podperami a každý vodič reťazovka (prevesenie podľa rozpätia), priradené dlaždici stredu poľa
   const spans=[], att=(n,ox,oy,lx,lz)=>{ const sc=n.sc; return [n.x+lx*ox*sc, n.gy+oy*sc, n.z+lz*ox*sc]; };
   for(const n of N) n.gy=groundH(n.x,n.z);

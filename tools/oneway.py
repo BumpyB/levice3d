@@ -2,12 +2,12 @@
 # python3 tools/oneway.py > data/oneway.js   (Overpass; pri preťažení skúsi záložný server)
 # výstup: { id cesty: 1 = v smere bodov, -1 = proti } – hra (busOneway) ho uprednostní pred odhadom delených ciest
 import json, sys, time, urllib.request, urllib.parse
-S,W,N,E=48.10,18.42,48.37,18.74   # obdĺžnik okolo hranice mapy (ako city_limits.py)
+S,W,N,E=48.088,18.393,48.378,18.751   # obdĺžnik okolo hranice mapy (tools/hranica.gpx)
 Q=f'''[out:json][timeout:120];
 (way["highway"]["oneway"~"^(yes|1|true|-1|reversible)$"]({S},{W},{N},{E});
  way["highway"]["junction"~"^(roundabout|circular)$"]({S},{W},{N},{E}););out tags;'''
 d=None
-for url in ('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter'):
+for url in ('https://overpass-api.de/api/interpreter','https://overpass.kumi.systems/api/interpreter','https://overpass.private.coffee/api/interpreter'):
   try:
     req=urllib.request.Request(url, urllib.parse.urlencode({'data':Q}).encode(), {'User-Agent':'levice3d-tools'})
     d=json.load(urllib.request.urlopen(req, timeout=180)); break

@@ -1,16 +1,22 @@
 # OSM dáta okolia Levíc (etapa 2 rozšírenia mapy): cesty, železnice, vodné toky a plochy, polia, lúky, lesy
 # použitie: python3 tools/region_osm.py hranica.gpx out.json            (stiahne z Overpass API)
 #           python3 tools/region_osm.py hranica.gpx out.json data/region-osm.js   (z uloženého out.json vyrobí dátový súbor)
+#           python3 tools/region_osm.py hranica.gpx out.json --bbox j,z,s,v[;j,z,s,v…]  (stiahne len tieto obdĺžniky, napr. pásy pri rozšírení hranice)
+#           python3 tools/region_osm.py hranica.gpx out.json data/region-osm.js --add     (pridá prvky k existujúcemu súboru bez duplicít podľa id
+#                                                                                          a nastaví novú hranicu z hranica.gpx)
 # multipolygóny (relácie) sa poskladajú z vonkajších ciest do uzavretých obrysov (diery sa vynechajú)
 import sys, json, re, math, os, urllib.request, urllib.parse
 
+ADD='--add' in sys.argv
+if ADD: sys.argv.remove('--add')
+BBOX=None
+if '--bbox' in sys.argv:
+  k=sys.argv.index('--bbox'); BBOX=[tuple(map(float,b.split(','))) for b in sys.argv[k+1].split(';')]; del sys.argv[k:k+2]
 gpx=open(sys.argv[1],encoding='utf-8').read()
 B=[(float(a),float(b)) for a,b in re.findall(r'lat="([0-9.]+)" lon="([0-9.]+)"',gpx)]
 s=min(p[0] for p in B)-.004; n=max(p[0] for p in B)+.004; w=min(p[1] for p in B)-.006; e=max(p[1] for p in B)+.006
 
-HW='motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
-Q=f'''[out:json][timeout:300];
-(
+def QQ(s,w,n,e): return f'''
  way["highway"~"^({HW})$"]({s},{w},{n},{e});
  way["railway"="rail"]({s},{w},{n},{e});
  way["waterway"~"^(river|canal|stream)$"]({s},{w},{n},{e});
@@ -18,9 +24,9 @@ Q=f'''[out:json][timeout:300];
  way["landuse"~"^(farmland|forest|meadow|orchard|vineyard|grass|allotments|farmyard|cemetery|quarry|reservoir|basin|residential|industrial)$"]({s},{w},{n},{e});
  relation["natural"~"^(water|wood|scrub|wetland)$"]({s},{w},{n},{e});
  relation["landuse"~"^(forest|farmland|meadow|orchard|vineyard|reservoir)$"]({s},{w},{n},{e});
- relation["waterway"="riverbank"]({s},{w},{n},{e});
-);
-out geom;'''
+ relation["waterway"="riverbank"]({s},{w},{n},{e});'''
+HW='motorway|trunk|primary|secondary|tertiary|unclassified|residential|living_street|service|track|motorway_link|trunk_link|primary_link|secondary_link|tertiary_link'
+Q='[out:json][timeout:300];\n('+''.join(QQ(*b) for b in (BBOX or [(s,w,n,e)]))+'\n);\nout geom;'
 
 raw=sys.argv[2]
 if len(sys.argv)<4:
@@ -54,8 +60,13 @@ def join(segs):   # spojí cesty do uzavretých obrysov
       else: break
     if len(cur)>=4 and cur[0]==cur[-1]: rings.append(cur)
   return rings
-out=[]; nrel=0
+out=[]; nrel=0; seen=set(); old=None
+if ADD:   # existujúci súbor: prvky ostanú, pridajú sa len nové id
+  old=json.loads(open(sys.argv[3],encoding='utf-8').read().split('window.LEVICE_REGION_OSM=',1)[1].rstrip().rstrip(';'))
+  out=old['w']; seen={e[0] for e in out}
 def emit(id,tags,pts,eps):
+  if id in seen: return
+  seen.add(id)
   pts=rdp(pts,eps)
   if len(pts)<2: return
   g=[]; la=lo=0
