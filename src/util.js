@@ -66,8 +66,9 @@ function pointInPoly(x,z,pts){
 function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
 
 /* ---------------- 2. mapové dáta (vložené v tomto súbore, nič sa nesťahuje) ---------------- */
+// na načítavacej obrazovke je len priebeh a „Načítavam…“ – podrobný krok ide do konzoly
 function setLoad(pct,txt){ document.getElementById('loadfill').style.width=pct+'%';
-  document.getElementById('loadstatus').textContent=txt; }
+  if(txt) console.debug('načítavanie '+pct+' %: '+txt); }
 
 // rozdelí spoločnú odpoveď na cesty a zvyšok
 function splitOsm(data){

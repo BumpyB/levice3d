@@ -611,17 +611,21 @@ function updateFarm(dt, live){
     FARM.spawnT=0; FARM.initial=jet; }
   FARM.t+=dt;
   const on=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.25)/.4)) : 0;
-  const nC=jet? FARM.combines.length : 1, fog=farmFogFar(), far=jet? fog+300 : 1500;
+  const nC=jet? FARM.combines.length : IS_TOUCH? 2 : 3, fog=farmFogFar(), far=jet? fog+900 : 1500;   // zo stíhačky zánik až ďaleko za miestom vzniku (fog+100…+600)
   if(live){
     // kombajny: vznik na poli mimo dohľadu, zánik ďaleko
     FARM.spawnT-=dt;
     if(FARM.initial){ for(const C of FARM.combines) if(!C.active) farmCombineSpawn(C, car.x, car.z, 300, 3500); FARM.initial=false; FARM.spawnT=1; }
     else if(FARM.spawnT<=0 && FARM.fields.length){ FARM.spawnT=jet? .5 : 3;
       const C=FARM.combines.slice(0,nC).find(C=>!C.active);
-      if(C){ if(!jet) farmCombineSpawn(C, car.x, car.z, 150, 900);
+      if(C){ if(!jet){ // autom: radšej pred autom tesne za hranicou výhľadu (800 m), aby sa k nemu dalo dôjsť – predtým len mimo dohľadu,
+          // teda väčšinou za autom, a hráč od neho odišiel; inak kdekoľvek 150–900 m mimo očí
+          const hd=car.h+(Math.random()-.5)*1.8;
+          if(!(Math.random()<.75 && farmCombineSpawn(C, car.x+Math.cos(hd)*900, car.z+Math.sin(hd)*900, 0, 220))) farmCombineSpawn(C, car.x, car.z, 150, 900); }
         else { // pred stíhačkou, kúsok za koncom hmly
-          const v=(FARM._nose||(FARM._nose=new THREE.Vector3())).set(0,0,1).applyQuaternion(JET.q), hd=Math.atan2(v.z,v.x);
-          farmCombineSpawn(C, car.x+Math.cos(hd)*(fog+500), car.z+Math.sin(hd)*(fog+500), 0, 1200); } } }
+          // (predtým stred fog+500 s polomerom 1 200 m – väčšina miest ležala za hranicou zániku fog+300 a kombajn hneď zmizol)
+          const v=(FARM._nose||(FARM._nose=new THREE.Vector3())).set(0,0,1).applyQuaternion(JET.q), hd=Math.atan2(v.z,v.x)+(Math.random()-.5)*1.6, r=fog+350;
+          farmCombineSpawn(C, car.x+Math.cos(hd)*r, car.z+Math.sin(hd)*r, 0, 250); } } }
     for(const C of FARM.combines){ if(!C.active) continue;
       const d=Math.hypot(C.x-car.x,C.z-car.z), hid= jet? d>fog+60 : !farmSeen(C.x,C.z);
       if(C.id>=nC || ((d>far || (C.done && d>300)) && hid)){ farmCombineDespawn(C); if(!jet) FARM.spawnT=8; continue; }
@@ -638,7 +642,7 @@ function updateFarm(dt, live){
         continue; }
       const d=Math.hypot(T.x-car.x,T.z-car.z), hid= jet? d>fog+60 : !farmSeen(T.x,T.z,700);
       if(T.mode==='road'){
-        if(d>(jet? fog+300 : 650) || (hid && (T.stuckT>15 || (inCity(T.x,T.z) && d>200)))){ farmDespawnTractor(T); continue; }
+        if(d>(jet? fog+900 : 650) || (hid && (T.stuckT>15 || (inCity(T.x,T.z) && d>200)))){ farmDespawnTractor(T); continue; }
         farmTractorRoad(T, dt); }
       else {
         if(!T.C || ((d>far || (T.gone && d>200)) && hid)){ farmDespawnTractor(T); continue; }

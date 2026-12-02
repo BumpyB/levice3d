@@ -20,6 +20,13 @@ const JET_RAM_AB=(JET_KD*JET_VAB*JET_VAB*(1+jetWave(JET_VAB/JET_MACH))/JET_TAB-1
 const JET_KI=.96/JET_KD;   // indukovaný odpor: min. celkový odpor 2·√(KD·KI) ≈ 1,96 m/s² → max. kĺzavosť g/1,96 ≈ 5 (okolo 400 km/h)
 // vztlak: KL·v²·CL(α); pri 260 km/h stačí α ≈ 0,2 rad (11°, pristávací uhol), kritický uhol 0,42 rad (24°) – za ním vztlak padá
 const JET_KL=.00946, JET_AMAX=.42;
+// štandardná atmosféra (ISA) podľa nadmorskej výšky: s = hustota vzduchu / pri hladine mora, a = rýchlosť zvuku (m/s).
+// Vztlak a odpor ∝ s, ťah motora ∝ √s → maximálka s forsážou rastie s výškou: pri zemi ~1 500 km/h (M 1,2),
+// v 6 km ~1 900 km/h (M 1,7), v 11 km ~2 400 km/h (M 2,26) – skutočný MiG-29 ~2 450 km/h (M 2,3). Plný plyn bez forsáže
+// ostáva ~1 080 km/h (zastaví ho vlnový odpor pri M 1). Mach a zvuková bariéra počítajú s miestnou rýchlosťou zvuku.
+function jetAtm(y){ const h=Math.max(0,Math.min(y,11000)), T=288.15-.0065*h; let s=(T/288.15)**4.256; if(y>11000) s*=Math.exp(-(y-11000)/6341);
+  JET.sig=s; JET.aS=20.05*Math.sqrt(T); return s; }
+function jetMach(){ return JET.V/(JET.aS||JET_MACH); }
 function jetCL(a){ const s=Math.sign(a), x=Math.abs(a); return s*(x<=JET_AMAX? x : Math.max(JET_AMAX*.35, JET_AMAX-(x-JET_AMAX)*1.6)); }
 
 // digitálna kamufláž: štvorčeky 8 px v 3 odtieňoch na svetlosivom podklade (zhluky rastú náhodnou prechádzkou)
@@ -306,10 +313,12 @@ function jetUpdate(dt){
   _jF.set(0,0,1).applyQuaternion(JET.q); _jU.set(0,1,0).applyQuaternion(JET.q); _jR.set(-1,0,0).applyQuaternion(JET.q);
   const eff=Math.max(.15,Math.min(1,JET.V/90));
   // ťah a parazitný odpor: plný plyn vyrovná odpor pri JET_VMAX, s forsážou pri JET_VAB (nad rýchlosťou zvuku)
-  const v=JET.V, Tmil=JET.spool*JET_TMIL*(1+JET_RAM_MIL*v), Tab=JET_TAB*(1+JET_RAM_AB*v);
+  // riedší vzduch vo výške: menší odpor aj vztlak, slabší motor; arkáda (1,5× ťah) s polovičným vplyvom výšky – inak by v 11 km letela M 3
+  const sg=jetAtm(JET.pos.y), sD=JET.arcade? Math.sqrt(sg) : sg, sk=Math.sqrt(sD);
+  const v=JET.V, Tmil=JET.spool*JET_TMIL*sk*(1+JET_RAM_MIL*v), Tab=JET_TAB*sk*(1+JET_RAM_AB*v);
   // aerodynamické brzdy: tlačidlom bŕzd (vo vzduchu aj na zemi), odpor vzrastie ~2,2×
   JET.abrk=Math.max(0,Math.min(1,(JET.abrk||0)+(brake && JET.V>15? dt*1.6 : -dt*1.2)));
-  const thrust=(Tmil+(Tab-Tmil)*JET.abK)*(JET.arcade? 1.5 : 1),   /* arkáda: svižnejšie zrýchlenie */ drag=JET_KD*v*v*(1+jetWave(v/JET_MACH))*(JET.gear?1.25:1)*(1+1.2*JET.abrk)+jetChuteDrag(dt);
+  const thrust=(Tmil+(Tab-Tmil)*JET.abK)*(JET.arcade? 1.5 : 1),   /* arkáda: svižnejšie zrýchlenie */ drag=JET_KD*sD*v*v*(1+jetWave(v/JET.aS))*(JET.gear?1.25:1)*(1+1.2*JET.abrk)+jetChuteDrag(dt);
   if(!JET.vel) JET.vel=new THREE.Vector3();
   const gH=groundH(JET.pos.x,JET.pos.z);
   if(JET.ground){
@@ -336,7 +345,7 @@ function jetUpdate(dt){
         jetCrash('💥 Havária – stíhačka zišla z dráhy'); return; } } else JET.offT=0;
     JET.alpha=pitch;
     // vzlet, keď vztlak pri uhle nábehu = sklon nosa prevýši tiaž
-    if(stickY>0 && (JET.arcade? JET.V>55 && pitch>.05 : JET_KL*JET.V*JET.V*jetCL(pitch)>9.81)){ JET.ground=false;   /* vzlet len keď pilot ťahá knipel (po dosadnutí neodskočí) */ JET.aHold=pitch; JET.vel.set(hx/hl*JET.V,.5,hz/hl*JET.V); showMsg('🛫 Vzlet! G zasunie podvozok',1600); }
+    if(stickY>0 && (JET.arcade? JET.V>55 && pitch>.05 : JET_KL*sg*JET.V*JET.V*jetCL(pitch)>9.81)){ JET.ground=false;   /* vzlet len keď pilot ťahá knipel (po dosadnutí neodskočí) */ JET.aHold=pitch; JET.vel.set(hx/hl*JET.V,.5,hz/hl*JET.V); showMsg('🛫 Vzlet! G zasunie podvozok',1600); }
     else JET.pos.y=groundH(JET.pos.x,JET.pos.z)+JET.gearH;
   } else if(JET.arcade){
     // ARKÁDA (ako prvý model): letí tam, kam mieri nos, náklon a výškovka sa navzájom neovplyvňujú (bez samovyrovnania), nepadá (pri malej rýchlosti len pomaly klesá),
@@ -378,23 +387,24 @@ function jetUpdate(dt){
     let alpha=Math.atan2(-vh.dot(_jU),vh.dot(_jF)); const beta=Math.atan2(vh.dot(_jR),vh.dot(_jF));
     // vyváženie: vo výške (> ~35 m) alebo nad ~400 km/h drží 1 g (let rovno ako fly-by-wire); nízko a pomaly drží uhol nábehu, ktorý nastavil pilot –
     // pri pristátí po potiahnutí nos ostane hore a stíhačka so stratou rýchlosti sama dosadne na hlavné kolesá
-    const a1g=9.81*Math.sqrt(Math.max(0,1-vh.y*vh.y))/(JET_KL*V*V);
+    const a1g=9.81*Math.sqrt(Math.max(0,1-vh.y*vh.y))/(JET_KL*sg*V*V);
     if(JET.aHold===undefined || stickY!==0) JET.aHold=alpha;
     const agl0=JET.pos.y-gH-JET.gearH;   // výška hlavných kolies nad zemou
     const kF=Math.max(0,Math.min(1,Math.max((V-80)/30,(agl0-12)/25))), aTrim=Math.min(JET_AMAX*.85, JET.aHold+(a1g-JET.aHold)*kF);   // α-hold len nízko a pomaly
-    let noseUp=stickY*(.35+.8*kF)*eff;   // pri malej rýchlosti jemnejší knipel (vyrovnanie pri pristátí) if(alpha>JET_AMAX*.95 && noseUp>0) noseUp=0;   // obmedzovač uhla nábehu
+    let noseUp=stickY*(.35+.8*kF)*eff;   // pri malej rýchlosti jemnejší knipel (vyrovnanie pri pristátí)
+    if(alpha>JET_AMAX*.95 && noseUp>0) noseUp=0;   // obmedzovač uhla nábehu
     noseUp+=2.2*(aTrim-alpha)*eff;
     jetRot(1,0,0,-noseUp*dt,true);
     jetRot(0,0,1,stickX*2.6*eff*dt,true);
     jetRot(0,1,0,(-rud*.35-beta*3)*eff*dt,true);   // smerovka + smerová stabilita (nos za letom)
     _jF.set(0,0,1).applyQuaternion(JET.q); _jU.set(0,1,0).applyQuaternion(JET.q); _jR.set(-1,0,0).applyQuaternion(JET.q);
     alpha=Math.atan2(-vh.dot(_jU),vh.dot(_jF)); JET.alpha=alpha;
-    const Lm=JET_KL*V*V*jetCL(alpha), dI=JET_KI*(Lm/9.81)**2/Math.max(40,V)**2; JET.nLoad=Lm/9.81;   // preťaženie (výstrahy)
+    const Lm=JET_KL*sg*V*V*jetCL(alpha), dI=JET_KI*(Lm/9.81)**2/Math.max(40,V)**2; JET.nLoad=Lm/9.81;   // preťaženie (výstrahy)
     const ld=new THREE.Vector3().copy(_jU).addScaledVector(vh,-_jU.dot(vh)); if(ld.lengthSq()>1e-6) ld.normalize();
     const acc=new THREE.Vector3().copy(_jF).multiplyScalar(thrust).addScaledVector(ld,Lm).addScaledVector(vh,-(drag+dI)); acc.y-=9.81;
     JET.vel.addScaledVector(acc,dt);
     JET.V=JET.vel.length();
-    // strop nad terénom: 6 km so satelitným pohľadom (satellite.js), bez neho ~1 km (vyššie by zem zmizla v hmle) – stíhačku mäkko stiahne dole
+    // strop nad terénom: 11 km so satelitným pohľadom (tam sa dá dosiahnuť M 2,3) (satellite.js), bez neho ~1 km (vyššie by zem zmizla v hmle) – stíhačku mäkko stiahne dole
     const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=satAvailable()? SAT.ceil : IS_TOUCH? 600 : 1000;
     if(agl>CEIL){ JET.vel.y=Math.min(JET.vel.y,(CEIL-agl)*.8); if(_jF.y>0) jetRot(_jR.x,_jR.y,_jR.z,-Math.min(.6,(agl-CEIL)*.01)*dt,false);
       if(!JET.ceilMsg){ JET.ceilMsg=true; showMsg('Výškový strop '+CEIL+' m nad terénom',2200); } } else if(agl<CEIL*.75) JET.ceilMsg=false;
@@ -419,8 +429,8 @@ function jetUpdate(dt){
     if(jetHitObstacle()) return;
   }
   // zvuková bariéra: pri prekonaní tresk, otras a parný kužeľ (hysterézia, aby pri M ≈ 1 netreskalo stále); pre všetky režimy letu
-  if(!JET.superS && JET.V>JET_MACH && !JET.ground){ JET.superS=true; JET.vaporT=1.6; JET.shake=1; jetSfx('sonic',1); showMsg('💥 Zvuková bariéra prekonaná! M 1',1800); }
-  else if(JET.superS && JET.V<JET_MACH-15) JET.superS=false;
+  if(!JET.superS && jetMach()>1 && !JET.ground){ JET.superS=true; JET.vaporT=1.6; JET.shake=1; jetSfx('sonic',1); showMsg('💥 Zvuková bariéra prekonaná! M 1',1800); }
+  else if(JET.superS && JET.V<JET.aS-15) JET.superS=false;
   JET.vaporT=Math.max(0,(JET.vaporT||0)-dt); JET.shake=Math.max(0,(JET.shake||0)-dt*1.4);
   // svet okolo: dlaždice, chodci a ostatné moduly berú polohu „auta“ (bez rýchlosti – nikoho nezrazí)
   car.x=JET.pos.x; car.z=JET.pos.z; car.y=JET.pos.y-JET.gearH; car.h=Math.atan2(_jF.z,_jF.x); car.vx=car.vz=0;
@@ -469,7 +479,7 @@ function jetSliderHud(){
 const JET_HUD={ bar:document.getElementById('thrBar'), fill:document.getElementById('thrFill'), pct:document.getElementById('thrPct'), last:-1 };
 function jetThrottleHud(){
   jetSliderHud();
-  const M=(JET.V/JET_MACH).toFixed(2), v=Math.round(JET.thr*100)+(JET.ab? 1000 : 0)+M+(JET.abrk>.5?'b':'')+JET_CHUTE.state+Math.round((JET.alpha||0)*57.3)+(JET.arcade?'A':''); if(v===JET_HUD.last || !JET_HUD.fill) return; JET_HUD.last=v;
+  const M=jetMach().toFixed(2), v=Math.round(JET.thr*100)+(JET.ab? 1000 : 0)+M+(JET.abrk>.5?'b':'')+JET_CHUTE.state+Math.round((JET.alpha||0)*57.3)+(JET.arcade?'A':''); if(v===JET_HUD.last || !JET_HUD.fill) return; JET_HUD.last=v;
   const p=Math.round(JET.thr*100)+'%'; JET_HUD.fill.style[IS_TOUCH? 'width' : 'height']=p;
   JET_HUD.bar.classList.toggle('ab',JET.ab); JET_HUD.pct.textContent=(JET.arcade? 'ARKÁDA · ' : '')+(JET.ab? 'FORSÁŽ' : Math.round(JET.thr*100)+' %')+' · M '+M.replace('.',',')+(JET.ground||JET.arcade? '' : ' · α '+Math.round((JET.alpha||0)*57.3)+'°')+(JET.abrk>.5? ' · BRZDY' : '')+(JET_CHUTE.state===1? ' · 🪂' : '');
 }
@@ -478,7 +488,7 @@ function jetMesh(dt){
   jetSurfaces(dt); jetNozzles(dt); if(typeof letiskoLightsUpdate==='function') letiskoLightsUpdate(dt);
   for(const P of JET.abrkParts||[]) P.g.rotation.x=P.up*(JET.abrk||0)*.85;   // klapky sa vyklopia hore / dole
   // para: transonická oblasť (M 0,93–1,08) + krátky záblesk pri prekonaní bariéry
-  if(JET.vapor){ const M=JET.V/JET_MACH, tr=JET.ground? 0 : Math.exp(-(((M-1)/.06)**2)), o=Math.min(1,Math.max(tr,(JET.vaporT||0)/1.6));
+  if(JET.vapor){ const M=jetMach(), tr=JET.ground? 0 : Math.exp(-(((M-1)/.06)**2)), o=Math.min(1,Math.max(tr,(JET.vaporT||0)/1.6));
     const on=o>.02; JET.vapor.visible=on; JET.vapor.material.opacity=o*.8; JET.vapor.scale.set(1+(1-o)*.25,1+(1-o)*.25,1);
     if(on) JET.vapor.material.map.offset.x+=dt*.6;   // prúžky sa pohybujú
     for(const w of JET.wingVapor){ w.visible=on; w.material.opacity=o*.9; } }
@@ -935,7 +945,7 @@ function jetHudDraw(){
   if(H.miniT--<=0){ H.miniT=60; const m=document.getElementById('miniWrap'); H.mini=m? m.getBoundingClientRect() : null; }
   const mr=H.mini, miniLeft=mr && mr.width && mr.left<W/2;
   const lx=(miniLeft? mr.right : 0)+18*S, rx=(mr && mr.width && !miniLeft? mr.left : W)-18*S, ty=32*S;
-  const M=JET.V/JET_MACH, kt=Math.round(JET.V*1.9438);
+  const M=jetMach(), kt=Math.round(JET.V*1.9438);
   g.textAlign='left'; g.font=font(11*S); g.fillText(M.toFixed(2),lx,ty-12*S);
   g.font=font(17*S); g.fillText(kt,lx,ty+6*S); const tw=g.measureText(kt).width; line(lx,ty+17*S,lx+tw,ty+17*S);
   const altM=JET.pos.y-(JET.gearH||2)+(typeof DEM!=='undefined' && DEM.ok? DEM.base-GEOID_N : 0);

@@ -10,7 +10,7 @@
 //   DEV.goto(x,z,{h,yaw,pitch})       – presun kamery (yaw: smer ako car.h, pitch: + hore, v radiánoch)
 //   DEV.gotoLL(lat,lon,{h,yaw,pitch}) – to isté v zemepisných súradniciach
 //   DEV.lookAt(tx,tz,th)              – natočí kameru na bod
-//   DEV.npc(bool), DEV.time('day'|'dusk'|'night'|'dawn'|t), DEV.cycle(bool), DEV.fog(bool), DEV.hud(bool), DEV.panel(bool)
+//   DEV.npc(bool), DEV.time('day'|'dusk'|'night'|'dawn'|t), DEV.cycle(bool), DEV.fog(bool), DEV.hud(bool), DEV.panel(bool), DEV.retro(bool)
 //   DEV.settle()                      – Promise: počká, kým sa dostavajú dlaždice okolo kamery (a ešte pár snímok)
 //   DEV.frames(n)                     – Promise: počká n snímok
 //   DEV.info()                        – poloha, výška nad terénom, lat/lon, smer, FPS, volania kreslenia, trojuholníky
@@ -21,7 +21,7 @@ const DEV={ on:false, x:0, y:0, z:0, yaw:0, pitch:-.15, speed:30, npcOn:false, f
   fog:on=>devFog(on), hud:on=>devHud(on), panel:on=>{ if(DEV.el) DEV.el.style.display=on? '' : 'none'; },
   frames:n=>new Promise(r=>DEV.waiters.push({ n:n||1, r })),
   settle:async()=>{ let last=-1, same=0; for(let i=0;i<900 && same<20;i++){ await DEV.frames(1); if(TILES.built===last) same++; else { same=0; last=TILES.built; } } await DEV.frames(5); },
-  info:()=>devInfo() };
+  retro:on=>retroSet(on,true), info:()=>devInfo() };
 window.DEV=DEV;
 
 function devStart(){
@@ -108,7 +108,7 @@ function devPanelBuild(){
     ['Tekovský Hrádok – letisko', ()=>{ const s=letiskoSpawn(); return s? [s.x,s.z] : null; }] ];
   const btn=(id,txt)=>'<button data-a="'+id+'" style="margin:2px 2px 0 0;padding:3px 7px;border:1px solid #556;border-radius:4px;background:#2b3138;color:#e8eaec;cursor:pointer;font:inherit">'+txt+'</button>';
   el.innerHTML='<div style="font-weight:700;margin-bottom:4px">🛠 Režim vývojára <span style="opacity:.6;font-weight:400">(F2 skryť)</span></div>'+
-    '<div>'+btn('npc','NPC')+btn('fog','Hmla')+btn('hud','Minimapa')+btn('cycle','Cyklus dňa')+'</div>'+
+    '<div>'+btn('npc','NPC')+btn('fog','Hmla')+btn('hud','Minimapa')+btn('cycle','Cyklus dňa')+btn('retro','Retro')+'</div>'+
     '<div>'+btn('t-day','☀️ Deň')+btn('t-dusk','🌇 Súmrak')+btn('t-night','🌙 Noc')+btn('t-dawn','🌅 Svitanie')+'</div>'+
     '<div style="margin-top:4px">Teleport: <select data-a="tp" style="font:inherit;background:#2b3138;color:#e8eaec;border:1px solid #556;border-radius:4px">'+
       '<option value="">—</option>'+places.map((p,i)=>'<option value="'+i+'">'+p[0]+'</option>').join('')+'</select></div>'+
@@ -117,7 +117,7 @@ function devPanelBuild(){
     '<div>'+btn('exit','Ukončiť (načítať znova)')+'</div>';
   el.addEventListener('click',e=>{ const a=e.target.dataset && e.target.dataset.a; if(!a) return;
     if(a==='npc') devNpc(!DEV.npcOn); else if(a==='fog') devFog(!DEV.fogOn); else if(a==='hud') devHud(!DEV.hudOn);
-    else if(a==='cycle') DEV.cycle(!DEV.cycleOn); else if(a.startsWith('t-')) devTime(a.slice(2));
+    else if(a==='cycle') DEV.cycle(!DEV.cycleOn); else if(a==='retro'){ retroSet(!RETRO.on,true); devPanelSync(); } else if(a.startsWith('t-')) devTime(a.slice(2));
     else if(a==='exit'){ location.href=location.href.replace(/[?&#]dev\b/,''); } });
   el.querySelector('select').addEventListener('change',e=>{ const P=places[+e.target.value]; e.target.value=''; const q=P && P[1](); if(!q) return;
     devGoto(q[0]-70,q[1]+70,{ h:45 }); devLookAt(q[0],q[1],5); e.target.blur(); });
@@ -127,7 +127,7 @@ function devPanelBuild(){
 function devPanelSync(){
   if(!DEV.el) return;
   const set=(a,on)=>{ const b=DEV.el.querySelector('[data-a="'+a+'"]'); if(b) b.style.background=on? '#2f6f4e' : '#2b3138'; };
-  set('npc',DEV.npcOn); set('fog',DEV.fogOn); set('hud',DEV.hudOn); set('cycle',DEV.cycleOn);
+  set('npc',DEV.npcOn); set('fog',DEV.fogOn); set('hud',DEV.hudOn); set('cycle',DEV.cycleOn); set('retro',typeof RETRO!=='undefined' && RETRO.on);
 }
 function devInfo(){
   const g=groundH(DEV.x,DEV.z), lat=CENTER.lat-DEV.z/M_LAT, lon=CENTER.lon+DEV.x/M_LON, r=renderer.info.render;

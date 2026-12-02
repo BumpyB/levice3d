@@ -241,10 +241,22 @@ function updateCarMesh(dt){
   const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y).h;   // terén alebo mostovka
   const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
   const fl=gh(wx,wf), fr=gh(-wx,wf), rl=gh(wx,wr), rr=gh(-wx,wr);
-  const kt=Math.min(1,dt*12);
-  carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
-  carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
-  car.y=(fl+fr+rl+rr)/4;
+  const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4;
+  // výskok: na ostrove kruhového objazdu (roundabouts.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
+  // padalo, letí po balistickej dráhe a pri dopade otrasie kamerou. Inde sa výška prilepí na terén ako doteraz
+  const dtc=Math.max(dt,1e-3);
+  if(car.air){
+    car.vy-=9.81*dt; car.y+=car.vy*dt;
+    if(car.y<=yG){ const imp=-car.vy; car.y=yG; car.air=false; car.vy=0; car.vyG=0; if(imp>2.5){ look.shake=Math.min(1,imp*.09); if(typeof rbLandSound==='function') rbLandSound(imp); } }
+    else carTilt.p+=(Math.max(-.25,Math.min(.25,-car.vy*.03))-carTilt.p)*Math.min(1,dt*3);   // vo vzduchu nos pomaly klesá
+  } else {
+    const vg=car.yG0===undefined? 0 : (yG-car.yG0)/dtc, near=RB.length && rbNear(car.x,car.z,3);
+    if(near && Math.hypot(car.vx,car.vz)>5 && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; }   // terén klesá rýchlejšie, ako by auto padalo
+    else { const vh=Math.hypot(car.vx,car.vz)*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg)); }   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
+    carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
+    carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
+  }
+  car.yG0=yG;
   carGroup.position.set(car.x, car.y+ROAD_Y, car.z);
   carGroup.rotation.set(-carTilt.p, Math.PI/2-car.h, carTilt.r, 'YXZ');
   // pruženie karosérie (pružina + tlmič): náklon von zo zákruty, predklon pri brzdení, záklon pri rozbehu
@@ -368,6 +380,8 @@ function updateSkids(){
 
 /* ---------------- 11. štart aplikácie ---------------- */
 async function boot(){
+  document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
+  retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
     initThree();
@@ -392,10 +406,14 @@ async function boot(){
     vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
     nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
+    kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
+    sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
+    klcAddCrossings();     // prechod pre chodcov pri obecnom úrade v Kľačanoch (klacany.js)
+    rbInit();              // kruhové objazdy: zvýšené ostrovy (roundabouts.js)
     prepCrossings();
     buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
     tilesInit();
@@ -421,6 +439,9 @@ async function boot(){
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
+    staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
+    staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
+    staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
     buildProtesters();
@@ -459,6 +480,7 @@ async function boot(){
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
     document.getElementById('overlayLoad').style.display='none';
+    document.body.classList.remove('loading');
     state='menu';
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)

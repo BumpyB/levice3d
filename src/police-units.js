@@ -80,7 +80,7 @@ function startPolice(opt){
   spawnPoliceUnit();
   if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
-  showMsg(ph? '💥 Narazil si do Rolls-Royce Phantom! Idú po tebe 5 hliadok a vrtuľník!' : '🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!', 3600);
+  showMsg(ph? '„Ty vieš kto je môj otec???“' : '🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!', 3600);
 }
 function stopPolice(){
   const P=POLICE; P.on=false; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();

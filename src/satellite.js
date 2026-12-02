@@ -7,8 +7,9 @@
 // Do vrstvy patrí: svetlá (počet svetiel sa nesmie meniť – prekompilovali by sa materiály), obloha (sprity s renderOrder < 0)
 // a objekty s userData.sat = true na najvyššej úrovni scény (stíhačka, rakety, výbuchy, Mochovce, svetlá letiska).
 const SAT_LAYER=1, SAT_STEP=50, SAT_SKIRT=[3000,10000,40000];   // okraj mapy: rovný terén predĺžený von, ortofoto zrkadlené (vyzerá ako ďalšia krajina, v diaľke ho skryje hmla)
+const SAT_FOG=16000;   // m: koniec hmly satelitného pohľadu vo výške satAlt()
 const SAT_BAND=150;   // m: prelínanie dlaždíc a satelitu v pásme satAlt() ± SAT_BAND
-const SAT={ on:false, mix:0, built:false, grp:null, mat:null, nKids:-1, scanT:0, ceil:6000, fogT:[0,0], fogS:[0,0], farS:4500 };
+const SAT={ on:false, mix:0, built:false, grp:null, mat:null, nKids:-1, scanT:0, ceil:11000, fogT:[0,0], fogS:[0,0], farS:4500 };
 function satAlt(){ return IS_TOUCH? 600 : 1000; }
 function satAvailable(){ return !!window.LEVICE_SAT; }
 
@@ -119,11 +120,13 @@ function satUpdate(dt){
   SAT.on=m>0; SAT.mix=m;
   if(!SAT.on){ if(camera.layers.mask!==1){ camera.layers.set(0); camera.far=satTileFar(); camera.updateProjectionMatrix(); } return; }
   SAT.scanT-=dt; satScan(false);
-  // hmla satelitu nadväzuje na hmlu dlaždíc (TILES.R_LOAD−100) na začiatku pásma a s výškou sa odsúva (v 6 km ~35 km)
+  // hmla satelitu: na začiatku pásma nadväzuje na hmlu dlaždíc (TILES.R_LOAD−100), do satAlt() sa odsunie na SAT_FOG
+  // (z 1 km je vidieť ~15 km krajiny), potom ďalej s výškou (v 6 km ~41 km)
   // nočné svetlá ako pouličné lampy (rovnaký nábeh), za súmraku slabšie
   const lo=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.3)/.45)) : 0; SAT.mat.emissive.setScalar(lo*1.15);
   const fg=scene.fog; SAT.fogT=fg? [fg.near,fg.far] : [0,0];
-  const F=Math.min(42000,TILES.R_LOAD-100+Math.max(0,cagl-(T-SAT_BAND))*6.5); SAT.fogS=[F*.45,F]; SAT.farS=F+3000;
+  const R0=TILES.R_LOAD-100, u=Math.max(0,Math.min(1,(cagl-(T-SAT_BAND))/SAT_BAND)), uu=u*u*(3-2*u);
+  const F=Math.min(42000,R0+(SAT_FOG-R0)*uu+Math.max(0,cagl-T)*5); SAT.fogS=[F*.45,F]; SAT.farS=F+3000;
 }
 // vykreslenie namiesto renderer.render (main.js): celý satelit, alebo prelínanie – satelitný pohľad do cieľa vykreslenia,
 // pohľad s dlaždicami na obrazovku a cez neho satelit s priehľadnosťou SAT.mix (stíhačka a obloha sú v oboch rovnaké).

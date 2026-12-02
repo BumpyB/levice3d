@@ -394,7 +394,11 @@ function buildKlcSchool(b){
 }
 
 // obecný úrad: dvojpodlažný sivý, prízemie s presklením, poschodie s bielymi piliermi; na konci pri ceste vyšší biely blok,
-// na jeho čele k ceste nápis OBECNÝ ÚRAD HRONSKÉ KĽAČANY s erbom SR a obce; vchod so strieškou a zástavy na dlhej strane
+// na jeho čele k ceste nápis OBECNÝ ÚRAD HRONSKÉ KĽAČANY s erbom SR a obce; vchod so strieškou zarovno s prechodom pre chodcov medzi
+// školou a úradom (podľa používateľa; prechod z OSM 3453864591 je 10,7 m od stredu úradu smerom ku škole), zástavy pri ňom
+// prechod pre chodcov medzi školou a úradom (OSM 3453864591, zebra) – dáta okolia priechody nemajú; vchod úradu je zarovno s ním
+const KLC_XINGS=[[48.2407521,18.5693678]], KLC_URAD_DOOR_S=-10.7;   // s = vzdialenosť pozdĺž čela úradu od stredu (− = k ľavému koncu, ku škole)
+function klcAddCrossings(){ for(const [la,lo] of KLC_XINGS){ const p=project(la,lo); WORLD.crossings.push({ x:p.x, z:p.z }); } }
 function buildKlcUrad(b){
   const K=klcFrame(b,{x:-.53,z:.85}), Y=h=>K.g0+h, H=8.6, Wm=2*K.w, WB=8, gray='#a6abaf';   // biely blok vpravo (s = +w) s nápisom na čele
   const upper=(g,sx,R,x0,x1)=>{ for(let x=x0; x<x1-1; x+=1.45){ g.fillStyle='#f4f4f2'; g.fillRect(x*sx,R(Y(7.6)),.35*sx,R(Y(4.6))-R(Y(7.6)));
@@ -404,9 +408,11 @@ function buildKlcUrad(b){
   const front=(g,W,H2,sx,R)=>{ klcPaint(gray)(g,W,H2); const s=x=>x*sx;
     const xb=Wm-WB; white(g,sx,R,xb,Wm,H2); for(let f=0;f<2;f++) klcGlass(g,s(xb+WB/2-.5),R(Y(3.0+f*3.6)),s(1),R(Y(1.6+f*3.6))-R(Y(3.0+f*3.6)),'#eeeeec',1,1);
     bands(g,sx,R,0,xb); upper(g,sx,R,1,xb);
-    g.fillStyle='#4b5157'; g.fillRect(s(xb-3.0),R(Y(2.6)),s(1.8),R(Y(0))-R(Y(2.6))); klcGlass(g,s(xb-2.9),R(Y(2.5)),s(1.6),R(Y(0))-R(Y(2.5)),'#e8e8e6',2,1);   // vchod
-    for(let x=xb-11; x<xb-4; x+=2.3) klcGlass(g,s(x),R(Y(2.8)),s(1.3),R(Y(1))-R(Y(2.8)),'#eeeeec',1,2);
-    klcGlass(g,s(1),R(Y(3.6)),s(xb-13),R(Y(.4))-R(Y(3.6)),'#eeeeec',Math.round((xb-13)/1.6),3); };   // presklené prízemie
+    const xe=K.w+KLC_URAD_DOOR_S;                                                                           // vchod oproti prechodu pre chodcov (podľa používateľa)
+    g.fillStyle='#4b5157'; g.fillRect(s(xe-.9),R(Y(2.6)),s(1.8),R(Y(0))-R(Y(2.6))); klcGlass(g,s(xe-.8),R(Y(2.5)),s(1.6),R(Y(0))-R(Y(2.5)),'#e8e8e6',2,1);
+    for(let x=xb-11; x<xb-1.5; x+=2.3) klcGlass(g,s(x),R(Y(2.8)),s(1.3),R(Y(1))-R(Y(2.8)),'#eeeeec',1,2);
+    for(const [x0,x1] of [[1,xe-1.3],[xe+1.3,xb-13]]) if(x1-x0>1)                                         // presklené prízemie po oboch stranách vchodu
+      klcGlass(g,s(x0),R(Y(3.6)),s(x1-x0),R(Y(.4))-R(Y(3.6)),'#eeeeec',Math.max(1,Math.round((x1-x0)/1.6)),3); };
   const back=(g,W,H2,sx,R)=>{ klcPaint(gray)(g,W,H2); white(g,sx,R,0,WB,H2); bands(g,sx,R,WB,Wm); upper(g,sx,R,WB+1,Wm);
     for(let x=WB+1.5; x<Wm-1.5; x+=2.6) klcGlass(g,x*sx,R(Y(2.8)),1.3*sx,R(Y(1))-R(Y(2.8)),'#eeeeec',1,2); };
   const endRoad=(g,W,H2,sx,R)=>{ klcPaint('#f3f3f1')(g,W,H2); const s=x=>x*sx, Lm=W/sx;
@@ -424,8 +430,8 @@ function buildKlcUrad(b){
   klcBox3(K, 0, K.w-WB/2, Y(H), 2*K.d+.2, WB+.1, .9, new THREE.MeshLambertMaterial({ color:0xf3f3f1 }));   // biely blok o kúsok vyšší
   // vstupná strieška a stožiare so zástavami (EÚ, SR)
   const wh=new THREE.MeshLambertMaterial({ color:0xeeeeec });
-  klcBox3(K, K.d+1.3, K.w-WB-2.1, Y(2.9), 2.6, 3.4, .35, wh);
-  for(const [s,cols] of [[K.w-WB-5,['#0b3d91']],[K.w-WB-6.3,['#ffffff','#0b4ea2','#ee1c25']]]){
+  klcBox3(K, K.d+1.3, KLC_URAD_DOOR_S, Y(2.9), 2.6, 3.4, .35, wh);   // strieška nad vchodom
+  for(const [s,cols] of [[KLC_URAD_DOOR_S-2.9,['#0b3d91']],[KLC_URAD_DOOR_S-4.2,['#ffffff','#0b4ea2','#ee1c25']]]){
     klcBox3(K, K.d+3.5, s, Y(0), .08, .08, 7.5, new THREE.MeshLambertMaterial({ color:0xd0d0d0 }));
     const fl=klcSign(K, K.d+3.5, s+.62, Y(5.6), 1.2, 1.5, (g,W,H2)=>{ if(cols.length===1){ g.fillStyle=cols[0]; g.fillRect(0,0,W,H2); g.fillStyle='#ffd700';
         for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; g.beginPath(); g.arc(W/2+Math.cos(a)*W*.28,H2/2+Math.sin(a)*W*.28,W*.035,0,Math.PI*2); g.fill(); } }

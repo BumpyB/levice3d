@@ -388,7 +388,7 @@ function bldEmit(b, bucket){
     }
     if(pitchedF){
       // šikmá strecha nad obdĺžnikom pôdorysu (s presahom): valbová alebo sedlová
-      roof.setHex(b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);
+      roof.setHex(b.roofHex!==undefined? b.roofHex : b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);   // b.roofHex: farba z ortofota (kasárne)
       // LLS: výška strechy, valba/sedlo/ihlan a smer hrebeňa (pozdĺž alebo naprieč) z lidaru
       const X=LD&&LD.across&&LD.rs!=='unknown', ov=.4, A=(X?o.b:o.a)+ov, Bw=(X?o.a:o.b)+ov, ux=X?-o.uz:o.ux, uz=X?o.ux:o.uz, vx=-uz, vz=ux;
       const pitch= st==='manor'? Math.min(44*Math.PI/180, Math.atan(6.5/Bw)) : (st==='town'?40:34+(hs>>>8)%9)*Math.PI/180;
@@ -414,7 +414,7 @@ function bldEmit(b, bucket){
       }
     }else if(inset){
       // strecha po obvode: od odkvapu po posunutý pôdorys + plošina
-      roof.setHex(b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);
+      roof.setHex(b.roofHex!==undefined? b.roofHex : b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);   // b.roofHex: farba z ortofota (kasárne)
       const R=bucket(b,M_TILE), rise=LD? Lrh : insetD*Math.tan((st==='manor'?40:36)*Math.PI/180), yt2=yT+rise, ov=.35;
       const out=insetPolygon(rp,-ov)||rp, sl=Math.hypot(insetD+ov,rise);
       for(let i=0;i<rp.length;i++){
@@ -434,7 +434,7 @@ function bldEmit(b, bucket){
       }
     }else{
       // plochá strecha
-      roof.copy(wall).multiplyScalar(st==='garage'?.62:.78);
+      if(b.roofHex!==undefined) roof.setHex(b.roofHex); else roof.copy(wall).multiplyScalar(st==='garage'?.62:.78);
       const R=bucket(b,M_FLAT), faces=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p.x,p.z)),[]);
       for(const f of faces){
         let p=pts[f[0]], q=pts[f[1]], r=pts[f[2]];

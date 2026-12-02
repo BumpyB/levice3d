@@ -371,7 +371,7 @@ function deckAtRoad(r,x,z){
 const _qbr=[];
 // výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
 function surfaceH(x,z,refY,extra){
-  const g=groundH(x,z);
+  const g=groundH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // zvýšené ostrovy kruhových objazdov (roundabouts.js)
   if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
   WORLD.bridgeGrid.query(x,z,_qbr);
   let best=null;

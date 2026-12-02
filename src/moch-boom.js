@@ -19,7 +19,9 @@ function mochBoomStart(hit){
   Object.assign(BOOM,{ on:true, t:0, cam:{ x:cx, y:cy, z:cz }, target:{ x:tx, z:tz, gy:groundH(tx,tz) }, ux, uz, boomed:false, placed:false, fov0:camera.fov });
   JET.group.visible=false; JET.V=0; jetSound(0,false); jetFogReset();   // bežná hmla (silueta veží stojí pred jej koncom)
   car.x=cx; car.z=cz; car.vx=car.vz=0; car.y=groundH(cx,cz);
-  if(TILES.list.length) tilesEnsure(cx,cz,700);
+  // dohľad dlaždíc ako pri aute: so stíhačkou (4 km) by sa okolo nemocnice postavilo takmer celé mesto – snímky sa pri hríbe sekali
+  BOOM.tilesR=[TILES.R_LOAD,TILES.R_KEEP,TILES.R_FULL]; if(JET.tilesR){ TILES.R_LOAD=JET.tilesR[0]; TILES.R_KEEP=JET.tilesR[1]; TILES.R_FULL=Infinity; }
+  if(TILES.list.length) tilesEnsure(cx,cz,450);
   mochBoomBuild(); BOOM.grp.visible=false;
   document.body.classList.add('cutscene');
   BOOM.el.cap.textContent='Levice – strecha nemocnice'; BOOM.el.cap.style.opacity=1;
@@ -51,13 +53,11 @@ const _bE=t=>1-Math.exp(-t);
 function mochBoomUpdate(dt){
   BOOM.t+=dt; const t=BOOM.t, tau=t-BOOM.T0;
   if(t>3.2) BOOM.el.cap.style.opacity=0;
-  // poloha hríbu: smer siluety reaktorovej budovy (sky.js ju kladie 920 m pred kamerou), hríb tesne za ňou
-  if(!BOOM.placed && HORIZON.tw){ const c=camera.position; let best=null, bd=1e9;
-    for(const T of HORIZON.tw){ const dd=Math.hypot(T.x-BOOM.target.x,T.z-BOOM.target.z); if(dd<bd){ bd=dd; best=T; } }
-    const o=best && best.o[0], Rm=935, dx=BOOM.target.x-c.x, dz=BOOM.target.z-c.z, d=Math.hypot(dx,dz);
-    let px, pz, py;
-    if(o && o.visible){ const vx=o.position.x-c.x, vz=o.position.z-c.z, vl=Math.hypot(vx,vz); px=c.x+vx/vl*Rm; pz=c.z+vz/vl*Rm; py=c.y+(o.position.y-c.y)*Rm/vl; }
-    else { px=c.x+dx/d*Rm; pz=c.z+dz/d*Rm; py=c.y+Rm*(BOOM.target.gy-c.y)/d; }
+  // poloha hríbu 935 m pred kamerou na streche (BOOM.cam – kamera sa sem presunie až po tomto výpočte) v smere reaktorovej budovy
+  // smer = skutočná reaktorová budova (silueta veží na horizonte leží v tom istom smere). Predtým sa brala poloha siluety –
+  // rátala sa od kamery, ktorá v prvej snímke ešte stála pri stíhačke – hríb skončil 7 km bokom za dohľadom (cutscéna „zamrzla“)
+  if(!BOOM.placed){ const c=BOOM.cam, Rm=935, dx=BOOM.target.x-c.x, dz=BOOM.target.z-c.z, d=Math.hypot(dx,dz);
+    const px=c.x+dx/d*Rm, pz=c.z+dz/d*Rm, py=c.y+Rm*(BOOM.target.gy-c.y)/d;
     BOOM.grp.position.set(px,py,pz); BOOM.grp.scale.setScalar(Rm/d); BOOM.placed=true; }
   // záblesk a oranžový opar
   const F=BOOM.el.flash;
@@ -105,7 +105,10 @@ function mochBoomSound(){
 }
 function mochBoomEnd(){
   if(!BOOM.on) return;
-  BOOM.on=false; BOOM.grp.visible=false; if(SKY.clouds) for(const cl of SKY.clouds) cl.visible=true; document.body.classList.remove('cutscene');
+  BOOM.on=false; BOOM.grp.visible=false;
+  if(BOOM.tilesR){ [TILES.R_LOAD,TILES.R_KEEP,TILES.R_FULL]=BOOM.tilesR; BOOM.tilesR=null; }   // späť dohľad stíhačky
+  if(SKY.clouds) for(const cl of SKY.clouds) cl.visible=true;
+  document.body.classList.remove('cutscene');
   BOOM.el.flash.style.opacity=0; BOOM.el.cap.style.opacity=0; camera.fov=BOOM.fov0||62; camera.updateProjectionMatrix();
   JET.reactorHit=null; for(const M of JET_MIS.list){ M.on=false; M.g.visible=false; }
   jetReset(); showMsg('✈️ Nová stíhačka na dráhe',1800);

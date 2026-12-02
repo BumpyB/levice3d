@@ -421,7 +421,7 @@ const Music=(()=>{
 /* --- soundtrack: vložený beat v nekonečnej 8-bit slučke ---
    (súčasť tohto súboru; keby sa nedal prehrať, hrá generovaný beat) */
 const SOUNDTRACK={
-  title:'Lava Ruka – Z levických ulíc (feat. Navyk)',
+  title:'Lava Ruka – Z levických ulíc',
   // vstavaný úsek je už vystrihnutý: 30,0–40,667 s skladby = 4 takty intra pri 90 BPM (takt = 2.6667 s)
   loopStart:0,         // s – v rámci vstavaného úseku
   loopEnd:0,           // s – 0 = celý úsek (len 2-taktový vzor bez opakovania: 5.3333)

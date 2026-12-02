@@ -64,6 +64,6 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 - mapa © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors (ODbL)
 - terén DMR 5.0, stromy DMP 1.0, budovy z LLS – © ÚGKK SR (ZBGIS); spracovanie budov [Freemap Slovakia](https://download.freemap.sk/lidar-budovy/)
 - terén okolia pre horizont – [Terrarium elevation tiles](https://registry.opendata.aws/terrain-tiles/) (AWS Open Data)
-- hudba (8-bit úryvky): Lava Ruka – Z levických ulíc (feat. Navyk), Yaku & Esko – Predohra, L.U.Z.A. – Idú po mne (feat. Drvivá Menšina)
+- hudba (8-bit úryvky): Lava Ruka – Z levických ulíc, Yaku & Esko – Predohra, L.U.Z.A. – Idú po mne (feat. Drvivá Menšina)
 - zvuk BMW M5: nahrávka „BMW M5 E60 – Koza Bobkov Dyno + Custom Exhaust“
 - zvuk Peugeot 307 1.6 HDi, autobusu Irisbus Crossway a zvonček priecestia v Hronských Kľačanoch: nahrávky

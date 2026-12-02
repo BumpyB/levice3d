@@ -163,7 +163,7 @@ function sesHall(K,b){
   const Hmax=Math.max(Hf,...ups.map(L=>L.h)), yT=g1+Hf;
   b.yT=g1+Hmax;   // zrážka so stíhačkou (jet.js)
   // vzhľad: nízke a kancelárske budovy niekedy celé červené (panoramio), haly biele; červené pásy pri vyšších halách
-  const tex=b.factory==='tex', main=!tex && SES_MAIN_RED[b.id], redBody=main || (!tex && (office || Hf<9) && hs%3===0);
+  const tex=b.factory==='tex' || b.factory==='sport', main=!tex && SES_MAIN_RED[b.id], redBody=main || (!tex && (office || Hf<9) && hs%3===0);
   // Textilka: svetlosivý / biely / béžový plech, tmavší modrosivý pás pod strechou, jeden pás okien (odhad – bez fotiek)
   const body= tex? K.texBody[hs%K.texBody.length] : redBody? K.red : K.white, trim= tex? K.texTrim : main? K.red : redBody? K.white : K.red;
   const bands=[];
@@ -178,7 +178,7 @@ function sesHall(K,b){
     const n=[dz/l,0,-dx/l], pa=Math.min(groundH(a.x,a.z)+.8,g1+.8), pc=Math.min(groundH(c.x,c.z)+.8,g1+.8);
     mochQuad(K.C,a,c,g0-.8,pa,n,0,l/4,0,(pa-g0+.8)/4,K.one,g0-.8,pc);
     sesHallWall(K,a,c,n,pa,pc,yT,S0); }
-  const rs=tex? TEX_ROOF[b.id] : null, big=(b.area>2500 && !office) || rs, o=big? footprintOBB(pts,b.area) : null;
+  const rs=tex? TEX_ROOF[b.id] : null, big=(b.area>2500 && !office && b.factory!=='sport') || rs, o=big? footprintOBB(pts,b.area) : null;
   const ru=q=>q.x*o.ux+q.z*o.uz, rv=q=>-q.x*o.uz+q.z*o.ux;
   if(rs==='trans') sesFlat(K.T, pts, yT, K.roof, q=>[rv(q)/14,ru(q)/19]);          // priečne svetlíky každých 19 m
   else if(rs==='grid') sesFlat(K.G, pts, yT, K.roof, q=>[ru(q)/12,rv(q)/9]);       // mriežka malých svetlíkov 12 × 9 m
@@ -362,8 +362,9 @@ function buildSesKotol(){
 }
 function buildSes(){
   const all=WORLD.buildings.filter(b=>/^ses-/.test(b.custom||''));
-  SES.grp=sesGroup(all.filter(b=>b.factory!=='tex'), project(48.2905,18.5445), 900);
+  SES.grp=sesGroup(all.filter(b=>!b.factory), project(48.2905,18.5445), 900);
   const tl=all.filter(b=>b.factory==='tex'); if(tl.length) SES.texGrp=sesGroup(tl, project(48.2033,18.6014), 450);
+  const sp=all.filter(b=>b.factory==='sport'); for(const b of sp) sesGroup([b], { x:b.cx, z:b.cz }, 120);   // zimný štadión (sports.js)
   // komín (samostatne – je vidieť zďaleka aj v satelitnom pohľade); kolízia ako budova s výškou (auto aj stíhačka)
   const C=project(SES_CHIMNEY[0],SES_CHIMNEY[1]), H=SES_CHIMNEY[2], gy=groundH(C.x,C.z), rb=4.2, rt=2.3;
   const ch=new THREE.Mesh(new THREE.CylinderGeometry(rt,rb,H,28,1,true),new THREE.MeshLambertMaterial({ map:sesChimTex() }));

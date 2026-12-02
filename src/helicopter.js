@@ -175,7 +175,8 @@ function updateHelicopter(dt, live){
     else { const s=Math.min(rd,(rd>600? 60 : 30)*dt); HELI.x+=rx/rd*s; HELI.z+=rz/rd*s; HELI.h=Math.atan2(rz,rx); if(rd<60) HELI.y+=(Math.max(padY+20,HELI.y-8*dt)-HELI.y); else cruise(false); }
   } else if(HELI.phase==='land'){                                                                                              // pristátie: natočenie a zvislé klesanie
     let dh=P.h-HELI.h; dh=Math.atan2(Math.sin(dh),Math.cos(dh)); HELI.h+=Math.sign(dh)*Math.min(Math.abs(dh),.6*dt);
-    HELI.y=Math.max(padY,HELI.y-Math.max(1.2,Math.min(6,(HELI.y-padY)*.4))*dt);   // zhora rýchlo, pri zemi jemne if(HELI.y<=padY+.01 && Math.abs(dh)<.01) HELI.phase='spindown';
+    HELI.y=Math.max(padY,HELI.y-Math.max(1.2,Math.min(6,(HELI.y-padY)*.4))*dt);   // zhora rýchlo, pri zemi jemne
+    if(HELI.y<=padY+.01 && Math.abs(dh)<.01) HELI.phase='spindown';
   } else if(HELI.phase==='spindown'){                                                                                          // dobeh rotora
     HELI.rotW=Math.max(0,HELI.rotW-5*dt); if(HELI.rotW<=0){ HELI.phase='parked'; HELI.parked=true; HELI.air=false; heliSoundStop(); }
   }
