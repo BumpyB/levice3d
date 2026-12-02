@@ -15,6 +15,7 @@ function trafficInit(){
   for(let i=0;i<TRAFFIC.N;i++) TRAFFIC.cars.push(trafficMakeCar(K, i));
   // Hummery H2: jazdia len zriedka (biely s orlom, žltý), jeden parkuje pred Deska barom
   for(const sc of IS_TOUCH? ['eagle'] : ['eagle','yellow']) TRAFFIC.cars.push(trafficMakeHummer(sc));
+  TRAFFIC.cars.push(trafficMakePhantom());   // čierny Rolls-Royce Phantom – najvzácnejší, jediný
   const sp=hummerDeskaSpot();
   if(sp){ const C=trafficMakeHummer('eagle'); C.park=true; TRAFFIC.cars.push(C);
     Object.assign(C,{ x:sp.x, z:sp.z, h:sp.h, v:0, active:true }); C.y=surfaceH(C.x,C.z,groundH(C.x,C.z)).h; C.g.visible=true; }
@@ -41,6 +42,10 @@ function trafficMakeHummer(scheme){
   return Object.assign(M, { hummer:true, fixed:true, mass:2, active:false, x:0, z:0, y:0, h:0, v:0, s:0, pts:null, prevN:-1, lastN:-1, stuckT:0, shockT:0, brake:false });
 }
 // jazdný pruh a rýchlosť úseku podľa najbližšej cesty (OSM) pri strede hrany
+function trafficMakePhantom(){
+  const M=buildPhantomModel(); M.g.visible=false; scene.add(M.g);
+  return Object.assign(M, { phantom:true, fixed:true, mass:2.6, active:false, x:0, z:0, y:0, h:0, v:0, s:0, pts:null, prevN:-1, lastN:-1, stuckT:0, shockT:0, brake:false });
+}
 function trafficEdgeInfo(ax,az,bx,bz){
   const mx=(ax+bx)/2, mz=(az+bz)/2; let best=null, bd=6;
   for(const sg of WORLD.roadGrid.query(mx,mz,[])){ if(!sg.road || (RANK[sg.road.hw]??9)>6) continue;
@@ -189,6 +194,7 @@ function trafficCollide(){
     const nvx=C.kn? C.kn.vx : fx*C.v, nvz=C.kn? C.kn.vz : fz*C.v;
     const vn=(car.vx-nvx)*wx+(car.vz-nvz)*wz;
     if(vn>=0) continue;
+    if(C.phantom && -vn>1) phantomHit();   // Rolls-Royce Phantom: naháňačka s 5 hliadkami a vrtuľníkom
     if(-vn<2.5 && !C.kn){ car.vx-=vn*1.3*wx; car.vz-=vn*1.3*wz; C.v*=.6; C.shockT=Math.max(C.shockT,1.5); continue; }   // len dotyk – NPC stojí pevne
     const m=C.mass||1, j=-(1+.35)*vn/(1+1/m);                     // hráč = 1, Felicia .8, Hummer 2
     car.vx+=j*wx; car.vz+=j*wz;
@@ -223,9 +229,10 @@ function trafficKnockStep(C, dt, seen){
   for(let k=0;k<4;k++) if(!trafficExtend(C)) break;
   return false;
 }
-// voľné auto na vypustenie: Hummer zriedka (~1 z 6), inak Felicia
+// voľné auto na vypustenie: Phantom výnimočne (~1 zo 40), Hummer zriedka (~1 z 6), inak Felicia
 function trafficPickFree(){
-  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer);
+  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer && !c.phantom);
+  const ph=free.find(c=>c.phantom); if(ph && Math.random()<.025) return ph;
   if(hum.length && Math.random()<.16) return hum[(Math.random()*hum.length)|0];
   return fel[0]||null;
 }

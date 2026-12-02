@@ -70,18 +70,20 @@ function spawnPoliceUnit(){
   P.units.push(U); return U;
 }
 function hidePoliceUnits(){ for(const U of POLICE.units) U.K.group.visible=false; POLICE.units=[]; }
-function startPolice(){
+// opt.phantom: náraz do Rolls-Royce Phantom – hneď 5 hliadok (limit 5 namiesto 3) a vrtuľník
+function startPolice(opt){
   const K=policeKit(); if(!K || !WORLD) return;
   trackPrep(ARREST_MUSIC);                 // hudbu zatknutia dekóduj vopred, nech hrá hneď
   if(!ROADG) buildRoadGraph();
-  const P=POLICE; hidePoliceUnits(); K.group.visible=false;
-  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, start:hits });
+  const P=POLICE, ph=!!(opt && opt.phantom); hidePoliceUnits(); K.group.visible=false;
+  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, start:hits, phantom:ph, MAX:ph? 5 : 3 });
   spawnPoliceUnit();
+  if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
-  showMsg('🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!', 3200);
+  showMsg(ph? '💥 Narazil si do Rolls-Royce Phantom! Idú po tebe 5 hliadok a vrtuľník!' : '🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!', 3600);
 }
 function stopPolice(){
-  const P=POLICE; P.on=false; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
+  const P=POLICE; P.on=false; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
   document.getElementById('chase').classList.remove('on');
 }
 // dvojtónová siréna, hlasitosť a smer podľa polohy
