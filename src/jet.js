@@ -336,8 +336,8 @@ function jetUpdate(dt){
     _jF.set(0,0,1).applyQuaternion(JET.q);
     const hx=_jF.x, hz=_jF.z, hl=Math.hypot(hx,hz)||1;
     JET.pos.x+=hx/hl*JET.V*dt; JET.pos.z+=hz/hl*JET.V*dt;
-    // mimo spevnenej plochy (dráha, rolovacie dráhy, plochy) na zemi: kolesá sa zaboria a stíhačka havaruje
-    const onPaved=letiskoOnPaved(JET.pos.x,JET.pos.z), onGrass=!onPaved && letiskoOnGrass(JET.pos.x,JET.pos.z);   // tráva letiska je bezpečná (väčšie valivé trenie)
+    // mimo spevnenej plochy (dráha, rolovacie dráhy, plochy letiska, asfaltové cesty) na zemi: kolesá sa zaboria a stíhačka havaruje
+    const onPaved=letiskoOnPaved(JET.pos.x,JET.pos.z) || jetOnRoad(JET.pos.x,JET.pos.z), onGrass=!onPaved && letiskoOnGrass(JET.pos.x,JET.pos.z);   // tráva letiska je bezpečná (väčšie valivé trenie)
     if(onGrass) JET.V=Math.max(0,JET.V-1.2*dt);
     if(!JET.arcade && JET.V>6 && !onPaved && !onGrass){ JET.offT=(JET.offT||0)+dt;
       if(JET.offT>.25){ JET.offT=0;
@@ -567,12 +567,24 @@ function jetFire(){
   jetSfx('launch',1);
 }
 // nové rakety na pylóny: arkáda 5 s po vystrelení poslednej, simulácia po zastavení na zemi
+// asfaltová cesta pod kolesami (všetky cesty okrem poľných; nie mostovka – stíhačka na zemi sleduje terén): os do pol šírky + 1,5 m
+const _jRd=[];
+function jetOnRoad(x,z){
+  _jRd.length=0; WORLD.roadGrid.query(x,z,_jRd);
+  for(const s of _jRd){ const r=s.road; if(!r || r.hw==='track' || r.deckH || r.bridge) continue;
+    if(segClosest(x,z,s.ax,s.az,s.bx,s.bz).d<s.hw+1.5) return true; }
+  return false;
+}
+function jetAtAirport(){ return letiskoOnPaved(JET.pos.x,JET.pos.z) || letiskoOnGrass(JET.pos.x,JET.pos.z); }
 function jetRearm(){ for(const S of JET.stores||[]){ S.on=true; S.g.visible=true; } JET_MIS.emptyMsg=false; JET_MIS.reload=0; }
 function jetMissilesUpdate(dt){
   JET_MIS.cd=Math.max(0,JET_MIS.cd-dt);
   if(keys['KeyR'] && state==='drive' && JET_MIS.cd<=0) jetFire();   // podržané R / tlačidlo RAKETA = paľba (dotyk nemá opakovanie klávesu)
+  if(!JET.ground) JET_MIS.roadMsg=false;
   if(JET.stores && JET.stores.some(s=>!s.on) && JET.crashT<=0){
-    if(JET.arcade? !JET.stores.some(s=>s.on) && (JET_MIS.reload+=dt)>5 : JET.ground && JET.V<1){ jetRearm(); showMsg('🚀 Rakety doplnené',1200); } }
+    // arkáda: doplní za 5 s; simulácia: len po zastavení na letisku (na ceste raz upozorní)
+    if(JET.arcade? !JET.stores.some(s=>s.on) && (JET_MIS.reload+=dt)>5 : JET.ground && JET.V<1 && jetAtAirport()){ jetRearm(); showMsg('🚀 Rakety doplnené',1200); }
+    else if(!JET.arcade && JET.ground && JET.V<1 && !JET_MIS.roadMsg){ JET_MIS.roadMsg=true; showMsg('Rakety sa doplnia len na letisku',1800); } }
   for(const M of JET_MIS.list){ if(!M.on) continue;
     M.t+=dt; M.V=Math.min(700,M.V+(M.t>.25? 160 : 20)*dt);   // krátko padá, potom zapáli motor
     // navádzanie: po zapálení motora sa smer stáča k cieľu (najviac ~3 rad/s); slnko = bod ďaleko v smere slnka
