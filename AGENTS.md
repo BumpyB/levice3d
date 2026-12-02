@@ -28,7 +28,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 | `src/bridges.js` | mosty a nadjazdy (`prepareBridges`, `rampChains`, `shapeTerrain`, `surfaceH`) |
 | `src/landmarks.js` | železničná stanica, `facadeWall()` a spol., plaváreň, vežiaky, Tesco, poliklinika, Družba, Námestie hrdinov |
 | `src/sky.js` | horizont s Mochovcami (`buildHorizon`), detská obloha (`buildSky`) |
-| `src/castle.js` | Levický hrad, fontána, popisky |
+| `src/castle.js` | Levický hrad podľa fotiek (bralo, zrúcaniny, veže, palác, rotunda), bývalý Dom pionierov ako opustené budovy, fontána, popisky |
 | `src/tiles.js` | svet po dlaždiciach 400 m (`TILES`, `tilesInit`, `updateTiles`, `tilesEnsure`, `sceneAdd`) |
 | `src/klacany.js` | Hronské Kľačany: kostol, DUO, COOP Jednota, škola, obecný úrad, zastávky podľa fotiek (`buildKlacanyChurch`, `buildKlacanyLandmarks`), štart pred kostolom (`klacanySpawn`) |
 | `src/mochovce.js` | Jadrová elektráreň Mochovce: 8 chladiacich veží v plnej veľkosti s parou, 2 komíny, budovy areálu s priemyselnými fasádami (`buildMochBuildings`), plot, múry, brány, závory a vrátnica (`buildMochSite`, dáta `data/moch-site.js` z `tools/moch_site.py`) (`mochInit`, `buildMochovce`, `updateMochovce`, štart `mochSpawn`) |
@@ -57,6 +57,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 | `src/hud.js` | HUD a minimapa |
 | `src/audio.js` | `EngineGen` + `ENGINE_PROFILES`, `updateTransmission`, `updateEngine`, klaksón, soundtrack `Music` |
 | `src/batch.js` | statické zlučovanie sietí pamätihodností (`staticBuild`, `staticBatchRun`) a skrývanie objektov za hmlou (`FOG_CULL`, `fogCullUpdate`) |
+| `src/dev.js` | režim vývojára: voľná kamera bez auta, hudby a NPC, panel s prepínačmi (NPC, denná doba, cyklus, hmla, minimapa), teleport, súradnice a výkon; API `DEV.*` pre testy (`levice-3d.html?dev`) |
 | `src/main.js` | stav hry, klávesy a dotykové ovládanie, slučka `loop()`, štart `boot()` |
 
 ### Príkazy pre kontrolu, build a testy
@@ -72,6 +73,7 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Testy v headless Chromiu (Playwright):**
   - Na Linuxe s GPU: `--use-angle=gl --ignore-gpu-blocklist --enable-gpu` (bez GPU fallback: `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, ťažké testy cez `nice -n 19`).
   - Sieť zablokovaná (`page.route(/^https?:/, r=>r.abort())`), stránku otvoriť cez `file:///.../levice-3d.html`, hra je pripravená pri `state === 'menu'`.
+  - **Režim vývojára na testy:** otvoriť `file:///.../levice-3d.html?dev`, počkať na `state === 'dev'` – bez auta, hudby a NPC, kamera voľná. Pohľad: `DEV.view(x,z,h, tx,tz,th)` (h/th = výška nad terénom) alebo `DEV.gotoLL(lat,lon,{h})` + `DEV.lookAt(tx,tz,th)`, potom `await DEV.settle()` (dostavajú sa dlaždice); `DEV.panel(false)` – čistá snímka; `DEV.npc(true)`, `DEV.time('night'|'day'|'dusk'|'dawn')`, `DEV.fog(false)`, `DEV.cycle(true)`, `DEV.info()` (poloha, lat/lon, FPS, volania kreslenia, trojuholníky).
 
 ---
 
@@ -480,6 +482,24 @@ Funguje aj **úplne offline** otvorená priamo zo súboru (`file:///.../levice-3
 - **Fázy `HELI.phase`:** `parked` → pri naháňačke (`spawnHelicopter`) `spool` (rotor sa roztáča ~3 s, zvuk podľa otáčok `HELI.rotW`) → `climb` (zvislý vzlet 6 m/s na 35 m) → `chase` (ako predtým; ďaleko letí rýchlejšie – nad 600 m 60 m/s, nad 1,5 km 80 m/s) → po konci naháňačky (`removeHelicopter`) `return` (let späť) → `land` (natočenie, klesanie zhora rýchlo, pri zemi jemne) → `spindown` (dobeh rotora) → `parked`. Ak naháňačka začne znova počas návratu, otočí sa rovno za hráčom. Zatýka len vo fáze `chase`. Bez heliportu (`HELIPAD.ok` false) pôvodné správanie (objaví sa 800 m od hráča, po naháňačke zmizne).
 - `HELI.air` = vo vzduchu alebo roztáča rotor – podľa neho svietia svetlá vrtuľníka (daynight.js, na heliporte sa všetky sprity svetiel stlmia na 0).
 - Overenie: headless Chromium s GPU – parkovanie, vzlet (spool 3 s, stúpanie, prenasledovanie hráča 1 km ďaleko), návrat, pristátie a dobeh rotora až do `parked`; bez chýb.
+
+### 2026-12-02 – Claude Code (Levický hrad podľa fotiek, bývalý Dom pionierov)
+- **`buildCastle` (castle.js) prerobený podľa fotiek z Commons** (kategória „Levice Castle“ – séria 2026-05-03, „Hrad Levice (Léva vára)“, letecké „Levacivertanlegi1/2“, rotunda „Hrad Levice – čajovňa“):
+  - **bralo:** terén DMR pod horným hradom (cca 16 m nad nádvorím) potiahnutý skalou (`castleRockTex`, bunky vyššie ako nádvorie + 2,4 m), na južnom úpätí 4 vytesané pivnice (tmavé oblúky),
+  - **zrúcaniny** (OSM 295552500, 114541302): lomové murivo (`castleRubbleTex`, sivé až hnedasté kamene), nižšie múry s plynulo zubatou korunou a zrútenými úsekmi (nie pravidelné cimburie), prázdne okná,
+  - **dve hranolové veže na brale** (`CASTLE_TOWERS`, poloha odhadnutá z leteckých fotiek – v LLS nie sú): vyššia 16,5 m, nižšia 15 m s cimburím, oblúkové okná,
+  - **palác pod bralom** (`CASTLE_PALACE` = časti LLS 13,9/14 m): vysoký kamenný blok s plochou korunou, dva oblúkové otvory na južnej strane; LLS budovy v ňom majú `b.custom='castle-palace'` (world.js),
+  - **rotunda (čajovňa):** kamenná podesta so zábradlím, biela omietnutá okrúhla budova, plochší kužeľ z pálenej krytiny s presahom, komín, dvere k nádvoriu a okná (predtým 13 m kamenná veža); malé budovy OSM pri nej (jej podesta a prístavky) majú `b.custom='castle-rotunda'`,
+  - hradby a brána z lomového muriva.
+- **Bývalý Dom pionierov** (OSM 58381003, 58397133, 58397461 – `building=ruins`, `abandoned=yes`, `CASTLE_ABANDONED`): predtým kreslené ako zrúcanina hradu; teraz `b.custom='abandoned'` → `buildAbandonedBuildings()`: žltookrová omietka (podľa používateľa) so šmuhami a opadanou omietkou, prázdne tmavé okenné otvory bez rámov, plochá strecha, výška z LLS (58397133 v LLS nie je – 1 podlažie).
+- Overenie: headless Chromium s GPU – snímky z nádvoria (porovnané s fotkou „Hrad Levice (Léva vára)“), zo vzduchu, rotunda (porovnaná s fotkou čajovne), opustené budovy; bez chýb.
+
+### 2026-12-02 – Claude Code (režim vývojára)
+- **`src/dev.js`** (pred main.js): stav `state='dev'` – `loop()` volá `devLoop(dt)`: voľná kamera (W/A/S/D a šípky pohyb, E/medzerník hore, Q/C dole, Shift 4×, koliesko rýchlosť 2–3000 m/s, ťahanie myšou rozhliadanie), `car.x/z` sleduje kameru (dlaždice, chodci), slnko ide za kamerou, nehrá hudba ani motor, auto/stíhačka skryté, polícia vypnutá.
+- Spustenie: `levice-3d.html?dev` (hneď po načítaní), tlačidlo „🛠 Režim vývojára“ v menu pod tlačidlom štartu, `DEV.start()`. Ukončenie = načítať stránku znova (tlačidlo v paneli).
+- Panel vľavo hore (F2 skryje): NPC (chodci, cyklisti, autobusy, NPC autá, vlaky, kombajn a traktory – vypnuté sa skryjú a neaktualizujú, `devNpcObjects`), Hmla, Minimapa, Cyklus dňa, Deň / Súmrak / Noc / Svitanie (`DN.t`), Teleport (hrad, námestie, nemocnica, Textilka, Kľačany, SES Tlmače, Mochovce, letisko), súradnice (x, z, y, výška nad terénom, lat/lon, smer, sklon), FPS, volania kreslenia, trojuholníky, počet dlaždíc.
+- API pre testy (Playwright): `DEV.view`, `DEV.goto`, `DEV.gotoLL`, `DEV.lookAt`, `DEV.npc`, `DEV.time`, `DEV.cycle`, `DEV.fog`, `DEV.hud`, `DEV.panel`, `DEV.settle()`, `DEV.frames(n)`, `DEV.info()` – pozri hlavičku dev.js a sekciu testov vyššie.
+- Overenie: headless Chromium s GPU – `?dev` → bez hudby, auto skryté, 40 NPC objektov skrytých; hrad, noc s NPC (chodci, autobusy, autá sa vrátia), pohyb klávesom W 25 m/s, SES zo vzduchu bez hmly; bez chýb.
 
 ## Plán do budúcna
 - **Kostoly obcí podľa fotiek:** zvyšných 52 kostolov a kaplniek má zatiaľ všeobecný model z OSM a LLS (`src/churches.js`). Postupne doplniť fotky z Commons / pamiatky.sk / webov obcí a parametre do `CHURCH_PHOTO` (farby, typ strechy veže, počet veží); kde LLS nemá vežu, overiť jej polohu na ortofote (veža býva na konci osi pri ceste – nemusí platiť).

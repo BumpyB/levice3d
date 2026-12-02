@@ -226,10 +226,14 @@ function buildWorld(roadsData, restData, boundsLL){
     const c=centroid(cl.pts), poly=cl.pts, inC=(x,z)=>pointInPoly(x,z,poly);
     castle={ cx:c.x, cz:c.z, name:cl.name||'Levický hrad', pts:poly, walls:[], gate:null };
     for(const b of buildings){
+      if(CASTLE_ABANDONED.includes(b.id)){ b.custom='abandoned'; continue; }
+      if(typeof b.id==='string' && /^lls/.test(b.id) && pointInPoly(b.cx,b.cz,CASTLE_PALACE.map(([x,z])=>({ x, z })))){ b.custom='castle-palace'; continue; }   // palác pod bralom kreslí buildCastle          // bývalý Dom pionierov: opustená budova (v OSM building=ruins), nie zrúcanina hradu
       if(b.kind==='ruins' && Math.hypot(b.cx-c.x,b.cz-c.z)<260) b.ruin=true;           // zrúcaniny hradu a opevnenia
       else if(/rotunda/i.test(b.name||'')) b.rotunda=true;
       else if(inC(b.cx,b.cz) || b.historic==='manor') b.manor=true;                       // kaštieľ, kapitánsky dom, bašty
     }
+    // malé budovy z OSM pri rotunde (jej kamenná podesta a prístavky) kreslí buildCastle spolu s rotundou
+    for(const r of buildings) if(r.rotunda) for(const b of buildings) if(b!==r && !b.rotunda && b.area<80 && Math.hypot(b.cx-r.cx,b.cz-r.cz)<8){ b.manor=false; b.custom='castle-rotunda'; }
     const parts=buildings.filter(b=>(b.ruin||b.rotunda||b.manor) && Math.hypot(b.cx-c.x,b.cz-c.z)<200);
     const inBld=(x,z)=>parts.some(b=>pointInPoly(x,z,b.pts));
     // brána: tam, kde do areálu vchádza cesta z juhu (inak najjužnejší bod obvodu)

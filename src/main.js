@@ -76,7 +76,7 @@ window.addEventListener('keydown', e=>{
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
   if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetFire(); else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba)
-  if(e.code==='KeyV' && !e.repeat && !JET.on) nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
+  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
@@ -84,6 +84,7 @@ window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOf
 initTouch();
 document.getElementById('mini').addEventListener('click', ()=>{ if(state==='drive'||state==='paused') BIGMAP.touchOn=!BIGMAP.touchOn; });   // dotyk: veľká mapa
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
+document.getElementById('devbtn').addEventListener('click', e=>{ e.stopPropagation(); if(state==='menu') devStart(); });   // režim vývojára (dev.js)
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
 // miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), Tekovský Hrádok (letisko); auto sa presunie hneď (menu ukazuje okolie)
@@ -300,6 +301,7 @@ function dynResUpdate(ms){
   if(to!==D.cur){ D.cur=to; renderer.setPixelRatio(to); renderer.setSize(innerWidth,innerHeight,false); }
 }
 function loop(tms){
+  if(state==='dev'){ const dt=Math.min((tms-last)/1000,.033); last=tms; devLoop(dt); requestAnimationFrame(loop); return; }   // režim vývojára (dev.js)
   dynResUpdate(tms-last);
   let dt=Math.min((tms-last)/1000,.033); last=tms;
 
@@ -459,6 +461,7 @@ async function boot(){
     document.getElementById('overlayLoad').style.display='none';
     state='menu';
     requestAnimationFrame(loop);
+    if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)
   }catch(e){
     console.error(e);
     const err=document.getElementById('loaderr');
