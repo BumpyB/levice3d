@@ -881,48 +881,97 @@ function buildPedestrianZone(){
   m.renderOrder=.5; m.receiveShadow=true; scene.add(m);
 }
 
-// ============ Pošta Levice 1 – podľa fotky od používateľa ============
-// trojpodlažná budova so sivobéžovou omietkou a tehlovým soklom, okná v kamenných šambránach, v strede priečelia mierne vysunutý
-// rizalit z teplejšieho kameňa s veľkými trojdielnymi oknami a reliéfom štátneho znaku navrchu, nad vstupom strieška s tabuľou
-// POŠTA 1 (Slovenská pošta, Poštová banka); plochá strecha s nízkou atikou
+// ============ Pošta Levice 1 – podľa fotiek od používateľa ============
+// tri podlažia so sivobéžovou omietkou (tmavé mapy), okná v jednoduchých svetlých rámoch, nízky tehlový sokel po teréne
+// (na nižšom konci odkrytý suterén), v strede priečelia mierne vysunutý rizalit z okrového kameňa s trojdielnymi oknami
+// a reliéfom znaku, medzi ním a nárožím plná stena bez okien; nad vstupom strieška s tabuľou POŠTA 1, plochá strecha.
+// Podlažia sa rátajú od terénu pri vstupe (DMR pod budovou klesá o ~4 m – od najvyššieho bodu by budova vyzerala štvorpodlažná).
+// malý štátny znak Československa (1920–1960) ako maska z predlohy od používateľa (96 × 114 buniek, hex riadky):
+// lion = lev s korunou, štítkom na hrudi a pazúrmi, shield = obrys štítu
+const NAM_CS_ARMS={"w":96,"h":114,"lion":["000000000000000000000000","000000000001000000000000","000000000003c00000000000","000000000007c00000383f80","000000000077ee00001fffe0","00000000007bce00f00fffe0","00000000003ffc01f807fff0","0001c000001ff800fc03fff0","0000f000001fff007fc0fc78","0000f000003fff803ff0fc78","0000f80003ffffc01ff1fc78","07f8f80007fffff03ff9fc78","07fcf80003fffffc3ff9fc70","01fe780183fffffe3ffdfcf0","01fe700183ffffff7ffcf4f0","00fff00183fffff97f7cf0f0","007ff80383fffff87e3c71e0","003ff801c1fffffc7f3c71e0","006ffe01f807fffc1f3c63e0","03ffff007ffffffe1f3c43c0","07ffffc01ffffffe1f3c07c0","07fffffd83ffffff1d3c0f80","07f8ffffcfffffffb13c1f00","05f0fffffffffffe313c1f00","000ffffffffffffe103c7e00","000ffffffffffffe001efc00","001ffffffffffffe001ff800","001fcfffc18007fe000ff000","003f87ffc00007fe000fe000","007e0fffc03c07ff0c0fc080","00001fffc03c07ff0e1fc380","00007fffc3ff87fe0f3fe780","00001fffc3ff87fe0fffef80","00001fffc1ff87fe0fffff80","00003fffc03c07ff0fffff00","00003fffc03fffff07f9ff00","00003fbfdfffffff9ff1ffc0","0000793fdffff7ffbff0ffc0","0000007fdffff7febff0ffc0","0000007fc03c03fe1fe07f80","00c000ffc03c03fc1fe07f80","03f001ffe03c03fc1fe07f80","00f807ffe77fe7fc7fe07f80","00fc0fffeffffffdffe07fe0","00fefffffffffffc3fe07ff0","007ffffffffffffc1ff07fc0","001ffffffffffffc0ff07f80","01fffffffffffffe0ff07f00","07fffffffffffffe03f8fe00","0fffffffffffffff03f8fe00","0fffffdfffffffff87fdff00","0ff7ff1ffbffffff8dffff00","0fcffe1ff3ffffffc07fe000","081f9e1fe339ffffc07fe000","001f9f3fe230ffffc07fe000","001f9f1fc221ffffe07fe000","001f1f1f8003fffff03fe000","001f1e0f8007fffff01fc000","001e0e0d803ffffff81f0000","000e0c0400fffffffc3e0000","000e180403fffffffe7e0000","000600080ffffffffffc0020","000000001ffffffffffc3fe0","000000003fffffffffffffc0","00000000fffffffff87fff80","00000003fffffffff80fff80","0000000ffffffffff807ffc0","0000000ffffffffff803ffe0","003f801ffffffffff801ffe0","03ffe07ffffffffff8001c30","007ff9fffffffbfff8000600","0003ffffffffc3fffc000200","0007fffffff801ffff3c0000","000fffffffc001fffffe0000","003fffffff0003ffffffe000","003ffffffe0007fffffff000","007ffffffc0007fffffffc80","00fc3ffffc0007ffffffff80","01f03ffffe0007ffffffff80","07c07f1fff0007ffffffff80","0001e63fffc007ffffffffe0","0000063fffe007fffffffff0","0000023fffe07fff7ffffff0","0000003fffc01dfe01fff878","000ff03fffe001fe007fe038","0003f83fffe001fe003fe010","0001f83ffff001f7003ff010","0003f8fffff8c3c0001fff80","000fffffffff83800fffffe0","001fffff8ffe03803fffffe0","001ffffe019801007ffffff0","003fffff01800100fffffff0","007fffffe1000000ffffc7f8","0067fffff0000000e1ff83f8","0000fffff0000000c1ff80fc","0001fffff000000003ff8000","0003fc03f000000003ff8000","0003f801f800000007ef8000","0003f0000c00000007878000","0003c000000000000783c000","000100000000000006006000","000000000000000004000000","000000000000000004000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000","000000000000000000000000"],"shield":["ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","ffffffffffffffffffffffff","7ffffffffffffffffffffffe","3ffffffffffffffffffffffc","1ffffffffffffffffffffff8","0000000000ffff0000000000","00000000003ffc0000000000","00000000000ff00000000000","000000000007e00000000000","000000000003c00000000000","000000000003c00000000000","000000000001800000000000","000000000001800000000000","000000000000000000000000","000000000000000000000000"]};
+// kamenný reliéf: štít svetlý kameň, lev vystupuje (tieň vpravo dolu, svetlo vľavo hore); mimo štítu priehľadné
+function namCsArmsCanvas(){
+  if(namCsArmsCanvas.cv) return namCsArmsCanvas.cv;
+  const A=NAM_CS_ARMS, mk=(rows,col)=>{ const c=document.createElement('canvas'); c.width=A.w; c.height=A.h; const g=c.getContext('2d'), im=g.createImageData(A.w,A.h);
+    rows.forEach((r,y)=>{ for(let x=0;x<A.w;x++){ if(parseInt(r[x>>2],16)>>(3-(x&3))&1){ const k=(y*A.w+x)*4; im.data[k]=col[0]; im.data[k+1]=col[1]; im.data[k+2]=col[2]; im.data[k+3]=255; } } });
+    g.putImageData(im,0,0); return c; };
+  const W=384, H=456, cv=texCanvas(W,H,g=>{ g.imageSmoothingEnabled=true;
+    g.drawImage(mk(A.shield,[214,204,182]),0,0,W,H);
+    g.globalCompositeOperation='source-atop'; namNoise(g,W,H,18,.07);
+    g.drawImage(mk(A.shield,[120,108,88]),0,0,W,H);
+    g.drawImage(mk(A.shield,[178,164,138]),6,6,W-12,H-12);                                        // zapustené pole, obruba svetlá
+    g.drawImage(mk(A.lion,[88,76,60]),6,7,W,H);                                                   // tieň leva
+    g.drawImage(mk(A.lion,[250,246,236]),-2,-2,W,H);                                              // svetlo
+    g.drawImage(mk(A.lion,[232,224,205]),0,0,W,H);
+    g.globalCompositeOperation='source-over'; });
+  return namCsArmsCanvas.cv=cv;
+}
+const NAM_POSTA_FRONT=[[48.2210103,18.6071598],[48.2209039,18.6070485]], NAM_POSTA_DOOR=[48.22093617640639,18.60719766680074];
 function namBuildPosta(){
   const b=NAM.b.posta; if(!b) return;
-  const pts=namCcw(b.pts), g0=b.namG0, g1=b.namG1, yE=b.namE, y0=g0-.6, wallC='#d9d1c3';
-  const bay=(g,W,H,sx,sy,hy)=>{ facPlaster(g,W,H,wallC); namNoise(g,W,H,60,.04);
-    for(let i=0;i<W*H/1500;i++){ g.fillStyle='rgba(120,110,95,.07)'; g.fillRect(Math.random()*W,Math.random()*H,Math.random()*30,Math.random()*40); }   // mapy na omietke
-    brickFill(g,W,y=>hy(y-g1),g0-.6,g1+1.3,sx);
-    const ww=1.3*sx, x=(W-ww)/2;
-    for(const [y,h] of [[1.9,1.9],[5.4,1.9],[8.6,1.9]]){ g.fillStyle='#c9b08a'; g.fillRect(x-.16*sx,hy(y+h)-.16*sy,ww+.32*sx,(h+.32)*sy); namWin(g,x,hy(y+h),ww,h*sy,'#f1f0ec'); }
-    g.fillStyle='#3b3734'; g.fillRect(x+.2*sx,hy(1.05),ww-.4*sx,.5*sy);
-    g.fillStyle='#cfc6b6'; g.fillRect(0,0,W,(yE-g1-11)*sy+.4*sy); };
-  const mat=namBayMat(3.4,y0,yE,g1,40,bay);
+  const pts=namCcw(b.pts), g0=b.namG0, y0=g0-.6, wallC='#cfc9bd';
+  // vstup podľa bodu od používateľa (NAM_POSTA_DOOR) na JV stene: úsečka OSM bodov 2 → 5 (zrezaný roh, body 3 a 4 ležia do 0,4 m
+  // od nej); rizalit v premietnutí bodu vstupu, medzi ním a rohom pri bode 2 plná stena
+  const A0=project(...NAM_POSTA_FRONT[0]), A1=project(...NAM_POSTA_FRONT[1]), DR=project(...NAM_POSTA_DOOR), FL=Math.hypot(A1.x-A0.x,A1.z-A0.z);
+  let fnx=(A1.z-A0.z)/FL, fnz=-(A1.x-A0.x)/FL; if(fnx*(A0.x-b.cx)+fnz*(A0.z-b.cz)<0){ fnx=-fnx; fnz=-fnz; }
+  const F={ a:A0, c:A1, L:FL, nx:fnx, nz:fnz }; F.t=Math.max(0,Math.min(1,((DR.x-A0.x)*(A1.x-A0.x)+(DR.z-A0.z)*(A1.z-A0.z))/(FL*FL)));
+  const ux=(F.c.x-F.a.x)/F.L, uz=(F.c.z-F.a.z)/F.L, rot=Math.atan2(F.nx,F.nz), rw=5, t=Math.max(rw/2+1,Math.min(F.L-rw/2-1,F.t*F.L)), P=(tt,o)=>({ x:F.a.x+ux*tt+F.nx*o, z:F.a.z+uz*tt+F.nz*o });
+  NAM.postaF={ a:F.a, c:F.c, nx:F.nx, nz:F.nz, t, L:F.L };
+  const gref=groundH(P(t,1).x,P(t,1).z), yE=gref+11.4; b.namE=yE; b.yG=gref+4;
+  const bay=(g,W,H,sx,sy,hy)=>{ facPlaster(g,W,H,wallC); namNoise(g,W,H,50,.05);
+    for(let i=0;i<W*H/1200;i++){ g.fillStyle='rgba(80,75,68,.07)'; g.fillRect(Math.random()*W,Math.random()*H,Math.random()*30,Math.random()*60); }   // mapy a stekance
+    const ww=1.25*sx, x=(W-ww)/2;
+    for(const y of [1.6,5.1,8.5]){ const h=1.9; g.fillStyle='rgba(70,64,56,.35)'; g.fillRect(x-.12*sx,hy(y+h)-.12*sy,ww+.24*sx,(h+.24)*sy);
+      g.fillStyle='#dcd7cc'; g.fillRect(x-.08*sx,hy(y+h)-.08*sy,ww+.16*sx,(h+.16)*sy); namWin(g,x,hy(y+h),ww,h*sy,'#eeede8'); }
+    g.fillStyle='#c4bdb0'; g.fillRect(0,0,W,hy(11.0)); };
+  const mat=namBayMat(3.4,y0,yE,gref,40,bay);
   namWalls(pts,y0,yE,3.4,mat); flatRoof(pts,yE,0x8d8b86); b.yT=yE+.6;
-  { const am=new THREE.MeshLambertMaterial({ color:0xcfc6b6 }); for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length], L=Math.hypot(c.x-a.x,c.z-a.z); if(L<.3) continue;
+  { const am=new THREE.MeshLambertMaterial({ color:0xc4bdb0 }); for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length], L=Math.hypot(c.x-a.x,c.z-a.z); if(L<.3) continue;
     namBox((a.x+c.x)/2,yE,(a.z+c.z)/2,L+.3,.6,.4,Math.atan2(c.x-a.x,c.z-a.z)+Math.PI/2,am); } }
-  // rizalit so vstupom na stene najbližšej k bodu pošty z OSM (amenity=post_office)
-  const PO=project(48.2209854,18.6070207); let F=null;
-  for(const e of namEdges(pts,0,0)){ if(e.L<8) continue; const q=segClosest(PO.x,PO.z,e.a.x,e.a.z,e.c.x,e.c.z), nr=nearestRoad((e.a.x+e.c.x)/2+e.nx*8,(e.a.z+e.c.z)/2+e.nz*8);
-    const sc=q.d+(nr? nr.d*.3 : 20); if(!F || sc<F.sc) F={ ...e, sc, t:q.t }; }
-  if(!F) return;
-  const ux=(F.c.x-F.a.x)/F.L, uz=(F.c.z-F.a.z)/F.L, rot=Math.atan2(F.nx,F.nz), rw=6, t=Math.max(rw/2+1,Math.min(F.L-rw/2-1,F.t*F.L)), P=(tt,o)=>({ x:F.a.x+ux*tt+F.nx*o, z:F.a.z+uz*tt+F.nz*o });
-  const gy=groundH(P(t,0).x,P(t,0).z), H=yE+1.4-gy;
-  const cv=texCanvas(256,512,(g,W,Hc)=>{ g.fillStyle='#cdb592'; g.fillRect(0,0,W,Hc); namNoise(g,W,Hc,50,.05); const sx=W/rw, sy=Hc/(H+.5), hy=m=>Hc-(m+.5)*sy;
-    g.strokeStyle='rgba(120,95,60,.35)'; g.lineWidth=2; g.strokeRect(.35*sx,hy(H-.4),W-.7*sx,hy(.3)-hy(H-.4));
-    g.fillStyle='#5a4636'; g.fillRect(1.3*sx,hy(3.4),3.4*sx,3.4*sy); g.fillStyle='#2b3a4e'; g.fillRect(2.1*sx,hy(3.2),1.8*sx,3.2*sy); facWinMark(g,2.1*sx,hy(3.2),1.8*sx,3.2*sy,true);
-    g.fillStyle='#e9a21c'; g.fillRect(2.2*sx,hy(3),1.6*sx,.5*sy);
-    for(const y of [5.2,8.6]){ g.fillStyle='#b99d77'; g.fillRect(.75*sx,hy(y+2.1)-4,4.5*sx+8,2.1*sy+8); for(let k=0;k<3;k++) namWin(g,(.8+k*1.5)*sx,hy(y+2.1),1.45*sx,2.1*sy,'#f1f0ec'); }
-    // reliéf štátneho znaku navrchu
-    g.fillStyle='#b89d78'; g.beginPath(); g.moveTo(2.4*sx,hy(H-.6)); g.lineTo(3.6*sx,hy(H-.6)); g.lineTo(3.6*sx,hy(H-1.6)); g.quadraticCurveTo(3*sx,hy(H-2.2),2.4*sx,hy(H-1.6)); g.fill();
-    g.fillStyle='rgba(90,70,45,.45)'; g.fillRect(2.95*sx,hy(H-.8),.1*sx,.9*sy); g.fillRect(2.7*sx,hy(H-1.05),.6*sx,.08*sy); });
-  { const c=P(t,.35), m=new THREE.Mesh(new THREE.BoxGeometry(rw,H+.5,.7),[new THREE.MeshLambertMaterial({ color:0xcdb592 }),new THREE.MeshLambertMaterial({ color:0xcdb592 }),new THREE.MeshLambertMaterial({ color:0xcdb592 }),new THREE.MeshLambertMaterial({ color:0xcdb592 }),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }),new THREE.MeshLambertMaterial({ color:0xcdb592 })]);
+  // tehlový sokel po teréne: do výšky podlahy prízemia, aspoň 0,5 m nad zemou (na nižšom konci odkrytý suterén so suterénnymi oknami)
+  { const bc=texCanvas(256,256,(g,W,H)=>{ g.fillStyle='#7a3a2c'; g.fillRect(0,0,W,H); const rh=H/20, bw=W/6;
+      for(let r=0;r<20;r++) for(let k=-1;k<7;k++){ const v=Math.random()*24-12; g.fillStyle='rgb('+(128+v|0)+','+(62+v*.6|0)+','+(48+v*.5|0)+')'; g.fillRect(k*bw+(r%2)*bw/2+1,r*rh+1,bw-2,rh-2); } });
+    const bt=new THREE.CanvasTexture(bc); bt.wrapS=bt.wrapT=THREE.RepeatWrapping;
+    const pos=[], uv=[], dk=[], dkuv=[];
+    for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length], L=Math.hypot(c.x-a.x,c.z-a.z); if(L<.3) continue;
+      const nx=(c.z-a.z)/L*.04, nz=-(c.x-a.x)/L*.04, n=Math.max(1,Math.ceil(L/1.5));
+      for(let k=0;k<n;k++){ const t0=k/n, t1=(k+1)/n, A={ x:a.x+(c.x-a.x)*t0+nx, z:a.z+(c.z-a.z)*t0+nz }, B={ x:a.x+(c.x-a.x)*t1+nx, z:a.z+(c.z-a.z)*t1+nz };
+        const ga=groundH(A.x,A.z), gb=groundH(B.x,B.z), ta=Math.max(ga+.5,gref+.95), tb=Math.max(gb+.5,gref+.95), u0=L*t0/1.5, u1=L*t1/1.5;
+        pos.push(B.x,gb-.6,B.z, A.x,ga-.6,A.z, A.x,ta,A.z, B.x,gb-.6,B.z, A.x,ta,A.z, B.x,tb,B.z);
+        uv.push(u1,(gb-.6)/1.5, u0,(ga-.6)/1.5, u0,ta/1.5, u1,(gb-.6)/1.5, u0,ta/1.5, u1,tb/1.5);
+        // suterénne okienko v každom druhom poli, kde je sokel vyšší ako 1,4 m
+        if(k%2===1 && Math.min(ta-ga,tb-gb)>1.4){ const m={ x:(A.x+B.x)/2+nx*.5, z:(A.z+B.z)/2+nz*.5 }, yt=Math.min(ta,tb)-.3, w=.45, ex=(c.x-a.x)/L*w, ez=(c.z-a.z)/L*w;
+          dk.push(m.x+ex,yt-.55,m.z+ez, m.x-ex,yt-.55,m.z-ez, m.x-ex,yt,m.z-ez, m.x+ex,yt-.55,m.z+ez, m.x-ex,yt,m.z-ez, m.x+ex,yt,m.z+ez); } } }
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); geo.computeVertexNormals();
+    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ map:bt, side:THREE.DoubleSide })); m.receiveShadow=true; scene.add(m);
+    if(dk.length){ const g2=new THREE.BufferGeometry(); g2.setAttribute('position',new THREE.Float32BufferAttribute(dk,3)); g2.computeVertexNormals(); scene.add(new THREE.Mesh(g2,new THREE.MeshLambertMaterial({ color:0x2c2a28, side:THREE.DoubleSide }))); } }
+  const gy=gref, H=yE+1.4-gy;
+  // plná stena bez okien medzi rizalitom a bližším nárožím
+  { const near0=t<F.L/2, a0= near0? 0 : t+rw/2, a1= near0? t-rw/2 : F.L; if(a1-a0>1){ const c=P((a0+a1)/2,.08); namBox(c.x,y0,c.z,a1-a0,yE+.6-y0,.16,rot,new THREE.MeshLambertMaterial({ color:0xd8d4ca })); } }
+  const cv=texCanvas(256,512,(g,W,Hc)=>{ g.fillStyle='#c4ad85'; g.fillRect(0,0,W,Hc); namNoise(g,W,Hc,40,.06); const sx=W/rw, sy=Hc/(H+.5), hy=m=>Hc-(m+.5)*sy;
+    for(let i=0;i<40;i++){ g.fillStyle='rgba(90,75,55,.08)'; g.fillRect(Math.random()*W,Math.random()*Hc,Math.random()*20,Math.random()*50); }
+    g.strokeStyle='rgba(110,90,60,.4)'; g.lineWidth=2; for(let y=1;y<H;y+=1.2) g.strokeRect(.3*sx,hy(y+1.2),W-.6*sx,1.2*sy);
+    g.fillStyle='#6b5a44'; g.fillRect(1*sx,hy(3.3),3*sx,3.3*sy); g.fillStyle='#8a7350'; g.fillRect(1.15*sx,hy(3.15),2.7*sx,3.15*sy);
+    g.fillStyle='#2b3a4e'; g.fillRect(2.6*sx,hy(2.8),1.1*sx,2.8*sy); facWinMark(g,2.6*sx,hy(2.8),1.1*sx,2.8*sy,true);
+    g.fillStyle='#f2a21b'; g.fillRect(2.65*sx,hy(2.75),1*sx,.4*sy);
+    for(const y of [5.1,8.5]){ g.fillStyle='#e8e4dc'; g.fillRect(.55*sx-3,hy(y+2.1)-3,3.9*sx+6,2.1*sy+6); for(let k=0;k<3;k++) namWin(g,(.6+k*1.27)*sx,hy(y+2.1),1.23*sx,2.1*sy,'#f1f0ec'); }
+  });
+  { const c=P(t,.3), sm=new THREE.MeshLambertMaterial({ color:0xc4ad85 }), m=new THREE.Mesh(new THREE.BoxGeometry(rw,H+.5,.6),[sm,sm,sm,sm,new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }),sm]);
     m.position.set(c.x,gy-.5+(H+.5)/2,c.z); m.rotation.y=rot; m.castShadow=true; scene.add(m); }
-  // strieška nad vstupom s tabuľou POŠTA 1, schody
-  { const c=P(t-.6,1.9); namBox(c.x,gy+3.55,c.z,6.8,.25,3.1,rot,new THREE.MeshLambertMaterial({ color:0xd8d8d6 }));
-    namSign(P(t-.6,3.47),F.nx,F.nz,gy+3.85,5,1.1,(g,W,H)=>{ g.fillStyle='#f3f3f1'; g.fillRect(0,0,W,H); g.fillStyle='#f2a21b'; g.fillRect(W*.17,0,W*.57,H);
+  // kamenný reliéf československého štátneho znaku navrchu rizalitu (prečnieva nad atiku): tvar štítu a leva z masky NAM_CS_ARMS
+  { const rc=namCsArmsCanvas(), c=P(t,.68), sm=new THREE.MeshLambertMaterial({ color:0xd0c4ab });
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(1.4,1.66),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(rc), alphaTest:.5, side:THREE.DoubleSide }));
+    const back=new THREE.Mesh(new THREE.BoxGeometry(1.36,1.5,.16),sm), q=P(t,.78);
+    back.position.set(c.x,yE+1.1,c.z); back.rotation.y=rot; back.castShadow=true; scene.add(back);
+    face.position.set(q.x,yE+1.03,q.z); face.rotation.y=rot; scene.add(face); }
+  // strieška nad vstupom s tabuľou POŠTA 1 (presahuje rizalit na strane od nárožia), schody
+  const sd= t<F.L/2? 1 : -1;
+  { const c=P(t+sd*1.2,1.6); namBox(c.x,gy+3.55,c.z,7,.22,2.6,rot,new THREE.MeshLambertMaterial({ color:0xd8d8d6 }));
+    namSign(P(t+sd*1.8,2.92),F.nx,F.nz,gy+3.8,4.4,1,(g,W,H)=>{ g.fillStyle='#f3f3f1'; g.fillRect(0,0,W,H); g.fillStyle='#f2a21b'; g.fillRect(W*.17,0,W*.57,H);
       g.fillStyle='#e9a21c'; g.fillRect(W*.03,H*.18,W*.11,H*.5); g.fillStyle='#3a2a1a'; g.font='bold '+Math.round(H*.2)+'px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('POŠTA',W*.085,H*.82);
       g.font='bold '+Math.round(H*.5)+'px Arial, sans-serif'; g.fillText('POŠTA 1',W*.455,H*.53);
       g.strokeStyle='#5b4b9a'; g.lineWidth=H*.07; g.beginPath(); g.arc(W*.8,H*.42,H*.17,0,Math.PI*2); g.stroke(); g.fillStyle='#5b4b9a'; g.font=Math.round(H*.16)+'px Arial, sans-serif'; g.fillText('Poštová banka',W*.87,H*.8,W*.24); },true);
-    const sm=new THREE.MeshLambertMaterial({ color:0xa9a49a }); for(let k=0;k<4;k++){ const p=P(t,.9+(3-k)*.32); namBox(p.x,gy-.6+k*.16,p.z,3.6,.76,.32*(4-k)+.2,rot,sm); } }
+    const sm=new THREE.MeshLambertMaterial({ color:0xa9a49a }); for(let k=0;k<4;k++){ const p=P(t,.6+(3-k)*.32); namBox(p.x,gy-.6+k*.16,p.z,3.2,.76,.32*(4-k)+.2,rot,sm); } }
 }
 
 // ============ Jozefčekov dom (oproti hotelu Astrum) – podľa fotky od používateľa a „Levice-2012-03-05-square 3“ (Commons) ============
