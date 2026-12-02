@@ -681,7 +681,7 @@ function buildShopDetails(){
   let nBig=0, nSmall=0, nFuel=0;
   // --- veľké predajne: pás vo farbe značky, presklený vchod k parkovisku, nápisy ---
   for(const b of W.buildings){
-    const p=b.shop; if(!p || b.yT===undefined) continue;
+    const p=b.shop; if(!p || b.yT===undefined || b.namSigns) continue;
     const br=brandOf(p), pts=b.pts, top=b.yT;
     // vonkajšie normály stien (pôdorys má kladnú plochu → normála = (dz,-dx))
     const walls=[];
@@ -743,7 +743,7 @@ function buildShopDetails(){
     butcher:['#8b1e1e','#ffffff'], hairdresser:['#5b2a6b','#ffffff'], post_office:['#ffcc00','#003a78'], convenience:['#ffffff','#2b6e2b'] };
   const placedSigns=new Map();
   for(const p of W.pois){
-    const b=p.host; if(p.kind==='fuel' || !b || b.shop===p || b.noRender || b.yT===undefined) continue;
+    const b=p.host; if(p.kind==='fuel' || !b || b.shop===p || b.noRender || b.yT===undefined || b.namSigns) continue;
     if(b.shop && brandOf(b.shop).re && brandOf(p).text===brandOf(b.shop).text) continue;
     const name=(p.name||p.brand||'').trim(); if(!name) continue;
     // najbližšia stena

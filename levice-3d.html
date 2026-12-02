@@ -1182,11 +1182,25 @@
     }
 
     @keyframes ldShow {
-      0% { opacity: 0; }
-      2.5% { opacity: 1; }
-      20% { opacity: 1; }
-      22.5% { opacity: 0; }
-      100% { opacity: 0; }
+      0% {
+        opacity: 0;
+      }
+
+      2.5% {
+        opacity: 1;
+      }
+
+      20% {
+        opacity: 1;
+      }
+
+      22.5% {
+        opacity: 0;
+      }
+
+      100% {
+        opacity: 0;
+      }
     }
 
     .ldScene>svg.ldBg {
@@ -1223,9 +1237,19 @@
     }
 
     @keyframes ldSteam {
-      0% { transform: translate(0, 0) scale(.5); opacity: 0; }
-      15% { opacity: .95; }
-      100% { transform: translate(60%, -170%) scale(1.9); opacity: 0; }
+      0% {
+        transform: translate(0, 0) scale(.5);
+        opacity: 0;
+      }
+
+      15% {
+        opacity: .95;
+      }
+
+      100% {
+        transform: translate(60%, -170%) scale(1.9);
+        opacity: 0;
+      }
     }
 
     .ldDust {
@@ -1237,9 +1261,19 @@
     }
 
     @keyframes ldDust {
-      0% { transform: translate(0, 0) scale(.4); opacity: 0; }
-      20% { opacity: .9; }
-      100% { transform: translate(-140%, -60%) scale(2); opacity: 0; }
+      0% {
+        transform: translate(0, 0) scale(.4);
+        opacity: 0;
+      }
+
+      20% {
+        opacity: .9;
+      }
+
+      100% {
+        transform: translate(-140%, -60%) scale(2);
+        opacity: 0;
+      }
     }
 
     .ldBlink {
@@ -1256,8 +1290,13 @@
     }
 
     @keyframes ldBlink {
-      0% { opacity: 1; }
-      50% { opacity: 0; }
+      0% {
+        opacity: 1;
+      }
+
+      50% {
+        opacity: 0;
+      }
     }
 
     .ldFlick {
@@ -1267,8 +1306,15 @@
     }
 
     @keyframes ldFlick {
-      0% { transform: scaleX(.8); opacity: .75; }
-      100% { transform: scaleX(1.1); opacity: 1; }
+      0% {
+        transform: scaleX(.8);
+        opacity: .75;
+      }
+
+      100% {
+        transform: scaleX(1.1);
+        opacity: 1;
+      }
     }
 
     .ldSpin {
@@ -1277,7 +1323,9 @@
     }
 
     @keyframes ldSpin {
-      to { transform: rotate(-360deg); }
+      to {
+        transform: rotate(-360deg);
+      }
     }
 
     .ldRotor {
@@ -1286,8 +1334,13 @@
     }
 
     @keyframes ldRotor {
-      0% { transform: scaleX(1); }
-      100% { transform: scaleX(.15); }
+      0% {
+        transform: scaleX(1);
+      }
+
+      100% {
+        transform: scaleX(.15);
+      }
     }
 
     .ldSweep {
@@ -1297,8 +1350,13 @@
     }
 
     @keyframes ldSweep {
-      0% { transform: rotate(18deg); }
-      100% { transform: rotate(-22deg); }
+      0% {
+        transform: rotate(18deg);
+      }
+
+      100% {
+        transform: rotate(-22deg);
+      }
     }
 
     .ldCloud {
@@ -1308,8 +1366,13 @@
     }
 
     @keyframes ldCloud {
-      0% { transform: translateX(0); }
-      100% { transform: translateX(40%); }
+      0% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(40%);
+      }
     }
 
     .ldBob {
@@ -1318,63 +1381,149 @@
     }
 
     @keyframes ldBob {
-      0% { transform: translateY(0); }
-      100% { transform: translateY(-14%); }
+      0% {
+        transform: translateY(0);
+      }
+
+      100% {
+        transform: translateY(-14%);
+      }
     }
 
     /* jednotlivé pohyby (čas v percentách periódy; scéna je viditeľná 0–22,5 %) */
     @keyframes ldJet {
-      0% { transform: translate(-30%, 8%); }
-      23% { transform: translate(105%, -10%); }
-      23.1%, 100% { transform: translate(-30%, 8%); }
+      0% {
+        transform: translate(-30%, 8%);
+      }
+
+      23% {
+        transform: translate(105%, -10%);
+      }
+
+      23.1%,
+      100% {
+        transform: translate(-30%, 8%);
+      }
     }
 
     @keyframes ldR1 {
-      0% { transform: translateX(-20%); }
-      23% { transform: translateX(110%); }
-      23.1%, 100% { transform: translateX(-20%); }
+      0% {
+        transform: translateX(-20%);
+      }
+
+      23% {
+        transform: translateX(110%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(-20%);
+      }
     }
 
     @keyframes ldR2 {
-      0% { transform: translateX(-60%); }
-      23% { transform: translateX(80%); }
-      23.1%, 100% { transform: translateX(-60%); }
+      0% {
+        transform: translateX(-60%);
+      }
+
+      23% {
+        transform: translateX(80%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(-60%);
+      }
     }
 
     @keyframes ldL1 {
-      0% { transform: translateX(105%); }
-      23% { transform: translateX(-30%); }
-      23.1%, 100% { transform: translateX(105%); }
+      0% {
+        transform: translateX(105%);
+      }
+
+      23% {
+        transform: translateX(-30%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(105%);
+      }
     }
 
     @keyframes ldL2 {
-      0% { transform: translateX(150%); }
-      23% { transform: translateX(-10%); }
-      23.1%, 100% { transform: translateX(150%); }
+      0% {
+        transform: translateX(150%);
+      }
+
+      23% {
+        transform: translateX(-10%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(150%);
+      }
     }
 
     @keyframes ldSlow {
-      0% { transform: translateX(6%); }
-      23% { transform: translateX(30%); }
-      23.1%, 100% { transform: translateX(6%); }
+      0% {
+        transform: translateX(6%);
+      }
+
+      23% {
+        transform: translateX(30%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(6%);
+      }
     }
 
     @keyframes ldTrain {
-      0% { transform: translateX(100%); }
-      23% { transform: translateX(-150%); }
-      23.1%, 100% { transform: translateX(100%); }
+      0% {
+        transform: translateX(100%);
+      }
+
+      23% {
+        transform: translateX(-150%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(100%);
+      }
     }
 
     @keyframes ldChase {
-      0% { transform: translateX(-30%); }
-      23% { transform: translateX(95%); }
-      23.1%, 100% { transform: translateX(-30%); }
+      0% {
+        transform: translateX(-30%);
+      }
+
+      23% {
+        transform: translateX(95%);
+      }
+
+      23.1%,
+      100% {
+        transform: translateX(-30%);
+      }
     }
 
     @keyframes ldHeli {
-      0% { transform: translate(-10%, 0); }
-      23% { transform: translate(55%, -4%); }
-      23.1%, 100% { transform: translate(-10%, 0); }
+      0% {
+        transform: translate(-10%, 0);
+      }
+
+      23% {
+        transform: translate(55%, -4%);
+      }
+
+      23.1%,
+      100% {
+        transform: translate(-10%, 0);
+      }
     }
 
     #loadcard {
@@ -1396,6 +1545,7 @@
     }
 
     @media (prefers-reduced-motion: reduce) {
+
       .ldScene,
       .ldScene * {
         animation: none !important;
@@ -1509,10 +1659,13 @@
         Najlepšie na šírku 📱↔️
       </div>
       <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
-      <button id="devbtn" style="display:block;margin:6px auto 0;padding:4px 12px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:6px;color:inherit;opacity:.7;cursor:pointer;font:12px sans-serif">🛠 Režim vývojára (voľná kamera)</button>
+      <button id="devbtn"
+        style="display:block;margin:6px auto 0;padding:4px 12px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:6px;color:inherit;opacity:.7;cursor:pointer;font:12px sans-serif">🛠
+        Režim vývojára (voľná kamera)</button>
       <div class="music">🎵 Soundtrack: <b id="stName">Lava Ruka – Z levických ulíc</b></div>
       <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta ©
-        OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 · ortofoto © GKÚ, NLC.
+        OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 ·
+        ortofoto © GKÚ, NLC.
       </div>
     </div>
   </div>
@@ -1551,14 +1704,17 @@
         <symbol id="ldCar" viewBox="0 0 120 50">
           <!-- karoséria kreslená predkom vľavo (dlhá kapota, šikmé čelné sklo), zrkadlená → predok vpravo k svetlám -->
           <g transform="matrix(-1 0 0 1 121 0)">
-          <path d="M4,38 L5,27 Q7,22 16,21 L33,20 L45,9 Q48,6 54,6 L82,6 Q89,6 93,10 L104,20 Q114,21 116,26 L117,38 Z" fill="currentColor" />
-          <path d="M49,10 L67,10 L67,20 L41,20 Z M71,10 L83,10 Q87,10 90,14 L95,20 L71,20 Z" fill="#26323f" />
+            <path d="M4,38 L5,27 Q7,22 16,21 L33,20 L45,9 Q48,6 54,6 L82,6 Q89,6 93,10 L104,20 Q114,21 116,26 L117,38 Z"
+              fill="currentColor" />
+            <path d="M49,10 L67,10 L67,20 L41,20 Z M71,10 L83,10 Q87,10 90,14 L95,20 L71,20 Z" fill="#26323f" />
           </g>
           <rect x="4" y="27" width="113" height="2" fill="#000" opacity=".18" />
           <rect x="110" y="23" width="7" height="4" rx="1" fill="#fff4b0" />
           <rect x="4" y="24" width="4" height="5" fill="#d0302a" />
-          <circle cx="28" cy="38" r="8.5" fill="#15171a" /><circle cx="28" cy="38" r="3.8" fill="#b9bec4" />
-          <circle cx="94" cy="38" r="8.5" fill="#15171a" /><circle cx="94" cy="38" r="3.8" fill="#b9bec4" />
+          <circle cx="28" cy="38" r="8.5" fill="#15171a" />
+          <circle cx="28" cy="38" r="3.8" fill="#b9bec4" />
+          <circle cx="94" cy="38" r="8.5" fill="#15171a" />
+          <circle cx="94" cy="38" r="3.8" fill="#b9bec4" />
         </symbol>
       </defs>
     </svg>
@@ -1570,13 +1726,16 @@
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
             <linearGradient id="ldSky0" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#1f2350" /><stop offset=".45" stop-color="#7b4a7a" />
-              <stop offset=".68" stop-color="#e9835a" /><stop offset=".8" stop-color="#f8c873" />
+              <stop offset="0" stop-color="#1f2350" />
+              <stop offset=".45" stop-color="#7b4a7a" />
+              <stop offset=".68" stop-color="#e9835a" />
+              <stop offset=".8" stop-color="#f8c873" />
             </linearGradient>
           </defs>
           <rect width="1600" height="900" fill="url(#ldSky0)" />
           <circle cx="1230" cy="600" r="70" fill="#ffe7a8" opacity=".85" />
-          <path d="M0,640 Q180,590 360,625 T760,610 T1160,600 T1600,620 L1600,900 L0,900 Z" fill="#6a4c6c" opacity=".7" />
+          <path d="M0,640 Q180,590 360,625 T760,610 T1160,600 T1600,620 L1600,900 L0,900 Z" fill="#6a4c6c"
+            opacity=".7" />
           <!-- veže: bloky 1+2 a 3+4 -->
           <g fill="url(#ldTower)">
             <path d="M330,705 C362,610 360,520 352,445 L462,445 C454,520 452,610 484,705 Z" />
@@ -1584,22 +1743,44 @@
             <path d="M880,705 C912,610 910,520 902,445 L1012,445 C1004,520 1002,610 1034,705 Z" />
             <path d="M1050,705 C1082,610 1080,520 1072,445 L1182,445 C1174,520 1172,610 1204,705 Z" />
           </g>
-          <g fill="#3a3346" opacity=".35"><rect x="352" y="445" width="110" height="6" /><rect x="522" y="445" width="110" height="6" />
-            <rect x="902" y="445" width="110" height="6" /><rect x="1072" y="445" width="110" height="6" /></g>
+          <g fill="#3a3346" opacity=".35">
+            <rect x="352" y="445" width="110" height="6" />
+            <rect x="522" y="445" width="110" height="6" />
+            <rect x="902" y="445" width="110" height="6" />
+            <rect x="1072" y="445" width="110" height="6" />
+          </g>
           <!-- komíny s pruhmi -->
-          <g><rect x="735" y="400" width="16" height="305" fill="#d8d0cc" />
-            <rect x="735" y="400" width="16" height="22" fill="#c8322a" /><rect x="735" y="444" width="16" height="22" fill="#c8322a" />
+          <g>
+            <rect x="735" y="400" width="16" height="305" fill="#d8d0cc" />
+            <rect x="735" y="400" width="16" height="22" fill="#c8322a" />
+            <rect x="735" y="444" width="16" height="22" fill="#c8322a" />
             <rect x="1288" y="420" width="15" height="285" fill="#d8d0cc" />
-            <rect x="1288" y="420" width="15" height="20" fill="#c8322a" /><rect x="1288" y="460" width="15" height="20" fill="#c8322a" /></g>
+            <rect x="1288" y="420" width="15" height="20" fill="#c8322a" />
+            <rect x="1288" y="460" width="15" height="20" fill="#c8322a" />
+          </g>
           <!-- reaktorové budovy -->
-          <g fill="#b7aab4"><rect x="660" y="625" width="200" height="80" /><rect x="700" y="595" width="80" height="30" />
-            <rect x="1210" y="640" width="160" height="65" /><rect x="1240" y="612" width="70" height="28" /></g>
-          <g fill="#8d4f5a"><rect x="660" y="640" width="200" height="6" /><rect x="1210" y="652" width="160" height="6" /></g>
+          <g fill="#b7aab4">
+            <rect x="660" y="625" width="200" height="80" />
+            <rect x="700" y="595" width="80" height="30" />
+            <rect x="1210" y="640" width="160" height="65" />
+            <rect x="1240" y="612" width="70" height="28" />
+          </g>
+          <g fill="#8d4f5a">
+            <rect x="660" y="640" width="200" height="6" />
+            <rect x="1210" y="652" width="160" height="6" />
+          </g>
           <path d="M0,700 Q300,690 600,705 T1200,700 T1600,705 L1600,900 L0,900 Z" fill="#2c2838" />
           <path d="M0,760 L1600,740 L1600,900 L0,900 Z" fill="#3c3420" />
-          <g stroke="#57492a" stroke-width="3"><path d="M0,790 L1600,770" /><path d="M0,825 L1600,805" /><path d="M0,862 L1600,842" /></g>
-          <g stroke="#1c1a24" stroke-width="2"><path d="M0,712 L1600,712" />
-            <path d="M40,700 v14 M140,700 v14 M240,700 v14 M340,700 v14 M440,700 v14 M540,700 v14 M640,700 v14 M740,700 v14 M840,700 v14 M940,700 v14 M1040,700 v14 M1140,700 v14 M1240,700 v14 M1340,700 v14 M1440,700 v14 M1540,700 v14" /></g>
+          <g stroke="#57492a" stroke-width="3">
+            <path d="M0,790 L1600,770" />
+            <path d="M0,825 L1600,805" />
+            <path d="M0,862 L1600,842" />
+          </g>
+          <g stroke="#1c1a24" stroke-width="2">
+            <path d="M0,712 L1600,712" />
+            <path
+              d="M40,700 v14 M140,700 v14 M240,700 v14 M340,700 v14 M440,700 v14 M540,700 v14 M640,700 v14 M740,700 v14 M840,700 v14 M940,700 v14 M1040,700 v14 M1140,700 v14 M1240,700 v14 M1340,700 v14 M1440,700 v14 M1540,700 v14" />
+          </g>
         </svg>
         <div class="ldPuff" style="left:21%;bottom:44%;width:9%;aspect-ratio:1;animation-delay:0s"></div>
         <div class="ldPuff" style="left:23%;bottom:44%;width:8%;aspect-ratio:1;animation-delay:-1.8s"></div>
@@ -1612,17 +1793,21 @@
         <div class="ldLane" style="bottom:66%;--a:ldJet">
           <div style="left:0;width:17%">
             <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:30%;width:38%">
-              <path d="M100,4 Q40,8 0,15 Q40,22 100,26 Z" fill="url(#ldFlame)" /></svg>
+              <path d="M100,4 Q40,8 0,15 Q40,22 100,26 Z" fill="url(#ldFlame)" />
+            </svg>
             <svg viewBox="0 0 300 90" style="display:block;width:100%">
               <path d="M10,54 L50,50 L42,60 Z" fill="#5c646c" />
               <path d="M30,47 L16,8 L36,8 L68,46 Z" fill="#69717a" />
-              <path d="M6,49 L40,46 L120,44 L188,40 Q218,30 246,37 L284,47 L300,50 L284,53 L240,59 L120,61 L40,61 L6,58 Z" fill="#848c94" />
+              <path
+                d="M6,49 L40,46 L120,44 L188,40 Q218,30 246,37 L284,47 L300,50 L284,53 L240,59 L120,61 L40,61 L6,58 Z"
+                fill="#848c94" />
               <path d="M46,47 L36,15 L50,15 L80,46 Z" fill="#9aa2a9" />
               <path d="M200,39 Q224,22 250,37 Z" fill="#2b3a4b" />
               <path d="M92,55 L176,52 L118,67 Z" fill="#5e666e" />
               <path d="M150,59 L214,56 L208,66 L156,66 Z" fill="#4b535a" />
               <rect x="0" y="48" width="9" height="11" fill="#30343a" />
-              <circle cx="120" cy="52" r="5" fill="#f0f0f0" opacity=".8" /><circle cx="120" cy="52" r="3" fill="#2a63b0" />
+              <circle cx="120" cy="52" r="5" fill="#f0f0f0" opacity=".8" />
+              <circle cx="120" cy="52" r="3" fill="#2a63b0" />
             </svg>
           </div>
         </div>
@@ -1633,62 +1818,111 @@
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
             <linearGradient id="ldSky1" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#5e9ad0" /><stop offset=".62" stop-color="#cfe0e6" /><stop offset=".72" stop-color="#f3dcae" />
+              <stop offset="0" stop-color="#5e9ad0" />
+              <stop offset=".62" stop-color="#cfe0e6" />
+              <stop offset=".72" stop-color="#f3dcae" />
             </linearGradient>
           </defs>
           <rect width="1600" height="900" fill="url(#ldSky1)" />
           <!-- hrad na brale -->
           <path d="M60,660 Q120,560 190,500 Q260,450 330,470 Q420,500 470,580 Q520,640 560,660 Z" fill="#8a7b67" />
-          <path d="M160,505 L160,455 L178,455 L178,445 L196,445 L196,460 L250,452 L262,440 L280,452 L300,448 L300,470 L330,472 L330,505 Z" fill="#b5a68e" />
+          <path
+            d="M160,505 L160,455 L178,455 L178,445 L196,445 L196,460 L250,452 L262,440 L280,452 L300,448 L300,470 L330,472 L330,505 Z"
+            fill="#b5a68e" />
           <path d="M215,460 L215,330 L262,330 L262,460 Z" fill="#a8987f" />
           <path d="M215,330 h8 v-12 h9 v12 h9 v-12 h9 v12 h12 v12 h-47 Z" fill="#a8987f" />
           <path d="M300,470 L300,360 L338,360 L338,478 Z" fill="#b8a98f" />
-          <g fill="#3b3329"><path d="M232,370 a6,9 0 0 1 12,0 v14 h-12 Z" /><path d="M313,390 a6,9 0 0 1 12,0 v14 h-12 Z" /><path d="M236,420 a6,9 0 0 1 12,0 v14 h-12 Z" /></g>
+          <g fill="#3b3329">
+            <path d="M232,370 a6,9 0 0 1 12,0 v14 h-12 Z" />
+            <path d="M313,390 a6,9 0 0 1 12,0 v14 h-12 Z" />
+            <path d="M236,420 a6,9 0 0 1 12,0 v14 h-12 Z" />
+          </g>
           <!-- vežiak a paneláky -->
-          <rect x="600" y="390" width="110" height="300" fill="url(#ldWin)" /><rect x="600" y="382" width="110" height="10" fill="#9a9488" />
-          <rect x="740" y="520" width="230" height="170" fill="url(#ldWin)" /><rect x="740" y="512" width="230" height="10" fill="#9a9488" />
-          <rect x="1300" y="470" width="260" height="220" fill="url(#ldWin)" /><rect x="1300" y="462" width="260" height="10" fill="#9a9488" />
+          <rect x="600" y="390" width="110" height="300" fill="url(#ldWin)" />
+          <rect x="600" y="382" width="110" height="10" fill="#9a9488" />
+          <rect x="740" y="520" width="230" height="170" fill="url(#ldWin)" />
+          <rect x="740" y="512" width="230" height="10" fill="#9a9488" />
+          <rect x="1300" y="470" width="260" height="220" fill="url(#ldWin)" />
+          <rect x="1300" y="462" width="260" height="10" fill="#9a9488" />
           <rect x="1300" y="600" width="260" height="90" fill="#8a3a3a" opacity=".25" />
           <!-- sv. Michal: dve veže v priečelí -->
-          <g><rect x="1060" y="520" width="190" height="170" fill="#e6c76c" />
+          <g>
+            <rect x="1060" y="520" width="190" height="170" fill="#e6c76c" />
             <path d="M1050,524 L1155,450 L1260,524 Z" fill="#7f868c" />
-            <rect x="1018" y="400" width="52" height="290" fill="#ecd07a" /><rect x="1092" y="400" width="52" height="290" fill="#ecd07a" />
+            <rect x="1018" y="400" width="52" height="290" fill="#ecd07a" />
+            <rect x="1092" y="400" width="52" height="290" fill="#ecd07a" />
             <path d="M1014,402 Q1044,330 1074,402 Z M1088,402 Q1118,330 1148,402 Z" fill="#3c3d3f" />
             <path d="M1044,345 v-40 M1118,345 v-40 M1036,320 h16 M1110,320 h16" stroke="#3c3d3f" stroke-width="4" />
-            <g fill="#5d5546"><rect x="1036" y="440" width="16" height="26" rx="8" /><rect x="1110" y="440" width="16" height="26" rx="8" />
-              <rect x="1130" y="590" width="40" height="70" rx="20" /></g></g>
+            <g fill="#5d5546">
+              <rect x="1036" y="440" width="16" height="26" rx="8" />
+              <rect x="1110" y="440" width="16" height="26" rx="8" />
+              <rect x="1130" y="590" width="40" height="70" rx="20" />
+            </g>
+          </g>
           <!-- stromy -->
-          <g fill="#3f7a3c"><circle cx="520" cy="660" r="34" /><circle cx="570" cy="650" r="28" /><circle cx="990" cy="655" r="36" />
-            <circle cx="1030" cy="665" r="24" /><circle cx="1280" cy="660" r="30" /><circle cx="740" cy="668" r="24" /></g>
+          <g fill="#3f7a3c">
+            <circle cx="520" cy="660" r="34" />
+            <circle cx="570" cy="650" r="28" />
+            <circle cx="990" cy="655" r="36" />
+            <circle cx="1030" cy="665" r="24" />
+            <circle cx="1280" cy="660" r="30" />
+            <circle cx="740" cy="668" r="24" />
+          </g>
           <rect x="0" y="680" width="1600" height="14" fill="#b9b4aa" />
           <rect x="0" y="694" width="1600" height="128" fill="#3d4147" />
           <path d="M0,758 H1600" stroke="#f2f2ea" stroke-width="5" stroke-dasharray="46 34" />
           <rect x="0" y="822" width="1600" height="16" fill="#b9b4aa" />
           <rect x="0" y="838" width="1600" height="62" fill="#5c8a3a" />
-          <g fill="#2d3137"><rect x="300" y="610" width="6" height="72" /><rect x="900" y="610" width="6" height="72" /><rect x="1500" y="610" width="6" height="72" />
-            <rect x="300" y="606" width="34" height="6" /><rect x="900" y="606" width="34" height="6" /><rect x="1500" y="606" width="34" height="6" /></g>
+          <g fill="#2d3137">
+            <rect x="300" y="610" width="6" height="72" />
+            <rect x="900" y="610" width="6" height="72" />
+            <rect x="1500" y="610" width="6" height="72" />
+            <rect x="300" y="606" width="34" height="6" />
+            <rect x="900" y="606" width="34" height="6" />
+            <rect x="1500" y="606" width="34" height="6" />
+          </g>
         </svg>
-        <div class="ldCloud" style="left:8%;top:10%;width:18%"><svg viewBox="0 0 200 60" style="width:100%;display:block"><path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" /></svg></div>
-        <div class="ldCloud" style="left:52%;top:6%;width:14%;animation-duration:40s"><svg viewBox="0 0 200 60" style="width:100%;display:block"><path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".85" /></svg></div>
+        <div class="ldCloud" style="left:8%;top:10%;width:18%"><svg viewBox="0 0 200 60"
+            style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z"
+              fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldCloud" style="left:52%;top:6%;width:14%;animation-duration:40s"><svg viewBox="0 0 200 60"
+            style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z"
+              fill="#fff" opacity=".85" />
+          </svg></div>
         <div class="ldLane" style="bottom:15.6%;--a:ldL1">
-          <svg viewBox="0 0 120 50" style="left:0;width:7%;color:#2f6db5;transform:scaleX(-1)"><use href="#ldCar" /></svg>
+          <svg viewBox="0 0 120 50" style="left:0;width:7%;color:#2f6db5;transform:scaleX(-1)">
+            <use href="#ldCar" />
+          </svg>
           <svg viewBox="0 0 300 90" style="left:12%;width:17%;transform:scaleX(-1)">
             <rect x="4" y="8" width="290" height="68" rx="10" fill="#f2f0ea" />
             <rect x="4" y="52" width="290" height="14" fill="#1b8fb3" />
             <rect x="16" y="18" width="252" height="26" rx="3" fill="#2b3946" />
             <path d="M274,14 L292,18 L292,46 L274,46 Z" fill="#2b3946" />
             <rect x="282" y="20" width="10" height="7" fill="#ffb000" />
-            <circle cx="62" cy="76" r="12" fill="#15171a" /><circle cx="62" cy="76" r="5" fill="#aab" />
-            <circle cx="236" cy="76" r="12" fill="#15171a" /><circle cx="236" cy="76" r="5" fill="#aab" />
+            <circle cx="62" cy="76" r="12" fill="#15171a" />
+            <circle cx="62" cy="76" r="5" fill="#aab" />
+            <circle cx="236" cy="76" r="12" fill="#15171a" />
+            <circle cx="236" cy="76" r="5" fill="#aab" />
           </svg>
-          <svg viewBox="0 0 120 50" style="left:40%;width:7%;color:#e6e2d6;transform:scaleX(-1)"><use href="#ldCar" /></svg>
+          <svg viewBox="0 0 120 50" style="left:40%;width:7%;color:#e6e2d6;transform:scaleX(-1)">
+            <use href="#ldCar" />
+          </svg>
         </div>
         <div class="ldLane" style="bottom:8.6%;--a:ldR1">
-          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#c8322a"><use href="#ldCar" /></svg>
-          <svg viewBox="0 0 120 50" style="left:14%;width:7.5%;color:#e9b52c"><use href="#ldCar" /></svg>
+          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#c8322a">
+            <use href="#ldCar" />
+          </svg>
+          <svg viewBox="0 0 120 50" style="left:14%;width:7.5%;color:#e9b52c">
+            <use href="#ldCar" />
+          </svg>
         </div>
         <div class="ldLane" style="bottom:8.6%;--a:ldR2;--d:-.6s">
-          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#4a8a4a"><use href="#ldCar" /></svg>
+          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#4a8a4a">
+            <use href="#ldCar" />
+          </svg>
         </div>
       </div>
 
@@ -1697,37 +1931,70 @@
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
             <linearGradient id="ldSky2" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#7fb0d8" /><stop offset=".6" stop-color="#ffe0a6" /><stop offset=".66" stop-color="#ffcf86" />
+              <stop offset="0" stop-color="#7fb0d8" />
+              <stop offset=".6" stop-color="#ffe0a6" />
+              <stop offset=".66" stop-color="#ffcf86" />
             </linearGradient>
           </defs>
           <rect width="1600" height="900" fill="url(#ldSky2)" />
           <circle cx="260" cy="560" r="55" fill="#fff1c4" opacity=".9" />
           <path d="M0,600 Q200,570 420,590 T900,575 T1350,590 T1600,580 L1600,900 L0,900 Z" fill="#7c9a5e" />
-          <g fill="#3e6a37"><circle cx="80" cy="598" r="18" /><circle cx="110" cy="594" r="22" /><circle cx="140" cy="600" r="16" />
-            <circle cx="640" cy="588" r="20" /><circle cx="670" cy="584" r="24" /><circle cx="700" cy="590" r="18" /><circle cx="730" cy="592" r="14" />
-            <circle cx="1150" cy="592" r="18" /><circle cx="1180" cy="586" r="24" /><circle cx="1215" cy="592" r="18" /></g>
+          <g fill="#3e6a37">
+            <circle cx="80" cy="598" r="18" />
+            <circle cx="110" cy="594" r="22" />
+            <circle cx="140" cy="600" r="16" />
+            <circle cx="640" cy="588" r="20" />
+            <circle cx="670" cy="584" r="24" />
+            <circle cx="700" cy="590" r="18" />
+            <circle cx="730" cy="592" r="14" />
+            <circle cx="1150" cy="592" r="18" />
+            <circle cx="1180" cy="586" r="24" />
+            <circle cx="1215" cy="592" r="18" />
+          </g>
           <!-- strnisko (svetlé) a stojace obilie -->
           <path d="M0,615 L1600,605 L1600,900 L0,900 Z" fill="#d9b25a" />
-          <g stroke="#c99f45" stroke-width="3"><path d="M0,640 L1600,628" /><path d="M0,672 L1600,656" /><path d="M0,712 L1600,690" /><path d="M0,760 L1600,732" /><path d="M0,820 L1600,784" /></g>
+          <g stroke="#c99f45" stroke-width="3">
+            <path d="M0,640 L1600,628" />
+            <path d="M0,672 L1600,656" />
+            <path d="M0,712 L1600,690" />
+            <path d="M0,760 L1600,732" />
+            <path d="M0,820 L1600,784" />
+          </g>
           <path d="M0,615 L1600,605 L1600,700 L0,725 Z" fill="#e8c25a" />
           <path d="M0,800 L1600,770 L1600,900 L0,900 Z" fill="#e8c25a" />
-          <g stroke="#f4d77a" stroke-width="2" opacity=".8"><path d="M0,822 L1600,792" /><path d="M0,846 L1600,816" /><path d="M0,874 L1600,844" /></g>
+          <g stroke="#f4d77a" stroke-width="2" opacity=".8">
+            <path d="M0,822 L1600,792" />
+            <path d="M0,846 L1600,816" />
+            <path d="M0,874 L1600,844" />
+          </g>
           <path d="M0,800 L1600,770" stroke="#c99f45" stroke-width="3" />
         </svg>
-        <div class="ldCloud" style="left:30%;top:9%;width:20%;animation-duration:36s"><svg viewBox="0 0 200 60" style="width:100%;display:block"><path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" /></svg></div>
+        <div class="ldCloud" style="left:30%;top:9%;width:20%;animation-duration:36s"><svg viewBox="0 0 200 60"
+            style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z"
+              fill="#fff" opacity=".9" />
+          </svg></div>
         <div class="ldLane" style="bottom:22%;--a:ldSlow">
           <svg viewBox="0 0 220 100" style="left:30%;width:16%">
-            <rect x="5" y="30" width="92" height="40" fill="#4b7a3a" /><path d="M5,30 Q50,10 97,30 Z" fill="#e9c75a" />
-            <g stroke="#3a6030" stroke-width="2"><path d="M5,43 H97 M5,56 H97" /></g>
+            <rect x="5" y="30" width="92" height="40" fill="#4b7a3a" />
+            <path d="M5,30 Q50,10 97,30 Z" fill="#e9c75a" />
+            <g stroke="#3a6030" stroke-width="2">
+              <path d="M5,43 H97 M5,56 H97" />
+            </g>
             <path d="M97,64 L120,70" stroke="#222" stroke-width="4" />
-            <circle cx="25" cy="80" r="12" fill="#1a1a1a" /><circle cx="25" cy="80" r="5" fill="#e8e0c8" />
-            <circle cx="77" cy="80" r="12" fill="#1a1a1a" /><circle cx="77" cy="80" r="5" fill="#e8e0c8" />
-            <path d="M150,48 L210,52 L213,80 L150,80 Z" fill="#c8322a" /><rect x="150" y="58" width="63" height="7" fill="#1d1d1d" />
+            <circle cx="25" cy="80" r="12" fill="#1a1a1a" />
+            <circle cx="25" cy="80" r="5" fill="#e8e0c8" />
+            <circle cx="77" cy="80" r="12" fill="#1a1a1a" />
+            <circle cx="77" cy="80" r="5" fill="#e8e0c8" />
+            <path d="M150,48 L210,52 L213,80 L150,80 Z" fill="#c8322a" />
+            <rect x="150" y="58" width="63" height="7" fill="#1d1d1d" />
             <rect x="118" y="14" width="42" height="66" fill="#a8c6d2" stroke="#2a2a2a" stroke-width="4" />
             <rect x="114" y="8" width="50" height="8" fill="#c8322a" />
             <rect x="166" y="26" width="5" height="24" fill="#333" />
-            <circle cx="135" cy="76" r="22" fill="#1a1a1a" /><circle cx="135" cy="76" r="9" fill="#e8e0c8" />
-            <circle cx="199" cy="86" r="13" fill="#1a1a1a" /><circle cx="199" cy="86" r="5" fill="#e8e0c8" />
+            <circle cx="135" cy="76" r="22" fill="#1a1a1a" />
+            <circle cx="135" cy="76" r="9" fill="#e8e0c8" />
+            <circle cx="199" cy="86" r="13" fill="#1a1a1a" />
+            <circle cx="199" cy="86" r="5" fill="#e8e0c8" />
           </svg>
         </div>
         <div class="ldLane" style="bottom:9%;--a:ldSlow">
@@ -1738,19 +2005,26 @@
             <svg viewBox="0 0 260 170" style="display:block;width:100%;position:relative">
               <path d="M40,150 L40,72 L150,72 L172,96 L204,100 L204,150 Z" fill="#4c9a2a" />
               <path d="M48,72 L58,40 L148,40 L148,72 Z" fill="#efebe0" />
-              <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17" fill="#4c9a2a">CLAAS</text>
+              <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17"
+                fill="#4c9a2a">CLAAS</text>
               <path d="M60,60 L148,52" stroke="#3c7a22" stroke-width="6" />
               <rect x="150" y="40" width="48" height="58" fill="#b9d4dc" stroke="#2c3a2c" stroke-width="3" />
               <rect x="144" y="32" width="60" height="9" fill="#f2f0ea" />
               <rect x="170" y="24" width="8" height="8" fill="#ff9a1a" class="ldBlink" />
               <rect x="30" y="52" width="6" height="22" fill="#333" />
-              <rect x="200" y="124" width="58" height="22" fill="#3c7a22" /><rect x="200" y="144" width="58" height="5" fill="#d8d4c8" />
-              <circle cx="168" cy="140" r="28" fill="#1a1a1a" /><circle cx="168" cy="140" r="11" fill="#c8322a" />
-              <circle cx="62" cy="152" r="16" fill="#1a1a1a" /><circle cx="62" cy="152" r="6" fill="#c8322a" />
+              <rect x="200" y="124" width="58" height="22" fill="#3c7a22" />
+              <rect x="200" y="144" width="58" height="5" fill="#d8d4c8" />
+              <circle cx="168" cy="140" r="28" fill="#1a1a1a" />
+              <circle cx="168" cy="140" r="11" fill="#c8322a" />
+              <circle cx="62" cy="152" r="16" fill="#1a1a1a" />
+              <circle cx="62" cy="152" r="6" fill="#c8322a" />
             </svg>
             <svg class="ldSpin" viewBox="0 0 60 60" style="position:absolute;left:81%;bottom:18%;width:23%">
-              <g stroke="#c8322a" stroke-width="4" fill="none"><polygon points="30,4 52,17 52,43 30,56 8,43 8,17" />
-                <path d="M30,30 L30,4 M30,30 L52,17 M30,30 L52,43 M30,30 L30,56 M30,30 L8,43 M30,30 L8,17" /></g></svg>
+              <g stroke="#c8322a" stroke-width="4" fill="none">
+                <polygon points="30,4 52,17 52,43 30,56 8,43 8,17" />
+                <path d="M30,30 L30,4 M30,30 L52,17 M30,30 L52,43 M30,30 L30,56 M30,30 L8,43 M30,30 L8,17" />
+              </g>
+            </svg>
           </div>
         </div>
       </div>
@@ -1760,56 +2034,109 @@
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
             <linearGradient id="ldSky3" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#2e3d6b" /><stop offset=".55" stop-color="#c77b6e" /><stop offset=".7" stop-color="#f3ad66" />
+              <stop offset="0" stop-color="#2e3d6b" />
+              <stop offset=".55" stop-color="#c77b6e" />
+              <stop offset=".7" stop-color="#f3ad66" />
             </linearGradient>
           </defs>
           <rect width="1600" height="900" fill="url(#ldSky3)" />
           <path d="M0,610 Q260,560 520,590 T1040,575 T1600,595 L1600,900 L0,900 Z" fill="#5d5a6e" opacity=".8" />
           <!-- obec s kostolom -->
-          <g fill="#3d3a4a"><rect x="230" y="520" width="34" height="110" /><path d="M226,522 Q247,470 268,522 Z" /><rect x="245" y="458" width="4" height="22" />
-            <rect x="264" y="575" width="90" height="55" /><path d="M260,577 L309,545 L358,577 Z" />
-            <rect x="120" y="595" width="70" height="35" /><path d="M116,597 L155,572 L194,597 Z" />
-            <rect x="400" y="600" width="60" height="30" /><path d="M396,602 L430,580 L464,602 Z" />
-            <rect x="490" y="596" width="74" height="34" /><path d="M486,598 L527,574 L568,598 Z" /></g>
-          <g fill="#ffd98a"><rect x="135" y="605" width="10" height="9" /><rect x="420" y="608" width="9" height="8" /><rect x="510" y="606" width="10" height="9" /></g>
+          <g fill="#3d3a4a">
+            <rect x="230" y="520" width="34" height="110" />
+            <path d="M226,522 Q247,470 268,522 Z" />
+            <rect x="245" y="458" width="4" height="22" />
+            <rect x="264" y="575" width="90" height="55" />
+            <path d="M260,577 L309,545 L358,577 Z" />
+            <rect x="120" y="595" width="70" height="35" />
+            <path d="M116,597 L155,572 L194,597 Z" />
+            <rect x="400" y="600" width="60" height="30" />
+            <path d="M396,602 L430,580 L464,602 Z" />
+            <rect x="490" y="596" width="74" height="34" />
+            <path d="M486,598 L527,574 L568,598 Z" />
+          </g>
+          <g fill="#ffd98a">
+            <rect x="135" y="605" width="10" height="9" />
+            <rect x="420" y="608" width="9" height="8" />
+            <rect x="510" y="606" width="10" height="9" />
+          </g>
           <path d="M0,625 L1600,625 L1600,900 L0,900 Z" fill="#4a5a3c" />
           <path d="M0,660 L1600,660 L1600,712 L0,712 Z" fill="#7a7266" />
-          <rect x="0" y="690" width="1600" height="5" fill="#2c2a28" /><rect x="0" y="700" width="1600" height="4" fill="#2c2a28" />
+          <rect x="0" y="690" width="1600" height="5" fill="#2c2a28" />
+          <rect x="0" y="700" width="1600" height="4" fill="#2c2a28" />
           <path d="M0,712 L1600,712 L1600,900 L0,900 Z" fill="#3e4c33" />
           <!-- trakčné vedenie -->
-          <g fill="#3a3b40"><rect x="110" y="470" width="7" height="200" /><rect x="510" y="470" width="7" height="200" /><rect x="910" y="470" width="7" height="200" /><rect x="1310" y="470" width="7" height="200" />
-            <rect x="110" y="482" width="80" height="4" /><rect x="510" y="482" width="80" height="4" /><rect x="910" y="482" width="80" height="4" /><rect x="1310" y="482" width="80" height="4" /></g>
+          <g fill="#3a3b40">
+            <rect x="110" y="470" width="7" height="200" />
+            <rect x="510" y="470" width="7" height="200" />
+            <rect x="910" y="470" width="7" height="200" />
+            <rect x="1310" y="470" width="7" height="200" />
+            <rect x="110" y="482" width="80" height="4" />
+            <rect x="510" y="482" width="80" height="4" />
+            <rect x="910" y="482" width="80" height="4" />
+            <rect x="1310" y="482" width="80" height="4" />
+          </g>
           <path d="M0,500 Q200,512 400,500 T800,500 T1200,500 T1600,500" stroke="#222" stroke-width="2" fill="none" />
           <path d="M0,492 Q200,500 400,492 T800,492 T1200,492 T1600,492" stroke="#222" stroke-width="1.5" fill="none" />
           <!-- priecestie: výstražník a závora -->
           <rect x="1232" y="680" width="10" height="150" fill="#ddd" />
           <path d="M1205,690 L1270,640 M1205,640 L1270,690" stroke="#fff" stroke-width="10" />
-          <path d="M1205,690 L1270,640 M1205,640 L1270,690" stroke="#c8322a" stroke-width="10" stroke-dasharray="12 12" />
+          <path d="M1205,690 L1270,640 M1205,640 L1270,690" stroke="#c8322a" stroke-width="10"
+            stroke-dasharray="12 12" />
           <rect x="1214" y="708" width="46" height="26" rx="6" fill="#222" />
           <rect x="1252" y="800" width="26" height="34" fill="#e8e4dc" />
           <rect x="880" y="806" width="380" height="10" fill="#fff" />
           <path d="M880,811 H1260" stroke="#c8322a" stroke-width="10" stroke-dasharray="30 30" />
         </svg>
-        <div class="ldBlink" style="position:absolute;left:76.4%;top:79.2%;width:1.1%;aspect-ratio:1;border-radius:50%;background:#ff3020;box-shadow:0 0 18px 6px rgba(255,50,30,.8)"></div>
-        <div class="ldBlink b2" style="position:absolute;left:77.9%;top:79.2%;width:1.1%;aspect-ratio:1;border-radius:50%;background:#ff3020;box-shadow:0 0 18px 6px rgba(255,50,30,.8)"></div>
+        <div class="ldBlink"
+          style="position:absolute;left:76.4%;top:79.2%;width:1.1%;aspect-ratio:1;border-radius:50%;background:#ff3020;box-shadow:0 0 18px 6px rgba(255,50,30,.8)">
+        </div>
+        <div class="ldBlink b2"
+          style="position:absolute;left:77.9%;top:79.2%;width:1.1%;aspect-ratio:1;border-radius:50%;background:#ff3020;box-shadow:0 0 18px 6px rgba(255,50,30,.8)">
+        </div>
         <div class="ldLane" style="bottom:23.4%;--a:ldTrain">
           <svg viewBox="0 0 1200 110" style="left:0;width:72%">
             <path d="M10,95 L10,42 Q12,20 44,18 L220,18 L220,95 Z" fill="#c0392b" />
             <rect x="10" y="58" width="210" height="9" fill="#efe3c2" />
-            <rect x="22" y="28" width="26" height="20" rx="8" fill="#22303c" /><rect x="52" y="28" width="22" height="20" rx="8" fill="#22303c" />
+            <rect x="22" y="28" width="26" height="20" rx="8" fill="#22303c" />
+            <rect x="52" y="28" width="22" height="20" rx="8" fill="#22303c" />
             <rect x="40" y="12" width="150" height="8" fill="#7b7f86" />
             <rect x="16" y="78" width="10" height="6" fill="#fff6c0" />
-            <g fill="#25272b"><rect x="30" y="92" width="60" height="10" /><rect x="140" y="92" width="60" height="10" /></g>
-            <g fill="#3a3d42"><circle cx="45" cy="102" r="7" /><circle cx="75" cy="102" r="7" /><circle cx="155" cy="102" r="7" /><circle cx="185" cy="102" r="7" /></g>
+            <g fill="#25272b">
+              <rect x="30" y="92" width="60" height="10" />
+              <rect x="140" y="92" width="60" height="10" />
+            </g>
+            <g fill="#3a3d42">
+              <circle cx="45" cy="102" r="7" />
+              <circle cx="75" cy="102" r="7" />
+              <circle cx="155" cy="102" r="7" />
+              <circle cx="185" cy="102" r="7" />
+            </g>
             <g id="ldCoach">
               <rect x="230" y="22" width="310" height="73" rx="6" fill="#2f6a8f" />
               <rect x="230" y="68" width="310" height="8" fill="#efe3c2" />
-              <g fill="#ffd98a"><rect x="250" y="34" width="30" height="22" rx="3" /><rect x="292" y="34" width="30" height="22" rx="3" /><rect x="334" y="34" width="30" height="22" rx="3" />
-                <rect x="376" y="34" width="30" height="22" rx="3" /><rect x="418" y="34" width="30" height="22" rx="3" /><rect x="460" y="34" width="30" height="22" rx="3" /><rect x="502" y="34" width="24" height="22" rx="3" /></g>
-              <g fill="#25272b"><rect x="250" y="92" width="60" height="10" /><rect x="460" y="92" width="60" height="10" /></g>
-              <g fill="#3a3d42"><circle cx="265" cy="102" r="7" /><circle cx="295" cy="102" r="7" /><circle cx="475" cy="102" r="7" /><circle cx="505" cy="102" r="7" /></g>
+              <g fill="#ffd98a">
+                <rect x="250" y="34" width="30" height="22" rx="3" />
+                <rect x="292" y="34" width="30" height="22" rx="3" />
+                <rect x="334" y="34" width="30" height="22" rx="3" />
+                <rect x="376" y="34" width="30" height="22" rx="3" />
+                <rect x="418" y="34" width="30" height="22" rx="3" />
+                <rect x="460" y="34" width="30" height="22" rx="3" />
+                <rect x="502" y="34" width="24" height="22" rx="3" />
+              </g>
+              <g fill="#25272b">
+                <rect x="250" y="92" width="60" height="10" />
+                <rect x="460" y="92" width="60" height="10" />
+              </g>
+              <g fill="#3a3d42">
+                <circle cx="265" cy="102" r="7" />
+                <circle cx="295" cy="102" r="7" />
+                <circle cx="475" cy="102" r="7" />
+                <circle cx="505" cy="102" r="7" />
+              </g>
             </g>
-            <use href="#ldCoach" x="320" /><use href="#ldCoach" x="640" />
+            <use href="#ldCoach" x="320" />
+            <use href="#ldCoach" x="640" />
           </svg>
         </div>
       </div>
@@ -1819,63 +2146,134 @@
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
             <linearGradient id="ldSky4" x1="0" x2="0" y1="0" y2="1">
-              <stop offset="0" stop-color="#060a1a" /><stop offset=".7" stop-color="#1c2550" />
+              <stop offset="0" stop-color="#060a1a" />
+              <stop offset=".7" stop-color="#1c2550" />
             </linearGradient>
           </defs>
           <rect width="1600" height="900" fill="url(#ldSky4)" />
-          <g fill="#fff"><circle cx="120" cy="80" r="2" /><circle cx="300" cy="150" r="1.6" /><circle cx="480" cy="60" r="2.2" /><circle cx="700" cy="120" r="1.5" />
-            <circle cx="860" cy="50" r="2" /><circle cx="1010" cy="170" r="1.6" /><circle cx="1180" cy="90" r="2.1" /><circle cx="1420" cy="140" r="1.7" />
-            <circle cx="1540" cy="60" r="2" /><circle cx="60" cy="230" r="1.4" /><circle cx="560" cy="250" r="1.5" /><circle cx="1300" cy="250" r="1.4" /></g>
+          <g fill="#fff">
+            <circle cx="120" cy="80" r="2" />
+            <circle cx="300" cy="150" r="1.6" />
+            <circle cx="480" cy="60" r="2.2" />
+            <circle cx="700" cy="120" r="1.5" />
+            <circle cx="860" cy="50" r="2" />
+            <circle cx="1010" cy="170" r="1.6" />
+            <circle cx="1180" cy="90" r="2.1" />
+            <circle cx="1420" cy="140" r="1.7" />
+            <circle cx="1540" cy="60" r="2" />
+            <circle cx="60" cy="230" r="1.4" />
+            <circle cx="560" cy="250" r="1.5" />
+            <circle cx="1300" cy="250" r="1.4" />
+          </g>
           <path d="M1390,120 a46,46 0 1 0 40,70 a36,36 0 1 1 -40,-70 Z" fill="#f3ecc8" />
-          <g fill="#11172c"><rect x="0" y="470" width="150" height="250" /><rect x="170" y="520" width="240" height="200" /><rect x="430" y="400" width="110" height="320" />
-            <rect x="560" y="560" width="260" height="160" /><rect x="840" y="480" width="200" height="240" /><rect x="1060" y="540" width="280" height="180" />
-            <rect x="1360" y="430" width="130" height="290" /><rect x="1500" y="520" width="100" height="200" /></g>
-          <g fill="#ffd36b"><rect x="20" y="500" width="12" height="10" /><rect x="74" y="560" width="12" height="10" /><rect x="110" y="620" width="12" height="10" />
-            <rect x="200" y="550" width="12" height="10" /><rect x="290" y="600" width="12" height="10" /><rect x="360" y="560" width="12" height="10" />
-            <rect x="450" y="430" width="12" height="10" /><rect x="500" y="520" width="12" height="10" /><rect x="460" y="640" width="12" height="10" />
-            <rect x="600" y="590" width="12" height="10" /><rect x="720" y="640" width="12" height="10" /><rect x="880" y="510" width="12" height="10" />
-            <rect x="960" y="600" width="12" height="10" /><rect x="1000" y="540" width="12" height="10" /><rect x="1100" y="580" width="12" height="10" />
-            <rect x="1250" y="620" width="12" height="10" /><rect x="1390" y="470" width="12" height="10" /><rect x="1440" y="560" width="12" height="10" />
-            <rect x="1530" y="600" width="12" height="10" /><rect x="1180" y="660" width="12" height="10" /></g>
+          <g fill="#11172c">
+            <rect x="0" y="470" width="150" height="250" />
+            <rect x="170" y="520" width="240" height="200" />
+            <rect x="430" y="400" width="110" height="320" />
+            <rect x="560" y="560" width="260" height="160" />
+            <rect x="840" y="480" width="200" height="240" />
+            <rect x="1060" y="540" width="280" height="180" />
+            <rect x="1360" y="430" width="130" height="290" />
+            <rect x="1500" y="520" width="100" height="200" />
+          </g>
+          <g fill="#ffd36b">
+            <rect x="20" y="500" width="12" height="10" />
+            <rect x="74" y="560" width="12" height="10" />
+            <rect x="110" y="620" width="12" height="10" />
+            <rect x="200" y="550" width="12" height="10" />
+            <rect x="290" y="600" width="12" height="10" />
+            <rect x="360" y="560" width="12" height="10" />
+            <rect x="450" y="430" width="12" height="10" />
+            <rect x="500" y="520" width="12" height="10" />
+            <rect x="460" y="640" width="12" height="10" />
+            <rect x="600" y="590" width="12" height="10" />
+            <rect x="720" y="640" width="12" height="10" />
+            <rect x="880" y="510" width="12" height="10" />
+            <rect x="960" y="600" width="12" height="10" />
+            <rect x="1000" y="540" width="12" height="10" />
+            <rect x="1100" y="580" width="12" height="10" />
+            <rect x="1250" y="620" width="12" height="10" />
+            <rect x="1390" y="470" width="12" height="10" />
+            <rect x="1440" y="560" width="12" height="10" />
+            <rect x="1530" y="600" width="12" height="10" />
+            <rect x="1180" y="660" width="12" height="10" />
+          </g>
           <rect x="0" y="720" width="1600" height="12" fill="#2a2d35" />
           <rect x="0" y="732" width="1600" height="100" fill="#1f2228" />
           <path d="M0,782 H1600" stroke="#8a8a80" stroke-width="4" stroke-dasharray="46 34" />
           <rect x="0" y="832" width="1600" height="68" fill="#141a14" />
-          <g><g fill="#2d3137"><rect x="200" y="610" width="6" height="112" /><rect x="700" y="610" width="6" height="112" /><rect x="1200" y="610" width="6" height="112" /></g>
-            <g fill="#ffc25a"><rect x="200" y="606" width="34" height="6" /><rect x="700" y="606" width="34" height="6" /><rect x="1200" y="606" width="34" height="6" /></g>
-            <g fill="#ffd27a" opacity=".1"><ellipse cx="226" cy="760" rx="70" ry="22" /><ellipse cx="726" cy="760" rx="70" ry="22" /><ellipse cx="1226" cy="760" rx="70" ry="22" /></g></g>
+          <g>
+            <g fill="#2d3137">
+              <rect x="200" y="610" width="6" height="112" />
+              <rect x="700" y="610" width="6" height="112" />
+              <rect x="1200" y="610" width="6" height="112" />
+            </g>
+            <g fill="#ffc25a">
+              <rect x="200" y="606" width="34" height="6" />
+              <rect x="700" y="606" width="34" height="6" />
+              <rect x="1200" y="606" width="34" height="6" />
+            </g>
+            <g fill="#ffd27a" opacity=".1">
+              <ellipse cx="226" cy="760" rx="70" ry="22" />
+              <ellipse cx="726" cy="760" rx="70" ry="22" />
+              <ellipse cx="1226" cy="760" rx="70" ry="22" />
+            </g>
+          </g>
         </svg>
         <div class="ldLane" style="bottom:52%;--a:ldHeli">
           <div style="left:30%;width:15%">
             <div class="ldBob" style="position:relative">
-              <svg class="ldSweep" viewBox="0 0 100 300" style="position:absolute;left:58%;top:70%;width:70%;opacity:.8">
-                <path d="M46,0 L54,0 L100,300 L0,300 Z" fill="url(#ldBeam)" /></svg>
+              <svg class="ldSweep" viewBox="0 0 100 300"
+                style="position:absolute;left:58%;top:70%;width:70%;opacity:.8">
+                <path d="M46,0 L54,0 L100,300 L0,300 Z" fill="url(#ldBeam)" />
+              </svg>
               <svg viewBox="0 0 300 110" style="display:block;width:100%;position:relative">
                 <path d="M62,52 L0,46 L0,56 L62,68 Z" fill="#e9e9e4" />
                 <path d="M0,46 L8,18 L20,18 L16,50 Z" fill="#e9e9e4" />
                 <path d="M60,50 L230,40 Q272,42 288,64 Q286,82 260,86 L82,86 L60,72 Z" fill="#f2f2ee" />
                 <path d="M120,40 L212,33 L218,42 L120,47 Z" fill="#c9cbc7" />
                 <path d="M64,62 L282,58 L286,68 L70,72 Z" fill="#2a9d78" />
-                <g fill="#2b3a4b"><circle cx="120" cy="56" r="5" /><circle cx="140" cy="55" r="5" /><circle cx="160" cy="54" r="5" /><circle cx="180" cy="53" r="5" />
-                  <path d="M246,48 Q274,50 284,64 L246,64 Z" /></g>
-                <text x="98" y="82" font-family="Arial,sans-serif" font-weight="900" font-size="12" fill="#1f6e55">POLÍCIA</text>
+                <g fill="#2b3a4b">
+                  <circle cx="120" cy="56" r="5" />
+                  <circle cx="140" cy="55" r="5" />
+                  <circle cx="160" cy="54" r="5" />
+                  <circle cx="180" cy="53" r="5" />
+                  <path d="M246,48 Q274,50 284,64 L246,64 Z" />
+                </g>
+                <text x="98" y="82" font-family="Arial,sans-serif" font-weight="900" font-size="12"
+                  fill="#1f6e55">POLÍCIA</text>
                 <rect x="168" y="22" width="6" height="12" fill="#555" />
                 <path d="M110,94 H250 M130,86 v8 M230,86 v8" stroke="#666" stroke-width="3" />
               </svg>
-              <svg class="ldRotor" viewBox="0 0 300 10" style="position:absolute;left:-8%;top:16%;width:116%"><rect y="3" width="300" height="4" rx="2" fill="#2a2a2a" /></svg>
-              <div class="ldBlink fast" style="position:absolute;left:60%;top:80%;width:3.5%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 14px 5px rgba(70,150,255,.9)"></div>
+              <svg class="ldRotor" viewBox="0 0 300 10" style="position:absolute;left:-8%;top:16%;width:116%">
+                <rect y="3" width="300" height="4" rx="2" fill="#2a2a2a" />
+              </svg>
+              <div class="ldBlink fast"
+                style="position:absolute;left:60%;top:80%;width:3.5%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 14px 5px rgba(70,150,255,.9)">
+              </div>
             </div>
           </div>
         </div>
         <div class="ldLane" style="bottom:9.4%;--a:ldChase">
           <div style="left:13%;width:7.5%">
-            <svg viewBox="0 0 120 30" style="position:absolute;left:92%;bottom:18%;width:160%"><path d="M0,10 L120,0 L120,30 L0,16 Z" fill="url(#ldHead)" /></svg>
-            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#1d2a3a;position:relative"><use href="#ldCar" /></svg>
+            <svg viewBox="0 0 120 30" style="position:absolute;left:92%;bottom:18%;width:160%">
+              <path d="M0,10 L120,0 L120,30 L0,16 Z" fill="url(#ldHead)" />
+            </svg>
+            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#1d2a3a;position:relative">
+              <use href="#ldCar" />
+            </svg>
           </div>
           <div style="left:0;width:7.5%">
-            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#f2f2ee;position:relative"><use href="#ldCar" /><rect x="6" y="28" width="110" height="5" fill="#2a9d78" /></svg>
-            <div class="ldBlink fast" style="position:absolute;left:44%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)"></div>
-            <div class="ldBlink fast b2" style="position:absolute;left:56%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)"></div>
+            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#f2f2ee;position:relative">
+              <use href="#ldCar" />
+              <rect x="6" y="28" width="110" height="5" fill="#2a9d78" />
+            </svg>
+            <div class="ldBlink fast"
+              style="position:absolute;left:44%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)">
+            </div>
+            <div class="ldBlink fast b2"
+              style="position:absolute;left:56%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)">
+            </div>
           </div>
         </div>
       </div>
@@ -1886,7 +2284,7 @@
         <div id="loadfill"></div>
       </div>
       <div id="loadstatus">Načítavam…</div>
-      <div id="ldSndHint" style="display:none">🔊 Klikni alebo stlač kláves – zapne sa zvuk</div>
+      <div id="ldSndHint" style="display:none">🔊 Klikni alebo stlač klávesu – zapne sa zvuk</div>
       <div id="loaderr"></div>
     </div>
   </div>
@@ -1940,6 +2338,7 @@
   <script src="data/city-limits.js"></script>
   <script src="data/places.js"></script>
   <script src="data/oneway.js"></script>
+  <script src="data/pedestrian.js"></script>
   <!-- elektrické vedenia z OSM (tools/power_lines.py) -->
   <script src="data/power.js"></script>
   <script src="data/hu-names.js"></script>
@@ -1977,6 +2376,7 @@
   <script src="src/monuments.js"></script>
   <script src="src/barracks.js"></script>
   <script src="src/sports.js"></script>
+  <script src="src/namestie.js"></script>
   <script src="src/roundabouts.js"></script>
   <script src="src/churches.js"></script>
   <script src="src/police.js"></script>

@@ -215,7 +215,8 @@ function dnPatchFacade(mat){
   const tex=mat.map, cv=tex && tex.image; if(!cv || !cv._win || !cv._win.length || mat.userData.dnWin) return;
   if(!(mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial)) return;
   if(typeof BLD_MATS!=='undefined' && BLD_MATS && (BLD_MATS.includes(mat) || BLD_TEX.includes(tex))) return;   // bežné budovy a ich textúry má dnPatchBuildings
-  mat.userData.dnWin=true; const mask=dnFacadeMask(cv); mask.flipY=tex.flipY; mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;   // vUv už obsahuje posun/opakovanie textúry
+  mat.userData.dnWin=true; const mask=dnFacadeMask(cv); mask.flipY=tex.flipY; mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;
+  mask.minFilter=mask.magFilter=THREE.NearestFilter; mask.generateMipmaps=false;   // bez prelínania masky: inak by pri zhasnutých oknách svietili okraje   // vUv už obsahuje posun/opakovanie textúry
   const prev=mat.onBeforeCompile;
   mat.onBeforeCompile=(sh,r)=>{ if(prev) prev(sh,r);
     sh.uniforms.uDnNight=DN.uNight; sh.uniforms.uDnFac={ value:mask };

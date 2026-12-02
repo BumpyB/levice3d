@@ -76,7 +76,7 @@ window.addEventListener('keydown', e=>{
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
   if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetFire(); else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba)
-  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 → BMW M5 → Felicia → Zetor
+  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
@@ -414,6 +414,7 @@ async function boot(){
     nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
+    namMark();             // Námestie hrdinov: mestský úrad, hotely, Kleinov dom, Ditúria, Kanárik, pošta – vlastný model (namestie.js)
     abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
     await bootYield();
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
@@ -454,6 +455,7 @@ async function boot(){
     await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
+    staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)

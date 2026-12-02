@@ -203,35 +203,58 @@ function carEnvMap(){
   const t=new THREE.CubeTexture([side,side,face('#86b6e0','#9cc6e8','#b4d4ec'),face('#56604f','#56604f','#56604f'),side,side]);
   t.needsUpdate=true; return t;
 }
-// text slovenskej ŠPZ do obdĺžnika (cx,cy = stred textovej časti, h = výška tabuľky): LV + znak + 543BO
+// text slovenskej ŠPZ do obdĺžnika (cx,cy = stred textovej časti, h = výška tabuľky): LV + znak + 336GH
+// podľa predlohy: vysoké úzke písmo (veľké písmená ~73 % výšky tabuľky) s rozostupmi, znak s bielym lemom medzi okresom a číslom
 function drawPlateText(g, cx, cy, h, maxW, text){
-  const a=text.slice(0,2), b=text.slice(2), fs=h*.62, sw=h*.36, gap=h*.07;
-  g.font='700 '+fs+'px "DIN Alternate", "Arial Narrow", Arial, sans-serif'; g.textBaseline='middle'; g.textAlign='left';
-  const wa=g.measureText(a).width, wb=g.measureText(b).width, tot=wa+wb+sw+2*gap, k=Math.min(1,maxW/tot);
+  const a=text.slice(0,2), b=text.slice(2), fs=h*1.02, sw=h*.4, gap=h*.12, sp=h*.06;
+  g.font='600 '+fs+'px "DIN Condensed", "Arial Narrow", "Liberation Sans Narrow", "Roboto Condensed", Arial, sans-serif';
+  g.textBaseline='alphabetic'; g.textAlign='left';
+  const wid=t=>{ let w=0; for(const c of t) w+=g.measureText(c).width+sp; return w-sp; };
+  const wa=wid(a), wb=wid(b), tot=wa+wb+sw+2*gap, k=Math.min(.82,maxW/tot);   // písmo stlačené do šírky ako na tabuľke
+  const base=fs*.36;   // účiaria tak, aby veľké písmená boli v strede
+  const run=(t,x)=>{ for(const c of t){ g.fillText(c,x,base); x+=g.measureText(c).width+sp; } return x-sp; };
   g.save(); g.translate(cx,cy); g.scale(k,1); let x=-tot/2;
-  g.fillStyle='#111'; g.fillText(a,x,h*.03); x+=wa+gap;
-  // štátny znak: červený štít, biely dvojkríž, modré trojvršie
-  const sh=h*.46, y0=-sh/2;
-  g.beginPath(); g.moveTo(x,y0); g.lineTo(x+sw,y0); g.lineTo(x+sw,y0+sh*.62); g.quadraticCurveTo(x+sw,y0+sh*.92,x+sw/2,y0+sh); g.quadraticCurveTo(x,y0+sh*.92,x,y0+sh*.62); g.closePath();
-  g.fillStyle='#d21f26'; g.fill();
+  g.fillStyle='#161616'; x=run(a,x)+gap;
+  // štátny znak: biely lem, červený štít, biely dvojkríž na modrom trojvrší (znak sa nestláča)
+  const sh=h*.5, y0=-sh/2-h*.02, sx=x;
+  g.save(); g.translate(sx+sw/2,0); g.scale(1/k,1); g.translate(-sw/2*k,0);
+  // štít podľa predlohy: rovný vrch, zvislé boky do polovice, oblúky do hrotu; dvojkríž s rozšírenými koncami ramien
+  // stojí na strednom vrchu modrého trojvršia (kríž sa kreslí pod vrchy)
+  const W=sw*k, shield=i=>{ g.beginPath(); g.moveTo(i,y0+i); g.lineTo(W-i,y0+i); g.lineTo(W-i,y0+sh*.5);
+    g.bezierCurveTo(W-i,y0+sh*.8,W*.68,y0+sh*.92-i*.4,W/2,y0+sh-i*1.3); g.bezierCurveTo(W*.32,y0+sh*.92-i*.4,i,y0+sh*.8,i,y0+sh*.5); g.closePath(); };
+  shield(0); g.fillStyle='#fff'; g.fill(); g.strokeStyle='#8a8a8a'; g.lineWidth=h*.007; g.stroke();
+  const L=h*.02; shield(L); g.fillStyle='#d52b1e'; g.fill();
   g.save(); g.clip();
-  g.fillStyle='#1d3f9c'; for(const [dx,r] of [[.5,.27],[.2,.22],[.8,.22]]){ g.beginPath(); g.arc(x+sw*dx,y0+sh*1.02,sw*r*1.25,0,7); g.fill(); }
+  // rameno kríža: pás dĺžky 2l a hrúbky t, konce sa vydutými oblúkmi rozširujú na 1,8 t
+  const arm=(cx,cy,l,t,rot)=>{ const f=t*.9, e=t*1.15; g.save(); g.translate(cx,cy); g.rotate(rot); g.beginPath();
+    g.moveTo(-l,-f); g.quadraticCurveTo(-l+e*.35,-t/2,-l+e,-t/2); g.lineTo(l-e,-t/2); g.quadraticCurveTo(l-e*.35,-t/2,l,-f);
+    g.lineTo(l,f); g.quadraticCurveTo(l-e*.35,t/2,l-e,t/2); g.lineTo(-l+e,t/2); g.quadraticCurveTo(-l+e*.35,t/2,-l,f); g.closePath(); g.fill(); g.restore(); };
+  const c=W/2, t=W*.115; g.fillStyle='#fff';
+  arm(c,y0+sh*.4,sh*.3,t,Math.PI/2);   // zvislé rameno od vrchu po stredný vrch
+  arm(c,y0+sh*.27,W*.2,t*.92,0);          // horné (kratšie) priečne rameno
+  arm(c,y0+sh*.47,W*.32,t,0);              // dolné priečne rameno
+  g.fillStyle='#0b4ea2'; g.beginPath();
+  for(const [dx,dy,r] of [[.5,.64,.22],[.17,.72,.22],[.83,.72,.22]]){ g.moveTo(W*dx+W*r,y0+sh*dy+W*r); g.arc(W*dx,y0+sh*dy+W*r,W*r,0,Math.PI*2); }
+  g.fill(); g.fillRect(0,y0+sh*.86,W,sh*.2);
   g.restore();
-  g.fillStyle='#fff'; const cxs=x+sw/2, lw=sw*.14;
-  g.fillRect(cxs-lw/2,y0+sh*.1,lw,sh*.62);
-  g.fillRect(cxs-sw*.3,y0+sh*.24,sw*.6,lw); g.fillRect(cxs-sw*.36,y0+sh*.42,sw*.72,lw);
-  x+=sw+gap; g.fillStyle='#111'; g.fillText(b,x,h*.03);
+  g.restore();
+  x+=sw+gap; g.fillStyle='#161616'; run(b,x);
   g.restore();
 }
 function plateTexture(text){
-  const cv=document.createElement('canvas'); cv.width=520; cv.height=112; const g=cv.getContext('2d');
-  g.fillStyle='#fbfbf7'; g.fillRect(0,0,520,112);
-  g.fillStyle='#1d3f9c'; g.fillRect(0,0,58,112);
-  g.fillStyle='#ffd23f'; for(let k=0;k<12;k++){ const a=k/12*Math.PI*2; g.beginPath(); g.arc(29+Math.cos(a)*17,38+Math.sin(a)*17,2.6,0,7); g.fill(); }
-  g.fillStyle='#fff'; g.font='700 30px Segoe UI, sans-serif'; g.textAlign='center'; g.fillText('SK',29,96);
-  g.strokeStyle='#222'; g.lineWidth=5; g.strokeRect(2.5,2.5,515,107);
-  drawPlateText(g, 290, 56, 112, 440, text);
-  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=4; return tex;
+  const Wc=1040, Hc=224, cv=document.createElement('canvas'); cv.width=Wc; cv.height=Hc; const g=cv.getContext('2d');
+  const rr=(x,y,w,h,r)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); };
+  g.fillStyle='#8d8f8c'; g.fillRect(0,0,Wc,Hc);   // hliníkový okraj
+  rr(4,4,Wc-8,Hc-8,14); g.fillStyle='#f6f7f4'; g.fill();
+  rr(10,10,Wc-20,Hc-20,10); g.strokeStyle='#2a2a2a'; g.lineWidth=5; g.stroke();   // čierny rámik
+  // pás EÚ: modrý, kruh 12 hviezd, SK
+  g.save(); rr(12,12,Wc-24,Hc-24,8); g.clip(); g.fillStyle='#1f4fb4'; g.fillRect(12,12,104,Hc-24); g.restore();
+  g.fillStyle='#ffd400';
+  for(let k=0;k<12;k++){ const a=k/12*Math.PI*2, px=64+Math.cos(a)*31, py=76+Math.sin(a)*31;
+    g.beginPath(); for(let j=0;j<10;j++){ const r=j%2? 2.6 : 6.4, b=-Math.PI/2+j*Math.PI/5; g.lineTo(px+Math.cos(b)*r, py+Math.sin(b)*r); } g.closePath(); g.fill(); }
+  g.fillStyle='#fff'; g.font='600 44px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='alphabetic'; g.fillText('SK',64,182);
+  drawPlateText(g, 578, 112, Hc, 880, text);
+  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=8; return tex;
 }
 function buildWheel(side, front){
   const steer=new THREE.Group(), spin=new THREE.Group(); steer.add(spin);
@@ -270,6 +293,12 @@ const CAR_MODELS={
          gears:[19.5,29.4,43,56,67,80,115],   // SMG7 (m/s pri 8250 ot.); 7. predĺžený, nech na maximálke netočí cez ~6100
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],   // ŠPZ: stred a normála (model má len 3D text)
          exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h' },
+  // to isté BMW s maskáčovou fóliou (podľa fotky: khaki, piesková, tmavoolivová), ŠPZ z fotky
+  m5camo:{ name:'BMW M5 Camo', label:'BMW M5 CAMO', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
+         rpmMax:8250, engine:'v10', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
+         gears:[19.5,29.4,43,56,67,80,115],
+         plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],
+         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'maskáčová fólia · V10 5.0 · 373 kW' },
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
   police:{ name:'Škoda Felicia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
@@ -435,6 +464,44 @@ function zetorSmoke(model){
       s.material.opacity=u.a*(1-q)*Math.min(1,u.t/.08); }
   };
 }
+// maskáčová textúra (opakovateľná – škvrny sa kreslia aj posunuté o šírku plátna)
+function carCamoTexture(){
+  const N=512, cv=document.createElement('canvas'); cv.width=cv.height=N; const g=cv.getContext('2d');
+  let sd=20021; const rnd=()=>((sd=(sd*16807)%2147483647)/2147483647);
+  g.fillStyle='#a9a780'; g.fillRect(0,0,N,N);
+  const blob=(col, r0, r1, n)=>{ g.fillStyle=col;
+    for(let i=0;i<n;i++){ const cx=rnd()*N, cy=rnd()*N, r=r0+rnd()*(r1-r0), k=9+(rnd()*5|0), ph=rnd()*6.28, sx=.7+rnd()*.9;
+      const pts=[]; for(let j=0;j<k;j++){ const a=j/k*Math.PI*2, rr=r*(.6+.4*Math.sin(a*2+ph)+.25*rnd()); pts.push([Math.cos(a)*rr*sx, Math.sin(a)*rr]); }
+      for(const ox of [-N,0,N]) for(const oy of [-N,0,N]){ g.beginPath();
+        for(let j=0;j<=k;j++){ const p=pts[j%k], q=pts[(j+1)%k], mx=(p[0]+q[0])/2, my=(p[1]+q[1])/2;
+          if(!j) g.moveTo(cx+ox+mx, cy+oy+my); else g.quadraticCurveTo(cx+ox+p[0], cy+oy+p[1], cx+ox+mx, cy+oy+my); }
+        g.fill(); } } };
+  blob('#c8c4a0', 40, 85, 9);   // piesková
+  blob('#878870', 30, 70, 8);   // sivoolivová
+  blob('#5d5f46', 26, 60, 10);  // tmavá olivová
+  blob('#b8b690', 18, 34, 10);
+  const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=4; return t;
+}
+// lak → maskáč: model nemá použiteľné UV laku, textúra sa premieta z troch strán v súradniciach modelu (m)
+function carCamoPaint(m){
+  const tex=carCamoTexture();
+  m.color.setRGB(1,1,1); m.map=null; m.name='camoPaint';
+  if('roughness' in m) m.roughness=Math.max(m.roughness||0,.55);
+  if('clearcoat' in m) m.clearcoat=0;
+  m.onBeforeCompile=sh=>{
+    sh.uniforms.camoTex={ value:tex };
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vCamoP; varying vec3 vCamoN;')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvCamoP=position; vCamoN=normal;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D camoTex; varying vec3 vCamoP; varying vec3 vCamoN;')
+      .replace('#include <color_fragment>',`#include <color_fragment>
+        vec3 cw=pow(abs(normalize(vCamoN)),vec3(4.)); cw/=cw.x+cw.y+cw.z;
+        vec3 cp=vCamoP/3.2;
+        vec3 cc=texture2D(camoTex,cp.zy).rgb*cw.x+texture2D(camoTex,cp.xz+.37).rgb*cw.y+texture2D(camoTex,cp.xy+.71).rgb*cw.z;
+        diffuseColor.rgb*=cc;`);
+  };
+  m.customProgramCacheKey=()=>'carCamo';
+  m.needsUpdate=true;
+}
 async function loadCarKit(key, env){
   const M=CAR_MODELS[key], b64=M.b64();
   if(!b64) throw new Error('model '+M.name+' chýba');
@@ -462,6 +529,7 @@ async function loadCarKit(key, env){
     m.needsUpdate=true;
   });
   if(M.plate) setCarPlates(M, body, bodyP, mats);
+  if(M.camo && mats.paint) carCamoPaint(mats.paint);
   if(mats.headReflector) splitCarChrome(group, mats.headReflector);
   if(mats.headLens) mats.headLens.depthWrite=false;
   if(mats.glass) mats.glass.depthWrite=true;

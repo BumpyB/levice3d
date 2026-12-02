@@ -92,13 +92,19 @@ function hummerLiveryTex(scheme){
   t.repeat.set(1/4.9,1/2.1); t.offset.set(2.45/4.9,0);   // UV bočnice = súradnice tvaru v metroch
   return t;
 }
-// disk kolesa (veko valca): biely so 6 otvormi
+// bok kolesa (veko valca): vysoká pneumatika (off-road) a malý disk s 8 otvormi podľa fotky – disk ~56 % priemeru
 function hummerRimTex(col){
-  const cv=texCanvas(128,128,g=>{ g.fillStyle='#1a1a1a'; g.fillRect(0,0,128,128);
-    g.fillStyle=col; g.beginPath(); g.arc(64,64,60,0,Math.PI*2); g.fill();
-    g.strokeStyle='rgba(0,0,0,.25)'; g.lineWidth=3; g.beginPath(); g.arc(64,64,52,0,Math.PI*2); g.stroke();
-    g.fillStyle='#262626'; for(let k=0;k<6;k++){ const a=k/6*Math.PI*2; g.beginPath(); g.ellipse(64+Math.cos(a)*36,64+Math.sin(a)*36,11,8,a,0,Math.PI*2); g.fill(); }
-    g.fillStyle='#bdbdbd'; g.beginPath(); g.arc(64,64,15,0,Math.PI*2); g.fill(); g.fillStyle='#555'; g.beginPath(); g.arc(64,64,6,0,Math.PI*2); g.fill(); });
+  const cv=texCanvas(128,128,g=>{ g.fillStyle='#161617'; g.fillRect(0,0,128,128);
+    g.fillStyle='#202123'; g.beginPath(); g.arc(64,64,63,0,Math.PI*2); g.fill();   // bok pneumatiky
+    g.strokeStyle='rgba(255,255,255,.05)'; g.lineWidth=2; for(const r of [56,47,41]){ g.beginPath(); g.arc(64,64,r,0,Math.PI*2); g.stroke(); }
+    g.fillStyle='#0e0e0f'; g.beginPath(); g.arc(64,64,37.5,0,Math.PI*2); g.fill();   // tieň pri ráfiku
+    g.fillStyle=col; g.beginPath(); g.arc(64,64,36,0,Math.PI*2); g.fill();
+    g.strokeStyle='rgba(0,0,0,.22)'; g.lineWidth=1.5; g.beginPath(); g.arc(64,64,32,0,Math.PI*2); g.stroke();
+    g.fillStyle='#242424'; for(let k=0;k<8;k++){ const a=(k+.5)/8*Math.PI*2; g.save(); g.translate(64+Math.cos(a)*23,64+Math.sin(a)*23); g.rotate(a);
+      g.beginPath(); g.moveTo(-4,-4.5); g.lineTo(4,-6); g.lineTo(4,6); g.lineTo(-4,4.5); g.closePath(); g.fill(); g.restore(); }
+    g.fillStyle='rgba(0,0,0,.18)'; g.beginPath(); g.arc(64,64,14,0,Math.PI*2); g.fill();
+    g.fillStyle=col; g.beginPath(); g.arc(64,64,12.5,0,Math.PI*2); g.fill();   // stredové veko s logom
+    g.strokeStyle='rgba(0,0,0,.3)'; g.lineWidth=2; g.beginPath(); g.arc(64,64,6,.6,Math.PI*2-.2); g.stroke(); });
   return new THREE.CanvasTexture(cv);
 }
 function buildHummerModel(scheme){
