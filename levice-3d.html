@@ -833,6 +833,72 @@
       display: block;
     }
 
+    /* stíhačka na mobile: posuvník plynu pri pravom okraji, vľavo od neho BRZDY / FORSÁŽ a RAKETA / PODVOZOK */
+    .jetBtn {
+      display: none !important;
+    }
+
+    body.touch.jet .jetBtn {
+      display: flex !important;
+    }
+
+    body.jet .tsmall .carOnly {
+      display: none;
+    }
+
+    body.touch.jet #thrSlider {
+      right: calc(14px + env(safe-area-inset-right));
+      height: 200px;
+    }
+
+    body.touch.jet #tHand {
+      right: calc(82px + env(safe-area-inset-right));
+    }
+
+    body.touch.jet #tNitro {
+      right: calc(82px + env(safe-area-inset-right));
+      bottom: calc(116px + env(safe-area-inset-bottom));
+    }
+
+    #tFire {
+      right: calc(176px + env(safe-area-inset-right));
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      width: 84px;
+      height: 84px;
+      border-color: #ff7a5a;
+    }
+
+    #tGear {
+      right: calc(176px + env(safe-area-inset-right));
+      bottom: calc(116px + env(safe-area-inset-bottom));
+      width: 84px;
+      height: 84px;
+      font-size: 11px;
+    }
+
+    #tGear small {
+      font-size: 9px;
+      font-weight: 600;
+      opacity: .8;
+    }
+
+    /* úzka obrazovka (na výšku): RAKETA a PODVOZOK nad stĺpcom tlačidiel, aby nezasahovali do joysticku */
+    @media (max-width: 560px) {
+      body.touch.jet #tFire {
+        right: calc(82px + env(safe-area-inset-right));
+        bottom: calc(210px + env(safe-area-inset-bottom));
+        width: 76px;
+        height: 76px;
+      }
+
+      body.touch.jet #tGear {
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: calc(240px + env(safe-area-inset-bottom));
+        width: 64px;
+        height: 64px;
+      }
+    }
+
     #thrSlider .lbl {
       position: absolute;
       left: 0;
@@ -1107,6 +1173,8 @@
     </div>
     <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
     <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
+    <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
+    <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span>🛬</span>PODVOZOK<small>vysunutý</small></div>
     <div id="thrSlider">
       <div class="lbl">PLYN</div>
       <div class="fill"></div>
@@ -1114,8 +1182,8 @@
     </div>
     <div class="tsmall">
       <div class="tbtn" data-key="KeyH" title="klaksón">📯</div>
-      <div class="tbtn" data-key="KeyV" title="iné auto">🚗</div>
-      <div class="tbtn" data-key="KeyR" title="späť na cestu">↩️</div>
+      <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
+      <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
       <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
       <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>

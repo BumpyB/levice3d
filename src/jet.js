@@ -271,14 +271,18 @@ function jetReset(){
   car.x=s.x; car.z=s.z; car.h=s.h; car.vx=car.vz=0; car.y=JET.pos.y-JET.gearH;
   JET.cam.set(s.x-Math.cos(s.h)*30, JET.pos.y+8, s.z-Math.sin(s.h)*30); JET.camOff=null; JET.superS=false; JET.vaporT=0; JET.shake=0; JET.spool=0; JET.abK=0; JET.abrk=0; JET.chuteT=0; jetChuteRemove(); if(JET.vel) JET.vel.set(0,0,0); JET.aHold=undefined;
   if(TILES.list.length) tilesEnsure(s.x,s.z,450);
-  jetMesh(0); jetThrottleHud();
+  jetMesh(0); jetThrottleHud(); jetGearHud();
 }
 window.addEventListener('keydown',e=>{
   if(JET.on && (e.code==='PageUp' || e.code==='PageDown')) e.preventDefault();   // plyn – stránka sa neposúva
   if(!JET.on || state!=='drive' || e.repeat) return;
   if(e.code==='KeyX'){ jetSetArcade(!JET.arcade); return; }
   if(e.code==='KeyG' && !JET.ground){ JET.gear=!JET.gear; for(const p of JET.gearParts) p.visible=JET.gear; showMsg(JET.gear? 'Podvozok vysunutý' : 'Podvozok zasunutý',1000); }
+  jetGearHud();
 });
+// mobil: popis tlačidla PODVOZOK podľa stavu (levice-3d.html #tGear)
+function jetGearHud(){ const b=document.getElementById('tGear'), s=JET.gear? 'vysunutý' : 'zasunutý';
+  if(b && b._s!==s){ b._s=s; b.innerHTML='<span>'+(JET.gear? '🛬' : '🛫')+'</span>PODVOZOK<small>'+s+'</small>'; } }
 const _jVh=new THREE.Vector3(), _jF=new THREE.Vector3(), _jU=new THREE.Vector3(), _jR=new THREE.Vector3(), _jQ=new THREE.Quaternion(), _jA=new THREE.Vector3();
 function jetRot(ax,ay,az,ang,local){ _jQ.setFromAxisAngle(_jA.set(ax,ay,az),ang); if(local) JET.q.multiply(_jQ); else JET.q.premultiply(_jQ); }
 // arkádový let: rýchlosť pozdĺž nosa, ťah − odpor − tiaž do kopca; pod pádovou rýchlosťou klesá a nos padá;
@@ -553,6 +557,7 @@ function jetFire(){
 function jetRearm(){ for(const S of JET.stores||[]){ S.on=true; S.g.visible=true; } JET_MIS.emptyMsg=false; JET_MIS.reload=0; }
 function jetMissilesUpdate(dt){
   JET_MIS.cd=Math.max(0,JET_MIS.cd-dt);
+  if(keys['KeyR'] && state==='drive' && JET_MIS.cd<=0) jetFire();   // podržané R / tlačidlo RAKETA = paľba (dotyk nemá opakovanie klávesu)
   if(JET.stores && JET.stores.some(s=>!s.on) && JET.crashT<=0){
     if(JET.arcade? !JET.stores.some(s=>s.on) && (JET_MIS.reload+=dt)>5 : JET.ground && JET.V<1){ jetRearm(); showMsg('🚀 Rakety doplnené',1200); } }
   for(const M of JET_MIS.list){ if(!M.on) continue;

@@ -148,7 +148,7 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník = plyn, 🔥 forsáž, joystick = knipel, ⛔ brzdy' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa, X arkáda/simulácia',6000);
+  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa, X arkáda/simulácia',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
