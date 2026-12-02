@@ -679,6 +679,12 @@
       border-radius: 6px;
     }
 
+    #ldSndHint {
+      margin-top: 6px;
+      font-size: 12px;
+      color: #ffd27a;
+    }
+
     #loadstatus {
       margin-top: 12px;
       font-size: 13.5px;
@@ -1438,7 +1444,7 @@
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>H</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-      <b>V</b> – iné auto (Peugeot 307 / BMW M5) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
+      <b>V</b> – iné auto (Peugeot / BMW / Felicia / Zetor) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -1493,7 +1499,7 @@
         <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
         <div><b>Klaksón</b> <kbd>H</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
-        <div><b>Auto</b> <kbd>V</kbd> prepína Peugeot 307 ↔ BMW M5</div>
+        <div><b>Auto</b> <kbd>V</kbd> prepína Peugeot 307, BMW M5, Škoda Felicia a Zetor 7245</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
         <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
@@ -1880,6 +1886,7 @@
         <div id="loadfill"></div>
       </div>
       <div id="loadstatus">Načítavam…</div>
+      <div id="ldSndHint" style="display:none">🔊 Klikni alebo stlač kláves – zapne sa zvuk</div>
       <div id="loaderr"></div>
     </div>
   </div>
@@ -1922,6 +1929,9 @@
   <script src="data/engine-m5.js"></script>
   <script src="data/engine-p307.js"></script>
   <script src="data/engine-bus.js"></script>
+  <script src="data/engine-fel.js"></script>
+  <script src="data/engine-zetor.js"></script>
+  <script src="data/sfx-combine.js"></script>
   <script src="data/heli-mi8.js"></script>
   <!-- horizont okolia: profil kopcov z terénu (Terrarium z10, ±60 km), uhly v stotinách stupňa v 3 pásmach, veže Mochoviec -->
   <script src="data/horizon.js"></script>
@@ -1984,6 +1994,7 @@
   <script src="src/batch.js"></script>
   <script src="src/retro.js"></script>
   <script src="src/dev.js"></script>
+  <script src="src/load-sound.js"></script>
   <script src="src/main.js"></script>
 </body>
 

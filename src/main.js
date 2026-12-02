@@ -76,7 +76,7 @@ window.addEventListener('keydown', e=>{
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
   if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetFire(); else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba)
-  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 ↔ BMW M5
+  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 → BMW M5 → Felicia → Zetor
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
@@ -235,6 +235,7 @@ function updateCarMesh(dt){
   const sp=Math.hypot(car.vx,car.vz);
   updateBackfire(dt, sp);
   if(CAR.modelFlame) CAR.modelFlame.visible=NITRO.active;
+  if(CAR.smoke) CAR.smoke(dt);   // čierny dym Zetora pod plynom
   if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
   // výška a náklon podľa terénu pod štyrmi kolesami
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
@@ -259,6 +260,8 @@ function updateCarMesh(dt){
   car.yG0=yG;
   carGroup.position.set(car.x, car.y+ROAD_Y, car.z);
   carGroup.rotation.set(-carTilt.p, Math.PI/2-car.h, carTilt.r, 'YXZ');
+  if(CAR.wheelie){ updateWheelie(dt);   // Zetor na zadných: otočenie okolo zadnej nápravy (cars.js)
+    const a=CAR_WHEELIE.a; carGroup.rotation.x-=a; carGroup.position.y-=CAR.wz[1]*Math.sin(a); }
   // pruženie karosérie (pružina + tlmič): náklon von zo zákruty, predklon pri brzdení, záklon pri rozbehu
   const latA=(car.fwd||0)*(car.yaw||0), kd=Math.min(dt,.033);
   carTilt.lon+=((state==='drive'? car.acc||0 : 0)-carTilt.lon)*Math.min(1,dt*10);
@@ -267,7 +270,7 @@ function updateCarMesh(dt){
   carTilt.pv+=((tPitch-carTilt.bp)*90-carTilt.pv*11)*kd; carTilt.bp+=carTilt.pv*kd;
   bodyGroup.rotation.z=carTilt.br; bodyGroup.rotation.x=carTilt.bp;
   const fwd=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h), dSpin=fwd/CAR.wr*dt;
-  wheels.forEach((w,i)=>{ if(!(car.hb && i>=2)) w.rotation.x+=dSpin; });   // kolesá sa točia podľa rýchlosti; ručná brzda blokuje zadné
+  wheels.forEach((w,i)=>{ if(!(car.hb && i>=2)) w.rotation.x+=dSpin*(w.userData.spinK||1); });   // kolesá sa točia podľa rýchlosti; ručná brzda blokuje zadné
   for(const s of steerWheels) s.rotation.y=-(car.steer||0);                // predné kolesá podľa natočenia volantu
   if(carLights) carLights(!!car.braking && sp>.3 && state==='drive');      // brzdové svetlá
 }
@@ -379,8 +382,11 @@ function updateSkids(){
 }
 
 /* ---------------- 11. štart aplikácie ---------------- */
+// krátka prestávka počas načítania: prehliadač spracuje kliky a klávesy (zapnutie zvuku) a animácie
+function bootYield(){ return new Promise(r=>setTimeout(r,0)); }
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
+  ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js)
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
@@ -409,13 +415,17 @@ async function boot(){
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
+    await bootYield();
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     klcAddCrossings();     // prechod pre chodcov pri obecnom úrade v Kľačanoch (klacany.js)
     rbInit();              // kruhové objazdy: zvýšené ostrovy (roundabouts.js)
     prepCrossings();
-    buildTrees();          // poloha a druh stromov (siete stavajú dlaždice)
+    await bootYield();
+    await buildTrees();    // poloha a druh stromov (siete stavajú dlaždice)
+    await groundOrthoLoad();   // ortofoto pre farby polí okolia (scene.js)
+    await bootYield();
     tilesInit();
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
@@ -426,12 +436,14 @@ async function boot(){
     heliPadInit();         // heliport v areáli nemocnice, na ňom Mi-8 (helicopter.js)
     staticBuild(buildDruzba);
     staticBuild(buildTowerBlocks);
+    await bootYield();
     staticBuild(buildCastle);
     buildFountain();
     staticBuild(buildBridges);
     buildTrains();
     buildCrossingBarriers();   // závory na všetkých priecestiach
     buildRailCatenary();       // trakčné vedenie elektrifikovaných tratí mimo staničného obvodu
+    await bootYield();
     staticBuild(buildBusStation);
     staticBuild(buildShopDetails);
     staticBuild(buildTescoPylon);
@@ -439,34 +451,46 @@ async function boot(){
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
+    await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
+    await bootYield();
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     buildSes();            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
+    await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
     buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
+    await bootYield();
     buildHorizon();
     buildSky();
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
     farmInit();                // kombajn CLAAS a traktory Zetor (reflektor kombajnu je v scéne od začiatku)
+    await bootYield();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     buildJet();                // MiG-29 pre štart na letisku Tekovský Hrádok
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
+    buildKlcParkedCombine();   // zaparkovaný kombajn pri zastávke ul. M. Kukučína (klacany.js)
     initSkids();
     setLoad(95,'Púšťam chodcov na chodníky…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
+    await bootYield();
     buildWalkways();
+    await bootYield();
     initPeds();
+    await bootYield();
     initCyclists();
     createSafeHouseMarkers();
+    await bootYield();
     dnInitLamps();             // pouličné lampy (stavajú ich dlaždice)
+    await bootYield();
     initCitySigns();           // tabule začiatku a konca obce (stavajú ich dlaždice)
+    await bootYield();
     initPower();               // elektrické vedenia (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
@@ -479,13 +503,14 @@ async function boot(){
     buildTimePick();
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
+    ldSoundStop();
     document.getElementById('overlayLoad').style.display='none';
     document.body.classList.remove('loading');
     state='menu';
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)
   }catch(e){
-    console.error(e);
+    console.error(e); ldSoundStop();
     const err=document.getElementById('loaderr');
     err.style.display='block';
     err.textContent='Chyba pri spúšťaní: '+e.message;

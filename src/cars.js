@@ -273,7 +273,12 @@ const CAR_MODELS={
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
   police:{ name:'Škoda Felicia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
-         exhausts:[[-.45,.3,-1.95]], info:'' }
+         exhausts:[[-.45,.3,-1.95]], info:'' },
+  // civilná Felicia (kópia modelu policajnej bez majáka a polepu) a traktor Zetor 7245 (model z farm.js)
+  felicia:{ name:'Škoda Felicia', label:'ŠKODA FELICIA', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
+         rpmMax:4500, engine:'felicia', paintEnv:.55, info:'1.3 MPI · 50 kW · max. 155 km/h' },
+  zetor:{ name:'Zetor 7245', label:'ZETOR 7245', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
+         rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' }
 };
 let carKey='p307';
 async function gunzipB64(b64){
@@ -332,6 +337,104 @@ function splitCarChrome(group, refl){
     m2.position.copy(o.position); m2.quaternion.copy(o.quaternion); m2.scale.copy(o.scale); o.parent.add(m2);
   }
 }
+// modré plamene nitra pri koncovkách výfuku [x, y, z, (smer hore)]; pri 4 koncovkách užšie
+function carNitroFlame(parent, exhausts, dy){
+  const flame=new THREE.Group(); flame.visible=false; parent.add(flame); flame.userData.jets=[];
+  for(const e of exhausts){
+    const jet=new THREE.Group(); jet.position.set(e[0], e[1]+dy, e[2]); jet.userData.s=exhausts.length>2? .7 : 1; flame.add(jet); flame.userData.jets.push(jet);
+    if(e[3]) jet.rotation.x=Math.PI/2;   // zvislý výfuk (traktor)
+    for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
+      const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
+      jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
+    }
+  }
+  return flame;
+}
+// hrateľná civilná Felicia: kópia súpravy policajnej Felicie (spoločné geometrie), vlastný lak, svetlá, bez majáka
+const FELICIA_COLOR=0x2f6b4f;
+function feliciaCarKit(){
+  const K=CAR_MODELS.police.kit; if(!K) throw new Error('chýba model policajnej Felicie');
+  const g=K.group.clone(true), A=[], B=[]; K.group.traverse(o=>A.push(o)); g.traverse(o=>B.push(o));
+  const map=new Map(A.map((o,k)=>[o,B[k]]));
+  for(const o of B.filter(o=>o.isSprite)) o.parent.remove(o);
+  const mats={};
+  for(const nm of ['paint','tail','headReflector','brake3','amber']) if(K.mats[nm]){ mats[nm]=K.mats[nm].clone(); }
+  if(mats.paint){ mats.paint.map=null; mats.paint.color.setHex(FELICIA_COLOR); mats.paint.name='felPaint'; }
+  g.traverse(o=>{ if(!o.isMesh) return;
+    if(TRAFFIC_HIDE.has(o.material.name) || TRAFFIC_HIDE.has(o.name)){ o.visible=false; return; }
+    for(const nm in mats) if(o.material===K.mats[nm]) o.material=mats[nm]; });
+  g.name='felicia'; g.visible=false; scene.add(g);
+  const flame=map.get(K.flame);
+  flame.userData.jets=(K.flame.userData.jets||[]).map(j=>map.get(j));   // clone() kopíruje userData cez JSON – odkazy na plamene treba premapovať
+  const lights=brake=>{
+    const on=typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0;
+    if(lights.last===brake+on) return; lights.last=brake+on;
+    if(mats.headReflector) mats.headReflector.emissiveIntensity=on*2.6;
+    if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12+on*.8;
+    if(mats.brake3) mats.brake3.emissiveIntensity=brake? 3 : .05;
+  };
+  return { group:g, body:map.get(K.body), wheels:K.wheels.map(w=>map.get(w)), steer:K.steer.map(w=>map.get(w)), mats, flame, modelFlame:null, pops:null, lights,
+           wr:K.wr, wx:K.wx, wz:K.wz.slice(), hl:K.hl, hw:K.hw };
+}
+// hrateľný Zetor 7245: model z farm.js (počiatok = zadná náprava) posunutý tak, aby stred bol medzi nápravami
+function zetorCarKit(){
+  if(!FARM.glowTex) throw new Error('farm.js ešte nie je pripravený');
+  const Z=buildZetorModel(), group=new THREE.Group(), bodyP=new THREE.Group(), cz=1.1;
+  group.name='zetor'; bodyP.position.y=.9; Z.g.position.set(0,-.9,-cz); bodyP.add(Z.g); group.add(bodyP);
+  Z.g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  // poradie kolies ako pri autách: predné ľavé, pravé, zadné ľavé, pravé; predné menšie → točia sa rýchlejšie
+  const wheels=[Z.wheels[2],Z.wheels[3],Z.wheels[0],Z.wheels[1]];
+  Z.wheels[2].userData.spinK=Z.wheels[3].userData.spinK=.74/.5;
+  const flame=carNitroFlame(Z.g, [[-.42,2.98,.85,1]], 0);
+  const lights=brake=>{
+    const on=typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0, fl=(performance.now()/450|0)%2;
+    const key=brake+on*2+fl*10; if(lights.last===key) return; lights.last=key;
+    Z.lamp.emissive.setRGB(on,on*.95,on*.85);
+    for(const sp of Z.lights) sp.material.opacity= sp.userData.tail? (brake? 1 : on*.8) : on;
+    Z.beacon.material.emissive.setRGB(fl*.9,fl*.4,0); Z.bGlow.material.opacity=fl*(.35+.65*on);   // maják bliká
+  };
+  group.visible=false; scene.add(group);
+  return { group, body:bodyP, wheels, steer:Z.steer, mats:{}, flame, modelFlame:null, pops:null, lights, smoke:zetorSmoke(Z.g), wheelie:true,
+           wr:.74, wx:.82, wz:[2.2-cz, -cz], hl:2.15, hw:1.08 };
+}
+// Zetor na zadných kolesách: nitro s plynom zdvihne predok (uhol a, rýchlosť v, čas nitra t)
+const CAR_WHEELIE={ a:0, v:0, t:0 };
+function updateWheelie(dt){
+  const W=CAR_WHEELIE, thr=state==='drive' && (keys['ArrowUp']||keys['KeyW']||TOUCH.up);
+  W.t= NITRO.active? W.t+dt : 0;
+  const lift=NITRO.active && thr && W.t<1.3 && !car.air, T=lift? .42 : 0, kd=Math.min(dt,.033);
+  W.v+=((T-W.a)*(lift? 24 : 32)-W.v*(lift? 6 : 2.5))*kd; W.a+=W.v*kd;
+  if(W.a<0){ const imp=-W.v; W.a=0; W.v=imp>.6? imp*.25 : 0;   // dopad predných kolies
+    if(imp>.6){ look.shake=Math.min(.7,imp*.25); if(typeof thud==='function') thud(Math.min(.8,imp*.3)); } }
+  W.a=Math.min(W.a,.6);
+}
+// čierny dym z výfuku Zetora pod plynom (oblaky v svete, stúpajú a rozplývajú sa); pri voľnobehu len slabý obláčik
+function zetorSmoke(model){
+  const cv=document.createElement('canvas'); cv.width=cv.height=64; const g=cv.getContext('2d'), gr=g.createRadialGradient(32,32,0,32,32,32);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.5,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64);
+  const tex=new THREE.CanvasTexture(cv), pool=[], pipe=new THREE.Vector3(), P=new THREE.Vector3(-.42,3.0,.85);
+  for(let i=0;i<60;i++){ const m=new THREE.SpriteMaterial({ map:tex, color:0x141414, transparent:true, depthWrite:false, opacity:0 });
+    const sp=new THREE.Sprite(m); sp.visible=false; sp.userData={ t:9, life:1, vx:0, vy:0, vz:0, a:0, s0:.3, s1:2 }; scene.add(sp); pool.push(sp); }
+  let acc=0, k=0;
+  return dt=>{
+    const drive=state==='drive' && carKey==='zetor';
+    const thr=drive && (keys['ArrowUp']||keys['KeyW']||TOUCH.up), sp=Math.hypot(car.vx,car.vz);
+    // pod plynom hustý čierny (najviac pri rozbiehaní), inak občas sivý obláčik
+    const rate= !drive? 0 : thr? 26-10*Math.min(1,sp/11) : 2.5, dark= thr? .62 : .18;
+    acc+=rate*dt;
+    if(acc>=1){ model.updateMatrixWorld(); pipe.copy(P); model.localToWorld(pipe); }
+    while(acc>=1){ acc-=1; const s=pool[k++%pool.length], u=s.userData;
+      s.position.copy(pipe); s.visible=true;
+      Object.assign(u, { t:0, life: thr? 1.6+Math.random()*.8 : 1.1, a:dark*(.75+Math.random()*.25), s0:.35, s1: thr? 2.2+Math.random()*1.2 : 1.2,
+        vx:car.vx*.6+(Math.random()-.5)*.5, vy:1.6+Math.random()*.8, vz:car.vz*.6+(Math.random()-.5)*.5 }); }
+    for(const s of pool){ const u=s.userData; if(u.t>=u.life){ if(s.visible){ s.visible=false; s.material.opacity=0; } continue; }
+      u.t+=dt; const q=Math.min(1,u.t/u.life), dr=Math.exp(-dt*1.6);
+      u.vx*=dr; u.vz*=dr; u.vy*=Math.exp(-dt*.8);
+      s.position.x+=u.vx*dt; s.position.y+=u.vy*dt; s.position.z+=u.vz*dt;
+      const sc=u.s0+(u.s1-u.s0)*Math.sqrt(q); s.scale.set(sc,sc,1);
+      s.material.opacity=u.a*(1-q)*Math.min(1,u.t/.08); }
+  };
+}
 async function loadCarKit(key, env){
   const M=CAR_MODELS[key], b64=M.b64();
   if(!b64) throw new Error('model '+M.name+' chýba');
@@ -368,14 +471,7 @@ async function loadCarKit(key, env){
     modelFlame.visible=false;
     modelFlame.traverse(o=>{ if(o.isMesh){ o.castShadow=false; Object.assign(o.material,{ blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, side:THREE.DoubleSide }); } });
   }
-  const flame=new THREE.Group(); flame.visible=false; bodyP.add(flame); flame.userData.jets=[];
-  for(const e of M.exhausts||[[.45,.3,-2.1]]){
-    const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.exhausts&&M.exhausts.length>2? .7 : 1; flame.add(jet); flame.userData.jets.push(jet);   // pri 4 koncovkách užšie
-    for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
-      const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
-      jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
-    }
-  }
+  const flame=carNitroFlame(bodyP, M.exhausts||[[.45,.3,-2.1]], -.55);
   // plamene pri podraďovaní (backfire): oranžové šľahnutia z koncoviek
   let pops=null;
   if(M.backfire){
@@ -412,7 +508,7 @@ async function buildCarModel(){
   CAR.env=carEnvMap();
   const pm=new THREE.PMREMGenerator(renderer), env=pm.fromCubemap(CAR.env).texture; pm.dispose();
   for(const key of Object.keys(CAR_MODELS)){
-    try{ CAR_MODELS[key].kit=await loadCarKit(key, env); }
+    try{ CAR_MODELS[key].kit=CAR_MODELS[key].kitFn? CAR_MODELS[key].kitFn() : await loadCarKit(key, env); }
     catch(e){ console.log('Model '+CAR_MODELS[key].name+' sa nenačítal: '+e.message); }
   }
   const first=Object.keys(CAR_MODELS).find(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc);
@@ -443,7 +539,8 @@ function useCar(key, quiet){
   carGroup=k.group; bodyGroup=k.body; wheels=k.wheels; steerWheels=k.steer; nitroFlame=k.flame; carLights=k.lights; k.lights.last=undefined;
   if(CAR.modelFlame) CAR.modelFlame.visible=false;
   if(CAR.pops) CAR.pops.visible=false;
-  Object.assign(CAR, { wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
+  CAR_WHEELIE.a=CAR_WHEELIE.v=0;
+  Object.assign(CAR, { smoke:k.smoke||null, wheelie:!!k.wheelie, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;
   carGroup.visible=true;

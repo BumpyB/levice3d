@@ -37,7 +37,7 @@ Hrateľné územie (~394 km²): Levice, Tlmače a okolité obce od Hronského Be
 | Medzerník / B | ručná brzda (drift) |
 | ľavý Shift | nitro (zrazený cyklista ho naplní) |
 | H | klaksón |
-| V | iné auto (Peugeot 307 / BMW M5) |
+| V | iné auto (Peugeot 307 / BMW M5 / Škoda Felicia / Zetor 7245) |
 | R | späť na cestu |
 | P | pauza |
 | M | hudba zap./vyp. |

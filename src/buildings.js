@@ -478,7 +478,7 @@ function lidarTrees(){
   if(!window.LEVICE_TREES || !window.LEVICE_TREES.b64) return null;
   return dec(window.LEVICE_TREES,true).concat(dec(window.LEVICE_REGION_TREES,false));
 }
-function buildTrees(){
+async function buildTrees(){
   const w=WORLD, spots=[];
   const add=(x,z,type,s,cr)=>{ if(isFree(x,z,type==='bush'?.6:1.0)) spots.push({ x, z, type, s, r:type==='bush'?0:.3, cr }); };
   const lid=lidarTrees();
@@ -492,7 +492,9 @@ function buildTrees(){
     for(const zn of zones){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of zn.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } zn.bb=[x0,x1,z0,z1];
       for(let i=Math.floor(x0/ZC);i<=Math.floor(x1/ZC);i++) for(let j=Math.floor(z0/ZC);j<=Math.floor(z1/ZC);j++){ const k=i+','+j; let a=zg.get(k); if(!a) zg.set(k,a=[]); a.push(zn); } }
     const zoneAt=(x,z)=>{ const a=zg.get(Math.floor(x/ZC)+','+Math.floor(z/ZC)); if(a) for(const zn of a){ const b=zn.bb; if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&pointInPoly(x,z,zn.pts)) return zn.kind; } return null; };
+    let nT=0;
     for(const t of lid){
+      if(++nT%60000===0 && typeof bootYield==='function') await bootYield();   // počas načítania nech prehliadač spracuje kliky
       if(t.x<w.minX+3||t.x>w.maxX-3||t.z<w.minZ+3||t.z>w.maxZ-3) continue;
       const k=zoneAt(t.x,t.z), rnd=Math.random();
       if(k && k!=='cemetery' && k!=='allotments' && !inCity(t.x,t.z)) continue;   // mimo mesta les z OSM kreslí forest.js – strom by bol dvakrát
@@ -553,7 +555,12 @@ let TREE_KIT=null;
 // stromoradie vysokých topoľov po oboch stranách Tlmačskej cesty mimo mesta: skutočné stromy DMP 1.0 pri ceste sa
 // premenia na topole, procedurálne (~10 m) len tam, kde reálny strom nie je
 function roadPoplars(spots){
-  for(const t of spots){ if(inCity(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
+  // len stromy v obdĺžniku okolo Tlmačskej cesty (nearestRoad pre státisíce stromov okolia trvalo sekundy)
+  let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9;
+  for(const r of WORLD.roads) if(r.name==='Tlmačská cesta') for(const p of r.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
+  x0-=20; x1+=20; z0-=20; z1+=20;
+  for(const t of spots){ if(t.x<x0 || t.x>x1 || t.z<z0 || t.z>z1) continue;
+    if(inCity(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
     const nr=nearestRoad(t.x,t.z); if(nr && nr.seg.road && nr.seg.road.name==='Tlmačská cesta' && nr.d<15){ t.type='poplar'; t.s=.85+Math.min(1,(t.cr||2.5)/4.5)*.3; } }
   const near=[], realNear=(x,z)=>{ WORLD.treeGrid.query(x,z,near); for(const o of near) if(o.cr && Math.hypot(o.x-x,o.z-z)<9) return true; return false; };
   let rs=7; const rnd=()=>{ rs=(rs*16807)%2147483647; return rs/2147483647; };

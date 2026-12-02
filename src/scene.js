@@ -105,6 +105,48 @@ function fieldStrips(g,t,X,Z,ppm,p){
         u+=L; m++; } }
     v+=w; k++; }
 }
+// farby okolia podľa ortofota ZBGIS (to isté ako satelitný pohľad, data/sat-ortho.js, 8 m/px): dekóduje sa raz pri štarte,
+// do dlaždice mimo mesta sa nakreslí jeho výrez cez procedurálne políčka – polia majú skutočné farby a pri prelínaní
+// so satelitným pohľadom (stíhačka ~1 km) farby nadväzujú. Lesy, voda, dvory a koľaje sa kreslia až potom (ostanú ostré).
+const GROUND_ORTHO={ img:null, graded:false, alpha:.9 };
+// ortofoto je tmavé a do modra (priemer RGB 81/103/91, jas ~87; procedurálne polia ~167) – raz pri štarte zosvetlí a zohreje
+// (zisk po kanáloch + mierna sýtosť), aby polia ladili s hrou; výsledok je plátno (drawImage ho berie ako obrázok)
+const GROUND_ORTHO_GAIN=[1.85,1.55,1.2], GROUND_ORTHO_SAT=1.15;
+function groundOrthoLoad(){
+  const D=window.LEVICE_SAT; if(!D || GROUND_ORTHO.img) return Promise.resolve();
+  return new Promise(res=>{ const im=new Image();
+    im.onload=()=>{
+      try{ const cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height; const g=cv.getContext('2d'); g.drawImage(im,0,0);
+        const d=g.getImageData(0,0,cv.width,cv.height), a=d.data, [kr,kg,kb]=GROUND_ORTHO_GAIN, S=GROUND_ORTHO_SAT;
+        for(let i=0;i<a.length;i+=4){ const r=a[i]*kr, gg=a[i+1]*kg, b=a[i+2]*kb, l=.299*r+.587*gg+.114*b;
+          a[i]=l+(r-l)*S; a[i+1]=l+(gg-l)*S; a[i+2]=l+(b-l)*S; }   // Uint8ClampedArray orezáva 0–255
+        g.putImageData(d,0,0); GROUND_ORTHO.img=cv; GROUND_ORTHO.graded=true; im.src=''; }   // pôvodný obrázok sa uvoľní
+      catch(e){ GROUND_ORTHO.img=im; }
+      res(); };
+    im.onerror=()=>res(); im.src=D.jpg; });
+}
+function groundOrthoDraw(g,t,cw,ch,skip){
+  const D=window.LEVICE_SAT, im=GROUND_ORTHO.img; if(!im) return;
+  const kx=im.width/(D.x1-D.x0), kz=im.height/(D.z1-D.z0), T=TILE_SIZE, pad=2;   // o 2 px širší výrez – bez švov medzi dlaždicami
+  const sx=(t.x0-D.x0)*kx-pad, sy=(t.z0-D.z0)*kz-pad, sw=T*kx+2*pad, sh=T*kz+2*pad;
+  if(sx<0 || sy<0 || sx+sw>im.width || sy+sh>im.height) return;   // za okrajom ortofota ostanú procedurálne políčka
+  const dx=pad/(T*kx)*cw, dy=pad/(T*kz)*ch;
+  g.save();
+  // obytné zóny, dvory a areály obcí bez ortofota (strechy by sa rozmazali po zemi) – orezanie evenodd: dlaždica mínus polygóny
+  if(skip && skip.length){ g.beginPath(); g.rect(-1,-1,cw+2,ch+2); for(const f of skip) f(); g.clip('evenodd'); }
+  g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.globalAlpha=GROUND_ORTHO.alpha;
+  g.drawImage(im, sx,sy,sw,sh, -dx,-dy,cw+2*dx,ch+2*dy);
+  // jemné zrno cez ortofoto (8 m/px je zblízka rozmazané): vopred nakreslený vzor, jedno vyplnenie – tisíce malých obdĺžnikov
+  // vnútri orezania podľa obcí stáli ~60 ms na dlaždicu (sekanie pri jazde)
+  g.globalAlpha=1; g.fillStyle=groundOrthoGrain(g); g.fillRect(-1,-1,cw+2,ch+2);
+  g.restore();
+}
+function groundOrthoGrain(g){
+  if(!GROUND_ORTHO.grain){ const N=256, cv=document.createElement('canvas'); cv.width=cv.height=N; const c=cv.getContext('2d'), rnd=seededRnd(931);
+    for(let i=0;i<N*N/60;i++){ c.fillStyle=rnd()<.5?'rgba(60,70,40,.09)':'rgba(240,235,200,.08)'; c.fillRect(rnd()*N, rnd()*N, 1.5+rnd()*3, 1.5+rnd()*3); }
+    GROUND_ORTHO.grain=cv; }
+  return g.createPattern(GROUND_ORTHO.grain,'repeat');
+}
 function* groundTileTexture(t){
   const w=WORLD, T=TILE_SIZE, ppm=GROUND_PPM, cw=Math.round(T*ppm), ch=cw;
   const cv=document.createElement('canvas'); cv.width=cw; cv.height=ch;
@@ -137,6 +179,10 @@ function* groundTileTexture(t){
         for(let x=x0+(Math.round(z)%2);x<x1;x+=2.2) if(x>t.x0-3 && x<t.x0+T+3 && pointInPoly(x,z,p.pts)) g.fillRect(X(x),Z(z),1*ppm,1.9*ppm); }
     }
   }
+  if(!cityT){ const skip=[];
+    for(const p of w.parks) if(/^(residential|farmyard|industrial|commercial|retail)$/.test(p.kind) && hit(p,2))
+      skip.push(()=>{ p.pts.forEach((pt,i)=> i? g.lineTo(X(pt.x),Z(pt.z)) : g.moveTo(X(pt.x),Z(pt.z))); g.closePath(); });
+    groundOrthoDraw(g,t,cw,ch,skip); }
   yield;
   for(const wd of w.woods){ if(!hit(wd,2)) continue; g.fillStyle=wd.kind==='scrub'||wd.kind==='heath'?'#6f9851':'#5d8946'; path(wd.pts,true); g.fill(); }
   for(const sp of w.sports){ if(!hit(sp,2)) continue;

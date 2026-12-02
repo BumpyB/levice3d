@@ -15,12 +15,13 @@ function satAvailable(){ return !!window.LEVICE_SAT; }
 
 function satBuild(){
   const D=window.LEVICE_SAT; if(SAT.built || !D) return; SAT.built=true;
-  const img=new Image(), tex=new THREE.Texture(img);
-  img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.jpg;
+  const img=GROUND_ORTHO.img || new Image(), tex=new THREE.Texture(img);   // ten istý dekódovaný obrázok ako farby polí (scene.js)
+  if(GROUND_ORTHO.img) tex.needsUpdate=true; else { img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.jpg; }
   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;
   // ortofoto už má tiene a jas zo slnka – Lambert ho len jemne tieňuje podľa sklonu (kopce) a stmaví v noci
-  SAT.mat=new THREE.MeshLambertMaterial({ map:tex, color:0xc0c0c0, emissiveMap:satNightLights(D), emissive:0x000000 });
+  SAT.mat=new THREE.MeshLambertMaterial({ map:tex, color:GROUND_ORTHO.graded? 0xffffff : 0xc0c0c0,   // zosvetlené ortofoto (scene.js) – ako polia dlaždíc
+    emissiveMap:satNightLights(D), emissive:0x000000 });
   const grp=new THREE.Group(); grp.userData.sat=true; SAT.grp=grp; scene.add(grp);
   // mriežka: vnútri po SAT_STEP m, za okrajom ortofota niekoľko veľkých krokov von
   const xs=[], zs=[];

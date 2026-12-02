@@ -169,6 +169,7 @@ function updateTraffic(dt, live){
     C.h+=dh*Math.min(1,dt*5);
     C.y+=(surfaceH(C.x,C.z,C.y).h-C.y)*Math.min(1,dt*10);
     C.spd=Math.hypot(C.x-ox,C.z-oz)/Math.max(dt,1e-4);
+    trafficHonkCheck(C, dt, fx, fz);
   }
   // model
   for(const C of TRAFFIC.cars){ if(!C.active) continue;
@@ -178,6 +179,39 @@ function updateTraffic(dt, live){
     if(C.tail) C.tail.emissiveIntensity=C.brake? 2.2 : .12+on*.8;
     if(C.env0!==undefined) C.paint.envMapIntensity=C.env0*(1-.8*on);
     if(C.head) C.head.emissiveIntensity=on*1.6; }
+}
+// klaksón: vodič trúbi, keď sa hráč na neho rúti a o chvíľu sa zrazia (predikcia najbližšieho priblíženia)
+const TRAFFIC_HONK={ gap:0 };
+function trafficHonkCheck(C, dt, fx, fz){
+  if(C.honkT>0) C.honkT-=dt;
+  if(state!=='drive' || (typeof JET!=='undefined' && JET.on) || C.honkT>0) return;
+  const px=car.x-C.x, pz=car.z-C.z, d2=px*px+pz*pz;
+  if(d2>50*50 || d2<3.5*3.5 || Math.abs(car.y-C.y)>2.5) return;
+  const wx=car.vx-fx*C.v, wz=car.vz-fz*C.v, w2=wx*wx+wz*wz;
+  if(w2<5*5) return;                                                // pomalé priblíženie netrúbi
+  const t=-(px*wx+pz*wz)/w2; if(t<.15 || t>2.2) return;
+  const mx=px+wx*t, mz=pz+wz*t;
+  if(mx*mx+mz*mz>2.6*2.6) return;                                   // minú sa
+  if(Math.hypot(car.vx,car.vz)<3) return;                            // hráč stojí – to rieši brzdenie NPC
+  C.honkT=3+Math.random()*1.5;
+  if(TRAFFIC_HONK.gap>performance.now()) return; TRAFFIC_HONK.gap=performance.now()+350;
+  trafficHonk(C, Math.sqrt(d2), t<.9);
+}
+// zvuk klaksónu NPC auta: Felicia vyšší dvojtón, Hummer hlboký, Phantom mäkký; hlasitosť a strana podľa polohy
+function trafficHonk(C, dist, urgent){
+  if(!audio.ctx || audio.muted) return;
+  const c=audio.ctx, t0=c.currentTime;
+  const tones=C.phantom? [330,415] : C.hummer? [262,311] : [(C.id%3)? 415 : 370, (C.id%3)? 523 : 466];
+  const vol=.075*Math.max(.25, 1-dist/60);
+  const rx=-Math.sin(car.h), rz=Math.cos(car.h), pan=Math.max(-.9,Math.min(.9,((C.x-car.x)*rx+(C.z-car.z)*rz)/Math.max(6,dist)));
+  const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=C.phantom? 1400 : 2000;
+  const g=c.createGain(); g.gain.value=0; f.connect(g);
+  if(c.createStereoPanner){ const sp=c.createStereoPanner(); sp.pan.value=pan; g.connect(sp); sp.connect(audio.master); } else g.connect(audio.master);
+  // vystrašený vodič: dlhé trúbenie; inak dve krátke
+  const beeps=urgent? [[0,.9]] : [[0,.16],[.24,.45]];
+  for(const [a,b] of beeps){ g.gain.setValueAtTime(0,t0+a); g.gain.linearRampToValueAtTime(vol,t0+a+.02); g.gain.setValueAtTime(vol,t0+b-.03); g.gain.linearRampToValueAtTime(0,t0+b); }
+  const end=beeps[beeps.length-1][1];
+  for(const fr of tones){ const o=c.createOscillator(); o.type=C.phantom? 'triangle' : 'square'; o.frequency.value=fr*(.98+Math.random()*.04); o.connect(f); o.start(t0); o.stop(t0+end+.05); }
 }
 // zrážka hráča s NPC autom (obdĺžnik auta vs. kruh hráča, ako autobusy)
 function trafficCollide(){

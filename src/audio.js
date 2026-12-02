@@ -101,7 +101,11 @@ const ENGINE_PROFILES={
     res:[ { f:115, bw:90, g:.75, bank:0 }, { f:125, bw:95, g:.75, bank:1 },
           { f:330, bw:200, g:.35, bank:0, load:.6 }, { f:360, bw:210, g:.35, bank:1, load:.6 },
           { f:900, bw:500, g:.08, bank:0, load:1.2 }, { f:1000, bw:550, g:.08, bank:1, load:1.2 } ] },
+  // Škoda Felicia 1.3 MPI a Zetor 7245: len tabuľky cyklu z nahrávok (LEVICE_ENGINE_FEL / LEVICE_ENGINE_ZETOR)
+  felicia:{ cyl:4, idle:1690, max:4500, sample:'fel', wOut:1, roar:.035, pops:0, noiseT:.01, noiseLp:1500, res:[], vol:.15 },
+  zetor:{ cyl:4, idle:1276, max:2300, sample:'zet', wOut:1.7, roar:.02, pops:0, noiseT:.01, noiseLp:1200, res:[], vol:.2, minLoad:.5, bassDb:-11 },   // traktor: nahrávka je skoro celá basy – tie sa stlmia (bassDb), stredy (klepot) hlasnejšie ako pri autách; minLoad – voľnobeh sa netlmí
 };
+const ENGINE_BANKS=()=>[['m5',window.LEVICE_ENGINE_M5],['p307',window.LEVICE_ENGINE_P307],['fel',window.LEVICE_ENGINE_FEL],['zet',window.LEVICE_ENGINE_ZETOR]];
 async function initEngineSound(){
   const c=audio.ctx;
   try{
@@ -114,20 +118,101 @@ class EngineProc extends AudioWorkletProcessor{
 registerProcessor('engine-gen',EngineProc);`;
     try{ await c.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{ type:'application/javascript' }))); }
     catch(e){ await c.audioWorklet.addModule('data:application/javascript,'+encodeURIComponent(src)); }   // file:// nepovolí blob:
-    const n=new AudioWorkletNode(c,'engine-gen',{ numberOfInputs:0, outputChannelCount:[1] }); n.connect(audio.engGain);
+    const n=new AudioWorkletNode(c,'engine-gen',{ numberOfInputs:0, outputChannelCount:[1] }); n.connect(engineEq(c));
     audio.eng={ send:m=>n.port.postMessage(m), profile:null };
-    for(const [nm,srcObj] of [['m5',window.LEVICE_ENGINE_M5],['p307',window.LEVICE_ENGINE_P307]]){
+    for(const [nm,srcObj] of ENGINE_BANKS()){
       const tb=engineTables(nm,srcObj); if(tb) n.port.postMessage({ tables:tb },[tb.tab.buffer]);
     }
+    // ďalšie generátory: motor najbližšej NPC Felicie / policajnej hliadky a najbližšieho NPC traktora
+    audio.felEng=npcEngineNode(c, 'fel', window.LEVICE_ENGINE_FEL, ENGINE_PROFILES.felicia);
+    audio.zetEng=npcEngineNode(c, 'zet', window.LEVICE_ENGINE_ZETOR, ENGINE_PROFILES.zetor);
   }catch(e){
     const g=new EngineGen(c.sampleRate), sp=c.createScriptProcessor(1024,1,1);
     sp.onaudioprocess=ev=>{ const o=ev.outputBuffer.getChannelData(0); g.render(o,o.length); };
-    sp.connect(audio.engGain);
+    sp.connect(engineEq(c));
     audio.eng={ send:m=>{ if(m.profile) g.setProfile(m.profile); if(m.rpm!=null) g.set(m.rpm,m.load); }, profile:null };
-    for(const [nm,srcObj] of [['m5',window.LEVICE_ENGINE_M5],['p307',window.LEVICE_ENGINE_P307]]){
+    for(const [nm,srcObj] of ENGINE_BANKS()){
       const tb=engineTables(nm,srcObj); if(tb) g.setTables(tb);
     }
   }
+}
+// stlmenie basov podľa profilu (bassDb) – nahrávka traktora má takmer všetku energiu pod 150 Hz
+function engineEq(c){
+  if(!audio.engEq){ const f=c.createBiquadFilter(); f.type='lowshelf'; f.frequency.value=160; f.gain.value=0; f.connect(audio.engGain); audio.engEq=f; }
+  return audio.engEq;
+}
+// generátor motora pre NPC vozidlo: vlastný AudioWorkletNode s tabuľkami, hlasitosť a strana
+function npcEngineNode(c, name, data, prof){
+  const tb=engineTables(name, data); if(!tb) return null;
+  const n=new AudioWorkletNode(c,'engine-gen',{ numberOfInputs:0, outputChannelCount:[1] });
+  const gn=c.createGain(); gn.gain.value=0;
+  if(prof.bassDb){ const f=c.createBiquadFilter(); f.type='lowshelf'; f.frequency.value=160; f.gain.value=prof.bassDb; n.connect(f); f.connect(gn); } else n.connect(gn);
+  const pan=c.createStereoPanner? c.createStereoPanner() : null; if(pan){ gn.connect(pan); pan.connect(audio.master); } else gn.connect(audio.master);
+  n.port.postMessage({ tables:tb },[tb.tab.buffer]); n.port.postMessage({ profile:prof });
+  return { send:m=>n.port.postMessage(m), gn, pan };
+}
+const FEL_ENGINE=ENGINE_PROFILES.felicia;
+// rýchlosť (m/s) pri 4 500 ot. na 1.–5. stupni – NPC Felicia radí pri ~3 600 ot.
+const FEL_GEAR_V=[9,16,24,32,42];
+function felRpm(v){
+  let g=0; while(g<4 && v/FEL_GEAR_V[g]*4500>3600) g++;
+  return Math.max(FEL_ENGINE.idle, Math.min(4500, v/FEL_GEAR_V[g]*4500));
+}
+// motor najbližšej Felicie do 70 m: hlasitosť podľa vzdialenosti, strana, otáčky z rýchlosti, záťaž zo zrýchľovania
+function updateFeliciaAudio(){
+  const F=audio.felEng; if(!F) return;
+  let best=null, bd=70, bv=0, bacc=0, bbrk=false;
+  if(state==='drive' && !audio.muted && !(typeof JET!=='undefined' && JET.on)){
+    if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars){ if(!C.active || C.hummer || C.phantom || C.park) continue;
+      const d=Math.hypot(C.x-car.x,C.z-car.z); if(d<bd){ bd=d; best=C; bv=C.kn? 0 : C.v; bbrk=C.brake; } }
+    if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units){
+      const d=Math.hypot(U.x-car.x,U.z-car.z); if(d<bd){ bd=d; best=U; bv=Math.abs(U.v||0); bbrk=false; } }
+  }
+  const t=audio.ctx.currentTime;
+  if(!best){ F.gn.gain.setTargetAtTime(0,t,.15); F.last=null; return; }
+  if(F.last!==best){ F.last=best; F.pv=bv; }
+  const acc=bv-(F.pv??bv); F.pv=bv; F.acc=(F.acc||0)*.9+acc*.1*60;
+  const load= bbrk? 0 : F.acc>.4? .9 : bv>1? .4 : .15;
+  F.send({ rpm:felRpm(bv), load });
+  npcEngineMix(F, best, bd, 70, .2);   // motor hráča má ~.15
+}
+function npcEngineMix(F, o, d, R, vol){
+  const t=audio.ctx.currentTime;
+  F.gn.gain.setTargetAtTime(vol*Math.pow(1-d/R,2), t, .1);
+  if(F.pan){ const rx=-Math.sin(car.h), rz=Math.cos(car.h);
+    F.pan.pan.setTargetAtTime(Math.max(-.8,Math.min(.8,((o.x-car.x)*rx+(o.z-car.z)*rz)/Math.max(8,d))), t, .08); }
+}
+// najbližší NPC traktor Zetor do 90 m: otáčky z rýchlosti (3 stupne do ~30 km/h), záťaž podľa vlečky a zrýchľovania
+function updateNpcTractorAudio(){
+  const F=audio.zetEng; if(!F) return;
+  let best=null, bd=90;
+  if(state==='drive' && !audio.muted && !(typeof JET!=='undefined' && JET.on) && typeof FARM!=='undefined')
+    for(const T of FARM.tractors){ if(!T.active) continue; const d=Math.hypot(T.x-car.x,T.z-car.z); if(d<bd){ bd=d; best=T; } }
+  if(!best){ F.gn.gain.setTargetAtTime(0,audio.ctx.currentTime,.15); return; }
+  const v=Math.abs(best.v||0), G=[3.2,5.8,9]; let g=0; while(g<2 && v/G[g]*2300>2000) g++;
+  const rpm=Math.max(1276, Math.min(2300, v/G[g]*2300)), acc=v-(F.pv??v); F.pv=v;
+  F.send({ rpm: best.mode!=='road'? Math.max(rpm,1700) : rpm, load: acc>.005 || best.trailer? .8 : .55 });
+  npcEngineMix(F, best, bd, 90, .3);
+}
+// kombajn: slučka nahrávky (motor + mláťačka) najbližšieho kombajnu do 160 m
+function updateCombineAudio(){
+  const d=window.LEVICE_SFX_COMBINE; if(!audio.ctx || !d || !d.b64) return;
+  const c=audio.ctx;
+  if(!audio.combine){
+    const a=ldPcm(d.b64), buf=c.createBuffer(1,a.length,d.sr); buf.getChannelData(0).set(a);
+    const src=c.createBufferSource(); src.buffer=buf; src.loop=true;
+    const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=2500;
+    const gn=c.createGain(); gn.gain.value=0; src.connect(lp); lp.connect(gn);
+    const pan=c.createStereoPanner? c.createStereoPanner() : null; if(pan){ gn.connect(pan); pan.connect(audio.master); } else gn.connect(audio.master);
+    src.start(); audio.combine={ src, lp, gn, pan };
+  }
+  let best=null, bd=160;
+  if(state==='drive' && !audio.muted && !(typeof JET!=='undefined' && JET.on) && typeof FARM!=='undefined')
+    for(const C of FARM.combines){ if(!C.active) continue; const dd=Math.hypot(C.x-car.x,C.z-car.z); if(dd<bd){ bd=dd; best=C; } }
+  const A=audio.combine;
+  if(!best){ A.gn.gain.setTargetAtTime(0,c.currentTime,.2); return; }
+  npcEngineMix(A, best, bd, 160, .3);
+  A.lp.frequency.setTargetAtTime(900+2200*Math.pow(1-bd/160,2), c.currentTime, .2);   // z diaľky len dunenie
 }
 // tabuľky pracovného cyklu motora (Int16, base64) → Float32
 function engineTables(name, d){
@@ -228,10 +313,10 @@ function updateEngine(){
   // záťaž: plyn / nitro naplno, cúvanie stredne, brzdenie a dobeh = motor brzdí
   const load= state!=='drive'? 0 : NITRO.active? 1 : up? .85-.45*TRANS.cruise : down&&fwd<.5? .55 : 0;   // ustálená rýchlosť = polovičný plyn
   if(audio.eng){
-    if(audio.eng.profile!==P){ audio.eng.profile=P; audio.eng.send({ profile:P }); }
-    audio.eng.send({ rpm, load });
+    if(audio.eng.profile!==P){ audio.eng.profile=P; audio.eng.send({ profile:P }); if(audio.engEq) audio.engEq.gain.value=P.bassDb||0; }
+    audio.eng.send({ rpm, load:Math.max(load, P.minLoad||0) });
   }
-  const g= state==='drive'&&!audio.muted? P.vol*(.7+.3*load) : 0;
+  const g= state==='drive'&&!audio.muted? P.vol*(.7+.3*Math.max(load, P.minLoad||0)) : 0;
   audio.engGain.gain.setTargetAtTime(g,audio.ctx.currentTime,.08);
   // syčanie nitra (šum cez pásmový filter)
   if(!audio.nitro){
@@ -247,6 +332,9 @@ function updateEngine(){
   audio.nitro.bp.frequency.setTargetAtTime(1100+rpm*.25, audio.ctx.currentTime, .05);
   updateBusAudio();
   updateTrainAudio();
+  updateFeliciaAudio();
+  updateNpcTractorAudio();
+  updateCombineAudio();
 }
 // zvuk prímestského autobusu (Irisbus Crossway): slučka z nahrávky, hlasitosť podľa vzdialenosti a otáčky podľa rýchlosti
 function updateBusAudio(){
