@@ -206,7 +206,7 @@ let BLD_MATS=null, BLD_CEN=null;
 const BLD_PAL=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
 const BLD_PANEL_PAL=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
 const BLD_ROOFS=[0xa4503a,0x8e4636,0x7c4f40,0xb05c42,0x6f5e58,0x5e5a58];
-const _bWall=new THREE.Color(), _bRoof=new THREE.Color();
+const _bWall=new THREE.Color(), _bRoof=new THREE.Color(), _bWall2=new THREE.Color();
 function bTri(B,p,q,r,n,uvp,uvq,uvr,C){ B.pos.push(...p,...q,...r); B.uv.push(...uvp,...uvq,...uvr);
   for(let k=0;k<3;k++){ B.nrm.push(n[0],n[1],n[2]); B.col.push(C.r,C.g,C.b); } }
 // stena a→c medzi výškami ya–yb s mapovaním textúry u0..u1, va..vb
@@ -337,7 +337,9 @@ function bldEmit(b, bucket){
     b.yT=yT; b.yG=yG;
     if(st==='garage' && hs%3) wall.setHex(0xd8d6d0);
     if(b.station) wall.setHex(0xf1e7d3);
-    if(b.wallHex) wall.setHex(b.wallHex);   // pevná farba (areál Mochoviec)
+    if(b.wallHex) wall.setHex(b.wallHex);   // pevná farba (areál Mochoviec, Vinohrady)
+    const w2= b.wallHex2!==undefined && lv>2? _bWall2.setHex(b.wallHex2) : null;   // dvojfarebný panelák: horné poschodia inou farbou (sídlisko Vinohrady)
+    const kW= w2? Math.max(1,Math.min(lv-2,Math.round(lv*b.split2)-1)) : 0, yS= w2? yG+kW*(yP-yG)/(lv-1) : 0;
     // steny: prízemie (+ sokel pod terénom), poschodia, atika
     for(let i=0;i<pts.length;i++){
       const a=pts[i], c=pts[(i+1)%pts.length], dx=c.x-a.x, dz=c.z-a.z, L=Math.hypot(dx,dz); if(L<1e-4) continue;
@@ -366,8 +368,9 @@ function bldEmit(b, bucket){
         continue;
       }
       wallQuad(bucket(b,S.gr),a,c,y0,yG,nb,1-(yG-y0)/gf,1,n,wall);
-      if(lv>1) wallQuad(bucket(b,S.up),a,c,yG,yP,nb,0,lv-1,n,wall);
-      wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,wall);
+      if(w2){ wallQuad(bucket(b,S.up),a,c,yG,yS,nb,0,kW,n,wall); wallQuad(bucket(b,S.up),a,c,yS,yP,nb,kW,lv-1,n,w2); }
+      else if(lv>1) wallQuad(bucket(b,S.up),a,c,yG,yP,nb,0,lv-1,n,wall);
+      wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,w2||wall);
     }
     // klenutý tunel prejazdu (pri hrade z lomového kameňa)
     for(const q of dry? [] : b.passages||[]){

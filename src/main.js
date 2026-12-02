@@ -385,6 +385,7 @@ async function boot(){
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
     bldInit();
+    vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
@@ -408,6 +409,8 @@ async function boot(){
     staticBuild(buildTescoPylon);
     staticBuild(buildSquare);
     staticBuild(buildDeskaBar);
+    staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
+    staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     staticBuild(buildKlacanyChurch);
