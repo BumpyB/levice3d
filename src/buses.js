@@ -427,6 +427,8 @@ function updateBuses(dt, live){
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
       if(TRAFFIC.ok) for(const C of TRAFFIC.cars){ if(!C.active || Math.abs(C.x-B.x)>30 || Math.abs(C.z-B.z)>30 || Math.cos(C.h)*fx+Math.sin(C.h)*fz<.2) continue; const a=ahead(C.x,C.z,2.2,-1,26); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // NPC autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
+      // traktor s vlečkou: autobus ide za ním, nepredbieha
+      if(typeof farmBodies==='function') for(const o of farmBodies()){ if(Math.abs(o.x-B.x)>45 || Math.abs(o.z-B.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,38); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-2.5); }
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
       // zastávky linky: zabrzdí k tabuli a postojí 5–9 s
       if(B.stopT>0){ B.stopT-=dt; vT=0; if(B.stopT<=0) B.ns++; }

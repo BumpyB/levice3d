@@ -148,7 +148,7 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, G podvozok, R raketa, X arkáda/simulácia',6000);
+  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, X arkáda/simulácia',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
@@ -262,7 +262,7 @@ function updateCarMesh(dt){
 // pohľad dozadu: kým je stlačený Ctrl, kamera stojí pred vozidlom a pozerá späť (na vozidlo a čo ide za ním, napr. polícia);
 // po pustení sa hneď vráti za vozidlo (camPos / JET.cam sa nemenia)
 function lookBackCamera(){
-  if(!(keys['ControlLeft']||keys['ControlRight']) || state!=='drive') return;
+  if(!(JET.on? keys['KeyC'] : (keys['ControlLeft']||keys['ControlRight'])) || state!=='drive') return;   // stíhačka: C (Ctrl = brzdy)
   if(JET.on){ if(JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on)) return;
     const F=new THREE.Vector3(0,0,1).applyQuaternion(JET.q), U=new THREE.Vector3(0,1,0).applyQuaternion(JET.q), P=JET.pos;
     camera.position.set(P.x+F.x*24+U.x*5, P.y+F.y*24+U.y*5, P.z+F.z*24+U.z*5); camera.up.copy(U);
@@ -318,6 +318,7 @@ function loop(tms){
   updateVillageBanner(dt);   // názov obce pri vjazde
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTraffic(dt, state!=='paused');   // NPC autá (Felicie)
+  updateFarm(dt, state!=='paused');      // kombajn a traktory (farm.js)
   updateTrains(dt, state!=='paused'); // vlaky
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
@@ -333,6 +334,7 @@ function loop(tms){
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
   lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
   satUpdate(dt);   // stíhačka nad 1 km: satelitný pohľad (ortofoto na teréne)
+  if(JET.on) jetLockUpdate(dt);   // zámok navádzanej rakety (medzerník) – po kamere
   jetHudDraw();   // HUD stíhačky (zameriavač, sklon, náklon) – po konečnej polohe kamery
   updateTiles(car.x, car.z, (IS_TOUCH? 2 : 3)+(JET.on? 2 : 0));   // stíhačka letí rýchlo – viac času na stavbu   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
@@ -387,6 +389,7 @@ async function boot(){
     bldInit();
     vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
+    abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     prepCrossings();
@@ -413,6 +416,7 @@ async function boot(){
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
+    staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     staticBuild(buildKlacanyChurch);
@@ -422,6 +426,7 @@ async function boot(){
     buildHorizon();
     buildSky();
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
+    farmInit();                // kombajn CLAAS a traktory Zetor (reflektor kombajnu je v scéne od začiatku)
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     buildJet();                // MiG-29 pre štart na letisku Tekovský Hrádok
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)

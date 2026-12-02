@@ -88,10 +88,12 @@ function trafficPointAt(C, s){
 // nové auto na ceste 170–420 m od hráča, kde ho nevidí (za budovou alebo za ním)
 function trafficSpawn(C){
   const G=TRAFFIC.G, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
+  // stíhačka: autá vznikajú na okraji dohľadu (ciele pre rakety), inak 110–420 m od hráča
+  const jet=typeof JET!=='undefined' && JET.on, ff=scene.fog? scene.fog.far : 950, dMin=jet? ff*.55 : 110, dMax=jet? ff+300 : 420;
   for(let t=0;t<60;t++){ const n=(Math.random()*G.X.length)|0; if(G.adj[n].length<2) continue;
-    const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<110 || d>420) continue;
-    const behind=(dx*fx+dz*fz)/d<-.2, hidden=behind || losBlocked(car.x,car.z,G.X[n],G.Z[n]);
-    if(!hidden && d<330) continue;   // za budovou aj bližšie (od 110 m), na dohľad len ďaleko v hmle
+    const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<dMin || d>dMax) continue;
+    const behind=(dx*fx+dz*fz)/d<-.2, hidden=jet? d>ff*.8 || behind : behind || losBlocked(car.x,car.z,G.X[n],G.Z[n]);
+    if(!hidden && d<(jet? 1e9 : 330)) continue;   // za budovou aj bližšie (od 110 m), na dohľad len ďaleko v hmle
     let near=1e9; for(const o of TRAFFIC.cars) if(o.active) near=Math.min(near, Math.hypot(o.x-G.X[n],o.z-G.Z[n]));
     if(near<45) continue;
     const sc=Math.random()+Math.min(near,200)/200; if(sc>bs){ bs=sc; best=n; } }
@@ -115,7 +117,6 @@ function trafficCap(){
 }
 function updateTraffic(dt, live){
   if(!TRAFFIC.ok){ if(WORLD && WORLD.roadGrid && CAR_MODELS.police && CAR_MODELS.police.kit) trafficInit(); if(!TRAFFIC.ok) return; }
-  if(typeof JET!=='undefined' && JET.on){ for(const C of TRAFFIC.cars) if(C.active) trafficDespawn(C); return; }
   const cap=trafficCap(), on=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.25)/.4)) : 0;
   let nAct=0; for(const C of TRAFFIC.cars) if(C.active && !C.park) nAct++;
   if(live){ TRAFFIC.spawnT-=dt;
@@ -125,7 +126,8 @@ function updateTraffic(dt, live){
     if(C.park){ C.g.visible=Math.hypot(C.x-car.x,C.z-car.z)<1500; if(live && C.kn) trafficKnockStep(C, dt, true); continue; }   // zaparkovaný Hummer – pohne sa len po náraze
     const dP=Math.hypot(C.x-car.x,C.z-car.z);
     const seen=dP<60 || (dP<260 && ((C.x-car.x)*Math.cos(car.h)+(C.z-car.z)*Math.sin(car.h))/dP>.3);   // ďalej je v hmle
-    if(dP>550 || (nAct>cap && dP>250 && !seen)){ trafficDespawn(C); nAct--; continue; }
+    const jetOn=typeof JET!=='undefined' && JET.on, ffar=scene.fog? scene.fog.far : 950;
+    if(dP>(jetOn? ffar+600 : 550) || (nAct>cap && dP>(jetOn? ffar : 250) && !seen)){ trafficDespawn(C); nAct--; continue; }
     if(!live) continue;
     if(C.kn){ if(trafficKnockStep(C, dt, seen)){ trafficDespawn(C); nAct--; } continue; }   // odhodené po náraze
     const fx=Math.cos(C.h), fz=Math.sin(C.h), rx=-fz, rz=fx;
@@ -143,6 +145,8 @@ function updateTraffic(dt, live){
     if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-C.x)>25 || Math.abs(U.z-C.z)>25) continue; const a=ahead(U.x,U.z,2,-1,20); if(a!==null) blk=Math.min(blk,a-C.hl-TRAFFIC_HL-2); }
     for(const p of PEDS){ if(!p.active || Math.abs(p.x-C.x)>20 || Math.abs(p.z-C.z)>20) continue; const a=ahead(p.x,p.z,1.3,0,14); if(a!==null) blk=Math.min(blk,a-C.hl-1.8); }
     for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-C.x)>20 || Math.abs(c.z-C.z)>20) continue; const a=ahead(c.x,c.z,1.4,0,14); if(a!==null) blk=Math.min(blk,a-C.hl-2); }
+    // traktor s vlečkou na ceste – autá idú za ním
+    for(const o of farmBodies()){ if(Math.abs(o.x-C.x)>40 || Math.abs(o.z-C.z)>40) continue; const a=ahead(o.x,o.z,2.2,-1,35); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2); }
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
     C.brake=vT<C.v-.5;

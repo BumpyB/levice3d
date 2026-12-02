@@ -868,6 +868,14 @@
       border-color: #ff7a5a;
     }
 
+    #tLock {
+      right: calc(176px + env(safe-area-inset-right));
+      bottom: calc(210px + env(safe-area-inset-bottom));
+      width: 84px;
+      height: 84px;
+      border-color: #ffd23c;
+    }
+
     #tGear {
       right: calc(176px + env(safe-area-inset-right));
       bottom: calc(116px + env(safe-area-inset-bottom));
@@ -889,6 +897,13 @@
         bottom: calc(210px + env(safe-area-inset-bottom));
         width: 76px;
         height: 76px;
+      }
+
+      body.touch.jet #tLock {
+        right: calc(82px + env(safe-area-inset-right));
+        bottom: calc(292px + env(safe-area-inset-bottom));
+        width: 64px;
+        height: 64px;
       }
 
       body.touch.jet #tGear {
@@ -1173,6 +1188,7 @@
     </div>
     <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
     <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
+    <div class="tbtn jetBtn" id="tLock" data-key="Space"><span>🎯</span>ZAMERAŤ</div>
     <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
     <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span>🛬</span>PODVOZOK<small>vysunutý</small></div>
     <div id="thrSlider">
@@ -1334,6 +1350,8 @@
   <script src="src/hummer.js"></script>
   <script src="src/phantom.js"></script>
   <script src="src/traffic.js"></script>
+  <script src="src/farm.js"></script>
+  <script src="src/jet-lock.js"></script>
   <script src="src/hud.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/batch.js"></script>

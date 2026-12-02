@@ -112,6 +112,18 @@ function renderMini(){
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
     mctx.save(); mctx.translate(x,z); mctx.rotate(B.h); mctx.fillRect(-BUS_L/2*s-.5,-BUS_W/2*s-.5,BUS_L*s+1,BUS_W*s+1); mctx.strokeRect(-BUS_L/2*s-.5,-BUS_W/2*s-.5,BUS_L*s+1,BUS_W*s+1); mctx.restore(); }
+  // NPC autá (farbou laku) a poľnohospodárske stroje – na minimape zväčšené, aby boli vidieť
+  const miniVeh=(x0,z0,h,L,Wd,fill,stroke)=>{ const x=(x0-car.x)*s, z=(z0-car.z)*s; if(x*x+z*z>150*150) return;
+    const l=Math.max(L*s,7), w=Math.max(Wd*s,4);
+    mctx.save(); mctx.translate(x,z); mctx.rotate(h); mctx.fillStyle=fill; mctx.strokeStyle=stroke; mctx.lineWidth=1;
+    mctx.fillRect(-l/2,-w/2,l,w); mctx.strokeRect(-l/2,-w/2,l,w); mctx.fillStyle='rgba(255,255,255,.75)'; mctx.fillRect(l/2-1.6,-w/2+.6,1.2,w-1.2); mctx.restore(); };
+  if(!jet && typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars){ if(!C.active || !C.g.visible) continue;
+    miniVeh(C.x,C.z,C.h,C.hl*2,C.hw*2, C.paint? '#'+C.paint.color.getHexString() : '#ddd', 'rgba(20,20,20,.85)'); }
+  if(typeof FARM!=='undefined' && FARM.ok){
+    for(const K of FARM.combines) if(K.active) miniVeh(K.x+Math.cos(K.h)*-.4,K.z+Math.sin(K.h)*-.4,K.h,9.8,4.2,'#b5d12c','#3c4a0c');
+    for(const T of FARM.tractors){ if(!T.active) continue;
+      if(T.trailer && T.hB!==undefined) miniVeh(T.tF.x+Math.cos(T.hB)*-1.75,T.tF.z+Math.sin(T.hB)*-1.75,T.hB,5.5,2.4,'#4f8a55','#1d3a20');
+      miniVeh(T.x+Math.cos(T.h)*.95,T.z+Math.sin(T.h)*.95,T.h,4,2,'#d81f15','#4a0905'); } }
   // vlaky (aj odstavené)
   mctx.fillStyle='#c8102e'; mctx.strokeStyle='#5a0714'; mctx.lineWidth=1;
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){ if(!c.mesh.visible || c.cx===undefined) continue;
