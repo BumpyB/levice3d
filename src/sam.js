@@ -12,7 +12,7 @@ const SAM={ sites:[], mis:[], flares:[], chaff:[], booms:[], jg:0, ci:0, built:f
   jv:new THREE.Vector3(), jLast:new THREE.Vector3(), jOk:false, warnNear:false, launchMsgT:0 };
 const SAM_MIN_AGL=30, SAM_CLEAR=3;   // minimálna výška cieľa nad terénom (odrazy od zeme), rezerva nad terénom na spojnici
 const SAM_GRACE=4, SAM_HOSTILE=10, SAM_MAXAIR=2, SAM_FUZE=12, SAM_KILL=18;   // hrateľnosť: najviac 2 rakety naraz, menší zápalník a dosah výbuchu
-const SAM_FLARES=30, SAM_CHAFF=30, SAM_SALVO_CD=.5;   // MiG-29: 2 výmetnice BVP-30-26M, spolu 60 nábojov (svetlice PPI-26 a chaff PPR-26)
+const SAM_FLARES=30, SAM_CHAFF=30, SAM_SALVO_CD=.6;   // MiG-29: 2 výmetnice BVP-30-26M, spolu 60 nábojov (svetlice PPI-26 a chaff PPR-26)
 // druhy batérií: rad = radarová dlhého dosahu, ir = krátkeho dosahu s tepelným navádzaním
 // L, d = dĺžka a priemer rakety (rad ~ 48N6 systému S-300: 7,5 m × 0,515 m; ir ~ 9M37: 2,2 m × 0,12 m), ign = studený štart
 // (raketu vyhodí plyn z kontajnera, motor sa zapáli až nad ním), smoke = veľkosť dymu
@@ -292,24 +292,33 @@ function samDecoyChance(M, hasFlare, hasChaff){
     p=.4*samDecoyRange(d)*notch*low*tire; }
   return Math.min(.9,p);
 }
+// F (mobil ✨): automatický program – podľa rakiet, ktoré práve letia na stíhačku: tepelná → svetlice, radarová → chaff,
+// obe → oboje, žiadna → preventívne oboje. Jedno stlačenie = séria 2 párov s odstupom 0,15 s (podržanie = ďalšia séria).
 function samFlareSalvo(){
   if(!JET.on || JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on)) return;
   if(JET.flares===undefined){ JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; }
-  const hasF=JET.flares>0, hasC=JET.chaff>0;
-  if(!hasF && !hasC){ if(!SAM.flareMsg){ SAM.flareMsg=true; showMsg(JET.arcade? 'Klamné ciele minuté – nové o chvíľu' : 'Klamné ciele minuté – doplnia sa na letisku',1600); } return; }
+  let ir=false, rad=false; for(const M of SAM.mis) if(M.on && M.tgt==='jet'){ if(M.kind==='ir') ir=true; else rad=true; }
+  const none=!ir && !rad, f=(ir || none) && JET.flares>0, c=(rad || none) && JET.chaff>0;
   SAM.flareCD=SAM_SALVO_CD; SAM.flareReload=0;
-  if(hasF){ JET.flares=Math.max(0,JET.flares-2); }
-  if(hasC){ JET.chaff=Math.max(0,JET.chaff-2); }
+  if(!f && !c){ if(!SAM.flareMsg){ SAM.flareMsg=true;
+      showMsg(ir && !JET.flares? 'Svetlice minuté!' : rad && !JET.chaff? 'Chaff minutý!' : JET.arcade? 'Klamné ciele minuté – nové o chvíľu' : 'Klamné ciele minuté – doplnia sa na letisku',1600); } return; }
+  SAM.cmQ=[{ t:0, f, c }, { t:.15, f, c }]; SAM.cmT=0;
+}
+// jeden pár z výmetníc hore na trupe medzi kýlmi (BVP-30-26M): náboje letia nahor a mierne do strán, potom padajú za stíhačkou
+function samCmPair(wantF, wantC){
+  const hasF=wantF && JET.flares>0, hasC=wantC && JET.chaff>0; if(!hasF && !hasC) return;
+  if(hasF) JET.flares=Math.max(0,JET.flares-2);
+  if(hasC) JET.chaff=Math.max(0,JET.chaff-2);
   const decF=[], decC=[];
   for(const s of [-1,1]){
     if(hasF){ let F=SAM.flares.find(f=>!f.on); if(!F){ if(SAM.flares.length>=40) F=SAM.flares[SAM.fi=(SAM.fi+1)%40]; else { F=samFlareObj(); SAM.flares.push(F); } }
       F.on=true; F.t=0; F.emit=0; F.g.visible=true;
-      F.pos.set(s*.9,-.6,-3.6).applyQuaternion(JET.q).add(JET.pos);
-      F.vel.copy(SAM.jv).add(_sA.set(s*14,-16,-8).applyQuaternion(JET.q)); decF.push(F); }
+      F.pos.set(s*.5,.85,-3.2).applyQuaternion(JET.q).add(JET.pos);
+      F.vel.copy(SAM.jv).add(_sA.set(s*(4+Math.random()*3),16+Math.random()*4,-3).applyQuaternion(JET.q)); decF.push(F); }
     if(hasC){ let C=SAM.chaff.find(c=>!c.on); if(!C){ if(SAM.chaff.length>=30) C=SAM.chaff[SAM.ci=(SAM.ci+1)%30]; else { C=samChaffObj(); SAM.chaff.push(C); } }
       C.on=true; C.t=0; C.g.visible=true;
-      C.pos.set(s*.7,-.4,-3.2).applyQuaternion(JET.q).add(JET.pos);
-      C.vel.copy(SAM.jv).add(_sA.set(s*10,-10,-4).applyQuaternion(JET.q)); decC.push(C); }
+      C.pos.set(s*.35,.85,-3.4).applyQuaternion(JET.q).add(JET.pos);
+      C.vel.copy(SAM.jv).add(_sA.set(s*3,12,-3).applyQuaternion(JET.q)); decC.push(C); }
   }
   for(const M of SAM.mis){ if(!M.on || M.tgt!=='jet' || M.t<.3) continue;
     const p=samDecoyChance(M,hasF,hasC); M.tries++;
@@ -374,6 +383,7 @@ function samUpdate(dt){
   if(!alive){ SAM.inside=false; }
   // klamné ciele: F (podržanie = dávka každých 0,5 s); arkáda doplní 5 s po minutí
   if(keys['KeyF'] && state==='drive' && SAM.flareCD<=0) samFlareSalvo();
+  if(SAM.cmQ && SAM.cmQ.length){ SAM.cmT+=dt; while(SAM.cmQ.length && SAM.cmQ[0].t<=SAM.cmT){ const q=SAM.cmQ.shift(); if(JET.crashT<=0) samCmPair(q.f,q.c); } }   // séria párov
   if(JET.arcade && JET.flares!==undefined && JET.flares<=0 && JET.chaff<=0 && JET.crashT<=0 && (SAM.flareReload=(SAM.flareReload||0)+dt)>5){
     JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false; showMsg('✨ Svetlice a chaff doplnené',1100); }
   // batérie: radar sleduje, po 1,5 s sledovania odpálenie (najviac SAM_MAXAIR rakiet vo vzduchu)
@@ -424,7 +434,7 @@ function samReset(){
   for(const S of [SAM_FX.smoke,SAM_FX.fire]) if(S){ S.age.fill(1e9); samFxStep(S,0); }
   for(const S of SAM.sites) S.revealed=false;
   for(const S of SAM.sites) if(!S.alive){ S.alive=true; S.g.traverse(o=>{ if(o.isMesh) o.material=o.userData.mat0; }); S.piv.rotation.x=S.pivRest; }
-  SAM.hostile=false; SAM.inside=false; SAM.hostT=0; SAM.jOk=false; SAM.nearUntil=0; if(SAM.jvS) SAM.jvS.set(0,0,0); SAM.flareMsg=false;
+  SAM.cmQ=null; SAM.hostile=false; SAM.inside=false; SAM.hostT=0; SAM.jOk=false; SAM.nearUntil=0; if(SAM.jvS) SAM.jvS.set(0,0,0); SAM.flareMsg=false;
 }
 function samClear(){ samReset(); for(const S of SAM.sites) S.g.visible=false; for(const B of SAM.booms) B.g.visible=false; }
 

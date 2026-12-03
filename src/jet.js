@@ -255,7 +255,7 @@ function jetEnable(on){
   JET.on=on; JET.group.visible=on; if(carGroup) carGroup.visible=!on;
   const hint=document.getElementById('hint');   // nápoveda ovládania vpravo dole: pre stíhačku iná (pôvodnú si odloží)
   if(hint){ if(!JET.hintCar) JET.hintCar=hint.innerHTML;
-    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>F</b> – svetlice + chaff<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
+    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
   document.body.classList.toggle('jet',on);
   const nb=document.getElementById('tNitro'); if(nb) nb.innerHTML= on? '<span>🔥</span>FORSÁŽ' : '<span>🔥</span>NITRO';
   const hb2=document.getElementById('tHand'); if(hb2) hb2.innerHTML= on? '<span>⛔</span>BRZDY' : '<span>⛔</span>RUČNÁ';   // panel vľavo dole: ukazovateľ plynu namiesto žltého pásu (levice-3d.html)
