@@ -10,7 +10,7 @@ function menuMusicStart(){
     const M=window.LEVICE_MENU_MUSIC, bin=atob(M.b64), u8=new Uint8Array(bin.length);
     for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
     MENU_MUSIC.url=URL.createObjectURL(new Blob([u8],{ type:M.mime }));
-    const a=new Audio(MENU_MUSIC.url); a.loop=true; a.volume=.85;
+    const a=new Audio(MENU_MUSIC.url); a.loop=true; a.volume=.35;   // tichšie – popod ňu hrajú zvuky scén načítania (load-sound.js)
     MENU_MUSIC.el=a;
     a.play().catch(e=>console.debug('hudba úvodu:', e));
     return true;

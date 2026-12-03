@@ -1646,7 +1646,7 @@
 
     /* Mochovce: batéria S-300 – studený štart (1,0 s), zapálenie (1,4 s), svetlice stíhačky (2,5–2,9 s), raketa vybuchne pri svetliciach (3,2 s);
        vygenerované skriptom (časy = sekundy scény / 85,5 s) – pri zmene periódy treba prepočítať */
-    .ldSamMis { position:absolute; left:85.5%; top:74%; width:.7vw; margin-left:-.35vw; transform-origin:50% 30%; }
+    .ldSamMis { position:absolute; left:85.5%; top:74%; width:.7vw; margin-left:-.35vw; margin-top:-2.8vw; transform-origin:50% 62.5%; }   /* kotva = tryska (y 40/64 v SVG rakety) – dym a dráha idú zo zadku, otáča sa okolo trysky */
     .ldSamP { position:absolute; border-radius:50%; aspect-ratio:1; transform:translate(-50%,-50%) scale(0); opacity:0;
       background:radial-gradient(circle, rgba(205,198,200,.9) 0, rgba(185,176,182,.55) 45%, rgba(170,160,170,0) 70%); }
     .ldSamF { position:absolute; width:1.1vw; aspect-ratio:1; border-radius:50%; margin:-.55vw 0 0 -.55vw; opacity:0;
@@ -1889,6 +1889,18 @@
 
       100% {
         opacity: 0; transform: scale(.2);
+      }
+    }
+
+    /* vlak v scéne s raketou: ide doprava, pri zásahu (2,25 s = 2,6316 %) zastane */
+    @keyframes ldTrainRun {
+      0% {
+        transform: translateX(-14%);
+      }
+
+      2.6316%,
+      100% {
+        transform: translateX(0);
       }
     }
 
@@ -2588,8 +2600,8 @@
         <div class="ldSamP ldSync" style="left:20.5%;top:34%;width:5%;background:radial-gradient(circle,rgba(70,62,66,.9) 0,rgba(90,80,86,.55) 45%,rgba(100,90,96,0) 70%);--a:ldSamSmoke;--d:0.15s"></div>
         <div class="ldLane" style="bottom:66%;--a:ldJet">
           <div style="left:0;width:17%">
-            <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:30%;width:38%">
-              <path d="M100,4 Q40,8 0,15 Q40,22 100,26 Z" fill="url(#ldFlame)" />
+            <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:21.7%;width:38%">
+              <path d="M100,9 Q40,11 0,15 Q40,19 100,21 Z" fill="url(#ldFlame)" />
             </svg>
             <svg viewBox="0 0 300 90" style="display:block;width:100%">
               <path d="M10,54 L50,50 L42,60 Z" fill="#5c646c" />
@@ -3052,15 +3064,20 @@
         </div>
         <div class="ldLane" style="bottom:9.4%;--a:ldChase">
           <div style="left:13%;width:7.5%">
-            <svg viewBox="0 0 120 30" style="position:absolute;left:92%;bottom:18%;width:160%">
-              <path d="M0,10 L120,0 L120,30 L0,16 Z" fill="url(#ldHead)" />
+            <!-- kužeľ reflektora: úzky koniec = reflektor (x 117, y 25 v #ldCar), stred kužeľa vo výške reflektora -->
+            <svg viewBox="0 0 120 30" style="position:absolute;left:97%;bottom:-4.4%;width:160%;z-index:0">
+              <path d="M0,11.5 L120,0 L120,30 L0,14.5 Z" fill="url(#ldHead)" />
             </svg>
-            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#1d2a3a;position:relative">
+            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#1d2a3a;position:relative;z-index:1">
               <use href="#ldCar" />
             </svg>
           </div>
           <div style="left:0;width:7.5%">
-            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#f2f2ee;position:relative">
+            <!-- kužeľ reflektora: úzky koniec = reflektor (x 117, y 25 v #ldCar), stred kužeľa vo výške reflektora -->
+            <svg viewBox="0 0 120 30" style="position:absolute;left:97%;bottom:-4.4%;width:160%;z-index:0">
+              <path d="M0,11.5 L120,0 L120,30 L0,14.5 Z" fill="url(#ldHead)" />
+            </svg>
+            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#f2f2ee;position:relative;z-index:1">
               <use href="#ldCar" />
               <rect x="6" y="28" width="110" height="5" fill="#2a9d78" />
             </svg>
@@ -3274,9 +3291,9 @@
             <circle cx="40" cy="690" r="22" />
           </g>
         </svg>
-        <div class="ldSmoke" style="left:53.5%;top:22%;width:10%;aspect-ratio:1;animation-delay:0s"></div>
-        <div class="ldSmoke" style="left:54%;top:23%;width:8%;aspect-ratio:1;animation-delay:-1.6s"></div>
-        <div class="ldSmoke" style="left:53.5%;top:22%;width:11%;aspect-ratio:1;animation-delay:-3.2s"></div>
+        <div class="ldSmoke" style="left:51.3%;top:18.6%;width:10%;aspect-ratio:1;animation-delay:0s"></div>
+        <div class="ldSmoke" style="left:52.3%;top:20.4%;width:8%;aspect-ratio:1;animation-delay:-1.6s"></div>
+        <div class="ldSmoke" style="left:50.8%;top:17.7%;width:11%;aspect-ratio:1;animation-delay:-3.2s"></div>
         <div class="ldCloud" style="left:5%;top:6%;width:26%;animation-duration:50s"><svg viewBox="0 0 200 60" style="width:100%;display:block">
             <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#5f6873" opacity=".8" />
           </svg></div>
@@ -3481,7 +3498,7 @@
         </div>
       </div>
 
-      <!-- 12: MiG-29 odpáli raketu na auto -->
+      <!-- 12: MiG-29 odpáli raketu na vlak -->
       <div class="ldScene" style="--i:11">
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
@@ -3493,39 +3510,76 @@
           <rect width="1600" height="900" fill="url(#ldSky11)" />
           <path d="M0,640 Q300,600 700,630 T1300,615 T1600,630 L1600,900 L0,900 Z" fill="#7c9a5e" />
           <path d="M0,700 L1600,690 L1600,900 L0,900 Z" fill="#c9a95c" />
-          <rect x="0" y="742" width="1600" height="60" fill="#3d4147" />
-          <path d="M0,772 H1600" stroke="#f2f2ea" stroke-width="4" stroke-dasharray="46 34" />
           <g fill="#3e6a37">
             <circle cx="200" cy="700" r="30" />
             <circle cx="240" cy="706" r="22" />
             <circle cx="1450" cy="696" r="34" />
           </g>
+          <!-- trať: štrkové lôžko, podvaly, koľajnice, stožiare trakčného vedenia -->
+          <path d="M0,790 L1600,790 L1600,812 L0,812 Z" fill="#8d8780" />
+          <path d="M0,786 H1600" stroke="#4a3b2e" stroke-width="8" stroke-dasharray="14 18" />
+          <path d="M0,780 H1600" stroke="#5f6469" stroke-width="5" />
+          <g fill="#6b6f74"><rect x="90" y="600" width="7" height="190" /><rect x="490" y="600" width="7" height="190" /><rect x="890" y="600" width="7" height="190" /><rect x="1290" y="600" width="7" height="190" /></g>
+          <g fill="#6b6f74"><rect x="70" y="606" width="60" height="5" /><rect x="470" y="606" width="60" height="5" /><rect x="870" y="606" width="60" height="5" /><rect x="1270" y="606" width="60" height="5" /></g>
+          <path d="M0,628 Q200,640 400,628 T800,628 T1200,628 T1600,628" stroke="#33373b" stroke-width="2" fill="none" />
         </svg>
-        <!-- stopa rakety (od stíhačky k autu) -->
-        <div class="ldSync" style="position:absolute;left:27%;top:36%;width:45%;height:46%;transform-origin:0 0;--a:ldTrail">
+        <!-- stopa rakety (od stíhačky k lokomotíve): rovnaký vektor ako dráha rakety (ldMissile 42,6316 % × 46 %) – koniec stopy = tryska -->
+        <div class="ldSync" style="position:absolute;left:27%;top:36%;width:42.6316%;height:46%;transform-origin:0 0;--a:ldTrail">
           <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="display:block;width:100%;height:100%">
             <path d="M0,0 L100,100" stroke="#e8e8e8" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" opacity=".85" />
           </svg>
         </div>
         <div class="ldSync" style="position:absolute;left:27%;top:36%;width:100%;height:100%;--a:ldMissile">
-          <div style="position:absolute;left:-.6%;top:-.6%;width:1.2%;aspect-ratio:1;border-radius:50%;background:#fff6c8;box-shadow:0 0 14px 6px #ffb02e"></div>
-        </div>
-        <!-- cieľ: auto na ceste, po zásahu vrak -->
-        <div style="position:absolute;left:68%;bottom:12.5%;width:8%">
-          <svg class="ldSync" viewBox="0 0 120 50" style="display:block;width:100%;color:#2f6db5;--a:ldGone">
-            <use href="#ldCar" />
+          <!-- raketa natočená po dráhe (31,3°), kotva = tryska (30 % šírky, stred výšky) -->
+          <svg viewBox="0 0 60 10" style="position:absolute;left:0;top:0;width:2.4%;margin:-.2% 0 0 -.72%;transform-origin:30% 50%;transform:rotate(31.3deg);overflow:visible">
+            <path class="ldFlick" d="M18,2 Q6,4 -4,5 Q6,6 18,8 Z" fill="url(#ldFlame)" style="transform-origin:30% 50%" />
+            <circle cx="18" cy="5" r="5" fill="#fff6c8" opacity=".85" />
+            <path d="M18,3 L52,3 Q60,5 52,7 L18,7 Z" fill="#e8e6e0" />
+            <path d="M18,3 L14,0 L24,3 Z M18,7 L14,10 L24,7 Z" fill="#55525c" />
           </svg>
-          <svg class="ldSync" viewBox="0 0 120 50" style="position:absolute;left:0;top:0;width:100%;--a:ldWreck">
-            <path d="M6,40 L10,28 L40,24 L52,14 L80,16 L104,26 L114,40 Z" fill="#1f1d1c" />
-            <circle cx="28" cy="40" r="8" fill="#0d0d0d" />
-            <circle cx="94" cy="40" r="8" fill="#0d0d0d" />
-          </svg>
-          <div class="ldSync" style="position:absolute;left:-60%;bottom:-40%;width:220%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff6c8 0,#ffb02e 30%,#d8461e 50%,rgba(60,50,50,0) 70%);--a:ldHit"></div>
         </div>
+        <!-- cieľ: vlak (lokomotíva ZSSK a 2 vozne) ide doprava, pri zásahu (2,25 s) zastane; lokomotíva zhorí -->
+        <div class="ldSync" style="position:absolute;inset:0;--a:ldTrainRun">
+          <div style="position:absolute;left:34%;bottom:13.2%;width:42%">
+            <svg viewBox="0 0 800 100" style="display:block;width:100%">
+              <g>
+                <rect x="10" y="30" width="236" height="58" rx="6" fill="#d9dcde" /><rect x="10" y="66" width="236" height="10" fill="#1f5aa6" />
+                <g fill="#2b3946"><rect x="26" y="40" width="30" height="18" /><rect x="66" y="40" width="30" height="18" /><rect x="106" y="40" width="30" height="18" /><rect x="146" y="40" width="30" height="18" /><rect x="186" y="40" width="30" height="18" /></g>
+                <rect x="262" y="30" width="236" height="58" rx="6" fill="#d9dcde" /><rect x="262" y="66" width="236" height="10" fill="#1f5aa6" />
+                <g fill="#2b3946"><rect x="278" y="40" width="30" height="18" /><rect x="318" y="40" width="30" height="18" /><rect x="358" y="40" width="30" height="18" /><rect x="398" y="40" width="30" height="18" /><rect x="438" y="40" width="30" height="18" /></g>
+                <rect x="246" y="56" width="16" height="10" fill="#333" /><rect x="498" y="56" width="16" height="10" fill="#333" />
+                <g fill="#141414"><circle cx="40" cy="92" r="8" /><circle cx="62" cy="92" r="8" /><circle cx="194" cy="92" r="8" /><circle cx="216" cy="92" r="8" />
+                  <circle cx="292" cy="92" r="8" /><circle cx="314" cy="92" r="8" /><circle cx="446" cy="92" r="8" /><circle cx="468" cy="92" r="8" /></g>
+              </g>
+              <g class="ldSync" style="--a:ldGone">
+                <path d="M514,30 L760,30 Q786,32 790,58 L790,88 L514,88 Z" fill="#c8322a" />
+                <rect x="514" y="64" width="276" height="9" fill="#efe9d8" />
+                <path d="M744,36 L776,36 Q784,44 786,56 L744,56 Z" fill="#2b3946" />
+                <g fill="#2b3946"><rect x="540" y="40" width="22" height="16" /><rect x="700" y="40" width="22" height="16" /></g>
+                <rect x="590" y="22" width="80" height="8" fill="#6b6f74" />
+                <path d="M620,22 L640,8 L660,22" stroke="#33373b" stroke-width="3" fill="none" />
+                <circle cx="786" cy="78" r="4" fill="#fff6c8" />
+              </g>
+              <g class="ldSync" style="--a:ldWreck">
+                <path d="M514,40 L570,34 L600,24 L700,28 L760,38 Q790,48 792,66 L792,90 L514,90 Z" fill="#221f1d" />
+                <path d="M600,24 L620,10 L640,26 L670,14 L690,28 Z" fill="#3a2a22" />
+              </g>
+              <g fill="#141414"><circle cx="550" cy="92" r="9" /><circle cx="576" cy="92" r="9" /><circle cx="726" cy="92" r="9" /><circle cx="752" cy="92" r="9" /></g>
+            </svg>
+            <!-- dym z vraku lokomotívy -->
+            <div class="ldSync" style="position:absolute;inset:0;--a:ldWreck">
+              <div class="ldBlack" style="left:80%;bottom:60%;width:9%;aspect-ratio:1"></div>
+              <div class="ldBlack" style="left:84%;bottom:70%;width:11%;aspect-ratio:1;animation-delay:-.5s"></div>
+              <div class="ldBlack" style="left:76%;bottom:65%;width:8%;aspect-ratio:1;animation-delay:-.9s"></div>
+            </div>
+          </div>
+        </div>
+        <!-- výbuch v mieste zásahu (koniec dráhy rakety) -->
+        <div class="ldSync" style="position:absolute;left:60.6%;top:66%;width:18%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff6c8 0,#ffb02e 30%,#d8461e 50%,rgba(60,50,50,0) 70%);--a:ldHit"></div>
         <div class="ldLane" style="bottom:62%;--a:ldJetPass">
           <div style="left:0;width:17%">
-            <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:30%;width:38%">
-              <path d="M100,4 Q40,8 0,15 Q40,22 100,26 Z" fill="url(#ldFlame)" />
+            <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:21.7%;width:38%">
+              <path d="M100,9 Q40,11 0,15 Q40,19 100,21 Z" fill="url(#ldFlame)" />
             </svg>
             <svg viewBox="0 0 300 90" style="display:block;width:100%">
               <path d="M10,54 L50,50 L42,60 Z" fill="#5c646c" />

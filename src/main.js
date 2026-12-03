@@ -387,7 +387,7 @@ function updateSkids(){
 function bootYield(){ return new Promise(r=>setTimeout(r,0)); }
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
-  if(!menuMusicPlaying()) ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – len ak nehrá hudba úvodu
+  ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – hrá aj popod hudbu úvodu
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
@@ -527,7 +527,7 @@ function startGateInit(){
   const G=document.getElementById('startGate'), q=location.search;
   if(!G || /[?&](dev|go)\b/.test(q)){ if(G) G.remove(); boot(); return; }
   let done=false;
-  if(!menuMusicAvailable()) ldSoundPrepare().catch(e=>console.debug('zvuk načítavania:', e));   // zvuk načítania sa pripraví, kým hráč neklikne (s hudbou úvodu netreba)
+  ldSoundPrepare().catch(e=>console.debug('zvuk načítavania:', e));   // zvuk scén načítania sa pripraví, kým hráč neklikne
   // na pozadí stojí prvá snímka prvej scény načítania – prvý okamih, keď je celá viditeľná (ldShow: nábeh do 0,5625 s; v čase 0
   // je scéna ešte priehľadná), po HRAJ sa rozbehne odtiaľ (bez preblesknutia)
   const LD_GATE_MS=570, ov=document.getElementById('overlayLoad'), anims= ov && ov.getAnimations? ov.getAnimations({ subtree:true }) : [];

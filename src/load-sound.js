@@ -222,12 +222,14 @@ async function ldRenderLoop(){
     ldHit(a+3.1, .45, .9, { lp:250, pan:.1 }); ldHit(a+3.1, .5, .25, { hp:3000, pan:.1 });
   }
 
-  // 12) raketa: forsáž stíhačky, odpálenie (1,05 s) a výbuch auta (2,25 s)
+  // 12) raketa: forsáž stíhačky, klepot vlaku vpravo (do zásahu), odpálenie (1,05 s) a výbuch lokomotívy (2,25 s)
   { const a=slot(11)*S, x=t=>-.05+1.15*Math.min(1,t/5.175)+.085;
     const roar=ldVoice(ctx, noise, a, a+S+.6, { loop:true, lp:900 }); ldPass(roar, a, a+S+.6, x, .7, .25, .1);
     const w=ldVoice(ctx, noise, a+1.05, a+2.3, { bp:1200, q:1.2, off:.3 }); w.g.gain.setValueAtTime(0,a+1.05); w.g.gain.linearRampToValueAtTime(.5,a+1.15); w.g.gain.linearRampToValueAtTime(.2,a+2.2); w.g.gain.linearRampToValueAtTime(0,a+2.25);
     w.p.pan.setValueAtTime(-.4,a+1.05); w.p.pan.linearRampToValueAtTime(.4,a+2.2);
     ldHit(a+2.25, 1.6, 1.2, { lp:200, pan:.4 }); ldHit(a+2.25, .5, .5, { lp:2500, pan:.4 });
+    for(let t=.1;t<2.2;t+=.36){ ldHit(a+t, .06, .16, { bp:1800, q:2, pan:.35 }); ldHit(a+t+.11, .06, .12, { bp:1500, q:2, pan:.35 }); }   // klik-klak kolies
+    const rum=ldVoice(ctx, noise, a, a+2.3, { loop:true, lp:160, off:.8 }); rum.g.gain.setValueAtTime(.25,a); rum.g.gain.linearRampToValueAtTime(0,a+2.3); rum.p.pan.value=.35;
   }
 
   // 13) Hronský Beňadik: zvony baziliky, šum Hronu
