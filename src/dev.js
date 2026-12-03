@@ -29,6 +29,7 @@ function devStart(){
   DEV.on=true;
   document.getElementById('overlayStart').style.display='none';
   if(typeof Music!=='undefined' && Music.playing) Music.stop();
+  if(typeof menuMusicStop==='function') menuMusicStop();
   if(typeof JET!=='undefined' && JET.on) jetEnable(false);
   if(typeof POLICE!=='undefined' && POLICE.on) stopPolice();
   if(carGroup) carGroup.visible=false;

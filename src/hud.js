@@ -107,6 +107,7 @@ function renderMini(){
   const rot=-Math.PI/2-car.h;
   mctx.save(); mctx.translate(cx,cy); mctx.rotate(rot);
   if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,true,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
+  if(jet && typeof samMapDraw==='function') samMapDraw(mctx, s, rot);   // zakázaný priestor LZP1, rakety PVO
   if(jet) miniFarMarks(mctx, s, rot, 170);
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
@@ -200,6 +201,7 @@ function renderBigMap(){
   // hranica mapy
   const B=WORLD.bounds; if(B && B.length>2){ g.strokeStyle='rgba(200,30,30,.75)'; g.lineWidth=2; g.setLineDash([8,6]); g.beginPath();
     B.forEach((p,i)=> i? g.lineTo((p.x-car.x)*s,(p.z-car.z)*s) : g.moveTo((p.x-car.x)*s,(p.z-car.z)*s)); g.closePath(); g.stroke(); g.setLineDash([]); }
+  if(jet && typeof samMapDraw==='function') samMapDraw(g, s, 0);
   miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
   // bezpečné domy (počas naháňačky) a hliadky
   if(POLICE.on){

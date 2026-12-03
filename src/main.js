@@ -58,7 +58,7 @@ function initTouch(){
   cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
 }
 window.addEventListener('keydown', e=>{
-  if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyG|KeyB|KeyM|KeyV|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
+  if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyG|KeyB|KeyM|KeyV|KeyF|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();   // Tab = veľká mapa (nie presun fokusu)
   keys[e.code]=true;
   if(e.code==='Space' && state==='menu') startDrive();
@@ -140,6 +140,7 @@ function setStartTime(key){
 function startDrive(){
   initAudio();
   if(audio.ctx&&audio.ctx.state==='suspended') audio.ctx.resume();
+  menuMusicStop();
   Music.start();
   document.getElementById('overlayStart').style.display='none';
   keys['Space']=false;
@@ -386,7 +387,7 @@ function updateSkids(){
 function bootYield(){ return new Promise(r=>setTimeout(r,0)); }
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
-  ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js)
+  if(!menuMusicPlaying()) ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – len ak nehrá hudba úvodu
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
@@ -510,7 +511,6 @@ async function boot(){
     document.getElementById('overlayLoad').style.display='none';
     document.body.classList.remove('loading');
     state='menu';
-    if(SG_PLAYED){ initAudio(); if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); Music.start(); }   // hudba hneď v menu – bez ďalšieho kliknutia
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)
   }catch(e){
@@ -522,24 +522,26 @@ async function boot(){
 }
 // úvodná obrazovka „HRAJ“: boot() (a s ním zvuk načítania a hudba) až po geste hráča – inak prehliadač zvuk zablokuje.
 // ?dev (režim vývojára) a ?go (testy) ju preskočia.
-let SG_PLAYED=false;   // hráč stlačil HRAJ – prehliadač už dovolí zvuk, hudba môže hrať hneď v menu
+let SG_PLAYED=false;   // hráč stlačil HRAJ (gesto – zvuk načítania môže hrať); hudba až po štarte jazdy
 function startGateInit(){
   const G=document.getElementById('startGate'), q=location.search;
   if(!G || /[?&](dev|go)\b/.test(q)){ if(G) G.remove(); boot(); return; }
   let done=false;
-  ldSoundPrepare().catch(e=>console.debug('zvuk načítavania:', e));   // zvuk načítania sa pripraví, kým hráč neklikne
-  // na pozadí stojí prvá scéna načítania (zastavená 2 s od začiatku – po nábehu), rozbehne sa po HRAJ
-  const ov=document.getElementById('overlayLoad'), anims= ov && ov.getAnimations? ov.getAnimations({ subtree:true }) : [];
-  for(const a of anims){ a.pause(); a.currentTime=2000; }
+  if(!menuMusicAvailable()) ldSoundPrepare().catch(e=>console.debug('zvuk načítavania:', e));   // zvuk načítania sa pripraví, kým hráč neklikne (s hudbou úvodu netreba)
+  // na pozadí stojí prvá snímka prvej scény načítania – prvý okamih, keď je celá viditeľná (ldShow: nábeh do 0,5625 s; v čase 0
+  // je scéna ešte priehľadná), po HRAJ sa rozbehne odtiaľ (bez preblesknutia)
+  const LD_GATE_MS=570, ov=document.getElementById('overlayLoad'), anims= ov && ov.getAnimations? ov.getAnimations({ subtree:true }) : [];
+  for(const a of anims){ a.pause(); a.currentTime=LD_GATE_MS; }
   document.body.classList.add('gate');
   const go=e=>{
     if(done) return;
     if(e && e.type==='keydown' && (/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+)$/.test(e.key))) return;
     done=true; if(e) e.preventDefault();
     window.removeEventListener('keydown',go,true);
-    // animácie načítania od prvej scény (zvuk načítania sa zladí podľa ich fázy)
-    for(const a of anims){ a.currentTime=0; a.play(); }
+    // animácie načítania pokračujú od stojacej snímky (zvuk načítania sa zladí podľa ich fázy – ldAnimPhase)
+    for(const a of anims){ a.currentTime=LD_GATE_MS; a.play(); }
     document.body.classList.remove('gate');
+    menuMusicStart();   // hudba úvodu (menu-music.js) – hrá cez načítanie a menu až do štartu jazdy
     SG_PLAYED=true; G.remove(); boot();
   };
   document.getElementById('sgPlay').addEventListener('click',go);

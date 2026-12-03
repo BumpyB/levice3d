@@ -13,6 +13,7 @@ function jetLockPos(T, out, from){
   if(T.kind==='farm'){ if(!o.active) return null; return out.set(o.x,o.y+(o.isCombine? 2.2 : 1.3),o.z); }
   if(T.kind==='train'){ const c=o.c; if(o.T.gone || !c.mesh.visible || c.cx===undefined || !(TRAINS.moving.includes(o.T) || TRAINS.parked.includes(o.T))) return null;
     return out.set(c.cx, c.mesh.matrix.elements[13]+2, c.cz); }
+  if(T.kind==='sam'){ if(!o.alive) return null; return out.set(o.x,o.y+2.5,o.z); }
   if(T.kind==='sun'){ if(!SKY.sunDir || !SKY.sun || !SKY.sun.visible) return null; const f=from||camera.position; return out.copy(f).addScaledVector(SKY.sunDir,3000); }
   return null;
 }
@@ -24,6 +25,7 @@ function jetLockTargets(){
   for(const B of BUSES) if(B.active && B.cx!==undefined) L.push({ kind:'bus', o:B });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined) L.push({ kind:'train', o:{ T, c } });
   if(typeof FARM!=='undefined' && FARM.ok){ for(const C of FARM.combines) if(C.active) L.push({ kind:'farm', o:C }); for(const T of FARM.tractors) if(T.active) L.push({ kind:'farm', o:T }); }
+  if(typeof samLockTargets==='function') samLockTargets(L);   // batérie PVO Mochoviec
   if(SKY.sunDir && SKY.sun && SKY.sun.visible && SKY.sunDir.y>.02) L.unshift({ kind:'sun', o:SKY });   // slnko prvé (má prednosť)
   return L;
 }
@@ -59,7 +61,7 @@ function jetLockUpdate(dt){
   if(!best){ L.cand=null; L.t=0; return; }
   if(jetLockSame(best,L.cand)) L.t+=dt; else { L.cand=best; L.t=0; }
   if((L.beepT-=dt)<=0){ L.beepT=.22; jetLockTone('seek'); }
-  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? '🔒 Zamknuté na slnko – tepelná hlavica 🔥' : '🔒 Cieľ zamknutý',1000); }
+  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? '🔒 Zamknuté na slnko – tepelná hlavica 🔥' : L.T.kind==='sam'? '🔒 Zamknutá batéria PVO' : '🔒 Cieľ zamknutý',1000); }
 }
 // HUD: štvorec okolo cieľa (pri hľadaní sa sťahuje), pri zámku červený kosoštvorec; vráti true, ak je zamknuté (zameriavač sa sfarbí na červeno)
 function jetLockDraw(g, C){
@@ -108,6 +110,7 @@ function jetWreckNear(x,y,z){
     if(Math.abs(dx*fx+dz*fz)>b.hl+6 || Math.abs(-dx*fz+dz*fx)>b.hw+6) continue;
     jetDestroy(b); what=what||b.kind; }
   if(typeof farmWreckNear==='function' && farmWreckNear(x,z)) what=what||'farm';
+  if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
   return what;
 }
-const JET_WRECK_MSG={ traffic:'🎯 Zásah – auto zničené!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!' };
+const JET_WRECK_MSG={ traffic:'🎯 Zásah – auto zničené!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

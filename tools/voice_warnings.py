@@ -17,7 +17,8 @@ def synth(text):
     lib.espeak_Synth(t,len(t)+1,0,0,0,0x1,None,None)   # espeakCHARS_UTF8
     lib.espeak_Synchronize()
     return list(buf)
-PH={'pullup':'Ťahaj hore! Ťahaj hore!','stall':'Pád! Pád!','over_g':'Preťaženie!','gear':'Podvozok!','gearspd':'Rýchlosť podvozka!','alt':'Výška!'}
+PH={'pullup':'Ťahaj hore! Ťahaj hore!','stall':'Pád! Pád!','over_g':'Preťaženie!','gear':'Podvozok!','gearspd':'Rýchlosť podvozka!','alt':'Výška!',
+    'missile':'Raketa! Raketa! Svetlice!','lzp':'Zakázaný priestor! Opusti priestor!','radar':'Radar!','lzpnear':'Pozor, zakázaný priestor!'}
 out={}
 for k,text in PH.items():
     smp=synth(text); step=sr/16000; smp=[smp[int(i*step)] for i in range(int(len(smp)/step))]

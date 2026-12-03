@@ -43,6 +43,18 @@ function powerLatticeGeo(S){
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
   g.computeBoundingSphere(); g.userData.shared=true; return g;
 }
+// zjednodušený stožiar pre vzdialené dlaždice: zúžený štvorboký driek (užší ako päta priehradoviny – tá je z diaľky priesvitná),
+// dve konzoly a hrot – ~70 trojuholníkov namiesto tisícok, silueta ostane
+function powerLatticeLiteGeo(S){
+  const topY=S.arms[1][0]+1.5, k=.55, parts=[];
+  const leg=new THREE.CylinderGeometry(S.waist*k*1.414,S.base*k*1.414,S.yW,4,1); leg.rotateY(Math.PI/4); leg.translate(0,S.yW/2,0); parts.push(leg);
+  const up=new THREE.CylinderGeometry(S.top*1.414,S.waist*k*1.414,topY-S.yW,4,1); up.rotateY(Math.PI/4); up.translate(0,S.yW+(topY-S.yW)/2,0); parts.push(up);
+  for(const [y,hl] of S.arms){ const a=new THREE.BoxGeometry(2*hl,.9,1.1); a.translate(0,y,0); parts.push(a); }
+  const sp=new THREE.CylinderGeometry(.06,S.top*.8,S.H-topY,4,1); sp.translate(0,topY+(S.H-topY)/2,0); parts.push(sp);
+  const pos=[], nrm=[]; for(const g0 of parts){ const g=g0.index? g0.toNonIndexed() : g0; pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
+  g.computeBoundingSphere(); g.userData.shared=true; return g;
+}
 function powerPoleGeo(){   // betónový stĺp 22 kV s priečnikom a izolátormi
   const pole=new THREE.CylinderGeometry(.09,.15,11,8); pole.translate(0,5.5,0);
   const arm=new THREE.BoxGeometry(2.6,.12,.12); arm.translate(0,10.3,0);
@@ -108,6 +120,7 @@ function initPower(){
   const steel=new THREE.MeshLambertMaterial({ color:0x8d949a }); steel.userData.shared=true;
   const conc=new THREE.MeshLambertMaterial({ color:0xa9a69e }); conc.userData.shared=true;
   kit.geo.t400=powerLatticeGeo(POWER_SPEC.t400); kit.geo.t110=powerLatticeGeo(POWER_SPEC.t110); kit.geo.pole=powerPoleGeo();
+  kit.geoLite={ t400:powerLatticeLiteGeo(POWER_SPEC.t400), t110:powerLatticeLiteGeo(POWER_SPEC.t110) };
   kit.mat={ t400:steel, t110:steel, pole:conc };
   console.log('Elektrické vedenia: '+POWER.nT+' stožiarov, '+POWER.nP+' stĺpov, '+POWER.nS+' polí vodičov');
 }
@@ -117,7 +130,7 @@ function buildPowerTile(t, lite){
   const K=POWER.kit; if(!K) return;
   const satL= typeof SAT_LAYER!=='undefined'? SAT_LAYER : -1;
   const byKind={}; for(const n of t.powerNodes||[]){ if(lite && n.kind==='pole') continue; (byKind[n.kind]||(byKind[n.kind]=[])).push(n); }
-  for(const k in byKind){ const L=byKind[k], IM=new THREE.InstancedMesh(K.geo[k],K.mat[k],L.length);
+  for(const k in byKind){ const L=byKind[k], IM=new THREE.InstancedMesh(lite && K.geoLite[k]? K.geoLite[k] : K.geo[k],K.mat[k],L.length);
     L.forEach((n,i)=>{ _pwQ.setFromAxisAngle(_pwY,Math.atan2(n.dx,n.dz)); _pwM.compose(_pwP.set(n.x,n.gy-.3,n.z),_pwQ,_pwS.set(n.sc,n.sc,n.sc)); IM.setMatrixAt(i,_pwM); });
     IM.castShadow=k!=='pole'; IM.computeBoundingSphere && IM.computeBoundingSphere();
     if(satL>=0 && k!=='pole') IM.layers.enable(satL);   // vysoké stožiare vidno aj v satelitnom pohľade zo stíhačky

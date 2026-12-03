@@ -9,7 +9,32 @@ const STATIC_CELL=250;
 const FOG_CULL=[];
 function fogCullUpdate(){
   const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
-  for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }
+  for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }  detailCullUpdate();
+}
+// drobné objekty mimo dlaždíc (stroje, postavy, autá, diely pamätihodností), ktoré by na obrazovke mali menej ako DETAIL_CULL.px:
+// nekreslia sa. Nemení sa im visible (to riadia ich vlastné systémy) – vypnú sa im vrstvy kamery a potom sa vrátia (OR, satelitná vrstva
+// sa medzitým mohla pridať). Hlavne stíhačka s dohľadom 4 km: kombajny, traktory, protestujúci… kreslili stovky dielov aj na kilometre.
+const DETAIL_CULL={ list:[], t:0, px:1.4, rMax:30, n:0 };
+const _dcV=new THREE.Vector3();
+function detailCullCollect(){
+  const L=[], seen=new Set();
+  for(const r of scene.children){ if(r.isLight || (r.name && r.name.startsWith('tile '))) continue;   // dlaždice majú vlastné LOD
+    r.traverse(o=>{ if(!(o.isMesh||o.isLine||o.isPoints) || o.isInstancedMesh || o.frustumCulled===false) return;   // sprity nie: svetlá v noci, dym a žiara rakiet, obloha
+      const g=o.geometry; if(!g || !g.attributes || !g.attributes.position) return; if(!g.boundingSphere) g.computeBoundingSphere();
+      if(g.boundingSphere && g.boundingSphere.radius<DETAIL_CULL.rMax*4){ L.push(o); seen.add(o); } }); }
+  for(const o of DETAIL_CULL.list) if(o.userData._dc && !seen.has(o)){ o.layers.mask|=o.userData._dc; o.userData._dc=0; }   // vypadol zo scény – vrátiť
+  DETAIL_CULL.list=L;
+}
+function detailCullUpdate(){
+  const D=DETAIL_CULL, now=performance.now();
+  if(now-D.t>2000){ D.t=now; detailCullCollect(); }
+  const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360); let n=0;
+  for(const o of D.list){ const g=o.geometry, bs=g.boundingSphere;
+    _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
+    const cull=r<D.rMax && d>150 && r/d*K<D.px;
+    if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } if(o.userData._dc) n++; }
+    else if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; } }
+  D.n=n;
 }
 // zavolá stavebnú funkciu a zapamätá si, čo pridala do scény
 function staticBuild(fn){

@@ -556,6 +556,51 @@
       color: #dbe6f5;
     }
 
+    /* menu na šírku: vľavo výber a štart, vpravo popis a ovládanie */
+    #overlayStart .card {
+      max-width: 1320px;
+      width: 96%;
+      display: grid;
+      grid-template-columns: 1.75fr 1fr;
+      gap: 0 30px;
+      align-items: center;
+      padding: 24px 32px;
+    }
+
+    #overlayStart .menuR {
+      border-left: 1px solid rgba(255, 255, 255, .12);
+      padding-left: 26px;
+    }
+
+    #overlayStart .menuR .spots {
+      margin-top: 0;
+    }
+
+    #overlayStart .pick button {
+      min-width: 130px;
+      padding: 8px 10px;
+    }
+
+    #overlayStart .keys b {
+      min-width: 100px;
+    }
+
+    @media (max-width: 860px) {
+      #overlayStart .card {
+        display: block;
+        max-width: 580px;
+      }
+
+      #overlayStart .pick button {
+        min-width: 160px;
+      }
+
+      #overlayStart .menuR {
+        border-left: none;
+        padding-left: 0;
+      }
+    }
+
     .card .pickHint {
       color: #8fa0b3;
       font-size: 11.5px;
@@ -890,7 +935,16 @@
       font-size: 11px;
     }
 
-    #tGear small {
+    #tFlare {
+      right: calc(270px + env(safe-area-inset-right));
+      bottom: calc(22px + env(safe-area-inset-bottom));
+      width: 84px;
+      height: 84px;
+      font-size: 11px;
+      border-color: #fff2b0;
+    }
+
+    #tGear small, #tFlare small {
       font-size: 9px;
       font-weight: 600;
       opacity: .8;
@@ -917,6 +971,14 @@
         bottom: calc(240px + env(safe-area-inset-bottom));
         width: 64px;
         height: 64px;
+      }
+
+      body.touch.jet #tFlare {
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: calc(312px + env(safe-area-inset-bottom));
+        width: 64px;
+        height: 64px;
+        font-size: 9px;
       }
     }
 
@@ -1582,6 +1644,31 @@
       animation: ldSteam 4.8s linear infinite;
     }
 
+    /* Mochovce: batéria S-300 – studený štart (1,0 s), zapálenie (1,4 s), svetlice stíhačky (2,5–2,9 s), raketa vybuchne pri svetliciach (3,2 s);
+       vygenerované skriptom (časy = sekundy scény / 85,5 s) – pri zmene periódy treba prepočítať */
+    .ldSamMis { position:absolute; left:85.5%; top:74%; width:.7vw; margin-left:-.35vw; transform-origin:50% 30%; }
+    .ldSamP { position:absolute; border-radius:50%; aspect-ratio:1; transform:translate(-50%,-50%) scale(0); opacity:0;
+      background:radial-gradient(circle, rgba(205,198,200,.9) 0, rgba(185,176,182,.55) 45%, rgba(170,160,170,0) 70%); }
+    .ldSamF { position:absolute; width:1.1vw; aspect-ratio:1; border-radius:50%; margin:-.55vw 0 0 -.55vw; opacity:0;
+      background:radial-gradient(circle, #fff 0, #ffe9b0 30%, rgba(255,160,60,.6) 55%, rgba(255,120,30,0) 72%); }
+    .ldSamB { position:absolute; left:18%; top:36%; width:12vw; aspect-ratio:1; margin:-6vw 0 0 -6vw; border-radius:50%; opacity:0;
+      background:radial-gradient(circle, #fff 0, #ffd27a 25%, rgba(255,120,40,.75) 50%, rgba(120,60,40,0) 72%); }
+    @keyframes ldSamMisP { 0%, 1.1579% { transform:translate(0,0); opacity:0; } 1.1696% { transform:translate(0.00%,0.00%); opacity:1; } 1.6374% { transform:translate(0.00%,-7.00%); opacity:1; } 2.1053% { transform:translate(-3.00%,-20.00%); opacity:1; } 2.6901% { transform:translate(-15.00%,-33.00%); opacity:1; } 3.2749% { transform:translate(-41.50%,-40.00%); opacity:1; } 3.7427% { transform:translate(-67.50%,-38.00%); opacity:1; } 3.7661%, 100% { transform:translate(-67.50%,-38.00%); opacity:0; } }
+    @keyframes ldSamMisR { 0%, 1.1579% { transform:rotate(0deg); opacity:0; } 1.1696% { transform:rotate(0deg); opacity:1; } 1.6374% { transform:rotate(0deg); opacity:1; } 2.1053% { transform:rotate(-15deg); opacity:1; } 2.6901% { transform:rotate(-55deg); opacity:1; } 3.2749% { transform:rotate(-84deg); opacity:1; } 3.7427% { transform:rotate(-96deg); opacity:1; } 3.7661%, 100% { transform:rotate(-96deg); opacity:0; } }
+    @keyframes ldSamFlame { 0%, 1.6257% { opacity:0; } 1.6608%, 3.7427% { opacity:1; } 3.7661%, 100% { opacity:0; } }
+    @keyframes ldSamCloud { 0%, 1.1579% { transform:translate(-50%,-50%) scale(.1); opacity:0; } 1.3450% { transform:translate(-50%,-50%) scale(.55); opacity:.95; }
+      5.3801% { transform:translate(-50%,-62%) scale(1.35); opacity:.55; } 6.5497%, 100% { transform:translate(-50%,-62%) scale(1.4); opacity:0; } }
+    @keyframes ldSamTrail { 0%, 1.6363% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 1.6725% { transform:translate(-50%,-50%) scale(.4); opacity:.8; }
+      5.3801% { transform:translate(-50%,-58%) scale(1.3); opacity:.45; } 6.5497%, 100% { transform:translate(-50%,-58%) scale(1.35); opacity:0; } }
+    @keyframes ldSamIgn { 0%, 1.6140% { transform:translate(-50%,-50%) scale(.1); opacity:0; } 1.6959% { transform:translate(-50%,-50%) scale(1); opacity:1; }
+      2.2222%, 100% { transform:translate(-50%,-50%) scale(1.3); opacity:0; } }
+    @keyframes ldSamFlare { 0%, 2.9228% { transform:translate(0,0) scale(.4); opacity:0; } 2.9591% { transform:translate(0,0) scale(1); opacity:1; }
+      4.6784% { transform:translate(-3vw,9vh) scale(.7); opacity:.8; } 5.1462%, 100% { transform:translate(-3.5vw,11vh) scale(.3); opacity:0; } }
+    @keyframes ldSamBoom { 0%, 3.7310% { transform:scale(.05); opacity:0; } 3.8012% { transform:scale(.5); opacity:1; }
+      4.6199% { transform:scale(1.05); opacity:0; } 100% { transform:scale(1); opacity:0; } }
+    @keyframes ldSamSmoke { 0%, 3.7661% { transform:translate(-50%,-50%) scale(.2); opacity:0; } 4.0936% { transform:translate(-50%,-50%) scale(.8); opacity:.85; }
+      5.3801% { transform:translate(-50%,-62%) scale(1.2); opacity:.5; } 6.5497%, 100% { transform:translate(-50%,-62%) scale(1.25); opacity:0; } }
+
     /* synchronizovaný prvok scény (bez polohy): --a = keyframes v sekundách scény / 85,5 */
     .ldSync {
       will-change: transform, opacity;
@@ -2036,10 +2123,10 @@
       letter-spacing: .12em;
       padding: .45em 1.4em;
       color: #fff;
-      background: linear-gradient(180deg, #ff4fd8, #c21ea0);
-      border: 3px solid #ffd0f4;
+      background: linear-gradient(180deg, #3fe07a, #14a04a);
+      border: 3px solid #c8ffd9;
       border-radius: 999px;
-      box-shadow: 0 0 18px #ff2bc8, 0 0 46px rgba(255, 0, 180, .55), inset 0 2px 0 rgba(255, 255, 255, .35);
+      box-shadow: 0 0 18px #2bff7a, 0 0 46px rgba(0, 220, 90, .55), inset 0 2px 0 rgba(255, 255, 255, .35);
       cursor: pointer;
       animation: sgPulse 1.6s ease-in-out infinite;
     }
@@ -2195,6 +2282,7 @@
     <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
     <div class="tbtn jetBtn" id="tLock" data-key="Space"><span>🎯</span>ZAMERAŤ</div>
     <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
+    <div class="tbtn jetBtn" id="tFlare" data-key="KeyF"><span>✨</span>SVETLICE<small>+ chaff</small></div>
     <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span>🛬</span>PODVOZOK<small>vysunutý</small></div>
     <div id="thrSlider">
       <div class="lbl">PLYN</div>
@@ -2221,12 +2309,19 @@
 
   <div id="overlayStart" class="overlay">
     <div class="card">
+      <div class="menuL">
       <h1>🦁 LEVICE 3D</h1>
       <div class="sub">Voľná jazda po reálnych uliciach Levíc – so skutočným terénom z laserového skenovania</div>
       <div class="car">PEUGEOT 307</div>
       <div class="pick" id="carPick"></div>
       <div class="pick" id="placePick"></div>
       <div class="pick" id="timePick"></div>
+      <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
+      <button id="devbtn"
+        style="display:block;margin:6px auto 0;padding:4px 12px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:6px;color:inherit;opacity:.7;cursor:pointer;font:12px sans-serif">🛠
+        Režim vývojára (voľná kamera)</button>
+      </div>
+      <div class="menuR">
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
@@ -2246,14 +2341,11 @@
         priblíženie<br>
         Najlepšie na šírku 📱↔️
       </div>
-      <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
-      <button id="devbtn"
-        style="display:block;margin:6px auto 0;padding:4px 12px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:6px;color:inherit;opacity:.7;cursor:pointer;font:12px sans-serif">🛠
-        Režim vývojára (voľná kamera)</button>
       <div class="music">🎵 Soundtrack: <b id="stName">Lava Ruka – Z levických ulíc</b></div>
       <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta ©
         OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 ·
         ortofoto © GKÚ, NLC.
+      </div>
       </div>
     </div>
   </div>
@@ -2385,6 +2477,115 @@
         <div class="ldPuff" style="left:57%;bottom:44%;width:8%;aspect-ratio:1;animation-delay:-2.2s"></div>
         <div class="ldPuff" style="left:66%;bottom:44%;width:9%;aspect-ratio:1;animation-delay:-1.3s"></div>
         <div class="ldPuff" style="left:68%;bottom:44%;width:8%;aspect-ratio:1;animation-delay:-3.1s"></div>
+        <!-- batéria S-300 (PVO Mochoviec): radar a odpaľovacie vozidlo so zdvihnutými kontajnermi; štart a výbuch pri svetliciach – tools: vygenerované -->
+        <svg viewBox="0 0 200 140" style="position:absolute;left:61%;bottom:9%;width:10%">
+          <g fill="#231f2b"><rect x="10" y="98" width="150" height="20" rx="3" /><rect x="140" y="80" width="40" height="38" rx="4" />
+            <rect x="70" y="30" width="7" height="70" /><path d="M30,12 L120,2 L124,52 L34,60 Z" /></g>
+          <path d="M38,18 L116,9 L119,46 L41,53 Z" fill="#3b3546" />
+          <rect x="146" y="86" width="26" height="12" fill="#5a5f6a" opacity=".7" />
+          <g fill="#121016"><circle cx="35" cy="122" r="10" /><circle cx="65" cy="122" r="10" /><circle cx="125" cy="122" r="10" /><circle cx="160" cy="122" r="10" /></g>
+        </svg>
+        <svg viewBox="0 0 300 220" style="position:absolute;left:74%;bottom:9%;width:15%">
+          <g fill="#262230"><rect x="8" y="168" width="270" height="26" rx="4" /><rect x="236" y="140" width="56" height="54" rx="5" />
+            <path d="M186,172 L196,40 L260,40 L268,172 Z" opacity=".9" /></g>
+          <g fill="#3a3a2e"><rect x="200" y="28" width="15" height="144" /><rect x="216" y="28" width="15" height="144" /><rect x="232" y="28" width="15" height="144" /><rect x="248" y="28" width="15" height="144" /></g>
+          <g fill="#4d4c3c"><rect x="200" y="26" width="15" height="6" /><rect x="216" y="26" width="15" height="6" /><rect x="232" y="26" width="15" height="6" /><rect x="248" y="26" width="15" height="6" /></g>
+          <rect x="244" y="148" width="40" height="16" fill="#e8995a" opacity=".55" />
+          <g fill="#121016"><circle cx="40" cy="198" r="15" /><circle cx="80" cy="198" r="15" /><circle cx="180" cy="198" r="15" /><circle cx="220" cy="198" r="15" /><circle cx="258" cy="198" r="15" /></g>
+        </svg>
+        <div class="ldSamP ldSync" style="left:80%;top:88%;width:9%;--a:ldSamCloud;--d:0s"></div>
+        <div class="ldSamP ldSync" style="left:86%;top:89%;width:11%;--a:ldSamCloud;--d:0.05s"></div>
+        <div class="ldSamP ldSync" style="left:92%;top:88%;width:9%;--a:ldSamCloud;--d:0.1s"></div>
+        <div class="ldSamP ldSync" style="left:74%;top:89%;width:8%;--a:ldSamCloud;--d:0.08s"></div>
+        <div class="ldSamP ldSync" style="left:84%;top:82%;width:7%;--a:ldSamCloud;--d:0.15s"></div>
+        <div class="ldSamP ldSync" style="left:86%;top:75%;width:6%;--a:ldSamCloud;--d:0.25s"></div>
+        <div class="ldSamP ldSync" style="left:89%;top:84%;width:8%;--a:ldSamCloud;--d:0.2s"></div>
+        <div class="ldSamP ldSync" style="left:85.5%;top:67%;width:6%;background:radial-gradient(circle,#fff 0,#ffd48a 30%,rgba(255,140,50,.6) 55%,rgba(255,120,30,0) 72%);--a:ldSamIgn"></div>
+        <div class="ldSamP ldSync" style="left:85.28%;top:66.03%;width:3.03%;--a:ldSamTrail;--d:0.03s"></div>
+        <div class="ldSamP ldSync" style="left:84.94%;top:64.56%;width:3.07%;--a:ldSamTrail;--d:0.07s"></div>
+        <div class="ldSamP ldSync" style="left:84.60%;top:63.10%;width:3.11%;--a:ldSamTrail;--d:0.12s"></div>
+        <div class="ldSamP ldSync" style="left:84.26%;top:61.64%;width:3.15%;--a:ldSamTrail;--d:0.16s"></div>
+        <div class="ldSamP ldSync" style="left:83.92%;top:60.18%;width:3.19%;--a:ldSamTrail;--d:0.21s"></div>
+        <div class="ldSamP ldSync" style="left:83.59%;top:58.71%;width:3.23%;--a:ldSamTrail;--d:0.25s"></div>
+        <div class="ldSamP ldSync" style="left:83.25%;top:57.25%;width:3.27%;--a:ldSamTrail;--d:0.30s"></div>
+        <div class="ldSamP ldSync" style="left:82.91%;top:55.79%;width:3.31%;--a:ldSamTrail;--d:0.34s"></div>
+        <div class="ldSamP ldSync" style="left:82.58%;top:54.33%;width:3.35%;--a:ldSamTrail;--d:0.39s"></div>
+        <div class="ldSamP ldSync" style="left:81.66%;top:53.09%;width:3.39%;--a:ldSamTrail;--d:0.43s"></div>
+        <div class="ldSamP ldSync" style="left:80.58%;top:51.92%;width:3.43%;--a:ldSamTrail;--d:0.48s"></div>
+        <div class="ldSamP ldSync" style="left:79.50%;top:50.75%;width:3.47%;--a:ldSamTrail;--d:0.52s"></div>
+        <div class="ldSamP ldSync" style="left:78.42%;top:49.58%;width:3.51%;--a:ldSamTrail;--d:0.57s"></div>
+        <div class="ldSamP ldSync" style="left:77.34%;top:48.41%;width:3.55%;--a:ldSamTrail;--d:0.61s"></div>
+        <div class="ldSamP ldSync" style="left:76.26%;top:47.24%;width:3.59%;--a:ldSamTrail;--d:0.66s"></div>
+        <div class="ldSamP ldSync" style="left:75.18%;top:46.07%;width:3.63%;--a:ldSamTrail;--d:0.70s"></div>
+        <div class="ldSamP ldSync" style="left:74.10%;top:44.90%;width:3.67%;--a:ldSamTrail;--d:0.75s"></div>
+        <div class="ldSamP ldSync" style="left:73.02%;top:43.73%;width:3.72%;--a:ldSamTrail;--d:0.79s"></div>
+        <div class="ldSamP ldSync" style="left:71.94%;top:42.56%;width:3.76%;--a:ldSamTrail;--d:0.84s"></div>
+        <div class="ldSamP ldSync" style="left:71.46%;top:42.04%;width:3.77%;--a:ldSamTrail;--d:0.86s"></div>
+        <div class="ldSamP ldSync" style="left:70.98%;top:41.52%;width:3.79%;--a:ldSamTrail;--d:0.88s"></div>
+        <div class="ldSamP ldSync" style="left:70.50%;top:41.00%;width:3.81%;--a:ldSamTrail;--d:0.90s"></div>
+        <div class="ldSamP ldSync" style="left:69.44%;top:40.72%;width:3.83%;--a:ldSamTrail;--d:0.92s"></div>
+        <div class="ldSamP ldSync" style="left:68.38%;top:40.44%;width:3.85%;--a:ldSamTrail;--d:0.94s"></div>
+        <div class="ldSamP ldSync" style="left:67.32%;top:40.16%;width:3.86%;--a:ldSamTrail;--d:0.96s"></div>
+        <div class="ldSamP ldSync" style="left:66.26%;top:39.88%;width:3.88%;--a:ldSamTrail;--d:0.98s"></div>
+        <div class="ldSamP ldSync" style="left:65.20%;top:39.60%;width:3.90%;--a:ldSamTrail;--d:1.00s"></div>
+        <div class="ldSamP ldSync" style="left:64.14%;top:39.32%;width:3.92%;--a:ldSamTrail;--d:1.02s"></div>
+        <div class="ldSamP ldSync" style="left:63.08%;top:39.04%;width:3.94%;--a:ldSamTrail;--d:1.04s"></div>
+        <div class="ldSamP ldSync" style="left:62.02%;top:38.76%;width:3.95%;--a:ldSamTrail;--d:1.06s"></div>
+        <div class="ldSamP ldSync" style="left:60.96%;top:38.48%;width:3.97%;--a:ldSamTrail;--d:1.08s"></div>
+        <div class="ldSamP ldSync" style="left:59.90%;top:38.20%;width:3.99%;--a:ldSamTrail;--d:1.10s"></div>
+        <div class="ldSamP ldSync" style="left:58.84%;top:37.92%;width:4.01%;--a:ldSamTrail;--d:1.12s"></div>
+        <div class="ldSamP ldSync" style="left:57.78%;top:37.64%;width:4.03%;--a:ldSamTrail;--d:1.14s"></div>
+        <div class="ldSamP ldSync" style="left:56.72%;top:37.36%;width:4.04%;--a:ldSamTrail;--d:1.16s"></div>
+        <div class="ldSamP ldSync" style="left:55.66%;top:37.08%;width:4.06%;--a:ldSamTrail;--d:1.18s"></div>
+        <div class="ldSamP ldSync" style="left:54.60%;top:36.80%;width:4.08%;--a:ldSamTrail;--d:1.20s"></div>
+        <div class="ldSamP ldSync" style="left:53.54%;top:36.52%;width:4.10%;--a:ldSamTrail;--d:1.22s"></div>
+        <div class="ldSamP ldSync" style="left:52.48%;top:36.24%;width:4.12%;--a:ldSamTrail;--d:1.24s"></div>
+        <div class="ldSamP ldSync" style="left:51.42%;top:35.96%;width:4.13%;--a:ldSamTrail;--d:1.26s"></div>
+        <div class="ldSamP ldSync" style="left:50.36%;top:35.68%;width:4.15%;--a:ldSamTrail;--d:1.28s"></div>
+        <div class="ldSamP ldSync" style="left:49.30%;top:35.40%;width:4.17%;--a:ldSamTrail;--d:1.30s"></div>
+        <div class="ldSamP ldSync" style="left:48.24%;top:35.12%;width:4.19%;--a:ldSamTrail;--d:1.32s"></div>
+        <div class="ldSamP ldSync" style="left:47.18%;top:34.84%;width:4.21%;--a:ldSamTrail;--d:1.34s"></div>
+        <div class="ldSamP ldSync" style="left:46.12%;top:34.56%;width:4.22%;--a:ldSamTrail;--d:1.36s"></div>
+        <div class="ldSamP ldSync" style="left:45.06%;top:34.28%;width:4.24%;--a:ldSamTrail;--d:1.38s"></div>
+        <div class="ldSamP ldSync" style="left:44.00%;top:34.00%;width:4.26%;--a:ldSamTrail;--d:1.40s"></div>
+        <div class="ldSamP ldSync" style="left:42.70%;top:34.10%;width:4.28%;--a:ldSamTrail;--d:1.42s"></div>
+        <div class="ldSamP ldSync" style="left:41.40%;top:34.20%;width:4.30%;--a:ldSamTrail;--d:1.44s"></div>
+        <div class="ldSamP ldSync" style="left:40.10%;top:34.30%;width:4.31%;--a:ldSamTrail;--d:1.46s"></div>
+        <div class="ldSamP ldSync" style="left:38.80%;top:34.40%;width:4.33%;--a:ldSamTrail;--d:1.48s"></div>
+        <div class="ldSamP ldSync" style="left:37.50%;top:34.50%;width:4.35%;--a:ldSamTrail;--d:1.50s"></div>
+        <div class="ldSamP ldSync" style="left:36.20%;top:34.60%;width:4.37%;--a:ldSamTrail;--d:1.52s"></div>
+        <div class="ldSamP ldSync" style="left:34.90%;top:34.70%;width:4.39%;--a:ldSamTrail;--d:1.54s"></div>
+        <div class="ldSamP ldSync" style="left:33.60%;top:34.80%;width:4.40%;--a:ldSamTrail;--d:1.56s"></div>
+        <div class="ldSamP ldSync" style="left:32.30%;top:34.90%;width:4.42%;--a:ldSamTrail;--d:1.58s"></div>
+        <div class="ldSamP ldSync" style="left:31.00%;top:35.00%;width:4.44%;--a:ldSamTrail;--d:1.60s"></div>
+        <div class="ldSamP ldSync" style="left:29.70%;top:35.10%;width:4.46%;--a:ldSamTrail;--d:1.62s"></div>
+        <div class="ldSamP ldSync" style="left:28.40%;top:35.20%;width:4.48%;--a:ldSamTrail;--d:1.64s"></div>
+        <div class="ldSamP ldSync" style="left:27.10%;top:35.30%;width:4.49%;--a:ldSamTrail;--d:1.66s"></div>
+        <div class="ldSamP ldSync" style="left:25.80%;top:35.40%;width:4.51%;--a:ldSamTrail;--d:1.68s"></div>
+        <div class="ldSamP ldSync" style="left:24.50%;top:35.50%;width:4.53%;--a:ldSamTrail;--d:1.70s"></div>
+        <div class="ldSamP ldSync" style="left:23.20%;top:35.60%;width:4.55%;--a:ldSamTrail;--d:1.72s"></div>
+        <div class="ldSamP ldSync" style="left:21.90%;top:35.70%;width:4.57%;--a:ldSamTrail;--d:1.74s"></div>
+        <div class="ldSamP ldSync" style="left:20.60%;top:35.80%;width:4.58%;--a:ldSamTrail;--d:1.76s"></div>
+        <div class="ldSync" style="position:absolute;inset:0;--a:ldSamMisP"><div class="ldSamMis ldSync" style="--a:ldSamMisR">
+          <svg viewBox="0 0 10 64" style="display:block;width:100%">
+            <g class="ldSync" style="--a:ldSamFlame"><path d="M2,40 Q5,64 8,40 Z" fill="#ffd27a" /><path d="M3.3,40 Q5,55 6.7,40 Z" fill="#fff6dc" /></g>
+            <path d="M2.4,8 Q5,-1 7.6,8 L7.6,40 L2.4,40 Z" fill="#e6e2da" /><path d="M2.4,34 L0,41 L2.4,40 Z M7.6,34 L10,41 L7.6,40 Z" fill="#55525c" />
+          </svg>
+        </div></div>
+        <div class="ldSamF ldSync" style="left:16.33%;top:30.70%;--a:ldSamFlare;--d:0.00s"></div>
+        <div class="ldSamF ldSync" style="left:16.33%;top:32.30%;--a:ldSamFlare;--d:0.00s"></div>
+        <div class="ldSamF ldSync" style="left:17.03%;top:30.70%;--a:ldSamFlare;--d:0.10s"></div>
+        <div class="ldSamF ldSync" style="left:17.83%;top:32.30%;--a:ldSamFlare;--d:0.10s"></div>
+        <div class="ldSamF ldSync" style="left:18.33%;top:30.70%;--a:ldSamFlare;--d:0.20s"></div>
+        <div class="ldSamF ldSync" style="left:18.73%;top:32.30%;--a:ldSamFlare;--d:0.20s"></div>
+        <div class="ldSamF ldSync" style="left:19.02%;top:30.70%;--a:ldSamFlare;--d:0.30s"></div>
+        <div class="ldSamF ldSync" style="left:20.22%;top:32.30%;--a:ldSamFlare;--d:0.30s"></div>
+        <div class="ldSamF ldSync" style="left:20.42%;top:30.70%;--a:ldSamFlare;--d:0.40s"></div>
+        <div class="ldSamF ldSync" style="left:21.02%;top:32.30%;--a:ldSamFlare;--d:0.40s"></div>
+        <div class="ldSamB ldSync" style="--a:ldSamBoom"></div>
+        <div class="ldSamP ldSync" style="left:18%;top:36%;width:7%;background:radial-gradient(circle,rgba(70,62,66,.9) 0,rgba(90,80,86,.55) 45%,rgba(100,90,96,0) 70%);--a:ldSamSmoke;--d:0s"></div>
+        <div class="ldSamP ldSync" style="left:16%;top:38%;width:5%;background:radial-gradient(circle,rgba(70,62,66,.9) 0,rgba(90,80,86,.55) 45%,rgba(100,90,96,0) 70%);--a:ldSamSmoke;--d:0.1s"></div>
+        <div class="ldSamP ldSync" style="left:20.5%;top:34%;width:5%;background:radial-gradient(circle,rgba(70,62,66,.9) 0,rgba(90,80,86,.55) 45%,rgba(100,90,96,0) 70%);--a:ldSamSmoke;--d:0.15s"></div>
         <div class="ldLane" style="bottom:66%;--a:ldJet">
           <div style="left:0;width:17%">
             <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:30%;width:38%">
@@ -3967,9 +4168,9 @@
       </div>
     </div>
     <script>
-      // náhodné poradie scén: každé spustenie začne inou scénou (načítanie je krátke, ďalšie scény sa často ani neukážu)
+      // poradie scén: prvá vždy MiG nad Mochovcami (scéna 0), ostatné náhodne
       (function(){ const sc=document.querySelectorAll('#ldStage .ldScene'), P=[...sc.keys()];
-        for(let i=P.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [P[i],P[j]]=[P[j],P[i]]; }
+        for(let i=P.length-1;i>1;i--){ const j=1+Math.floor(Math.random()*i); [P[i],P[j]]=[P[j],P[i]]; }
         sc.forEach((el,k)=>el.style.setProperty('--i',P[k])); window.LD_ORDER=P; })();
     </script>
 
@@ -4000,6 +4201,7 @@
   <script src="data/osm.js"></script>
   <!-- vstavaný beat: Lava Ruka – Z levických ulíc, intro 30,0–40,667 s (4 takty, 90 BPM), mono WAV -->
   <script src="data/music-main.js"></script>
+  <script src="data/music-menu.js"></script>
   <!-- terén: DMR 5.0 © ÚGKK SR (CC BY 4.0) – výšky z leteckého laserového skenovania, mriežka 8 m, uint16 v cm nad base -->
   <script src="data/dem.js"></script>
   <!-- okolie Levíc (hranica mapy, cesty, polia, lesy, voda; terén 25 m) -->
@@ -4085,12 +4287,14 @@
   <script src="src/traffic.js"></script>
   <script src="src/farm.js"></script>
   <script src="src/jet-lock.js"></script>
+  <script src="src/sam.js"></script>
   <script src="src/hud.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/batch.js"></script>
   <script src="src/retro.js"></script>
   <script src="src/dev.js"></script>
   <script src="src/load-sound.js"></script>
+  <script src="src/menu-music.js"></script>
   <script src="src/main.js"></script>
 </body>
 

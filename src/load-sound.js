@@ -189,6 +189,17 @@ async function ldRenderLoop(){
   const ldHit=(t, dur, vol, o)=>{ const V=ldVoice(ctx, noise, t, t+dur+.05, Object.assign({ off:Math.random() }, o)); V.g.gain.setValueAtTime(vol,t); V.g.gain.exponentialRampToValueAtTime(.001,t+dur); if(o && o.pan) V.p.pan.value=o.pan; return V; };
   const ldTone=(t, f, dur, vol, pan)=>{ const o=ctx.createOscillator(), g=ctx.createGain(), pn=ctx.createStereoPanner(); o.frequency.value=f; g.gain.setValueAtTime(0,t); g.gain.linearRampToValueAtTime(vol,t+.01); g.gain.exponentialRampToValueAtTime(.0005,t+dur); pn.pan.value=pan||0; o.connect(g); g.connect(pn); pn.connect(ctx.destination); o.start(t); o.stop(t+dur+.05); };
 
+  // 1b) Mochovce: batéria S-300 vpravo – studený štart (1,0 s), zapálenie a rev motora (1,4–3,2 s, sprava doľava), svetlice (2,5–2,9 s), výbuch vľavo (3,2 s)
+  { const a=slot(0)*S;
+    ldHit(a+1.0, .5, .55, { lp:260, pan:.7 }); ldHit(a+1.0, .25, .25, { hp:1500, pan:.7 });
+    const r=ldVoice(ctx, noise, a+1.4, a+3.25, { bp:650, q:.7, off:.4 });
+    r.g.gain.setValueAtTime(0,a+1.4); r.g.gain.linearRampToValueAtTime(.75,a+1.5); r.g.gain.linearRampToValueAtTime(.35,a+3.1); r.g.gain.linearRampToValueAtTime(0,a+3.22);
+    r.p.pan.setValueAtTime(.7,a+1.4); r.p.pan.linearRampToValueAtTime(.55,a+2.0); r.p.pan.linearRampToValueAtTime(-.6,a+3.2);
+    ldHit(a+1.4, .6, .5, { lp:500, pan:.7 });
+    for(const t of [2.5,2.6,2.7,2.8,2.9]){ ldHit(a+t, .07, .22, { hp:2500, pan:-.55 }); }
+    ldHit(a+3.2, 1.3, 1.0, { lp:220, pan:-.6 }); ldHit(a+3.2, .4, .4, { lp:2500, pan:-.6 });
+  }
+
   // 9) výbuch Mochoviec: ticho mesta, záblesk (1,45 s), dunenie s oneskorením a dlhé hrmenie
   { const a=slot(8)*S;
     const amb=ldVoice(ctx, noise, a, a+S+.6, { loop:true, lp:400, off:.2 }); sceneEnv(amb, 8, .09);

@@ -44,7 +44,7 @@ function tilesInit(){
 // stavba dlaždice po krokoch (generátor – každé yield = kúsok práce na jednu snímku)
 function* tileJobs(t){
   yield* buildGroundTile(t); yield;
-  yield* buildRoadsTile(t); yield;
+  if(!t.lite){ yield* buildRoadsTile(t); yield; }   // vzdialená dlaždica má cesty v textúre terénu (groundLiteRoads)
   buildPowerTile(t, !!t.lite);   // stožiare a vodiče (power.js); zjednodušená dlaždica len vysoké stožiare
   if(t.lite){ yield* buildBuildingsTile(t); if(t.woods.length){ yield; yield* buildForestTile(t); } return; }   // ďaleko: bez lámp, tabúľ a stromov
   buildLampsTile(t);
