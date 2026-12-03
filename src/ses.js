@@ -28,7 +28,7 @@ const SES_KOTOL={ lat:48.290782, lon:18.540988, fx:-.05, fz:.999 };
 const SES_BUS_ROWS=[[[-4328.5,-8248.5],[-4311.5,-8196.2]], [[-4357.7,-8242.2],[-4336.3,-8195]]];
 const SES_RED=0xa23a30, SES_WHITE=0xe8e8e3;
 // hlavná hala (fotka od používateľa, pohľad z cesty od JZ): vysoký blok aj dlhá nízka hala celé červené, len tmavé pásy okien
-const SES_MAIN_RED={ 162033779:1, 162033778:1 };
+const SES_MAIN_RED={ 162033779:1 };   // jediná červená budova (vysoký blok s nízkou halou), podľa fotky z cesty
 // Textilka Levice (Levitex): obrys hál podľa ortofota (bez obytných domov na východe a domov s červenými strechami na severe)
 const TEX_AREA_LL=[[48.204603,18.5977],[48.204696,18.59896],[48.205491,18.59994],[48.205491,18.60092],[48.203575,18.6019],[48.203107,18.60274],
   [48.203107,18.60484],[48.201893,18.60512],[48.201519,18.60512],[48.201425,18.60316],[48.201051,18.60078],[48.201332,18.5977]];
@@ -162,16 +162,16 @@ function sesHall(K,b){
   let g0=1e9, g1=-1e9; for(const p of pts){ const g=groundH(p.x,p.z); g0=Math.min(g0,g); g1=Math.max(g1,g); }
   const Hmax=Math.max(Hf,...ups.map(L=>L.h)), yT=g1+Hf;
   b.yT=g1+Hmax;   // zrážka so stíhačkou (jet.js)
-  // vzhľad: nízke a kancelárske budovy niekedy celé červené (panoramio), haly biele; červené pásy pri vyšších halách
-  const tex=b.factory==='tex' || b.factory==='sport', main=!tex && SES_MAIN_RED[b.id], redBody=main || (!tex && (office || Hf<9) && hs%3===0);
+  // vzhľad podľa fotky z cesty: červená je len hlavná budova (vysoký blok + nízka hala pred ním), ostatné haly celé biele
+  const tex=b.factory==='tex' || b.factory==='sport', main=!tex && SES_MAIN_RED[b.id], redBody=main;
   // Textilka: svetlosivý / biely / béžový plech, tmavší modrosivý pás pod strechou, jeden pás okien (odhad – bez fotiek)
-  const body= tex? K.texBody[hs%K.texBody.length] : redBody? K.red : K.white, trim= tex? K.texTrim : main? K.red : redBody? K.white : K.red;
+  const body= tex? K.texBody[hs%K.texBody.length] : redBody? K.red : K.white, trim= tex? K.texTrim : main? K.red : K.white;
   const bands=[];
   if(office) for(let y=g1+1.1; y<g1+Hmax; y+=3.4) bands.push([y,y+1.6]);
   else if(tex) bands.push(Hf>=7? [g1+3.4,g1+5.2] : [g1+1.2,g1+2.6]);
   else if(Hf>=7) for(let y=g1+3.2; y<g1+Hmax; y+=6.4) bands.push([y,y+3]);
   else bands.push([g1+1.2,g1+2.6]);
-  const style=H=>({ body, trim, bands, stripe:!tex && !main && !office && (H>=14 || hs%2===0), corner:!tex && H>=22 && !redBody, top:tex && !office? 1.2 : 0, fas:office? .8 : Math.max(1.4,Math.min(5,H*.16)) });
+  const style=H=>({ body, trim, bands, stripe:false, corner:false, top:tex && !office? 1.2 : 0, fas:office? .8 : Math.max(1.4,Math.min(5,H*.16)) });
   // hala (celý pôdorys OSM) s betónovým soklom
   const S0=style(Hf);
   for(let i=0;i<pts.length;i++){ const a=pts[i], c=pts[(i+1)%pts.length], dx=c.x-a.x, dz=c.z-a.z, l=Math.hypot(dx,dz); if(l<.05) continue;

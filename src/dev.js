@@ -10,7 +10,7 @@
 //   DEV.goto(x,z,{h,yaw,pitch})       – presun kamery (yaw: smer ako car.h, pitch: + hore, v radiánoch)
 //   DEV.gotoLL(lat,lon,{h,yaw,pitch}) – to isté v zemepisných súradniciach
 //   DEV.lookAt(tx,tz,th)              – natočí kameru na bod
-//   DEV.npc(bool), DEV.time('day'|'dusk'|'night'|'dawn'|t), DEV.cycle(bool), DEV.fog(bool), DEV.hud(bool), DEV.panel(bool), DEV.retro(bool)
+//   DEV.npc(bool), DEV.time('day'|'dusk'|'night'|'dawn'|t), DEV.cycle(bool), DEV.fog(bool), DEV.hud(bool), DEV.panel(bool), DEV.retro(bool), DEV.ldShow() / DEV.ldShowStop() – scény načítania za sebou
 //   DEV.settle()                      – Promise: počká, kým sa dostavajú dlaždice okolo kamery (a ešte pár snímok)
 //   DEV.frames(n)                     – Promise: počká n snímok
 //   DEV.info()                        – poloha, výška nad terénom, lat/lon, smer, FPS, volania kreslenia, trojuholníky
@@ -21,7 +21,7 @@ const DEV={ on:false, x:0, y:0, z:0, yaw:0, pitch:-.15, speed:30, npcOn:false, f
   fog:on=>devFog(on), hud:on=>devHud(on), panel:on=>{ if(DEV.el) DEV.el.style.display=on? '' : 'none'; },
   frames:n=>new Promise(r=>DEV.waiters.push({ n:n||1, r })),
   settle:async()=>{ let last=-1, same=0; for(let i=0;i<900 && same<20;i++){ await DEV.frames(1); if(TILES.built===last) same++; else { same=0; last=TILES.built; } } await DEV.frames(5); },
-  retro:on=>retroSet(on,true), info:()=>devInfo() };
+  retro:on=>retroSet(on,true), info:()=>devInfo(), ldShow:()=>ldShowcaseStart(), ldShowStop:()=>ldShowcaseStop() };
 window.DEV=DEV;
 
 function devStart(){
@@ -114,10 +114,11 @@ function devPanelBuild(){
       '<option value="">—</option>'+places.map((p,i)=>'<option value="'+i+'">'+p[0]+'</option>').join('')+'</select></div>'+
     '<div data-a="info" style="margin-top:5px;font-family:Consolas,monospace;font-size:11px;white-space:pre;opacity:.9"></div>'+
     '<div style="margin-top:3px;opacity:.6;font-size:11px">WASD/šípky · E/medzerník hore · Q/C dole · Shift 4× · koliesko rýchlosť · myš rozhliadanie</div>'+
-    '<div>'+btn('exit','Ukončiť (načítať znova)')+'</div>';
+    '<div>'+btn('ldshow','🎬 Animácie načítania')+btn('exit','Ukončiť (načítať znova)')+'</div>';
   el.addEventListener('click',e=>{ const a=e.target.dataset && e.target.dataset.a; if(!a) return;
     if(a==='npc') devNpc(!DEV.npcOn); else if(a==='fog') devFog(!DEV.fogOn); else if(a==='hud') devHud(!DEV.hudOn);
     else if(a==='cycle') DEV.cycle(!DEV.cycleOn); else if(a==='retro'){ retroSet(!RETRO.on,true); devPanelSync(); } else if(a.startsWith('t-')) devTime(a.slice(2));
+    else if(a==='ldshow') ldShowcaseStart();
     else if(a==='exit'){ location.href=location.href.replace(/[?&#]dev\b/,''); } });
   el.querySelector('select').addEventListener('change',e=>{ const P=places[+e.target.value]; e.target.value=''; const q=P && P[1](); if(!q) return;
     devGoto(q[0]-70,q[1]+70,{ h:45 }); devLookAt(q[0],q[1],5); e.target.blur(); });

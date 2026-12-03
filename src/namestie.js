@@ -4,7 +4,8 @@
 // (fotky sa nenašli – fasády sú všeobecné). Steny sú opakované polia fasády (jedna textúra na budovu), priečelia s
 // osobitnými prvkami (štíty, veže, stĺpy, hodiny) sú samostatné diely. Volá sa: namMark() po bldInit, buildNamestie() cez staticBuild.
 
-const NAM_ID={ vuez:58380743, jozef:58398193, eagle:58380430, astrum:58380854, klein:58382360, lev:58382261, dituria:372647308, kanarik:58387816, posta:1368134769, bellis:58388702, kalvin:58382696 };
+const NAM_ID={ vuez:58380743, jozef:58398193, eagle:58380430, astrum:58380854, klein:58382360, lev:58382261, dituria:372647308, kanarik:58387816, posta:1368134769, bellis:58388702, kalvin:58382696, sud:58381124,
+  mlyn:58398677, silo:58380425, silo2:1375706290 };
 // mestský úrad je v OSM multipolygón (relácia 2261596) – do dát hry sa nedostal; obrys a nádvorie z ciest 58381681 a 58391526
 // (drobné zuby obrysu vynechané – priečelie k námestiu je jedna rovná stena)
 const NAM_MSU_OUT=[[48.2191162,18.6061816],[48.219326,18.6059319],[48.2193799,18.6060334],[48.2194961,18.6062604],[48.2195562,18.6063661],
@@ -29,7 +30,11 @@ const NAM_SPEC={
   vuez:{ eave:10.8, rh:3.6, gf:4 },
   dituria:{ eave:9, gf:4.6 },
   kanarik:{ gf:4.6 },
-  posta:{ eave:11.4, gf:4 } };
+  posta:{ eave:11.4, gf:4 },
+  sud:{ eave:15.6, rh:2.7, gf:4.2 },
+  mlyn:{ eave:15.2, rh:7.5, gf:3.6 },
+  silo:{ eave:26, rh:1.2, gf:4 },
+  silo2:{ eave:11, rh:4, gf:4 } };
 
 function namMark(){
   for(const b of WORLD.buildings){ const k=Object.keys(NAM_ID).find(n=>NAM_ID[n]===b.id); if(!k || b.custom) continue;
@@ -216,14 +221,21 @@ function namBuildMsu(){
     for(let k=-4;k<=4;k++){ const q=P(F.L/2+k*.55,1.4); namBox(q.x,gy+S.gf+.35,q.z,.08,.9,.08,rot,corM); }
     const q=P(F.L/2,1.45); namBox(q.x,gy+S.gf+1.25,q.z,4.6,.12,.14,rot,corM); }
   // vlajky EÚ, SR a mesta nad vstupom (žrde šikmo zo steny)
-  const flag=(col)=>texCanvas(128,84,(g,W,H)=>{ if(col==='eu'){ g.fillStyle='#1c3f94'; g.fillRect(0,0,W,H); g.fillStyle='#ffd617'; for(let k=0;k<12;k++){ const a=k*Math.PI/6; g.beginPath(); g.arc(W/2+Math.cos(a)*24,H/2+Math.sin(a)*24,3.6,0,Math.PI*2); g.fill(); } }
+  [['eu',-1.4],['sk',0],['lv',1.4]].forEach(([c,o])=>namFlag(P(F.L/2+o,.2),g1+S.gf+1.4,rot,c));
+}
+// vlajka EÚ / SR / mesta Levice na šikmej žrdi zo steny (päta žrde v bode p vo výške y, rot = natočenie steny)
+function namFlagCanvas(col){
+  return texCanvas(128,84,(g,W,H)=>{ if(col==='eu'){ g.fillStyle='#1c3f94'; g.fillRect(0,0,W,H); g.fillStyle='#ffd617'; for(let k=0;k<12;k++){ const a=k*Math.PI/6; g.beginPath(); g.arc(W/2+Math.cos(a)*24,H/2+Math.sin(a)*24,3.6,0,Math.PI*2); g.fill(); } }
     else if(col==='sk'){ for(const [i,c] of ['#ffffff','#0b4ea2','#ee1c25'].entries()){ g.fillStyle=c; g.fillRect(0,i*H/3,W,H/3+1); }
       g.fillStyle='#ee1c25'; g.fillRect(24,18,30,40); g.fillStyle='#fff'; g.fillRect(37,22,4,30); g.fillRect(31,28,16,3); g.fillRect(29,36,20,3); g.fillStyle='#0b4ea2'; g.fillRect(24,50,30,8); }
     else { g.fillStyle='#f3c623'; g.fillRect(0,0,W,H); g.fillStyle='#1f8a3a'; g.fillRect(0,H/2,W,H/2); } });
-  [['eu',-1.4],['sk',0],['lv',1.4]].forEach(([c,o])=>{ const p=P(F.L/2+o,.2), y=g1+S.gf+1.4, G=new THREE.Group(); G.position.set(p.x,y,p.z); G.rotation.y=rot; scene.add(G);
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.4,5),new THREE.MeshLambertMaterial({ color:0x9a9a9a })); pole.rotation.x=.55; pole.position.set(0,1,.55); G.add(pole);
-    const fl=new THREE.Mesh(new THREE.PlaneGeometry(.75,1.5),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(flag(c)), side:THREE.DoubleSide })); fl.rotation.z=Math.PI/2; fl.rotation.y=Math.PI/2;
-    fl.position.set(0,1.25,1.05); G.add(fl); });
+}
+function namFlag(p, y, rot, col){
+  const G=new THREE.Group(); G.position.set(p.x,y,p.z); G.rotation.y=rot; scene.add(G);
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,2.4,5),new THREE.MeshLambertMaterial({ color:0x9a9a9a })); pole.rotation.x=.55; pole.position.set(0,1,.55); G.add(pole);
+  const fl=new THREE.Mesh(new THREE.PlaneGeometry(.75,1.5),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(namFlagCanvas(col)), side:THREE.DoubleSide })); fl.rotation.z=Math.PI/2; fl.rotation.y=Math.PI/2;
+  fl.position.set(0,1.25,1.05); G.add(fl);
+  return G;
 }
 
 // ============ Hotel Golden Eagle (Námestie hrdinov 12) – podľa fotiek „Hotel Golden Eagle, Levice1–5“ ============
@@ -296,34 +308,10 @@ function namBuildLev(){
   const white=new THREE.MeshLambertMaterial({ color:0xf1eee6 }), ochre=new THREE.MeshLambertMaterial({ color:0xd8bd7d }), slate=new THREE.MeshLambertMaterial({ color:0x48535b });
   // vikiere na streche nad priečelím
   for(let t=4;t<F.L-3;t+=6.5){ const p=P(t,-2.2); namBox(p.x,yE+.6,p.z,1.1,.9,1.6,rot,slate); }
-  // stredný rizalit: biele stĺpy, štít, balkón, vstup so strieškou, mansardová veža
-  const t0=F.L/2, rw=8, gy=groundH(P(t0,0).x,P(t0,0).z);
-  { const p=P(t0,.45); namBox(p.x,gy-.5,p.z,rw,yE+1.2-gy+.5,.9,rot,white);
-    // líce rizalitu: presklený vstup, balkónové dvere s nadsvetlíkom, pilastre
-    const q=P(t0,.92), H=yE+1.2-gy, cv=texCanvas(256,512,(g,W,Hc)=>{ facPlaster(g,W,Hc,'#f1eee6'); namNoise(g,W,Hc,60); const sx=W/rw, sy=Hc/H, hy=m=>Hc-m*sy;
-      for(const u of [.5,1.6,rw-1.6,rw-.5]){ g.fillStyle='rgba(205,198,182,.7)'; g.fillRect((u-.25)*sx,hy(H-.8),.5*sx,hy(.3)-hy(H-.8)); }
-      g.fillStyle='#d9d2c1'; g.fillRect(0,hy(S.gf+.6),W,.3*sy);
-      glassRect(g,(rw/2-1.4)*sx,hy(3),2.8*sx,3*sy,'#4a3b2e',3);
-      namWin(g,(rw/2-.9)*sx,hy(S.gf+3.4),1.8*sx,2.9*sy,'#efe9dc',true);
-      for(const s2 of [-1,1]) namWin(g,(rw/2+s2*2.6-.45)*sx,hy(S.gf+3),.9*sx,2.2*sy,'#efe9dc');
-      for(const s2 of [-1,1]){ g.fillStyle='#c9bfa8'; g.beginPath(); g.arc((rw/2+s2*2.6)*sx,hy(S.gf+3.6),.25*sx,0,Math.PI*2); g.fill(); } });
-    const f=new THREE.Mesh(new THREE.PlaneGeometry(rw,H),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) })); f.position.set(q.x,gy+H/2,q.z); f.rotation.y=rot; f.receiveShadow=true; scene.add(f); }
-  const col=new THREE.CylinderGeometry(.32,.36,1,10);
-  for(const s of [-3.2,-2.2,2.2,3.2]){ const p=P(t0+s,1.15), h=yE+.8-gy; const m=new THREE.Mesh(col,white); m.scale.y=h; m.position.set(p.x,gy+h/2,p.z); m.castShadow=true; scene.add(m); }
-  const lv=texCanvas(512,256,(g,W,H)=>{ facPlaster(g,W,H,'#f1eee6'); namNoise(g,W,H,60); g.strokeStyle='#d9d2c1'; g.lineWidth=6; g.beginPath(); g.ellipse(W/2,H*.95,W*.4,H*.7,0,Math.PI,0); g.stroke();
-    namWin(g,W/2-40,H*.45,80,H*.45,'#efe9dc',true); });
-  namGable(P(t0,1.05),F.nx,F.nz,yE+.9,rw,4.8,0xf1eee6,lv,.3);
-  { const p=P(t0,1.6); namBox(p.x,g1+S.gf+.1,p.z,4.8,.25,1.3,rot,white); const r=P(t0,2.2); namBox(r.x,g1+S.gf+.35,r.z,4.8,.85,.06,rot,new THREE.MeshLambertMaterial({ color:0x2c2a28 })); }
-  // strieška nad vstupom s nápisom
-  { const p=P(t0,2.4); namBox(p.x,gy+3.2,p.z,4.4,.35,2.4,rot,new THREE.MeshLambertMaterial({ color:0x3a3735 }));
-    const cv=texCanvas(512,64,(g,W,H)=>{ g.fillStyle='#3a3735'; g.fillRect(0,0,W,H); g.fillStyle='#f2e6c4'; g.font='bold 40px Georgia, serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('HOTEL LEV',W/2,H/2+2); });
-    const s=new THREE.Mesh(new THREE.PlaneGeometry(4.3,.33),new THREE.MeshBasicMaterial({ map:new THREE.CanvasTexture(cv) })); const q=P(t0,3.61); s.position.set(q.x,gy+3.37,q.z); s.rotation.y=rot; s.material.userData.glow=true; scene.add(s); }
-  // mansardová veža nad rizalitom
-  { const p=P(t0,-1.5), base=yE+1.2; namBox(p.x,base-1.2,p.z,7,3.6,6,rot,ochre);
-    const pts2=[[3.9,0],[3.6,1.2],[2.9,3.4],[1.7,5.2],[.5,6.3],[0,6.5]].map(q=>new THREE.Vector2(q[0],q[1]));
-    const dome=new THREE.Mesh(new THREE.LatheGeometry(pts2,4),slate); dome.rotation.y=rot+Math.PI/4; dome.scale.set(1,1,.86); dome.position.set(p.x,base+2.4,p.z); dome.castShadow=true; scene.add(dome);
-    const sp=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,3,5),new THREE.MeshLambertMaterial({ color:0x2b2b2b })); sp.position.set(p.x,base+2.4+6.5+1.5,p.z); scene.add(sp);
-    for(const s of [-1,1]){ const w=P(t0+s*1.6,-1.5+3.02); const wm=new THREE.Mesh(new THREE.PlaneGeometry(1,1.6),new THREE.MeshLambertMaterial({ color:0x39444d })); wm.position.set(w.x,base+.9,w.z); wm.rotation.y=rot; scene.add(wm); } }
+  // vstupný rizalit s vežičkou – rovnaký na priečelí k námestiu aj do ulice ČSA (k Ditúrii), podľa fotky vstupu
+  namLevRizalit(F,yE,g1,S);
+  const D0=NAM.b.dituria, E2= D0 && namEdges(pts,D0.cx,D0.cz).filter(e=>e.i!==F.i && e.dot>.3 && e.L>10).sort((p,q)=>q.L-p.L)[0];
+  if(E2){ namLevRizalit(E2,yE,g1,S); const m=E2.L/2; NAM.levSide={ x:E2.a.x+(E2.c.x-E2.a.x)*m/E2.L, z:E2.a.z+(E2.c.z-E2.a.z)*m/E2.L, nx:E2.nx, nz:E2.nz }; }
   // nárožie (koniec priečelia bližšie k Ditúrii nie – druhý koniec): balkón a atika s erbom a nápisom
   const D=NAM.b.dituria, endT= D && Math.hypot(F.a.x-D.cx,F.a.z-D.cz)>Math.hypot(F.c.x-D.cx,F.c.z-D.cz)? 2.2 : F.L-2.2;
   { const p=P(endT,.8); namBox(p.x,g1+S.gf+.1,p.z,4.5,.25,1.6,rot,ochre);
@@ -333,6 +321,63 @@ function namBuildLev(){
       g.fillStyle='#b08a3e'; g.beginPath(); g.arc(W/2,H*.22,16,0,Math.PI*2); g.fill();
       g.fillStyle='#7c6232'; g.font='bold 46px Georgia, serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('HOTEL LEV',W/2,H*.8); });
     namGable(P(endT,.15),F.nx,F.nz,yE-.4,6.5,4.6,0xd8bd7d,cv,.4); }
+}
+// vstupný rizalit hotela Lev na stene E (podľa fotky vstupu): krémová omietka s bielymi ozdobnými pásmi, dva páry bielych stĺpov
+// na vysokých podstavcoch s bielym kanelovaním, medzi nimi balkón s balustrádou, sklenená markíza nad drevenými dverami,
+// nad dverami písmená HOTEL LEV, tri okná na poschodí, štít s dvoma medailónmi a oknami, vázy na stĺpoch, za štítom mansardová vežička
+function namLevRizalit(E,yE,g1,S){
+  const ux=(E.c.x-E.a.x)/E.L, uz=(E.c.z-E.a.z)/E.L, rot=Math.atan2(E.nx,E.nz), P=(t,o)=>({ x:E.a.x+ux*t+E.nx*o, z:E.a.z+uz*t+E.nz*o });
+  const t0=E.L/2, rw=Math.min(10,E.L-2), c0=P(t0,0), gy=groundH(c0.x,c0.z), H=yE+1.4-gy, yB=g1+S.gf+.15;   // yB = podlaha balkóna
+  (NAM.levRiz=NAM.levRiz||[]).push({ x:c0.x, z:c0.z, nx:E.nx, nz:E.nz });   // polohy vstupov (testy)
+  const M=c=>new THREE.MeshLambertMaterial({ color:c });
+  const cream=M(0xefe2b8), white=M(0xf4f1ea), slate=M(0x48535b), glassM=M(0x7f8b90), dark=M(0x2c2a28);
+  // telo rizalitu a líce
+  { const p=P(t0,.45); namBox(p.x,gy-.5,p.z,rw,H+.5,.9,rot,cream); }
+  const cv=texCanvas(512,512,(g,W,Hc)=>{ facPlaster(g,W,Hc,'#efe2b8'); namNoise(g,W,Hc,50,.04); const sx=W/rw, sy=Hc/H, hy=m=>Hc-m*sy, X=u=>(rw/2+u)*sx;
+    g.fillStyle='#c9c3b5'; g.fillRect(0,hy(.6),W,.6*sy);                                               // sivý sokel
+    // biele ozdobné pásy po stranách okien poschodia (geometrický vzor)
+    for(const u of [-2.55,-.95,.95,2.55]){ g.fillStyle='#f6f3ec'; g.fillRect(X(u)-.18*sx,hy(H-.5),.36*sx,hy(yB-gy+.3)-hy(H-.5));
+      g.fillStyle='#d8d2c4'; for(let y=yB-gy+.6;y<H-.8;y+=.55){ g.fillRect(X(u)-.07*sx,hy(y+.3),.14*sx,.22*sy); } }
+    g.fillStyle='#f6f3ec'; g.fillRect(X(-2.6),hy(yB-gy+2.9),5.2*sx,.18*sy);                           // rímsa nad oknami
+    g.strokeStyle='#f6f3ec'; g.lineWidth=.08*sx; for(let k=0;k<3;k++){ const a=X(-2.4+k*1.6); g.beginPath(); g.moveTo(a,hy(yB-gy+2.75)); g.quadraticCurveTo(a+.8*sx,hy(yB-gy+2.35),a+1.6*sx,hy(yB-gy+2.75)); g.stroke(); }   // girlandy
+    // okná poschodia: stredné širšie
+    namWin(g,X(-.75),hy(yB-gy+2.3),1.5*sx,2.1*sy,'#f4f1ea'); for(const u of [-1.75,1.75]) namWin(g,X(u)-.42*sx,hy(yB-gy+2.3),.84*sx,2.1*sy,'#f4f1ea');
+    // prízemie: drevené dvere s presklením a nadsvetlíkom, nad nimi písmená HOTEL LEV
+    g.fillStyle='#8a6a3e'; g.fillRect(X(-1.35),hy(3.5),2.7*sx,2.9*sy);
+    glassRect(g,X(-1.2),hy(2.75),2.4*sx,2.15*sy,'#8a6a3e',3); glassRect(g,X(-1.2),hy(3.4),2.4*sx,.55*sy,'#8a6a3e',4);
+    g.fillStyle='#5a4630'; g.font='bold '+Math.round(.42*sy)+'px Georgia, serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('HOTEL LEV',W/2,hy(3.85));
+    for(const u of [-3.6,3.6]){ g.fillStyle='#f6f3ec'; g.fillRect(X(u)-.55*sx,hy(3.6),1.1*sx,3*sy); }   // biele kanelované podstavce (líce)
+  });
+  const f=new THREE.Mesh(new THREE.PlaneGeometry(rw,H),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }));
+  { const q=P(t0,.92); f.position.set(q.x,gy+H/2,q.z); f.rotation.y=rot; f.receiveShadow=true; scene.add(f); }
+  // podstavce stĺpov (prízemie) s kanelovaním a dva páry stĺpov (poschodie)
+  const flute=texCanvas(64,128,(g,W,Hc)=>{ g.fillStyle='#f4f1ea'; g.fillRect(0,0,W,Hc); for(let x=4;x<W;x+=12){ g.fillStyle='#d6d0c2'; g.fillRect(x,6,4,Hc-12); } });
+  const fluteM=new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(flute) });
+  for(const s2 of [-1,1]){
+    const pc=P(t0+s2*(rw/2-1.05),1.25); namBox(pc.x,gy-.3,pc.z,2.1,yB-gy+.3,1.3,rot,fluteM);
+    for(const d of [-.5,.5]){ const p=P(t0+s2*(rw/2-1.05)+d,1.25), h=yE+.7-yB;
+      const c=new THREE.Mesh(new THREE.CylinderGeometry(.3,.34,1,12),white); c.scale.y=h; c.position.set(p.x,yB+h/2,p.z); c.castShadow=true; scene.add(c);
+      const cap=namBox(p.x,yB+h,p.z,.8,.3,.8,rot,white); }
+    const top=P(t0+s2*(rw/2-1.05),1.25); namBox(top.x,yE+1,top.z,2.1,.5,1.3,rot,white);
+    const urn=new THREE.Mesh(new THREE.CylinderGeometry(.25,.18,.7,8),M(0xd9cfae)); urn.position.set(top.x,yE+1.85,top.z); scene.add(urn); }
+  // balkón s balustrádou medzi podstavcami
+  { const p=P(t0,1.3); namBox(p.x,yB-.25,p.z,rw-4.2,.25,1.5,rot,cream);
+    const bal=texCanvas(256,32,(g,W,Hc)=>{ g.fillStyle='#efe2b8'; g.fillRect(0,0,W,Hc); g.fillStyle='#d4c69a'; for(let x=6;x<W;x+=14) g.fillRect(x,7,6,Hc-12); g.fillStyle='#f6f0d8'; g.fillRect(0,0,W,5); });
+    const r=P(t0,2.0), bm=new THREE.Mesh(new THREE.BoxGeometry(rw-4.2,.9,.12),[cream,cream,cream,cream,new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(bal) }),cream]);
+    bm.position.set(r.x,yB+.45,r.z); bm.rotation.y=rot; scene.add(bm); }
+  // sklenená markíza nad vstupom (sivý rám, pod balkónom)
+  { const p=P(t0,1.7); namBox(p.x,gy+3.55,p.z,rw-4.4,.14,2,rot,glassM); const e=P(t0,2.68); namBox(e.x,gy+3.45,e.z,rw-4.4,.22,.06,rot,dark); }
+  { const p=P(t0,1.4); namBox(p.x,gy-.3,p.z,3.4,.45,1.2,rot,M(0x9a9690)); }                         // schody
+  // štít nad rizalitom: zvlnený obrys, dva medailóny, tri okná
+  const lv=texCanvas(512,256,(g,W,Hc)=>{ facPlaster(g,W,Hc,'#efe2b8'); namNoise(g,W,Hc,50,.04); g.strokeStyle='#f6f3ec'; g.lineWidth=7; g.beginPath(); g.ellipse(W/2,Hc*.98,W*.42,Hc*.72,0,Math.PI,0); g.stroke();
+    for(const u of [.33,.67]){ g.fillStyle='#f6f3ec'; g.beginPath(); g.arc(W*u,Hc*.3,16,0,Math.PI*2); g.fill(); g.strokeStyle='#d6d0c2'; g.lineWidth=3; g.stroke(); }
+    namWin(g,W/2-46,Hc*.5,92,Hc*.42,'#f4f1ea'); for(const u of [-1,1]) namWin(g,W/2+u*110-26,Hc*.55,52,Hc*.37,'#f4f1ea'); });
+  namGable(P(t0,1.0),E.nx,E.nz,yE+1.3,rw-4,4,0xefe2b8,lv,.35);
+  // mansardová vežička za štítom (bridlica, ihla)
+  { const p=P(t0,-1.6), base=yE+1.3; namBox(p.x,base-1.3,p.z,6,3.4,5.5,rot,cream);
+    const pts2=[[3.4,0],[3.1,1.1],[2.5,3.1],[1.5,4.7],[.45,5.7],[0,5.9]].map(q=>new THREE.Vector2(q[0],q[1]));
+    const dome=new THREE.Mesh(new THREE.LatheGeometry(pts2,4),slate); dome.rotation.y=rot+Math.PI/4; dome.scale.set(1,1,.86); dome.position.set(p.x,base+2.1,p.z); dome.castShadow=true; scene.add(dome);
+    const sp=new THREE.Mesh(new THREE.CylinderGeometry(.04,.07,4,5),M(0x2b2b2b)); sp.position.set(p.x,base+2.1+5.9+2,p.z); scene.add(sp); }
 }
 
 // ============ Kleinov (vežičkový) dom – podľa fotky „Levice-vežičkový“ ============
@@ -1048,6 +1093,201 @@ function namBuildVuez(){
     flatRoof(north,yN,0x8f8c88); }
 }
 
+// ============ Okresný súd Levice (Kalvínske námestie 7, OSM 58381124) – podľa fotky od používateľa ============
+// olivovo-béžová omietka, prízemie + 3 podlažia, biele okná (dve krídla a nadsvetlík) v plochých šambránach, rímsy pod oknami;
+// priečelie ku Kalvínskemu námestiu: krajné rizality s jedným stĺpcom okien, stred so 6 stĺpcami a prízemím obloženým
+// hrubým svetlým kameňom (okná s mrežami), uprostred kamenný portál cez prízemie a 1. poschodie (dvere, presklenie),
+// po stranách vlajky SR a EÚ; nízka valbová strecha s komínom. Výška z LLS (19 m).
+const SUD_WALL='#b6ae80', SUD_ROWS=[4.9,8.6,12.3];
+function sudStoneTex(g,x,y,w,h,sx,sy){   // hrubý kamenný obklad (travertín) – nepravidelné kvádre
+  g.save(); g.beginPath(); g.rect(x,y,w,h); g.clip(); g.fillStyle='#8f8a80'; g.fillRect(x,y,w,h);
+  const rh=.42*sy; let r=0;
+  for(let yy=y+h;yy>y-rh;yy-=rh,r++){ let xx=x-((r*37)%5)*.15*sx;
+    while(xx<x+w){ const bw=(.5+Math.random()*.6)*sx, v=Math.random()*26-13;
+      g.fillStyle='rgb('+(214+v|0)+','+(210+v|0)+','+(198+v|0)+')'; g.fillRect(xx+1,yy-rh+1,bw-2,rh-2);
+      for(let i=0;i<bw*rh/60;i++){ g.fillStyle=Math.random()<.5? 'rgba(90,80,65,.18)' : 'rgba(255,255,255,.25)'; g.fillRect(xx+Math.random()*bw,yy-rh+Math.random()*rh,2,2); }
+      xx+=bw; } }
+  g.restore();
+}
+// okno súdu: plochá šambrána, biely rám, parapet; bars = mreže (prízemie)
+function sudWin(g,cx,hy,y,sx,sy,bars){
+  const ww=1.2*sx, wh=1.95*sy, x=cx-ww/2, t=hy(y+1.95);
+  g.fillStyle='rgba(0,0,0,.16)'; g.fillRect(x-.2*sx,t-.2*sy+2,ww+.4*sx,wh+.4*sy);
+  g.fillStyle='#cbc398'; g.fillRect(x-.18*sx,t-.18*sy,ww+.36*sx,wh+.36*sy);
+  namWin(g,x,t,ww,wh,'#f4f3ee');
+  g.fillStyle='#d6cfa8'; g.fillRect(x-.25*sx,hy(y)-1,ww+.5*sx,.12*sy); g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(x-.25*sx,hy(y)+.12*sy-1,ww+.5*sx,2);
+  if(bars){ g.fillStyle='#2a2826'; for(let k=1;k<6;k++) g.fillRect(x+k*ww/6-1.5,t,3,wh); g.fillRect(x,t+wh*.5,ww,3); }
+}
+// spoločné vrstvy steny: omietka, sokel, rímsy pod oknami poschodí
+function sudPlaster(g,W,H,sx,sy,hy){
+  facPlaster(g,W,H,SUD_WALL); namNoise(g,W,H,60);
+  for(let i=0;i<W*H/2500;i++){ g.fillStyle='rgba(90,85,55,.06)'; g.fillRect(Math.random()*W,Math.random()*H,Math.random()*40,Math.random()*80); }   // stekance
+  g.fillStyle='#8d887c'; g.fillRect(0,hy(.6),W,H-hy(.6));
+  for(const y of SUD_ROWS){ g.fillStyle='#c9c093'; g.fillRect(0,hy(y-.05),W,.16*sy); g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,hy(y-.05)+.16*sy,W,2); }
+  namCornice(g,W,hy(NAM_SPEC.sud.eave)-.4*sy,.4*sy,'#c9c093');
+}
+function namBuildSud(){
+  const b=NAM.b.sud; if(!b) return;
+  const pts=namCcw(b.pts), g0=b.namG0, g1=b.namG1, yE=b.namE, y0=g0-.6, S=NAM_SPEC.sud;
+  // priečelie = najdlhšia stena otočená ku ceste Kalvínske námestie; s ňou rovnobežné steny v jej línii (rizality) tiež
+  const KR=WORLD.roads.filter(r=>r.name==='Kalvínske námestie'), rd=(x,z)=>{ let d=1e9; for(const r of KR) for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], c=r.pts[i]; d=Math.min(d,segClosest(x,z,a.x,a.z,c.x,c.z).d); } return d; };
+  const E=namEdges(pts,b.cx,b.cz);
+  const M=E.filter(e=>e.L>12).map(e=>({ e, d:rd((e.a.x+e.c.x)/2+e.nx*6,(e.a.z+e.c.z)/2+e.nz*6)-rd((e.a.x+e.c.x)/2,(e.a.z+e.c.z)/2) })).sort((p,q)=>p.d-q.d)[0];
+  const F=M && M.d<0? M.e : null; NAM.sudF=F;
+  const front= F? E.filter(e=>e.L>3 && e.nx*F.nx+e.nz*F.nz>.97 && Math.abs((e.a.x-F.a.x)*F.nx+(e.a.z-F.a.z)*F.nz)<1.2) : [];
+  const gy= F? groundH((F.a.x+F.c.x)/2+F.nx*2,(F.a.z+F.c.z)/2+F.nz*2) : g1;
+  // ostatné steny: opakované pole s oknami vo všetkých podlažiach
+  const bay=(g,W,H,sx,sy,hy)=>{ sudPlaster(g,W,H,sx,sy,hy); sudWin(g,W/2,hy,1.1,sx,sy,true); for(const y of SUD_ROWS) sudWin(g,W/2,hy,y,sx,sy); };
+  const mat=namBayMat(3.1,y0,yE,gy,40,bay);
+  namWalls(pts,y0,yE,3.1,mat,new Set(front.map(e=>e.i)));
+  // priečelie: stred so 6 stĺpcami a kamenným prízemím, rizality s 1 stĺpcom
+  for(const e of front){ const mid=e===F;
+    facadeWall(e.a,e.c,y0,yE,40,(g,W,H,sx,R,sy,L)=>{ const hy=m=>R(gy+m); sudPlaster(g,W,H,sx,sy,hy);
+      const n= mid? 6 : Math.max(1,Math.round(L/6));
+      if(mid) sudStoneTex(g,0,hy(3.7),W,H-hy(3.7),sx,sy);
+      for(let k=0;k<n;k++){ const cx=(k+.5)*L/n*sx, inPortal= mid && (k===2 || k===3);
+        if(!inPortal){ sudWin(g,cx,hy,1.1,sx,sy,true); sudWin(g,cx,hy,SUD_ROWS[0],sx,sy); }
+        for(const y of SUD_ROWS.slice(1)) sudWin(g,cx,hy,y,sx,sy); }
+      if(!mid){ g.fillStyle='rgba(70,66,50,.55)'; g.fillRect(.12*sx,0,.16*sx,H); } });   // odkvapová rúra pri rohu rizalitu
+  }
+  const yR=namRoof(pts,yE,S.rh,24,0x6f6559,.5); b.yT=Math.max(yR,g0+(b.lid? b.lid.h : 0));
+  if(!F) return;
+  const ux=(F.c.x-F.a.x)/F.L, uz=(F.c.z-F.a.z)/F.L, rot=Math.atan2(F.nx,F.nz), P=(t,o)=>({ x:F.a.x+ux*t+F.nx*o, z:F.a.z+uz*t+F.nz*o });
+  // komín na streche nad ľavým rizalitom (pri pohľade zvonka – bližšie k bodu c)
+  { const p=P(F.L+3.5,-3.5); namBox(p.x,yE,p.z,.8,2.9,.6,rot,new THREE.MeshLambertMaterial({ color:0x9a4a36 })); }
+  // kamenný portál uprostred: rám cez prízemie a 1. poschodie, dvere s nápisom, presklenie nad nimi, schodík
+  const pw=4.4, ph=SUD_ROWS[0]+2.35, cv=texCanvas(256,512,(g,W,H)=>{ const sx=W/pw, sy=H/(ph+.6), hy=m=>H-(m+.6)*sy;
+    sudStoneTex(g,0,0,W,H,sx,sy);
+    g.fillStyle='rgba(60,55,45,.45)'; g.fillRect(.62*sx,hy(ph-.5),W-1.24*sx,(ph-.5)*sy+2);
+    g.fillStyle='#2b2f31'; g.fillRect(.75*sx,hy(ph-.62),W-1.5*sx,(ph-.62-3.4)*sy);
+    for(let k=1;k<4;k++){ g.fillStyle='#4a4f50'; g.fillRect(.75*sx+k*(W-1.5*sx)/4-2,hy(ph-.62),4,(ph-.62-3.4)*sy); }
+    facWinMark(g,.75*sx,hy(ph-.62),W-1.5*sx,(ph-.62-3.4)*sy,true);
+    g.fillStyle='#3b3a36'; g.fillRect(.75*sx,hy(3.4),W-1.5*sx,.5*sy);
+    g.fillStyle='#e8e4d8'; g.font='bold '+Math.round(.2*sy)+'px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('OKRESNÝ SÚD',W/2,hy(3.15));
+    g.fillStyle='#2d3236'; g.fillRect(1.15*sx,hy(2.95),W-2.3*sx,2.95*sy); glassRect(g,1.25*sx,hy(2.85),W-2.5*sx,2.85*sy,'#3c3a35',2); });
+  { const sm=new THREE.MeshLambertMaterial({ color:0xd6d2c6 }), c=P(F.L/2,.22);
+    const m=new THREE.Mesh(new THREE.BoxGeometry(pw,ph+.6,.44),[sm,sm,sm,sm,new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }),sm]);
+    m.position.set(c.x,gy-.6+(ph+.6)/2,c.z); m.rotation.y=rot; m.castShadow=true; scene.add(m);
+    const cap=P(F.L/2,.3); namBox(cap.x,gy+ph,cap.z,pw+.2,.22,.6,rot,sm);
+    const st=P(F.L/2,.75); namBox(st.x,gy-.5,st.z,pw-.4,.62,.7,rot,new THREE.MeshLambertMaterial({ color:0xa9a59c })); }
+  // vlajky SR (vľavo pri pohľade zvonka) a EÚ zo strán portálu
+  namFlag(P(F.L/2+pw/2+.35,.1),gy+SUD_ROWS[0]+.4,rot,'sk'); namFlag(P(F.L/2-pw/2-.35,.1),gy+SUD_ROWS[0]+.4,rot,'eu');
+}
+
+// ============ Schoellerov mlyn (Mlynská 1, 1879–1882; silo 1926–1927, dnes hotel SILO) – podľa fotiek od používateľa a ortofota ============
+// hlavná budova: pozdĺž Mlynskej sedlová časť (4 podlažia + podkrovie, štíty s okrúhlym oknom, hnedé okná v bielych šambránach),
+// v prízemí k ulici obchody s bordovou markízou, na JV konci štvorcová vežička s červenými strechami; za ňou plochá prístavba,
+// na nej starý vodojem (valcový driek s oranžovými pásmi, ochodza, nohy v drevenom latovom plášti, nádrž s kužeľovou strechou).
+// Silo: biele valcové teleso s krátkymi hnedočervenými pásmi, presklené vyložené posledné podlažie, zvislý nápis SILO k ulici;
+// pred ním nižšia biela budova s červenou valbovou strechou. Hĺbka sedlovej časti a polohy veží z ortofota ZBGIS.
+const MLYN_DEPTH=13.6, MLYN_WATER=[48.2175498,18.6036626], MLYN_TOWER=[48.2176055,18.6037166];
+const MLYN_WALL='#efdc98', MLYN_ROWS=[[4.2,1.6],[7.3,1.6],[10.4,1.6],[13.0,1.35]];
+function mlynWin(g,cx,hy,y,h,sx,sy){
+  const ww=1.15*sx, x=cx-ww/2, t=hy(y+h);
+  g.fillStyle='#fbf8ee'; g.fillRect(x-.22*sx,t-.22*sy,ww+.44*sx,(h+.44)*sy);
+  g.fillStyle='rgba(0,0,0,.12)'; g.fillRect(x-.22*sx,hy(y-.22),ww+.44*sx,3);
+  namWin(g,x,t,ww,h*sy,'#6e3f24');
+}
+function mlynPlaster(g,W,H,sx,sy,hy,eave){
+  facPlaster(g,W,H,MLYN_WALL); namNoise(g,W,H,70);
+  g.fillStyle='#d9c486'; g.fillRect(0,hy(.7),W,H-hy(.7));
+  if(eave) namCornice(g,W,hy(eave)-.35*sy,.35*sy,'#f6ecc4');
+}
+// bielo-hnedé pole sila: biela omietka, krátke hnedočervené pásy medzi oknami v každom podlaží, úzke tmavé okná
+function siloBayMat(y0,yE,gy){
+  return namBayMat(2.6,y0,yE,gy,40,(g,W,H,sx,sy,hy,k)=>{ facPlaster(g,W,H,'#f4f1ea'); namNoise(g,W,H,90,.03);
+    for(let y=2.9;y<yE-gy;y+=3.1){ g.fillStyle='#b2563f'; g.fillRect(0,hy(y),W*.62,.16*sy); }
+    for(let y=1;y<yE-gy-2;y+=3.1) if((k+Math.round(y))%3!==1){ const x=W*.72, w=.62*sx, h=1.35*sy;
+      g.fillStyle='#e3ded3'; g.fillRect(x-.1*sx,hy(y+1.45)-.1*sy,w+.2*sx,h+.2*sy); g.fillStyle='#283442'; g.fillRect(x,hy(y+1.45),w,h); facWinMark(g,x,hy(y+1.45),w,h); } });
+}
+function namBuildMlyn(){
+  const b=NAM.b.mlyn; if(!b) return;
+  const pts=namCcw(b.pts), g0=b.namG0, g1=b.namG1, y0=g0-.6, S=NAM_SPEC.mlyn;
+  // os = najdlhšia stena (k Mlynskej), dnu kolmo D m – sedlová časť; zvyšok obrysu plochá prístavba
+  const E=namEdges(pts,b.cx,b.cz).sort((p,q)=>q.L-p.L)[0], A=E.a, ux=(E.c.x-E.a.x)/E.L, uz=(E.c.z-E.a.z)/E.L, nx=-E.nx, nz=-E.nz, L=E.L, D=MLYN_DEPTH;
+  const Q=(u,d)=>({ x:A.x+ux*u+nx*d, z:A.z+uz*u+nz*d }), rot=Math.atan2(E.nx,E.nz);
+  const gy=groundH(Q(L/2,-3).x,Q(L/2,-3).z), yE=g1+S.eave, yR=Math.max(yE+4,g0+(b.lid? b.lid.h : yE+7.5-g0));
+  NAM.mlyn={ Q, L, D, ux, uz, nx, nz };
+  const rect=namCcw([Q(0,0),Q(L,0),Q(L,D),Q(0,D)]);
+  // prístavba (za sedlovou časťou): 3 podlažia, plochá strecha
+  const annex=namClip(pts,p=>(p.x-A.x)*nx+(p.z-A.z)*nz-D), yA=g1+9.6;
+  if(annex){ namWalls(annex,y0,yA,3.3,namBayMat(3.3,y0,yA,g1,40,(g,W,H,sx,sy,hy)=>{ mlynPlaster(g,W,H,sx,sy,hy,yA-g1); for(const y of [1.2,4.4,7.2]) mlynWin(g,W/2,hy,y,1.5,sx,sy); }));
+    flatRoof(annex,yA,0xb9b6ae); }
+  // sedlová časť: steny, k ulici obchody v prízemí
+  const front=namEdges(rect,b.cx,b.cz).find(e=>e.nx*E.nx+e.nz*E.nz>.99);
+  const bay=(g,W,H,sx,sy,hy)=>{ mlynPlaster(g,W,H,sx,sy,hy,S.eave); mlynWin(g,W/2,hy,1.1,1.6,sx,sy); for(const [y,h] of MLYN_ROWS) mlynWin(g,W/2,hy,y,h,sx,sy); };
+  namWalls(rect,y0,yE,3.4,namBayMat(3.4,y0,yE,g1,40,bay),front? new Set([front.i]) : null);
+  if(front) facadeWall(front.a,front.c,y0,yE,36,(g,W,H,sx,R,sy,LL)=>{ const hy=m=>R(g1+m); mlynPlaster(g,W,H,sx,sy,hy,S.eave);
+    const n=Math.round(LL/3.4), bw=LL/n;
+    for(let k=0;k<n;k++){ const cx=(k+.5)*bw*sx; for(const [y,h] of MLYN_ROWS) mlynWin(g,cx,hy,y,h,sx,sy);
+      g.fillStyle='#3a3431'; g.fillRect(cx-1.3*sx,hy(3),2.6*sx,2.6*sy); glassRect(g,cx-1.2*sx,hy(2.9),2.4*sx,2.5*sy,'#4a3a30',2); }
+    g.fillStyle='#d9c486'; g.fillRect(0,hy(3.2),W,.15*sy); });
+  // bordová markíza nad obchodmi
+  { const c=Q(L/2,-.8); namBox(c.x,g1+3.1,c.z,L-2,.35,1.6,rot,new THREE.MeshLambertMaterial({ color:0x6a2621 })); }
+  // štíty s okrúhlym oknom (na oboch koncoch), strecha
+  const gcv=texCanvas(512,256,(g,W,H)=>{ facPlaster(g,W,H,MLYN_WALL); namNoise(g,W,H,70); const sx=W/D, sy=H/(yR-yE), cx=W/2, cy=H-(yR-yE)*.42*sy;
+    g.fillStyle='#fbf8ee'; g.beginPath(); g.arc(cx,cy,.95*sx,0,Math.PI*2); g.fill(); g.fillStyle='#46525c'; g.beginPath(); g.arc(cx,cy,.68*sx,0,Math.PI*2); g.fill();
+    g.strokeStyle='#6e3f24'; g.lineWidth=3; g.beginPath(); g.arc(cx,cy,.68*sx,0,Math.PI*2); g.stroke(); });
+  const gmat=new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(gcv), side:THREE.DoubleSide });
+  for(const u of [0,L]){ const a=Q(u,0), c=Q(u,D), m=Q(u,D/2), geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute([a.x,yE,a.z, c.x,yE,c.z, m.x,yR,m.z],3)); geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0, 1,0, .5,1],2)); geo.computeVertexNormals();
+    const gm=new THREE.Mesh(geo,gmat); gm.castShadow=true; scene.add(gm); }
+  { const o=.6, pos=[], P3=(u,d,y)=>{ const p=Q(u,d); pos.push(p.x,y,p.z); }, ey=yE-o*(yR-yE)/(D/2);
+    for(const [d0,d1] of [[-o,D/2],[D+o,D/2]]){ P3(-o,d0,ey); P3(L+o,d0,ey); P3(L+o,d1,yR); P3(-o,d0,ey); P3(L+o,d1,yR); P3(-o,d1,yR); }
+    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals();
+    const rm=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0x8f4630, side:THREE.DoubleSide })); rm.castShadow=true; rm.receiveShadow=true; scene.add(rm); }
+  // štvorcová vežička na JV konci: spodná časť v streche, červená sukňa, horná presvetlená časť, ihlanová strieška
+  { const t=project(...MLYN_TOWER), ym=new THREE.MeshLambertMaterial({ color:0xefdc98 }), rm=new THREE.MeshLambertMaterial({ color:0xa63a2a });
+    namBox(t.x,yE,t.z,6.2,yR+1.2-yE,6.2,rot,ym);
+    const pyr=(w,h,y)=>{ const cg=new THREE.ConeGeometry(w*Math.SQRT1_2,h,4,1); cg.rotateY(Math.PI/4); const m=new THREE.Mesh(cg,rm); m.position.set(t.x,y+h/2,t.z); m.rotation.y=rot; m.castShadow=true; scene.add(m); };
+    pyr(7.4,2.6,yR+.9);
+    const tc=texCanvas(128,128,(g,W,H)=>{ facPlaster(g,W,H,MLYN_WALL); for(const x of [.22,.6]){ g.fillStyle='#fbf8ee'; g.fillRect(W*x-4,H*.28-4,W*.2+8,H*.42+8); g.fillStyle='#3c4650'; g.fillRect(W*x,H*.28,W*.2,H*.42); facWinMark(g,W*x,H*.28,W*.2,H*.42); } });
+    const tm=new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(tc) }), top=new THREE.Mesh(new THREE.BoxGeometry(4,4.2,4),tm);
+    top.position.set(t.x,yR+2+2.1,t.z); top.rotation.y=rot; top.castShadow=true; scene.add(top);
+    pyr(4.8,2.6,yR+6.2); b.yT=yR+8.8; }
+  // vodojem na prístavbe
+  { const w=project(...MLYN_WATER), base=annex? yA : g1, cream=0xefe3c4;
+    const band=(r,h,col,wins)=>{ const cv=texCanvas(512,256,(g,W,H)=>{ facPlaster(g,W,H,'#efe3c4'); namNoise(g,W,H,80,.05); g.fillStyle=col;
+        for(let y=H*.12;y<H;y+=H/Math.max(1,Math.round(h/3))) for(let x=0;x<W;x+=W/8) g.fillRect(x+W*.02,y,W/12,H*.025);
+        if(wins) for(let x=0;x<W;x+=W/wins){ g.fillStyle='#2f3740'; g.fillRect(x+W/wins*.4,H*.45,W*.025,H*.16); facWinMark(g,x+W/wins*.4,H*.45,W*.025,H*.16); } });
+      return new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv) }); };
+    const cyl=(r0,r1,y,h,mat,open)=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(r1,r0,h,24,1,!!open),mat); m.position.set(w.x,y+h/2,w.z); m.castShadow=true; scene.add(m); return m; };
+    const yS=g1+15.6;
+    cyl(2.6,2.4,base,yS-base,band(2.5,yS-base,'#d27a3c',4));
+    cyl(3.9,3.9,yS,.25,new THREE.MeshLambertMaterial({ color:0xd8d2c2 }));
+    { const t=new THREE.Mesh(new THREE.TorusGeometry(3.8,.04,4,32),new THREE.MeshLambertMaterial({ color:0x2c2a28 })); t.rotation.x=Math.PI/2; t.position.set(w.x,yS+1.25,w.z); scene.add(t); }
+    // nohy a drevený latový plášť
+    for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.PI/4; namBox(w.x+Math.cos(a)*1.9,yS+.25,w.z+Math.sin(a)*1.9,.5,3.8,.5,0,new THREE.MeshLambertMaterial({ color:0xcfc6b2 })); }
+    const sc=texCanvas(256,64,(g,W,H)=>{ g.clearRect(0,0,W,H); g.fillStyle='#7a5636'; for(let x=0;x<W;x+=W/48) g.fillRect(x,0,W/48*.45,H); });
+    cyl(3,3,yS+.25,3.8,new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(sc), alphaTest:.5, side:THREE.DoubleSide }),true);
+    cyl(3.1,3.4,yS+4,.8,new THREE.MeshLambertMaterial({ color:cream }));
+    cyl(3.4,3.4,yS+4.8,3.2,band(3.4,3.2,'#d27a3c',6));
+    const cn=new THREE.Mesh(new THREE.ConeGeometry(4,2.6,24),new THREE.MeshLambertMaterial({ color:0x8a5040 })); cn.position.set(w.x,yS+8+1.3,w.z); cn.castShadow=true; scene.add(cn);
+    const fi=new THREE.Mesh(new THREE.CylinderGeometry(.12,.3,.9,8),new THREE.MeshLambertMaterial({ color:0x2c2a28 })); fi.position.set(w.x,yS+10.9,w.z); scene.add(fi);
+  }
+}
+function namBuildSilo(){
+  const b=NAM.b.silo, M=NAM.mlyn;
+  if(b){ const pts=namCcw(b.pts), g0=b.namG0, g1=b.namG1, y0=g0-.6, yW=g0+(b.lid? b.lid.h : 27)-4.2, yG=yW+3;
+    namWalls(pts,y0,yW,2.6,siloBayMat(y0,yW,g1));
+    // presklené vyložené posledné podlažie
+    const out=insetPolygon(pts,-1.5)||pts;
+    flatRoof(out,yW,0xe8e4dc);
+    namWalls(out,yW,yG,1.3,namBayMat(1.3,yW,yG,yW,60,(g,W,H,sx,sy,hy)=>{ g.fillStyle='#f4f1ea'; g.fillRect(0,0,W,H);
+      const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#5d7487'); gr.addColorStop(1,'#2a3a48'); g.fillStyle=gr; g.fillRect(0,hy(2.55),W,2.15*sy); facWinMark(g,0,hy(2.55),W,2.15*sy);
+      g.fillStyle='#f4f1ea'; g.fillRect(0,hy(2.55),.08*sx,2.15*sy); g.fillStyle='#b2563f'; g.fillRect(0,hy(.35),W,.1*sy); }));
+    b.yT=namRoof(out,yG,1.2,18,0x4a4541,.35);
+    // zvislý nápis SILO na stene k ulici (rovnaká orientácia ako priečelie mlyna)
+    if(M){ const e=namEdges(pts,b.cx,b.cz).filter(e=>e.L>1.5).sort((p,q)=>(q.nx*-M.nx+q.nz*-M.nz)-(p.nx*-M.nx+p.nz*-M.nz))[0];
+      if(e){ const cv=texCanvas(128,512,(g,W,H)=>{ g.clearRect(0,0,W,H); g.fillStyle='#c63b26'; g.font='bold '+Math.round(H*.2)+'px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
+          'SILO'.split('').forEach((ch,i)=>g.fillText(ch,W/2,H*(.13+i*.25))); });
+        const m=new THREE.Mesh(new THREE.PlaneGeometry(1.8,7.6),new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(cv), transparent:true, alphaTest:.3, side:THREE.DoubleSide }));
+        m.position.set((e.a.x+e.c.x)/2+e.nx*.12,g1+17.5,(e.a.z+e.c.z)/2+e.nz*.12); m.rotation.y=Math.atan2(e.nx,e.nz); scene.add(m); } } }
+  const c=NAM.b.silo2;
+  if(c){ const pts=namCcw(c.pts), y0=c.namG0-.6, yE=c.namE;
+    namWalls(pts,y0,yE,2.6,siloBayMat(y0,yE,c.namG1)); c.yT=namRoof(pts,yE,NAM_SPEC.silo2.rh,38,0xa84a35,.5); }
+}
+
 function buildNamestie(){
   namBuildMsu(); namBuildEagle(); namBuildLev(); namBuildKlein();
   namBuildAstrum(); namBuildBellis(); namBuildKalvin();
@@ -1055,5 +1295,6 @@ function buildNamestie(){
   namBuildDituria();
   buildPedestrianZone();
   namBuildPosta(); namBuildJozef(); namBuildVuez();
-  console.log('Námestie hrdinov: mestský úrad, Golden Eagle, hotel Lev, Kleinov dom, Kalvínsky dvor, Jozefčekov dom, VÚEZ, Astrum Laus, Bellis, Ditúria, Nitrazdroj (Kanárik), pošta –', Object.keys(NAM.b).length, 'budov');
+  namBuildSud(); namBuildMlyn(); namBuildSilo();
+  console.log('Námestie hrdinov: mestský úrad, Golden Eagle, hotel Lev, Kleinov dom, Kalvínsky dvor, Jozefčekov dom, VÚEZ, okresný súd, Schoellerov mlyn, Astrum Laus, Bellis, Ditúria, Nitrazdroj (Kanárik), pošta –', Object.keys(NAM.b).length, 'budov');
 }

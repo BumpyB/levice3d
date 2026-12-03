@@ -1173,12 +1173,12 @@
       opacity: 0;
       will-change: opacity;
       animation: ldShow var(--ldT) linear infinite;
-      animation-delay: calc(var(--i) * var(--ldT) / 5);
+      animation-delay: calc(var(--i) * var(--ldT) / 19);
       overflow: hidden;
     }
 
     #ldStage {
-      --ldT: 22.5s;
+      --ldT: 85.5s;
     }
 
     @keyframes ldShow {
@@ -1186,15 +1186,15 @@
         opacity: 0;
       }
 
-      2.5% {
+      0.6579% {
         opacity: 1;
       }
 
-      20% {
+      5.2632% {
         opacity: 1;
       }
 
-      22.5% {
+      5.9211% {
         opacity: 0;
       }
 
@@ -1217,7 +1217,7 @@
       width: 100%;
       will-change: transform;
       animation: var(--a) var(--ldT) linear infinite;
-      animation-delay: calc(var(--i) * var(--ldT) / 5 + var(--d, 0s));
+      animation-delay: calc(var(--i) * var(--ldT) / 19 + var(--d, 0s));
       transform: translateX(-40%);
     }
 
@@ -1390,19 +1390,19 @@
       }
     }
 
-    /* jednotlivé pohyby (čas v percentách periódy; scéna je viditeľná 0–22,5 %) */
+    /* jednotlivé pohyby (čas v percentách periódy; scéna je viditeľná prvých 5,06 s periódy; 19 scén po 4,5 s – percentá = sekundy / 85,5) */
     @keyframes ldJet {
       0% {
-        transform: translate(-30%, 8%);
+        transform: translate(-12.6315%, 8%);
       }
 
-      23% {
-        transform: translate(105%, -10%);
+      6.0526% {
+        transform: translate(44.2106%, -10%);
       }
 
-      23.1%,
+      6.079%,
       100% {
-        transform: translate(-30%, 8%);
+        transform: translate(-12.6315%, 8%);
       }
     }
 
@@ -1411,11 +1411,11 @@
         transform: translateX(-20%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(110%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(-20%);
       }
@@ -1426,11 +1426,11 @@
         transform: translateX(-60%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(80%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(-60%);
       }
@@ -1441,11 +1441,11 @@
         transform: translateX(105%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(-30%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(105%);
       }
@@ -1456,11 +1456,11 @@
         transform: translateX(150%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(-10%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(150%);
       }
@@ -1471,11 +1471,11 @@
         transform: translateX(6%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(30%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(6%);
       }
@@ -1486,11 +1486,11 @@
         transform: translateX(100%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(-150%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(100%);
       }
@@ -1501,11 +1501,11 @@
         transform: translateX(-30%);
       }
 
-      23% {
+      6.0526% {
         transform: translateX(95%);
       }
 
-      23.1%,
+      6.079%,
       100% {
         transform: translateX(-30%);
       }
@@ -1513,17 +1513,558 @@
 
     @keyframes ldHeli {
       0% {
-        transform: translate(-10%, 0);
+        transform: translate(-4.2105%, 0);
       }
 
-      23% {
-        transform: translate(55%, -4%);
+      6.0526% {
+        transform: translate(23.1579%, -4%);
       }
 
-      23.1%,
+      6.079%,
       100% {
-        transform: translate(-10%, 0);
+        transform: translate(-4.2105%, 0);
       }
+    }
+
+    /* letisko: rozjazd po dráhe (pomaly, potom rýchlejšie) a stúpanie po odlepení */
+    @keyframes ldTakeoff {
+      0% {
+        transform: translateX(-15%);
+      }
+
+      3.1579% {
+        transform: translateX(35%);
+      }
+
+      6.0526% {
+        transform: translateX(110%);
+      }
+
+      6.079%,
+      100% {
+        transform: translateX(-15%);
+      }
+    }
+
+    .ldClimb {
+      will-change: transform;
+      transform-origin: 70% 80%;
+      animation: ldClimb var(--ldT) linear infinite;
+      animation-delay: calc(var(--i) * var(--ldT) / 19);
+    }
+
+    @keyframes ldClimb {
+      0%,
+      3.1579% {
+        transform: translateY(0) rotate(0);
+      }
+
+      3.7895% {
+        transform: translateY(-40%) rotate(-9deg);
+      }
+
+      6.0526% {
+        transform: translateY(-520%) rotate(-11deg);
+      }
+
+      6.079%,
+      100% {
+        transform: translateY(0) rotate(0);
+      }
+    }
+
+    /* dym z komína SES (sivý, pomalší ako para veží) */
+    .ldSmoke {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(150, 150, 152, .85) 0, rgba(165, 165, 168, .5) 45%, rgba(180, 180, 184, 0) 70%);
+      will-change: transform, opacity;
+      animation: ldSteam 4.8s linear infinite;
+    }
+
+    /* synchronizovaný prvok scény (bez polohy): --a = keyframes v sekundách scény / 85,5 */
+    .ldSync {
+      will-change: transform, opacity;
+      animation: var(--a) var(--ldT) linear infinite;
+      animation-delay: calc(var(--i) * var(--ldT) / 19 + var(--d, 0s));
+    }
+
+    .ldBlack {
+      position: absolute;
+      border-radius: 50%;
+      background: radial-gradient(circle, rgba(20, 20, 22, .9) 0, rgba(40, 40, 44, .55) 45%, rgba(60, 60, 64, 0) 70%);
+      will-change: transform, opacity;
+      animation: ldSteam 1.4s linear infinite;
+    }
+
+    @keyframes ldBoomGrow {
+      0%,
+      1.6374% {
+        transform: scale(.02, .02); opacity: 0;
+      }
+
+      1.7544% {
+        transform: scale(.12, .1); opacity: 1;
+      }
+
+      5.3801% {
+        transform: scale(1, 1); opacity: 1;
+      }
+
+      6.1404%,
+      100% {
+        transform: scale(.02, .02); opacity: 0;
+      }
+    }
+
+    @keyframes ldFlash {
+      0%,
+      1.579% {
+        opacity: 0;
+      }
+
+      1.6959% {
+        opacity: .95;
+      }
+
+      3.041% {
+        opacity: 0;
+      }
+
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes ldFire {
+      0%,
+      1.6374% {
+        opacity: 0; transform: scale(.3);
+      }
+
+      1.8713% {
+        opacity: 1; transform: scale(1);
+      }
+
+      3.9766% {
+        opacity: .2; transform: scale(1.5);
+      }
+
+      5.3801%,
+      100% {
+        opacity: 0; transform: scale(.3);
+      }
+    }
+
+    @keyframes ldWheelie {
+      0%,
+      1.1696% {
+        transform: rotate(0deg);
+      }
+
+      1.8713% {
+        transform: rotate(-17deg);
+      }
+
+      2.924% {
+        transform: rotate(-19deg);
+      }
+
+      3.3333% {
+        transform: rotate(0deg);
+      }
+
+      3.4503% {
+        transform: rotate(2deg);
+      }
+
+      3.5672%,
+      100% {
+        transform: rotate(0deg);
+      }
+    }
+
+    @keyframes ldJump {
+      0%,
+      2.0468% {
+        transform: translateY(0) rotate(0deg);
+      }
+
+      2.3977% {
+        transform: translateY(-80%) rotate(-12deg);
+      }
+
+      2.924% {
+        transform: translateY(-150%) rotate(-3deg);
+      }
+
+      3.4503% {
+        transform: translateY(-40%) rotate(8deg);
+      }
+
+      3.6258% {
+        transform: translateY(0) rotate(2deg);
+      }
+
+      3.8011%,
+      100% {
+        transform: translateY(0) rotate(0deg);
+      }
+    }
+
+    @keyframes ldSpark {
+      0%,
+      3.5672% {
+        opacity: 0; transform: scale(.2);
+      }
+
+      3.6492% {
+        opacity: 1; transform: scale(1);
+      }
+
+      4.0936%,
+      100% {
+        opacity: 0; transform: scale(1.4);
+      }
+    }
+
+    @keyframes ldJetPass {
+      0% {
+        transform: translateX(-5%);
+      }
+
+      6.0526% {
+        transform: translateX(110%);
+      }
+
+      6.0819%,
+      100% {
+        transform: translateX(-5%);
+      }
+    }
+
+    @keyframes ldMissile {
+      0%,
+      1.1696% {
+        transform: translate(0, 0); opacity: 0;
+      }
+
+      1.2281% {
+        transform: translate(0, 0); opacity: 1;
+      }
+
+      2.5731% {
+        transform: translate(42.6316%, 46%); opacity: 1;
+      }
+
+      2.6316%,
+      100% {
+        transform: translate(42.6316%, 46%); opacity: 0;
+      }
+    }
+
+    @keyframes ldTrail {
+      0%,
+      1.1696% {
+        transform: scale(0); opacity: 0;
+      }
+
+      1.2281% {
+        transform: scale(0); opacity: .9;
+      }
+
+      2.5731% {
+        transform: scale(1); opacity: .9;
+      }
+
+      4.9123% {
+        transform: scale(1); opacity: 0;
+      }
+
+      100% {
+        transform: scale(0); opacity: 0;
+      }
+    }
+
+    @keyframes ldHit {
+      0%,
+      2.5497% {
+        opacity: 0; transform: scale(.2);
+      }
+
+      2.6901% {
+        opacity: 1; transform: scale(1);
+      }
+
+      4.2105% {
+        opacity: 0; transform: scale(1.8);
+      }
+
+      100% {
+        opacity: 0; transform: scale(.2);
+      }
+    }
+
+    @keyframes ldGone {
+      0%,
+      2.6316% {
+        opacity: 1;
+      }
+
+      2.6901%,
+      5.731% {
+        opacity: 0;
+      }
+
+      5.8479%,
+      100% {
+        opacity: 1;
+      }
+    }
+
+    @keyframes ldWreck {
+      0%,
+      2.6316% {
+        opacity: 0;
+      }
+
+      2.6901%,
+      5.731% {
+        opacity: 1;
+      }
+
+      5.8479%,
+      100% {
+        opacity: 0;
+      }
+    }
+
+    @keyframes ldPlesk0 {
+      0%,
+      1.4035% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+
+      1.497% {
+        opacity: 1; transform: scale(1.15) rotate(-8deg);
+      }
+
+      1.6374% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.4971% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.731%,
+      100% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+    }
+
+    @keyframes ldPlesk1 {
+      0%,
+      2.3391% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+
+      2.4327% {
+        opacity: 1; transform: scale(1.15) rotate(-8deg);
+      }
+
+      2.5731% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.4971% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.731%,
+      100% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+    }
+
+    @keyframes ldPlesk2 {
+      0%,
+      3.2749% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+
+      3.3685% {
+        opacity: 1; transform: scale(1.15) rotate(-8deg);
+      }
+
+      3.5088% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.4971% {
+        opacity: 1; transform: scale(1) rotate(-8deg);
+      }
+
+      5.731%,
+      100% {
+        opacity: 0; transform: scale(.3) rotate(-8deg);
+      }
+    }
+
+    @keyframes ldShake {
+      0%,
+      1.4035% {
+        transform: translateX(0);
+      }
+
+      1.4386% {
+        transform: translateX(-1.5%);
+      }
+
+      1.497% {
+        transform: translateX(1.2%);
+      }
+
+      1.5672% {
+        transform: translateX(-.6%);
+      }
+
+      1.6374% {
+        transform: translateX(0);
+      }
+
+      2.3743% {
+        transform: translateX(-1.5%);
+      }
+
+      2.4327% {
+        transform: translateX(1.2%);
+      }
+
+      2.5029% {
+        transform: translateX(-.6%);
+      }
+
+      2.5731% {
+        transform: translateX(0);
+      }
+
+      3.3099% {
+        transform: translateX(-1.5%);
+      }
+
+      3.3685% {
+        transform: translateX(1.2%);
+      }
+
+      3.4386% {
+        transform: translateX(-.6%);
+      }
+
+      3.5088% {
+        transform: translateX(0);
+      }
+
+      100% {
+        transform: translateX(0);
+      }
+    }
+
+    @keyframes ldBusStop {
+      0% {
+        transform: translateX(105%);
+      }
+
+      1.8713% {
+        transform: translateX(40%);
+      }
+
+      3.7427% {
+        transform: translateX(40%);
+      }
+
+      6.0526% {
+        transform: translateX(-30%);
+      }
+
+      6.0819%,
+      100% {
+        transform: translateX(105%);
+      }
+    }
+
+    /* rádio pri panelákoch: reproduktory do rytmu 105 BPM */
+    .ldPulse {
+      will-change: transform;
+      animation: ldPulse .5714s ease-out infinite;
+    }
+
+    @keyframes ldPulse {
+      0% {
+        transform: scale(1.18);
+      }
+
+      100% {
+        transform: scale(.94);
+      }
+    }
+
+    /* úvodná obrazovka s tlačidlom HRAJ */
+    #startGate {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 6vh;
+      /* priesvitné: za ním stojí zastavená scéna načítavacej obrazovky */
+      background: radial-gradient(ellipse at 50% 45%, rgba(20, 14, 40, .25) 0, rgba(12, 10, 28, .5) 60%, rgba(6, 5, 14, .78) 100%);
+      color: #f3e9ff;
+      font-family: "Segoe UI", Arial, sans-serif;
+      user-select: none;
+    }
+
+    #startGate .sgTitle {
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    #sgPlay {
+      font: 900 clamp(26px, 4.6vw, 54px) 'Arial Black', Arial, sans-serif;
+      letter-spacing: .12em;
+      padding: .45em 1.4em;
+      color: #fff;
+      background: linear-gradient(180deg, #ff4fd8, #c21ea0);
+      border: 3px solid #ffd0f4;
+      border-radius: 999px;
+      box-shadow: 0 0 18px #ff2bc8, 0 0 46px rgba(255, 0, 180, .55), inset 0 2px 0 rgba(255, 255, 255, .35);
+      cursor: pointer;
+      animation: sgPulse 1.6s ease-in-out infinite;
+    }
+
+    #sgPlay:hover,
+    #sgPlay:focus-visible {
+      filter: brightness(1.12);
+      outline: none;
+    }
+
+    @keyframes sgPulse {
+      0%, 100% { transform: scale(1); }
+      50% { transform: scale(1.06); }
+    }
+
+    /* kým čaká na HRAJ: bez nadpisu a karty načítania (nadpis je na úvodnej obrazovke) */
+    body.gate #ldTitle,
+    body.gate #loadcard {
+      visibility: hidden;
+    }
+
+    #startGate .sgHint {
+      text-shadow: 0 1px 4px #000;
+      font-size: clamp(13px, 1.6vw, 17px);
+      opacity: .7;
     }
 
     #loadcard {
@@ -1542,6 +2083,53 @@
 
     #loadcard #loadstatus {
       margin-top: 8px;
+    }
+
+    /* neónový nadpis načítavacej obrazovky (blikanie len cez opacity – beží v kompozítore aj počas boot()) */
+    #ldTitle {
+      position: absolute;
+      top: 6vh;
+      left: 0;
+      right: 0;
+      z-index: 3;
+      text-align: center;
+      pointer-events: none;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    #ldTitle span {
+      display: inline-block;
+      will-change: opacity;
+    }
+
+    .ldNeonA {
+      font: italic 700 clamp(44px, 9vw, 120px) 'Brush Script MT', 'Segoe Script', 'URW Chancery L', 'Z003', cursive;
+      color: #ffe6f6;
+      text-shadow: 0 0 4px #fff, 0 0 10px #ff4fd8, 0 0 22px #ff2bc8, 0 0 44px #ff00b4, 0 0 80px #ff00b4;
+      -webkit-text-stroke: 1px #ff7fe2;
+      animation: ldNeonFlick 7s linear infinite;
+    }
+
+    .ldNeonB {
+      margin-left: .3em;
+      font: italic 700 clamp(44px, 9vw, 120px) 'Brush Script MT', 'Segoe Script', 'URW Chancery L', 'Z003', cursive;
+      color: #ffe6f6;
+      text-shadow: 0 0 4px #fff, 0 0 10px #ff4fd8, 0 0 22px #ff2bc8, 0 0 44px #ff00b4, 0 0 80px #ff00b4;
+      -webkit-text-stroke: 1px #ff7fe2;
+      animation: ldNeonFlick 5.3s linear 1.7s infinite;
+    }
+
+    @keyframes ldNeonFlick {
+      0%, 41%, 43.5%, 46%, 100% { opacity: 1; }
+      42% { opacity: .35; }
+      44.5% { opacity: .55; }
+      45% { opacity: .2; }
+      80% { opacity: .92; }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      #ldTitle span { animation: none; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -1668,6 +2256,13 @@
         ortofoto © GKÚ, NLC.
       </div>
     </div>
+  </div>
+
+  <!-- úvodná obrazovka: hra (načítanie, zvuk, hudba) sa spustí až po kliknutí / klávese – prehliadač inak zvuk nepustí -->
+  <div id="startGate">
+    <div class="sgTitle"><span class="ldNeonA">Levice</span><span class="ldNeonB">City</span></div>
+    <button id="sgPlay" type="button">▶ HRAJ</button>
+    <div class="sgHint">alebo stlač ľubovoľnú klávesu</div>
   </div>
 
   <div id="overlayLoad" class="overlay">
@@ -2277,7 +2872,1108 @@
           </div>
         </div>
       </div>
+      <!-- 6: Šiklóš na Vápniku pri Mýtnych Ludanoch -->
+      <div class="ldScene" style="--i:5">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky5" gradientUnits="userSpaceOnUse" x1="0" x2="0" y1="0" y2="900">
+              <stop offset="0" stop-color="#5f98cf" />
+              <stop offset=".5" stop-color="#bcd6e2" />
+              <stop offset=".66" stop-color="#f4d9a6" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky5)" />
+          <circle cx="1350" cy="250" r="60" fill="#fff4cf" opacity=".9" />
+          <path d="M0,610 Q220,560 460,590 T980,570 T1600,585 L1600,900 L0,900 Z" fill="#9db48a" opacity=".8" />
+          <!-- vrch Vápnik s vinohradmi -->
+          <path d="M180,720 Q420,600 620,500 Q760,455 900,470 Q1080,500 1260,610 Q1380,680 1500,720 Z" fill="#6f8f4e" />
+          <g stroke="#56743a" stroke-width="4" stroke-dasharray="6 10" fill="none">
+            <path d="M330,690 Q600,560 760,520" />
+            <path d="M300,712 Q620,580 800,545" />
+            <path d="M960,520 Q1150,580 1300,670" />
+            <path d="M940,548 Q1120,610 1250,690" />
+          </g>
+          <!-- pomník: betónová stena (vysoká hrana na západe), lomený oblúk, schodisko po šikmej hrane, antény -->
+          <path d="M740,478 L740,292 L912,478 Z" fill="#dcd6c9" />
+          <path d="M740,478 L740,292 L754,292 L754,478 Z" fill="#b9b2a4" />
+          <path d="M772,478 L772,420 Q772,382 792,362 Q812,382 812,420 L812,478 Z" fill="url(#ldSky5)" />
+          <path d="M912,478 L898,478 L898,466 L884,466 L884,451 L870,451 L870,436 L856,436 L856,421 L842,421 L842,406 L828,406 L828,391 L814,391 L814,376 L800,376 L800,361 L786,361 L786,346 L772,346 L772,331 L758,331 L758,316 L746,316"
+            fill="none" stroke="#8f887b" stroke-width="4" />
+          <path d="M916,452 L760,286" stroke="#4a4a4a" stroke-width="3" />
+          <rect x="736" y="286" width="26" height="8" fill="#a39c8f" />
+          <g stroke="#3a3a3a" stroke-width="3">
+            <path d="M744,288 V228 M756,288 V248 M736,244 H752 M749,262 H763" />
+          </g>
+          <circle cx="744" cy="226" r="3" fill="#d0302a" class="ldBlink" />
+          <!-- cesta pod vrchom -->
+          <rect x="0" y="720" width="1600" height="40" fill="#7f9c58" />
+          <rect x="0" y="760" width="1600" height="12" fill="#b9b4aa" />
+          <rect x="0" y="772" width="1600" height="70" fill="#3d4147" />
+          <path d="M0,807 H1600" stroke="#f2f2ea" stroke-width="5" stroke-dasharray="46 34" />
+          <rect x="0" y="842" width="1600" height="58" fill="#5c8a3a" />
+          <g fill="#3f7a3c">
+            <circle cx="120" cy="735" r="30" />
+            <circle cx="170" cy="742" r="22" />
+            <circle cx="1440" cy="732" r="34" />
+            <circle cx="1495" cy="742" r="24" />
+          </g>
+        </svg>
+        <div class="ldCloud" style="left:12%;top:12%;width:16%"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldLane" style="bottom:70%;--a:ldL2">
+          <svg viewBox="0 0 60 20" style="left:0;width:2.2%">
+            <path d="M0,6 Q14,0 30,12 Q46,0 60,6 Q46,4 30,16 Q14,4 0,6 Z" fill="#2c2c34" />
+          </svg>
+          <svg viewBox="0 0 60 20" style="left:4%;width:1.6%;bottom:30px">
+            <path d="M0,6 Q14,0 30,12 Q46,0 60,6 Q46,4 30,16 Q14,4 0,6 Z" fill="#2c2c34" />
+          </svg>
+        </div>
+        <div class="ldLane" style="bottom:7.4%;--a:ldR1">
+          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#2f6db5">
+            <use href="#ldCar" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 7: letisko Tekovský Hrádok, hornoplošník vzlieta -->
+      <div class="ldScene" style="--i:6">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky6" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#3f86cc" />
+              <stop offset=".66" stop-color="#d6ebf3" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky6)" />
+          <path d="M0,610 Q300,585 640,600 T1250,590 T1600,600 L1600,900 L0,900 Z" fill="#3f6e3a" />
+          <!-- hangár: 4 polia so sedlovou strechou (biele s okienkami, modré vráta, biele vráta, modré vráta) -->
+          <g>
+            <path d="M110,640 L110,520 L172,488 L234,520 L234,640 Z" fill="#f1f1ec" />
+            <path d="M234,640 L234,520 L296,488 L358,520 L358,640 Z" fill="#2f63b0" />
+            <path d="M358,640 L358,520 L420,488 L482,520 L482,640 Z" fill="#f1f1ec" />
+            <path d="M482,640 L482,520 L544,488 L606,520 L606,640 Z" fill="#2f63b0" />
+            <path d="M110,520 L606,520" stroke="#c9ccd0" stroke-width="3" />
+            <rect x="110" y="526" width="496" height="16" fill="#ffffff" />
+            <text x="300" y="539" font-family="Arial,sans-serif" font-weight="900" font-size="14" fill="#2f63b0" letter-spacing="3">LITTEAM</text>
+            <g fill="#5d7189">
+              <rect x="128" y="560" width="22" height="16" />
+              <rect x="160" y="560" width="22" height="16" />
+              <rect x="192" y="560" width="22" height="16" />
+            </g>
+            <g stroke="#24508f" stroke-width="2">
+              <path d="M250,550 V640 M280,550 V640 M310,550 V640 M340,550 V640 M498,550 V640 M528,550 V640 M558,550 V640 M588,550 V640" />
+            </g>
+            <g stroke="#c9ccd0" stroke-width="2">
+              <path d="M374,550 V640 M404,550 V640 M434,550 V640 M464,550 V640" />
+            </g>
+          </g>
+          <!-- tráva, dráha so stredovou čiarou a prahom -->
+          <rect x="0" y="640" width="1600" height="260" fill="#7aa64c" />
+          <g stroke="#6c9742" stroke-width="10">
+            <path d="M0,672 H1600 M0,700 H1600 M0,850 H1600 M0,880 H1600" />
+          </g>
+          <rect x="0" y="738" width="1600" height="62" fill="#5b5f63" />
+          <path d="M0,769 H1600" stroke="#f2f2ea" stroke-width="4" stroke-dasharray="60 40" />
+          <g fill="#f2f2ea">
+            <rect x="30" y="744" width="50" height="6" />
+            <rect x="30" y="756" width="50" height="6" />
+            <rect x="30" y="776" width="50" height="6" />
+            <rect x="30" y="788" width="50" height="6" />
+          </g>
+          <!-- zaparkovaná stíhačka pred hangárom -->
+          <g transform="translate(660,600) scale(.55)">
+            <path d="M30,47 L16,8 L36,8 L68,46 Z" fill="#69717a" />
+            <path d="M6,49 L40,46 L120,44 L188,40 Q218,30 246,37 L284,47 L300,50 L284,53 L240,59 L120,61 L40,61 L6,58 Z" fill="#848c94" />
+            <path d="M200,39 Q224,22 250,37 Z" fill="#2b3a4b" />
+            <path d="M92,55 L176,52 L118,67 Z" fill="#5e666e" />
+            <path d="M80,61 v14 M220,59 v16" stroke="#333" stroke-width="4" />
+            <circle cx="80" cy="78" r="6" fill="#15171a" />
+            <circle cx="220" cy="78" r="6" fill="#15171a" />
+          </g>
+          <!-- veterný rukáv -->
+          <path d="M1380,700 V560" stroke="#555" stroke-width="5" />
+        </svg>
+        <div style="position:absolute;left:86.4%;top:61.5%;width:6%" class="ldBob">
+          <svg viewBox="0 0 100 30" style="display:block;width:100%">
+            <path d="M0,0 L100,8 L100,22 L0,30 Z" fill="#ff7a1a" />
+            <path d="M25,2 L50,4 L50,26 L25,28 Z M75,6 L100,8 L100,22 L75,24 Z" fill="#fff" />
+          </svg>
+        </div>
+        <div class="ldCloud" style="left:40%;top:8%;width:18%;animation-duration:44s"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldLane" style="bottom:12.6%;--a:ldTakeoff">
+          <div class="ldClimb" style="left:0;width:11%">
+            <svg viewBox="0 0 200 70" style="display:block;width:100%">
+              <path d="M10,34 L4,8 L22,8 L40,30 Z" fill="#f4f4f0" />
+              <path d="M10,34 L40,30 L150,28 Q175,28 185,35 L191,39 L185,46 L150,48 L40,44 L10,40 Z" fill="#f4f4f0" />
+              <rect x="12" y="38" width="172" height="4" fill="#c8322a" />
+              <path d="M118,30 L150,30 L162,38 L118,38 Z" fill="#2b3a4b" />
+              <rect x="92" y="20" width="70" height="6" rx="2" fill="#e2e2dc" />
+              <path d="M140,26 L118,44" stroke="#9a9a96" stroke-width="2" />
+              <text x="48" y="36" font-family="Arial,sans-serif" font-weight="700" font-size="8" fill="#333">OM-M999</text>
+              <path d="M70,46 L64,56 M150,48 L152,56" stroke="#444" stroke-width="3" />
+              <circle cx="64" cy="58" r="5" fill="#15171a" />
+              <circle cx="152" cy="58" r="5" fill="#15171a" />
+              <ellipse cx="194" cy="38" rx="2.5" ry="17" fill="#555" opacity=".45" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 8: SES Tlmače – červená hlavná budova, biela hala, komín 121 m, autobus Arriva -->
+      <div class="ldScene" style="--i:7">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky7" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#7d8895" />
+              <stop offset=".65" stop-color="#d9dde0" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky7)" />
+          <path d="M0,600 Q200,560 420,585 T800,590 L800,700 L0,700 Z" fill="#6c7d6a" />
+          <!-- biela hala -->
+          <rect x="60" y="575" width="560" height="120" fill="#ebebe6" />
+          <rect x="60" y="568" width="560" height="9" fill="#c8c9c4" />
+          <rect x="80" y="612" width="520" height="34" fill="#3d4954" />
+          <g stroke="#ebebe6" stroke-width="4">
+            <path d="M140,612 v34 M200,612 v34 M260,612 v34 M320,612 v34 M380,612 v34 M440,612 v34 M500,612 v34 M560,612 v34" />
+          </g>
+          <!-- komín 121 m s červenými a bielymi pruhmi -->
+          <path d="M884,695 L892,250 L910,250 L918,695 Z" fill="#c9c6c0" />
+          <path d="M892,250 L910,250 L910.4,274 L891.6,274 Z" fill="#c8322a" />
+          <path d="M891.6,274 L910.4,274 L910.7,298 L891.3,298 Z" fill="#f1f1ec" />
+          <path d="M891.3,298 L910.7,298 L911,322 L891,322 Z" fill="#c8322a" />
+          <!-- červená hlavná budova: nízka hala a vysoký blok -->
+          <rect x="820" y="600" width="740" height="95" fill="#b23c36" />
+          <rect x="840" y="622" width="700" height="28" fill="#3a3f45" />
+          <rect x="1000" y="430" width="440" height="170" fill="#a8352f" />
+          <rect x="1000" y="422" width="440" height="10" fill="#8d2b26" />
+          <g fill="#3a3f45">
+            <rect x="1020" y="452" width="400" height="22" />
+            <rect x="1020" y="500" width="400" height="22" />
+            <rect x="1020" y="548" width="400" height="22" />
+          </g>
+          <g fill="#6c6f72">
+            <rect x="1060" y="404" width="40" height="18" />
+            <rect x="1300" y="410" width="28" height="12" />
+          </g>
+          <!-- tráva, plot a cesta -->
+          <rect x="0" y="695" width="1600" height="70" fill="#6f8f4a" />
+          <path d="M0,712 H1600" stroke="#9aa09a" stroke-width="3" />
+          <path d="M0,700 H1600" stroke="#9aa09a" stroke-width="2" stroke-dasharray="2 18" />
+          <rect x="0" y="765" width="1600" height="12" fill="#b9b4aa" />
+          <rect x="0" y="777" width="1600" height="70" fill="#3d4147" />
+          <path d="M0,812 H1600" stroke="#f2f2ea" stroke-width="5" stroke-dasharray="46 34" />
+          <rect x="0" y="847" width="1600" height="53" fill="#5c8a3a" />
+          <g fill="#4d7a3a">
+            <circle cx="700" cy="685" r="26" />
+            <circle cx="735" cy="690" r="20" />
+            <circle cx="40" cy="690" r="22" />
+          </g>
+        </svg>
+        <div class="ldSmoke" style="left:53.5%;top:22%;width:10%;aspect-ratio:1;animation-delay:0s"></div>
+        <div class="ldSmoke" style="left:54%;top:23%;width:8%;aspect-ratio:1;animation-delay:-1.6s"></div>
+        <div class="ldSmoke" style="left:53.5%;top:22%;width:11%;aspect-ratio:1;animation-delay:-3.2s"></div>
+        <div class="ldCloud" style="left:5%;top:6%;width:26%;animation-duration:50s"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#5f6873" opacity=".8" />
+          </svg></div>
+        <div class="ldCloud" style="left:58%;top:3%;width:30%;animation-duration:60s"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#6b7480" opacity=".75" />
+          </svg></div>
+        <div class="ldLane" style="bottom:10.6%;--a:ldL1">
+          <svg viewBox="0 0 300 90" style="left:6%;width:17%;transform:scaleX(-1)">
+            <rect x="4" y="8" width="290" height="68" rx="10" fill="#f2f0ea" />
+            <rect x="4" y="52" width="290" height="14" fill="#1b8fb3" />
+            <rect x="16" y="18" width="252" height="26" rx="3" fill="#2b3946" />
+            <path d="M274,14 L292,18 L292,46 L274,46 Z" fill="#2b3946" />
+            <rect x="282" y="20" width="10" height="7" fill="#ffb000" />
+            <circle cx="62" cy="76" r="12" fill="#15171a" />
+            <circle cx="62" cy="76" r="5" fill="#aab" />
+            <circle cx="236" cy="76" r="12" fill="#15171a" />
+            <circle cx="236" cy="76" r="5" fill="#aab" />
+          </svg>
+        </div>
+        <div class="ldLane" style="bottom:6.4%;--a:ldR2;--d:-.4s">
+          <svg viewBox="0 0 120 50" style="left:0;width:7.5%;color:#7a7f86">
+            <use href="#ldCar" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 9: výbuch Mochoviec – pohľad zo strechy polikliniky, hríb na horizonte -->
+      <div class="ldScene" style="--i:8">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky8" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#4f7fb8" />
+              <stop offset=".6" stop-color="#c6d8e2" />
+              <stop offset=".7" stop-color="#e8dcc0" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky8)" />
+          <path d="M0,620 Q300,600 640,612 T1260,604 T1600,612 L1600,900 L0,900 Z" fill="#8a9a8a" />
+          <!-- veže Mochoviec na horizonte -->
+          <g fill="#9a98a0">
+            <path d="M1010,622 C1016,604 1015,590 1013,578 L1033,578 C1031,590 1030,604 1036,622 Z" />
+            <path d="M1042,622 C1048,604 1047,590 1045,578 L1065,578 C1063,590 1062,604 1068,622 Z" />
+            <path d="M1122,622 C1128,604 1127,590 1125,578 L1145,578 C1143,590 1142,604 1148,622 Z" />
+            <path d="M1154,622 C1160,604 1159,590 1157,578 L1177,578 C1175,590 1174,604 1180,622 Z" />
+            <rect x="1080" y="600" width="32" height="22" />
+          </g>
+          <!-- mesto pod strechou -->
+          <g fill="#6f7a84">
+            <rect x="0" y="640" width="180" height="120" />
+            <rect x="220" y="610" width="70" height="150" />
+            <rect x="330" y="660" width="240" height="100" />
+            <rect x="1300" y="630" width="120" height="130" />
+            <rect x="1450" y="670" width="150" height="90" />
+          </g>
+          <g fill="#4f7a46">
+            <circle cx="620" cy="700" r="40" />
+            <circle cx="700" cy="690" r="46" />
+            <circle cx="900" cy="700" r="40" />
+            <circle cx="1220" cy="700" r="44" />
+          </g>
+          <!-- strecha nemocnice: atika a lepenka -->
+          <path d="M0,760 L1600,760 L1600,900 L0,900 Z" fill="#5d5f63" />
+          <rect x="0" y="752" width="1600" height="16" fill="#b9b8b2" />
+          <g fill="#4a4c50">
+            <rect x="140" y="790" width="120" height="60" />
+            <rect x="1250" y="800" width="80" height="40" />
+          </g>
+          <path d="M1290,800 V770 M1310,800 V776" stroke="#4a4c50" stroke-width="6" />
+        </svg>
+        <div class="ldSync" style="position:absolute;left:69%;top:66.5%;width:6%;aspect-ratio:1;margin-left:-3%;border-radius:50%;background:radial-gradient(circle,#fff6c8 0,#ffb02e 35%,rgba(255,90,30,0) 70%);--a:ldFire"></div>
+        <div class="ldSync" style="position:absolute;left:58%;bottom:31%;width:22%;transform-origin:50% 100%;--a:ldBoomGrow">
+          <svg viewBox="0 0 220 260" style="display:block;width:100%">
+            <defs>
+              <radialGradient id="ldCap" cx=".5" cy=".55" r=".6">
+                <stop offset="0" stop-color="#ffd27a" />
+                <stop offset=".45" stop-color="#c8774a" />
+                <stop offset="1" stop-color="#7a6a64" />
+              </radialGradient>
+            </defs>
+            <path d="M92,260 Q96,160 98,110 L122,110 Q124,160 128,260 Z" fill="#a38a7c" />
+            <path d="M100,250 Q104,170 106,120 L114,120 Q116,170 120,250 Z" fill="#ffb36a" opacity=".7" />
+            <ellipse cx="110" cy="166" rx="54" ry="13" fill="#b7a397" />
+            <path d="M10,96 Q8,40 60,26 Q90,0 128,14 Q186,14 206,54 Q222,90 196,112 Q160,128 110,124 Q50,128 22,116 Q8,108 10,96 Z" fill="url(#ldCap)" />
+            <path d="M40,104 Q110,94 182,104 Q150,118 110,116 Q70,118 40,104 Z" fill="#6c5c58" opacity=".6" />
+            <ellipse cx="110" cy="252" rx="100" ry="10" fill="#b9a89c" opacity=".8" />
+          </svg>
+        </div>
+        <div class="ldSync" style="position:absolute;inset:0;background:radial-gradient(circle at 69% 66%,#fff 0,#fff8e0 30%,rgba(255,220,170,.75) 70%);--a:ldFlash"></div>
+      </div>
+
+      <!-- 10: Zetor na zadných, čierny dym -->
+      <div class="ldScene" style="--i:9">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky9" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#6aa4d8" />
+              <stop offset=".62" stop-color="#e6eef0" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky9)" />
+          <path d="M0,610 Q260,580 560,598 T1100,590 T1600,600 L1600,900 L0,900 Z" fill="#8fae6a" />
+          <path d="M0,640 L1600,628 L1600,900 L0,900 Z" fill="#c7a55a" />
+          <g stroke="#b08d47" stroke-width="3">
+            <path d="M0,670 L1600,654 M0,708 L1600,688" />
+          </g>
+          <!-- poľná cesta -->
+          <path d="M0,740 L1600,724 L1600,830 L0,850 Z" fill="#8f7a5a" />
+          <g stroke="#7a664a" stroke-width="5" stroke-dasharray="30 40">
+            <path d="M0,770 L1600,754 M0,820 L1600,802" />
+          </g>
+          <path d="M0,850 L1600,830 L1600,900 L0,900 Z" fill="#6f9446" />
+          <g fill="#3e6a37">
+            <circle cx="1300" cy="600" r="26" />
+            <circle cx="1340" cy="594" r="32" />
+            <circle cx="300" cy="604" r="22" />
+          </g>
+        </svg>
+        <div class="ldCloud" style="left:20%;top:10%;width:18%"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldLane" style="bottom:7%;--a:ldSlow">
+          <div style="left:28%;width:22%">
+            <div class="ldSync" style="position:relative;transform-origin:30% 92%;--a:ldWheelie">
+              <div class="ldBlack" style="left:52%;bottom:72%;width:26%;aspect-ratio:1"></div>
+              <div class="ldBlack" style="left:52%;bottom:72%;width:22%;aspect-ratio:1;animation-delay:-.45s"></div>
+              <div class="ldBlack" style="left:52%;bottom:72%;width:30%;aspect-ratio:1;animation-delay:-.9s"></div>
+              <svg viewBox="0 0 240 170" style="display:block;width:100%;position:relative">
+                <rect x="132" y="12" width="7" height="58" fill="#2a2a2a" />
+                <path d="M120,70 L220,74 L228,118 L120,118 Z" fill="#c8322a" />
+                <rect x="120" y="86" width="108" height="10" fill="#1d1d1d" />
+                <text x="138" y="94" font-family="Arial,sans-serif" font-weight="900" font-size="8" fill="#fff">ZETOR 7245</text>
+                <rect x="224" y="84" width="10" height="22" fill="#222" />
+                <circle cx="229" cy="90" r="4" fill="#fff4b0" />
+                <rect x="40" y="16" width="78" height="86" fill="#a8c6d2" stroke="#2a2a2a" stroke-width="5" />
+                <rect x="34" y="8" width="90" height="10" fill="#c8322a" />
+                <rect x="70" y="0" width="12" height="9" fill="#ff9a1a" class="ldBlink" />
+                <path d="M20,104 Q70,62 126,104 Z" fill="#c8322a" />
+                <circle cx="72" cy="128" r="40" fill="#1a1a1a" />
+                <circle cx="72" cy="128" r="17" fill="#e8e0c8" />
+                <circle cx="200" cy="142" r="25" fill="#1a1a1a" />
+                <circle cx="200" cy="142" r="10" fill="#e8e0c8" />
+              </svg>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- 11: skok cez kruhový objazd -->
+      <div class="ldScene" style="--i:10">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky10" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#2b3f78" />
+              <stop offset=".55" stop-color="#e27a5a" />
+              <stop offset=".7" stop-color="#ffcf86" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky10)" />
+          <g fill="#3a3550">
+            <rect x="40" y="480" width="160" height="230" />
+            <rect x="240" y="540" width="220" height="170" />
+            <rect x="1100" y="500" width="180" height="210" />
+            <rect x="1320" y="460" width="120" height="250" />
+            <rect x="1460" y="560" width="140" height="150" />
+          </g>
+          <g fill="#ffd36b">
+            <rect x="70" y="520" width="14" height="12" />
+            <rect x="130" y="600" width="14" height="12" />
+            <rect x="300" y="580" width="14" height="12" />
+            <rect x="1150" y="560" width="14" height="12" />
+            <rect x="1360" y="520" width="14" height="12" />
+          </g>
+          <rect x="0" y="700" width="1600" height="14" fill="#9c9890" />
+          <rect x="0" y="714" width="1600" height="120" fill="#3a3d43" />
+          <!-- ostrov kruhového objazdu: obrubník, nájazdová rampa, plošina s trávou -->
+          <path d="M470,800 L560,752 L900,748 L990,800 Z" fill="#9a9a94" />
+          <path d="M520,780 L570,756 L890,752 L940,780 Z" fill="#b5b0a6" />
+          <path d="M580,754 Q735,722 880,750 Z" fill="#5f9a46" />
+          <g fill="#d14a6a">
+            <circle cx="680" cy="742" r="7" />
+            <circle cx="720" cy="738" r="8" />
+            <circle cx="770" cy="740" r="7" />
+          </g>
+          <path d="M0,820 H470 M990,820 H1600" stroke="#f2f2ea" stroke-width="5" stroke-dasharray="46 34" />
+          <rect x="0" y="834" width="1600" height="66" fill="#4f7a3a" />
+        </svg>
+        <div class="ldLane" style="bottom:9.2%;--a:ldR1">
+          <div style="left:0;width:8%">
+            <div class="ldSync" style="position:relative;transform-origin:50% 100%;--a:ldJump">
+              <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#e9b52c">
+                <use href="#ldCar" />
+              </svg>
+            </div>
+          </div>
+        </div>
+        <div class="ldSync" style="position:absolute;left:60%;bottom:9%;width:8%;aspect-ratio:2;transform-origin:50% 100%;--a:ldSpark">
+          <svg viewBox="0 0 100 50" style="display:block;width:100%">
+            <g stroke="#ffd34a" stroke-width="3" stroke-linecap="round">
+              <path d="M50,48 L20,20 M50,48 L36,8 M50,48 L66,6 M50,48 L84,22 M50,48 L96,40 M50,48 L4,38" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 12: MiG-29 odpáli raketu na auto -->
+      <div class="ldScene" style="--i:11">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky11" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#2f6fb8" />
+              <stop offset=".7" stop-color="#cfe3ee" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky11)" />
+          <path d="M0,640 Q300,600 700,630 T1300,615 T1600,630 L1600,900 L0,900 Z" fill="#7c9a5e" />
+          <path d="M0,700 L1600,690 L1600,900 L0,900 Z" fill="#c9a95c" />
+          <rect x="0" y="742" width="1600" height="60" fill="#3d4147" />
+          <path d="M0,772 H1600" stroke="#f2f2ea" stroke-width="4" stroke-dasharray="46 34" />
+          <g fill="#3e6a37">
+            <circle cx="200" cy="700" r="30" />
+            <circle cx="240" cy="706" r="22" />
+            <circle cx="1450" cy="696" r="34" />
+          </g>
+        </svg>
+        <!-- stopa rakety (od stíhačky k autu) -->
+        <div class="ldSync" style="position:absolute;left:27%;top:36%;width:45%;height:46%;transform-origin:0 0;--a:ldTrail">
+          <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="display:block;width:100%;height:100%">
+            <path d="M0,0 L100,100" stroke="#e8e8e8" stroke-width="5" vector-effect="non-scaling-stroke" stroke-linecap="round" opacity=".85" />
+          </svg>
+        </div>
+        <div class="ldSync" style="position:absolute;left:27%;top:36%;width:100%;height:100%;--a:ldMissile">
+          <div style="position:absolute;left:-.6%;top:-.6%;width:1.2%;aspect-ratio:1;border-radius:50%;background:#fff6c8;box-shadow:0 0 14px 6px #ffb02e"></div>
+        </div>
+        <!-- cieľ: auto na ceste, po zásahu vrak -->
+        <div style="position:absolute;left:68%;bottom:12.5%;width:8%">
+          <svg class="ldSync" viewBox="0 0 120 50" style="display:block;width:100%;color:#2f6db5;--a:ldGone">
+            <use href="#ldCar" />
+          </svg>
+          <svg class="ldSync" viewBox="0 0 120 50" style="position:absolute;left:0;top:0;width:100%;--a:ldWreck">
+            <path d="M6,40 L10,28 L40,24 L52,14 L80,16 L104,26 L114,40 Z" fill="#1f1d1c" />
+            <circle cx="28" cy="40" r="8" fill="#0d0d0d" />
+            <circle cx="94" cy="40" r="8" fill="#0d0d0d" />
+          </svg>
+          <div class="ldSync" style="position:absolute;left:-60%;bottom:-40%;width:220%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#fff6c8 0,#ffb02e 30%,#d8461e 50%,rgba(60,50,50,0) 70%);--a:ldHit"></div>
+        </div>
+        <div class="ldLane" style="bottom:62%;--a:ldJetPass">
+          <div style="left:0;width:17%">
+            <svg class="ldFlick" viewBox="0 0 100 30" style="position:absolute;right:98%;bottom:30%;width:38%">
+              <path d="M100,4 Q40,8 0,15 Q40,22 100,26 Z" fill="url(#ldFlame)" />
+            </svg>
+            <svg viewBox="0 0 300 90" style="display:block;width:100%">
+              <path d="M10,54 L50,50 L42,60 Z" fill="#5c646c" />
+              <path d="M30,47 L16,8 L36,8 L68,46 Z" fill="#69717a" />
+              <path d="M6,49 L40,46 L120,44 L188,40 Q218,30 246,37 L284,47 L300,50 L284,53 L240,59 L120,61 L40,61 L6,58 Z" fill="#848c94" />
+              <path d="M46,47 L36,15 L50,15 L80,46 Z" fill="#9aa2a9" />
+              <path d="M200,39 Q224,22 250,37 Z" fill="#2b3a4b" />
+              <path d="M92,55 L176,52 L118,67 Z" fill="#5e666e" />
+              <rect x="110" y="64" width="44" height="5" rx="2" fill="#d8d8d0" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 13: Hronský Beňadik – bazilika a kláštor nad Hronom -->
+      <div class="ldScene" style="--i:12">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky12" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#7aa9d6" />
+              <stop offset=".6" stop-color="#f1e2c4" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky12)" />
+          <path d="M0,520 Q260,420 520,470 Q760,380 1000,440 Q1260,380 1600,460 L1600,900 L0,900 Z" fill="#6f8a5a" />
+          <path d="M0,560 Q300,500 640,540 T1600,530 L1600,900 L0,900 Z" fill="#5d7a48" />
+          <!-- kopec s kláštorom -->
+          <path d="M300,700 Q420,560 600,540 L1100,540 Q1260,560 1360,700 Z" fill="#7d8a5c" />
+          <!-- hradby a bašty -->
+          <path d="M440,620 L1220,620 L1220,660 L440,660 Z" fill="#a89a82" />
+          <path d="M440,620 h20 v-10 h20 v10 h20 v-10 h20 v10 h20 v-10 h20 v10 h40" stroke="none" fill="#a89a82" />
+          <rect x="400" y="580" width="80" height="90" rx="38" fill="#c9bea8" />
+          <path d="M396,584 L440,556 L484,584 Z" fill="#7a5a44" />
+          <rect x="1180" y="580" width="80" height="90" rx="38" fill="#c9bea8" />
+          <path d="M1176,584 L1220,556 L1264,584 Z" fill="#7a5a44" />
+          <!-- kláštorné krídla -->
+          <rect x="500" y="560" width="230" height="64" fill="#efe6d2" />
+          <path d="M492,562 L520,534 L710,534 L738,562 Z" fill="#8a5c44" />
+          <rect x="950" y="560" width="230" height="64" fill="#e1c48c" />
+          <path d="M942,562 L970,534 L1160,534 L1188,562 Z" fill="#8a5c44" />
+          <g fill="#4d5560">
+            <rect x="520" y="578" width="12" height="16" />
+            <rect x="556" y="578" width="12" height="16" />
+            <rect x="592" y="578" width="12" height="16" />
+            <rect x="628" y="578" width="12" height="16" />
+            <rect x="664" y="578" width="12" height="16" />
+            <rect x="970" y="578" width="12" height="16" />
+            <rect x="1006" y="578" width="12" height="16" />
+            <rect x="1042" y="578" width="12" height="16" />
+            <rect x="1078" y="578" width="12" height="16" />
+            <rect x="1114" y="578" width="12" height="16" />
+          </g>
+          <!-- gotická bazilika s dvoma vežami -->
+          <rect x="760" y="470" width="170" height="150" fill="#c98f5a" />
+          <path d="M750,474 L845,400 L940,474 Z" fill="#4f7a5c" />
+          <rect x="730" y="360" width="46" height="260" fill="#cf9963" />
+          <rect x="914" y="360" width="46" height="260" fill="#cf9963" />
+          <path d="M726,362 L753,262 L780,362 Z M910,362 L937,262 L964,362 Z" fill="#4f7a5c" />
+          <path d="M753,262 v-20 M937,262 v-20 M745,250 h16 M929,250 h16" stroke="#3a3a3a" stroke-width="3" />
+          <g fill="#4a3a30">
+            <path d="M745,420 a8,12 0 0 1 16,0 v24 h-16 Z" />
+            <path d="M929,420 a8,12 0 0 1 16,0 v24 h-16 Z" />
+            <path d="M830,500 a15,22 0 0 1 30,0 v60 h-30 Z" />
+            <circle cx="845" cy="476" r="12" />
+          </g>
+          <!-- Hron -->
+          <path d="M0,760 Q400,740 800,760 T1600,750 L1600,840 L0,850 Z" fill="#4b7a9a" />
+          <g stroke="#9cc4dc" stroke-width="3" stroke-dasharray="40 60" opacity=".7" fill="none">
+            <path d="M0,782 Q400,768 800,784 T1600,774" />
+            <path d="M0,812 Q400,800 800,814 T1600,804" />
+          </g>
+          <path d="M0,700 Q400,690 800,710 T1600,700 L1600,760 Q1200,770 800,760 Q400,740 0,760 Z" fill="#6f9446" />
+          <path d="M0,840 L1600,830 L1600,900 L0,900 Z" fill="#5c8a3a" />
+        </svg>
+        <div class="ldCloud" style="left:6%;top:8%;width:16%"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldLane" style="bottom:58%;--a:ldL2">
+          <svg viewBox="0 0 60 20" style="left:0;width:2%">
+            <path d="M0,6 Q14,0 30,12 Q46,0 60,6 Q46,4 30,16 Q14,4 0,6 Z" fill="#2c2c34" />
+          </svg>
+          <svg viewBox="0 0 60 20" style="left:3%;width:1.5%;bottom:24px">
+            <path d="M0,6 Q14,0 30,12 Q46,0 60,6 Q46,4 30,16 Q14,4 0,6 Z" fill="#2c2c34" />
+          </svg>
+          <svg viewBox="0 0 60 20" style="left:6%;width:1.7%;bottom:8px">
+            <path d="M0,6 Q14,0 30,12 Q46,0 60,6 Q46,4 30,16 Q14,4 0,6 Z" fill="#2c2c34" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 14: Námestie hrdinov – mestský úrad, fontána, protest -->
+      <div class="ldScene" style="--i:13">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky13" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#5e9ad0" />
+              <stop offset=".6" stop-color="#dde9ee" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky13)" />
+          <!-- mestský úrad: krémová fasáda, nárožné vežičky s cibuľovými kupolami, štít s hodinami -->
+          <rect x="300" y="380" width="1000" height="300" fill="#efe3c4" />
+          <path d="M290,384 L340,330 L1260,330 L1310,384 Z" fill="#6f7f74" />
+          <rect x="300" y="610" width="1000" height="70" fill="#dccfae" />
+          <g fill="#c9bb98">
+            <rect x="300" y="620" width="1000" height="4" />
+            <rect x="300" y="640" width="1000" height="4" />
+            <rect x="300" y="660" width="1000" height="4" />
+          </g>
+          <g fill="#55606a">
+            <path d="M350,430 a14,16 0 0 1 28,0 v40 h-28 Z M430,430 a14,16 0 0 1 28,0 v40 h-28 Z M510,430 a14,16 0 0 1 28,0 v40 h-28 Z M590,430 a14,16 0 0 1 28,0 v40 h-28 Z" />
+            <path d="M980,430 a14,16 0 0 1 28,0 v40 h-28 Z M1060,430 a14,16 0 0 1 28,0 v40 h-28 Z M1140,430 a14,16 0 0 1 28,0 v40 h-28 Z M1220,430 a14,16 0 0 1 28,0 v40 h-28 Z" />
+            <path d="M350,520 a14,16 0 0 1 28,0 v40 h-28 Z M430,520 a14,16 0 0 1 28,0 v40 h-28 Z M510,520 a14,16 0 0 1 28,0 v40 h-28 Z M590,520 a14,16 0 0 1 28,0 v40 h-28 Z" />
+            <path d="M980,520 a14,16 0 0 1 28,0 v40 h-28 Z M1060,520 a14,16 0 0 1 28,0 v40 h-28 Z M1140,520 a14,16 0 0 1 28,0 v40 h-28 Z M1220,520 a14,16 0 0 1 28,0 v40 h-28 Z" />
+          </g>
+          <path d="M680,384 L680,300 Q740,250 800,230 Q860,250 920,300 L920,384 Z" fill="#efe3c4" />
+          <circle cx="800" cy="300" r="30" fill="#fff" stroke="#4a4a4a" stroke-width="4" />
+          <path d="M800,300 V280 M800,300 L814,308" stroke="#2a2a2a" stroke-width="3" />
+          <path d="M800,230 V196" stroke="#4a4a4a" stroke-width="4" />
+          <rect x="700" y="420" width="200" height="22" fill="#d9caa4" />
+          <rect x="750" y="560" width="100" height="120" fill="#5a4636" />
+          <g fill="#efe3c4">
+            <rect x="262" y="300" width="76" height="380" rx="36" />
+            <rect x="1262" y="300" width="76" height="380" rx="36" />
+          </g>
+          <g fill="#4f7363">
+            <path d="M258,304 Q300,200 342,304 Z M1258,304 Q1300,200 1342,304 Z" />
+            <path d="M300,230 V186 M1300,230 V186" stroke="#4f7363" stroke-width="5" />
+          </g>
+          <!-- vlajky -->
+          <g>
+            <path d="M720,360 V420 M880,360 V420" stroke="#555" stroke-width="3" />
+            <path d="M720,360 h34 v20 h-34 Z" fill="#1f4fa8" />
+            <path d="M720,360 h34 v7 h-34 Z" fill="#fff" />
+            <path d="M720,373 h34 v7 h-34 Z" fill="#d22" />
+            <path d="M880,360 h34 v20 h-34 Z" fill="#1f3fa0" />
+          </g>
+          <!-- dlažba námestia, obelisk, fontána -->
+          <rect x="0" y="680" width="1600" height="220" fill="#b8b2a8" />
+          <g stroke="#a8a298" stroke-width="2">
+            <path d="M0,720 H1600 M0,770 H1600 M0,830 H1600" />
+          </g>
+          <path d="M150,780 L160,560 L176,560 L186,780 Z" fill="#d8d4cc" />
+          <rect x="130" y="780" width="76" height="20" fill="#c8c2b8" />
+          <ellipse cx="1360" cy="800" rx="150" ry="28" fill="#8fa6b0" stroke="#c8c2b8" stroke-width="10" />
+          <rect x="1352" y="700" width="16" height="100" fill="#c8c2b8" />
+        </svg>
+        <div class="ldPuff" style="left:83%;bottom:21%;width:5%;aspect-ratio:1;animation-duration:1.4s"></div>
+        <div class="ldPuff" style="left:84.5%;bottom:21%;width:4%;aspect-ratio:1;animation-duration:1.4s;animation-delay:-.7s"></div>
+        <!-- protestujúci s prázdnymi transparentmi na jednej tyčke -->
+        <div style="position:absolute;left:24%;bottom:6%;width:52%">
+          <svg viewBox="0 0 520 160" style="display:block;width:100%">
+            <g id="ldProt">
+              <rect x="18" y="80" width="18" height="44" rx="6" fill="#3a5f8a" />
+              <circle cx="27" cy="70" r="10" fill="#e5c09a" />
+              <rect x="20" y="124" width="6" height="30" fill="#2a2a32" />
+              <rect x="29" y="124" width="6" height="30" fill="#2a2a32" />
+            </g>
+            <use href="#ldProt" x="70" />
+            <use href="#ldProt" x="150" />
+            <use href="#ldProt" x="230" />
+            <use href="#ldProt" x="300" />
+            <use href="#ldProt" x="380" />
+            <use href="#ldProt" x="450" />
+          </svg>
+          <div class="ldBob" style="position:absolute;left:5.9%;bottom:39%;width:30%;animation-duration:1.3s">
+            <svg viewBox="0 0 160 110" style="display:block;width:100%">
+              <rect x="38" y="16" width="84" height="30" fill="#f6f2e8" stroke="#555" stroke-width="2" />
+              <path d="M80,46 V110" stroke="#6b4a2a" stroke-width="4" />
+            </svg>
+          </div>
+          <div class="ldBob" style="position:absolute;left:65.6%;bottom:39%;width:30%;animation-duration:1.7s;animation-delay:-.6s">
+            <svg viewBox="0 0 160 110" style="display:block;width:100%">
+              <rect x="38" y="16" width="84" height="30" fill="#f6f2e8" stroke="#555" stroke-width="2" />
+              <path d="M80,46 V110" stroke="#6b4a2a" stroke-width="4" />
+            </svg>
+          </div>
+        </div>
+      </div>
+
+      <!-- 15: Mochovce v noci – osvetlený areál, prekážkové svetlá, para -->
+      <div class="ldScene" style="--i:14">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky14" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#050816" />
+              <stop offset=".72" stop-color="#1d2650" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky14)" />
+          <g fill="#fff">
+            <circle cx="100" cy="90" r="2" />
+            <circle cx="260" cy="180" r="1.5" />
+            <circle cx="420" cy="70" r="2.2" />
+            <circle cx="620" cy="140" r="1.5" />
+            <circle cx="900" cy="60" r="2" />
+            <circle cx="1100" cy="160" r="1.6" />
+            <circle cx="1280" cy="80" r="2.1" />
+            <circle cx="1480" cy="150" r="1.7" />
+            <circle cx="760" cy="240" r="1.4" />
+          </g>
+          <path d="M240,140 a40,40 0 1 0 34,60 a30,30 0 1 1 -34,-60 Z" fill="#f3ecc8" />
+          <g fill="#2b2f45">
+            <path d="M330,705 C362,610 360,520 352,445 L462,445 C454,520 452,610 484,705 Z" />
+            <path d="M500,705 C532,610 530,520 522,445 L632,445 C624,520 622,610 654,705 Z" />
+            <path d="M880,705 C912,610 910,520 902,445 L1012,445 C1004,520 1002,610 1034,705 Z" />
+            <path d="M1050,705 C1082,610 1080,520 1072,445 L1182,445 C1174,520 1172,610 1204,705 Z" />
+            <rect x="735" y="400" width="16" height="305" />
+            <rect x="660" y="625" width="200" height="80" />
+            <rect x="1210" y="640" width="160" height="65" />
+          </g>
+          <g fill="#ffe9a8">
+            <rect x="672" y="640" width="10" height="8" />
+            <rect x="700" y="640" width="10" height="8" />
+            <rect x="756" y="660" width="10" height="8" />
+            <rect x="812" y="640" width="10" height="8" />
+            <rect x="1230" y="656" width="10" height="8" />
+            <rect x="1300" y="676" width="10" height="8" />
+          </g>
+          <rect x="0" y="705" width="1600" height="195" fill="#0c0f1c" />
+          <g fill="#dfe8ff">
+            <circle cx="120" cy="712" r="4" />
+            <circle cx="260" cy="712" r="4" />
+            <circle cx="520" cy="712" r="4" />
+            <circle cx="780" cy="712" r="4" />
+            <circle cx="1040" cy="712" r="4" />
+            <circle cx="1300" cy="712" r="4" />
+            <circle cx="1520" cy="712" r="4" />
+          </g>
+          <g fill="#cfe0ff" opacity=".12">
+            <ellipse cx="120" cy="740" rx="70" ry="16" />
+            <ellipse cx="520" cy="740" rx="70" ry="16" />
+            <ellipse cx="1040" cy="740" rx="70" ry="16" />
+            <ellipse cx="1520" cy="740" rx="70" ry="16" />
+          </g>
+        </svg>
+        <div class="ldPuff" style="left:21%;bottom:44%;width:9%;aspect-ratio:1;opacity:.5;filter:brightness(.55)"></div>
+        <div class="ldPuff" style="left:32%;bottom:44%;width:9%;aspect-ratio:1;animation-delay:-.9s;filter:brightness(.55)"></div>
+        <div class="ldPuff" style="left:55%;bottom:44%;width:9%;aspect-ratio:1;animation-delay:-.4s;filter:brightness(.55)"></div>
+        <div class="ldPuff" style="left:66%;bottom:44%;width:9%;aspect-ratio:1;animation-delay:-1.3s;filter:brightness(.55)"></div>
+        <div class="ldBlink" style="position:absolute;left:25.2%;top:49%;width:.6%;aspect-ratio:1;border-radius:50%;background:#ff3a2a;box-shadow:0 0 10px 4px rgba(255,60,40,.8);animation-duration:1.4s"></div>
+        <div class="ldBlink" style="position:absolute;left:35.8%;top:49%;width:.6%;aspect-ratio:1;border-radius:50%;background:#ff3a2a;box-shadow:0 0 10px 4px rgba(255,60,40,.8);animation-duration:1.4s"></div>
+        <div class="ldBlink" style="position:absolute;left:59.6%;top:49%;width:.6%;aspect-ratio:1;border-radius:50%;background:#ff3a2a;box-shadow:0 0 10px 4px rgba(255,60,40,.8);animation-duration:1.4s"></div>
+        <div class="ldBlink" style="position:absolute;left:70.2%;top:49%;width:.6%;aspect-ratio:1;border-radius:50%;background:#ff3a2a;box-shadow:0 0 10px 4px rgba(255,60,40,.8);animation-duration:1.4s"></div>
+        <div class="ldBlink b2" style="position:absolute;left:46.2%;top:44%;width:.6%;aspect-ratio:1;border-radius:50%;background:#ff3a2a;box-shadow:0 0 10px 4px rgba(255,60,40,.8);animation-duration:1.4s"></div>
+      </div>
+
+      <!-- 16: Deska bar, protestujúci a biely Hummer s orlom (bez nápisov) -->
+      <div class="ldScene" style="--i:15">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky15" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#6aa0d2" />
+              <stop offset=".6" stop-color="#e8eef0" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky15)" />
+          <g fill="#c9c2b4">
+            <rect x="0" y="520" width="200" height="170" />
+            <rect x="1340" y="500" width="260" height="190" />
+          </g>
+          <path d="M1330,504 L1470,430 L1610,504 Z" fill="#a8483a" />
+          <!-- Deska bar: strmá šindľová strecha, žltozelené steny, markíza -->
+          <rect x="420" y="470" width="420" height="220" fill="#d8d48a" />
+          <path d="M400,474 L630,200 L860,474 Z" fill="#6a4630" />
+          <g stroke="#58392a" stroke-width="3" opacity=".7">
+            <path d="M470,420 H790 M510,370 H750 M550,320 H710 M590,270 H670" />
+          </g>
+          <rect x="460" y="520" width="70" height="80" fill="#55606a" stroke="#efe9d8" stroke-width="5" />
+          <rect x="580" y="540" width="60" height="150" fill="#5a3a26" />
+          <rect x="700" y="520" width="90" height="80" fill="#55606a" stroke="#efe9d8" stroke-width="5" />
+          <path d="M410,470 L850,470 L870,500 L390,500 Z" fill="#efe6cc" />
+          <!-- terasa s plotom a stolmi -->
+          <rect x="860" y="600" width="300" height="90" fill="#b6a184" />
+          <g stroke="#7a5a3a" stroke-width="6">
+            <path d="M860,630 H1160 M870,600 V690 M940,600 V690 M1010,600 V690 M1080,600 V690 M1150,600 V690" />
+          </g>
+          <rect x="0" y="690" width="1600" height="40" fill="#b9b4aa" />
+          <g stroke="#a8a298" stroke-width="2">
+            <path d="M0,710 H1600 M100,690 v40 M300,690 v40 M500,690 v40 M700,690 v40 M900,690 v40 M1100,690 v40 M1300,690 v40 M1500,690 v40" />
+          </g>
+          <rect x="0" y="730" width="1600" height="170" fill="#5c8a3a" />
+          <g fill="#4f7a32">
+            <circle cx="1250" cy="760" r="26" />
+            <circle cx="1290" cy="768" r="20" />
+            <circle cx="320" cy="770" r="18" />
+          </g>
+        </svg>
+        <!-- biely Hummer s orlom (napoly na obrubníku) -->
+        <div style="position:absolute;left:4%;bottom:21%;width:20%">
+          <svg viewBox="0 0 260 130" style="display:block;width:100%">
+            <path d="M6,92 L8,56 L30,52 L52,16 L196,14 L210,52 L250,56 L254,92 Z" fill="#f4f4f0" />
+            <path d="M60,22 L118,22 L118,52 L42,52 Z M126,22 L188,22 L200,52 L126,52 Z" fill="#2b3946" />
+            <path d="M150,80 Q160,52 192,58 Q214,60 222,74 L206,74 Q198,90 170,88 Z" fill="#7a4a24" />
+            <path d="M206,64 L226,70 L212,76 Z" fill="#9a9a9a" />
+            <path d="M212,72 L224,72 L214,77 Z" fill="#e8c23a" />
+            <circle cx="192" cy="68" r="3" fill="#e0a020" />
+            <path d="M20,90 Q80,74 120,88 Q170,74 240,90" fill="none" stroke="#6a8ac0" stroke-width="5" />
+            <rect x="34" y="10" width="190" height="5" fill="#333" />
+            <g fill="#ff9a1a">
+              <rect x="70" y="8" width="8" height="4" />
+              <rect x="120" y="8" width="8" height="4" />
+              <rect x="170" y="8" width="8" height="4" />
+            </g>
+            <circle cx="56" cy="100" r="24" fill="#15171a" />
+            <circle cx="56" cy="100" r="12" fill="#e8e8e8" />
+            <circle cx="206" cy="100" r="24" fill="#15171a" />
+            <circle cx="206" cy="100" r="12" fill="#e8e8e8" />
+          </svg>
+        </div>
+        <!-- protestujúci: zelené tričko, maskáčové nohavice, okuliare -->
+        <div style="position:absolute;left:52%;bottom:20.5%;width:6%">
+          <svg viewBox="0 0 60 140" style="display:block;width:100%">
+            <rect x="20" y="58" width="22" height="40" rx="5" fill="#3a8a3a" />
+            <rect x="12" y="60" width="9" height="20" fill="#3a8a3a" />
+            <rect x="41" y="60" width="9" height="20" fill="#3a8a3a" />
+            <circle cx="31" cy="46" r="11" fill="#e5c09a" />
+            <rect x="23" y="43" width="16" height="4" fill="#111" />
+            <rect x="21" y="98" width="9" height="40" fill="#c9ced2" />
+            <rect x="32" y="98" width="9" height="40" fill="#c9ced2" />
+            <g fill="#8a9298">
+              <rect x="22" y="104" width="6" height="5" />
+              <rect x="33" y="114" width="6" height="6" />
+              <rect x="23" y="124" width="5" height="5" />
+            </g>
+          </svg>
+        </div>
+      </div>
+
+      <!-- 17: Rolls-Royce Phantom, polícia a trojitá facka -->
+      <div class="ldScene" style="--i:16">
+        <div class="ldSync" style="position:absolute;inset:0;--a:ldShake">
+          <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+            <defs>
+              <linearGradient id="ldSky16" x1="0" x2="0" y1="0" y2="1">
+                <stop offset="0" stop-color="#1b2140" />
+                <stop offset=".65" stop-color="#5a4a6a" />
+              </linearGradient>
+            </defs>
+            <rect width="1600" height="900" fill="url(#ldSky16)" />
+            <g fill="#2a2a3a">
+              <rect x="0" y="480" width="260" height="230" />
+              <rect x="300" y="540" width="200" height="170" />
+              <rect x="1150" y="500" width="220" height="210" />
+              <rect x="1400" y="450" width="200" height="260" />
+            </g>
+            <rect x="0" y="700" width="1600" height="14" fill="#55585e" />
+            <rect x="0" y="714" width="1600" height="120" fill="#2d3036" />
+            <path d="M0,774 H1600" stroke="#8a8a80" stroke-width="5" stroke-dasharray="46 34" />
+            <rect x="0" y="834" width="1600" height="66" fill="#1f2a1a" />
+            <!-- čierny Phantom: dlhá kapota, chrómová maska, soška -->
+            <g transform="translate(560,600)">
+              <path d="M10,120 L12,80 L80,72 L130,30 L330,28 L380,72 L480,80 L490,120 Z" fill="#0e0f12" />
+              <path d="M140,38 L230,38 L230,72 L110,72 Z M240,38 L320,38 L360,72 L240,72 Z" fill="#3a4250" />
+              <path d="M130,30 L330,28 L380,72 L80,72 Z" fill="none" stroke="#c8c8c8" stroke-width="3" />
+              <rect x="470" y="78" width="18" height="36" fill="#d8d8d8" />
+              <g stroke="#9a9a9a" stroke-width="2">
+                <path d="M474,80 V112 M479,80 V112 M484,80 V112" />
+              </g>
+              <path d="M480,78 L486,62 L490,78 Z" fill="#d8d8d8" />
+              <rect x="476" y="84" width="10" height="6" fill="#f4f4ff" />
+              <path d="M20,100 H470" stroke="#c8c8c8" stroke-width="2" />
+              <circle cx="100" cy="122" r="30" fill="#101012" />
+              <circle cx="100" cy="122" r="17" fill="#c8c8c8" />
+              <circle cx="400" cy="122" r="30" fill="#101012" />
+              <circle cx="400" cy="122" r="17" fill="#c8c8c8" />
+            </g>
+          </svg>
+          <!-- policajná Felicia s majákmi -->
+          <div style="position:absolute;left:8%;bottom:11%;width:15%">
+            <svg viewBox="0 0 120 50" style="display:block;width:100%;color:#f2f2ee">
+              <use href="#ldCar" />
+              <rect x="6" y="28" width="110" height="5" fill="#2a9d78" />
+            </svg>
+            <div class="ldBlink fast" style="position:absolute;left:44%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)"></div>
+            <div class="ldBlink fast b2" style="position:absolute;left:56%;top:-4%;width:9%;aspect-ratio:1;border-radius:50%;background:#4aa3ff;box-shadow:0 0 16px 6px rgba(70,150,255,.95)"></div>
+          </div>
+        </div>
+        <div class="ldSync" style="position:absolute;left:18%;top:30%;font:900 clamp(28px,5.5vw,76px) 'Arial Black',Arial,sans-serif;color:#ffe03a;-webkit-text-stroke:3px #a0201a;text-shadow:0 6px 0 #a0201a;--a:ldPlesk0">PLESK!</div>
+        <div class="ldSync" style="position:absolute;left:42%;top:42%;font:900 clamp(28px,5.5vw,76px) 'Arial Black',Arial,sans-serif;color:#ffe03a;-webkit-text-stroke:3px #a0201a;text-shadow:0 6px 0 #a0201a;--a:ldPlesk1">PLESK!</div>
+        <div class="ldSync" style="position:absolute;left:64%;top:31%;font:900 clamp(28px,5.5vw,76px) 'Arial Black',Arial,sans-serif;color:#ffe03a;-webkit-text-stroke:3px #a0201a;text-shadow:0 6px 0 #a0201a;--a:ldPlesk2">PLESK!</div>
+      </div>
+
+      <!-- 18: Hronské Kľačany – zaparkovaný kombajn pri zastávke, autobus -->
+      <div class="ldScene" style="--i:17">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky17" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#78aedc" />
+              <stop offset=".6" stop-color="#eef2ee" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky17)" />
+          <!-- domy -->
+          <g>
+            <rect x="40" y="520" width="240" height="150" fill="#efe6d2" />
+            <path d="M28,524 L160,440 L292,524 Z" fill="#b0543e" />
+            <rect x="80" y="560" width="40" height="40" fill="#55606a" />
+            <rect x="200" y="560" width="40" height="40" fill="#55606a" />
+            <rect x="1180" y="510" width="260" height="160" fill="#e9d8b0" />
+            <path d="M1168,514 L1310,430 L1452,514 Z" fill="#8a4a3a" />
+            <rect x="1220" y="550" width="40" height="40" fill="#55606a" />
+            <rect x="1360" y="550" width="40" height="40" fill="#55606a" />
+          </g>
+          <rect x="0" y="660" width="1600" height="60" fill="#78a04a" />
+          <!-- zastávka: plechová búda, plagátový stĺp, kontajnery -->
+          <rect x="980" y="590" width="120" height="80" fill="#9aa4aa" />
+          <path d="M970,590 L1110,590 L1104,578 L976,578 Z" fill="#6c757b" />
+          <rect x="990" y="604" width="100" height="40" fill="#c8d6dc" />
+          <rect x="1130" y="600" width="26" height="72" rx="10" fill="#d8cdb2" />
+          <g fill="#e0c46a">
+            <rect x="1133" y="610" width="20" height="14" />
+          </g>
+          <rect x="1166" y="636" width="40" height="36" fill="#2f6a3a" />
+          <rect x="1210" y="640" width="36" height="32" fill="#e3b52a" />
+          <!-- kombajn CLAAS na trávniku (s lištou) -->
+          <g transform="translate(330,500)">
+            <path d="M40,150 L40,72 L150,72 L172,96 L204,100 L204,150 Z" fill="#4c9a2a" />
+            <path d="M48,72 L58,40 L148,40 L148,72 Z" fill="#efebe0" />
+            <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17" fill="#4c9a2a">CLAAS</text>
+            <rect x="150" y="40" width="48" height="58" fill="#b9d4dc" stroke="#2c3a2c" stroke-width="3" />
+            <rect x="144" y="32" width="60" height="9" fill="#f2f0ea" />
+            <rect x="170" y="24" width="8" height="8" fill="#ff9a1a" />
+            <rect x="204" y="108" width="120" height="28" fill="#4c9a2a" />
+            <rect x="204" y="132" width="120" height="8" fill="#c8322a" />
+            <circle cx="70" cy="146" r="22" fill="#1a1a1a" />
+            <circle cx="70" cy="146" r="9" fill="#c8322a" />
+            <circle cx="170" cy="150" r="16" fill="#1a1a1a" />
+            <circle cx="170" cy="150" r="6" fill="#c8322a" />
+          </g>
+          <rect x="0" y="720" width="1600" height="14" fill="#b9b4aa" />
+          <rect x="0" y="734" width="1600" height="100" fill="#3d4147" />
+          <path d="M0,784 H1600" stroke="#f2f2ea" stroke-width="5" stroke-dasharray="46 34" />
+          <rect x="0" y="834" width="1600" height="66" fill="#5c8a3a" />
+        </svg>
+        <div class="ldCloud" style="left:30%;top:8%;width:18%"><svg viewBox="0 0 200 60" style="width:100%;display:block">
+            <path d="M20,50 Q0,50 10,36 Q14,20 40,26 Q50,4 84,14 Q110,0 132,18 Q170,12 176,34 Q200,40 186,50 Z" fill="#fff" opacity=".9" />
+          </svg></div>
+        <div class="ldLane" style="bottom:13.6%;--a:ldBusStop">
+          <svg viewBox="0 0 300 90" style="left:20%;width:17%;transform:scaleX(-1)">
+            <rect x="4" y="8" width="290" height="68" rx="10" fill="#f2f0ea" />
+            <rect x="4" y="52" width="290" height="14" fill="#1b8fb3" />
+            <rect x="16" y="18" width="252" height="26" rx="3" fill="#2b3946" />
+            <path d="M274,14 L292,18 L292,46 L274,46 Z" fill="#2b3946" />
+            <rect x="282" y="20" width="10" height="7" fill="#ffb000" />
+            <circle cx="62" cy="76" r="12" fill="#15171a" />
+            <circle cx="62" cy="76" r="5" fill="#aab" />
+            <circle cx="236" cy="76" r="12" fill="#15171a" />
+            <circle cx="236" cy="76" r="5" fill="#aab" />
+          </svg>
+        </div>
+      </div>
+
+      <!-- 19: chlapci pri panelákoch v noci, rádio hrá rap -->
+      <div class="ldScene" style="--i:18">
+        <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
+          <defs>
+            <linearGradient id="ldSky18" x1="0" x2="0" y1="0" y2="1">
+              <stop offset="0" stop-color="#070a18" />
+              <stop offset=".7" stop-color="#232a52" />
+            </linearGradient>
+          </defs>
+          <rect width="1600" height="900" fill="url(#ldSky18)" />
+          <g fill="#fff">
+            <circle cx="140" cy="70" r="1.8" />
+            <circle cx="520" cy="110" r="1.5" />
+            <circle cx="980" cy="60" r="2" />
+            <circle cx="1460" cy="100" r="1.6" />
+          </g>
+          <defs>
+            <!-- panelový modul v noci: škáry medzi panelmi, okno, lodžia so zábradlím -->
+            <pattern id="ldPan" width="64" height="32" patternUnits="userSpaceOnUse">
+              <rect width="64" height="32" fill="#414859" />
+              <rect y="30" width="64" height="2" fill="#2d3343" />
+              <rect x="62" width="2" height="32" fill="#353b4c" />
+              <rect x="10" y="8" width="20" height="14" fill="#1c2232" />
+              <rect x="36" y="5" width="24" height="23" fill="#2a3041" />
+              <rect x="36" y="18" width="24" height="10" fill="#566078" />
+            </pattern>
+            <pattern id="ldPanF" width="64" height="32" patternUnits="userSpaceOnUse">
+              <rect width="64" height="32" fill="#353b4d" />
+              <rect y="30" width="64" height="2" fill="#282d3c" />
+              <rect x="10" y="8" width="20" height="14" fill="#1a1f2e" />
+              <rect x="36" y="8" width="20" height="14" fill="#1a1f2e" />
+            </pattern>
+          </defs>
+          <!-- paneláky: vzadu dlhý osemposchodový blok, vpredu dva dvanásťposchodové so strojovňami výťahov -->
+          <rect x="448" y="448" width="704" height="256" fill="url(#ldPanF)" />
+          <rect x="448" y="440" width="704" height="8" fill="#2a2f3d" />
+          <rect x="0" y="320" width="512" height="384" fill="url(#ldPan)" />
+          <rect x="1088" y="320" width="512" height="384" fill="url(#ldPan)" />
+          <g fill="#2f3546">
+            <rect x="0" y="310" width="512" height="10" />
+            <rect x="1088" y="310" width="512" height="10" />
+            <rect x="200" y="282" width="70" height="28" />
+            <rect x="1290" y="282" width="70" height="28" />
+            <rect x="140" y="292" width="30" height="18" />
+          </g>
+          <!-- schodiskové pásy (zvislé okienka) a vchody so strieškou -->
+          <g fill="#4a5266">
+            <rect x="236" y="320" width="22" height="384" />
+            <rect x="1326" y="320" width="22" height="384" />
+          </g>
+          <g fill="#c9b27a" opacity=".55">
+            <rect x="240" y="338" width="14" height="10" /><rect x="240" y="434" width="14" height="10" /><rect x="240" y="530" width="14" height="10" /><rect x="240" y="626" width="14" height="10" />
+            <rect x="1330" y="370" width="14" height="10" /><rect x="1330" y="466" width="14" height="10" /><rect x="1330" y="562" width="14" height="10" />
+          </g>
+          <g>
+            <rect x="222" y="664" width="50" height="40" fill="#e8c878" />
+            <rect x="214" y="656" width="66" height="8" fill="#2a2f3d" />
+            <rect x="1312" y="664" width="50" height="40" fill="#e8c878" />
+            <rect x="1304" y="656" width="66" height="8" fill="#2a2f3d" />
+          </g>
+          <!-- rozsvietené okná (na mieste okien modulu) -->
+          <g fill="#ffd36b">
+            <rect x="10" y="360" width="20" height="14" />
+            <rect x="10" y="584" width="20" height="14" />
+            <rect x="10" y="616" width="20" height="14" />
+            <rect x="138" y="360" width="20" height="14" />
+            <rect x="138" y="456" width="20" height="14" />
+            <rect x="202" y="328" width="20" height="14" />
+            <rect x="202" y="360" width="20" height="14" />
+            <rect x="202" y="488" width="20" height="14" />
+            <rect x="266" y="584" width="20" height="14" />
+            <rect x="330" y="392" width="20" height="14" />
+            <rect x="394" y="328" width="20" height="14" />
+            <rect x="394" y="360" width="20" height="14" />
+            <rect x="394" y="392" width="20" height="14" />
+            <rect x="394" y="648" width="20" height="14" />
+            <rect x="74" y="424" width="20" height="14" />
+            <rect x="74" y="488" width="20" height="14" />
+            <rect x="74" y="520" width="20" height="14" />
+            <rect x="74" y="584" width="20" height="14" />
+            <rect x="74" y="616" width="20" height="14" />
+          </g>
+          <g fill="#ffe7a6">
+            <rect x="1098" y="616" width="20" height="14" />
+            <rect x="1098" y="648" width="20" height="14" />
+            <rect x="1162" y="360" width="20" height="14" />
+            <rect x="1162" y="584" width="20" height="14" />
+            <rect x="1162" y="616" width="20" height="14" />
+            <rect x="1226" y="424" width="20" height="14" />
+            <rect x="1290" y="552" width="20" height="14" />
+            <rect x="1354" y="424" width="20" height="14" />
+            <rect x="1354" y="584" width="20" height="14" />
+            <rect x="1418" y="392" width="20" height="14" />
+            <rect x="1418" y="488" width="20" height="14" />
+            <rect x="1418" y="616" width="20" height="14" />
+            <rect x="1482" y="392" width="20" height="14" />
+            <rect x="1482" y="488" width="20" height="14" />
+            <rect x="1546" y="456" width="20" height="14" />
+            <rect x="1546" y="488" width="20" height="14" />
+            <rect x="1546" y="520" width="20" height="14" />
+            <rect x="1546" y="616" width="20" height="14" />
+          </g>
+          <g fill="#8fb8ff" opacity=".85">
+            <rect x="1034" y="616" width="20" height="14" />
+            <rect x="1098" y="456" width="20" height="14" />
+            <rect x="458" y="616" width="20" height="14" />
+            <rect x="522" y="520" width="20" height="14" />
+            <rect x="714" y="616" width="20" height="14" />
+            <rect x="778" y="456" width="20" height="14" />
+            <rect x="842" y="616" width="20" height="14" />
+            <rect x="906" y="456" width="20" height="14" />
+            <rect x="906" y="520" width="20" height="14" />
+            <rect x="906" y="616" width="20" height="14" />
+            <rect x="10" y="424" width="20" height="14" />
+            <rect x="138" y="616" width="20" height="14" />
+            <rect x="458" y="488" width="20" height="14" />
+            <rect x="74" y="552" width="20" height="14" />
+          </g>
+          <!-- múrik garáží -->
+          <rect x="0" y="690" width="1600" height="50" fill="#2a2d36" />
+          <!-- chodník, lavička, lampa -->
+          <rect x="0" y="740" width="1600" height="160" fill="#3a3c40" />
+          <g stroke="#4a4c52" stroke-width="2">
+            <path d="M0,790 H1600 M0,850 H1600" />
+          </g>
+          <rect x="660" y="782" width="240" height="12" fill="#6b4a2a" />
+          <rect x="676" y="794" width="10" height="34" fill="#2a2a2a" />
+          <rect x="874" y="794" width="10" height="34" fill="#2a2a2a" />
+          <rect x="1040" y="430" width="10" height="400" fill="#2d3137" />
+          <rect x="1040" y="426" width="70" height="10" fill="#ffc25a" />
+          <ellipse cx="1080" cy="835" rx="200" ry="40" fill="#ffd27a" opacity=".12" />
+          <!-- chlapci v mikinách (jeden v drepe) -->
+          <g>
+            <g fill="#2b2f3a">
+              <rect x="470" y="676" width="44" height="80" rx="12" />
+              <rect x="560" y="680" width="44" height="78" rx="12" />
+              <rect x="920" y="672" width="46" height="82" rx="12" />
+            </g>
+            <g fill="#8a2a2a"><rect x="560" y="680" width="44" height="40" rx="12" /></g>
+            <g fill="#3a5a7a"><rect x="920" y="672" width="46" height="42" rx="12" /></g>
+            <g fill="#20232a">
+              <path d="M480,756 h10 v70 h-10 Z M496,756 h10 v70 h-10 Z" />
+              <path d="M570,758 h10 v68 h-10 Z M586,758 h10 v68 h-10 Z" />
+              <path d="M930,754 h11 v72 h-11 Z M947,754 h11 v72 h-11 Z" />
+            </g>
+            <g fill="#d9b48c">
+              <circle cx="492" cy="660" r="16" />
+              <circle cx="582" cy="664" r="16" />
+              <circle cx="943" cy="656" r="16" />
+            </g>
+            <g fill="#2b2f3a">
+              <path d="M474,660 Q492,630 510,660 Z" />
+              <path d="M925,656 Q943,626 961,656 Z" />
+            </g>
+            <path d="M564,656 h36 v-8 h-36 Z" fill="#c8322a" />
+            <!-- v drepe na lavičke -->
+            <rect x="760" y="736" width="46" height="50" rx="12" fill="#4a4f5a" />
+            <circle cx="783" cy="720" r="16" fill="#d9b48c" />
+            <path d="M765,720 Q783,692 801,720 Z" fill="#4a4f5a" />
+            <path d="M762,786 L742,786 L742,826 L752,826 L752,796 L770,796 Z M800,786 L820,786 L820,826 L810,826 L810,796 L792,796 Z" fill="#20232a" />
+            <g fill="#f2f2ee">
+              <rect x="476" y="822" width="18" height="6" />
+              <rect x="494" y="822" width="18" height="6" />
+              <rect x="928" y="822" width="18" height="6" />
+              <rect x="944" y="822" width="18" height="6" />
+            </g>
+          </g>
+        </svg>
+        <!-- cigareta (žiari) -->
+        <div class="ldBlink" style="position:absolute;left:31.8%;top:73.6%;width:.5%;aspect-ratio:1;border-radius:50%;background:#ff7a2a;box-shadow:0 0 8px 3px rgba(255,120,40,.8);animation-duration:2.6s"></div>
+        <!-- rádio na lavičke: reproduktory pulzujú do rytmu -->
+        <div style="position:absolute;left:41.6%;bottom:12.4%;width:5.6%">
+          <svg viewBox="0 0 120 60" style="display:block;width:100%">
+            <rect x="0" y="10" width="120" height="50" rx="6" fill="#1c1d22" />
+            <path d="M20,10 Q60,-8 100,10" fill="none" stroke="#9a9a9a" stroke-width="4" />
+            <rect x="46" y="18" width="28" height="12" fill="#2ad06a" opacity=".85" />
+          </svg>
+          <div class="ldPulse" style="position:absolute;left:4%;top:36%;width:28%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#555 0,#333 40%,#111 70%)"></div>
+          <div class="ldPulse" style="position:absolute;left:68%;top:36%;width:28%;aspect-ratio:1;border-radius:50%;background:radial-gradient(circle,#555 0,#333 40%,#111 70%)"></div>
+        </div>
+        <!-- pes ide po chodníku -->
+        <div class="ldLane" style="bottom:7%;--a:ldL1">
+          <svg viewBox="0 0 80 50" style="left:0;width:4.5%;transform:scaleX(-1)">
+            <path d="M10,22 Q30,14 56,20 L66,10 L74,14 L72,24 L62,28 L58,38 L54,38 L52,30 L24,30 L20,40 L16,40 L16,30 Q6,30 2,20 Q8,24 10,22 Z" fill="#6a5440" />
+          </svg>
+        </div>
+      </div>
     </div>
+    <script>
+      // náhodné poradie scén: každé spustenie začne inou scénou (načítanie je krátke, ďalšie scény sa často ani neukážu)
+      (function(){ const sc=document.querySelectorAll('#ldStage .ldScene'), P=[...sc.keys()];
+        for(let i=P.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [P[i],P[j]]=[P[j],P[i]]; }
+        sc.forEach((el,k)=>el.style.setProperty('--i',P[k])); window.LD_ORDER=P; })();
+    </script>
+
+    <div id="ldTitle" aria-label="Levice City"><span class="ldNeonA">Levice</span><span class="ldNeonB">City</span></div>
 
     <div class="card" id="loadcard">
       <div id="loadbar">

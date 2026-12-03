@@ -428,6 +428,7 @@ async function boot(){
     await groundOrthoLoad();   // ortofoto pre farby polí okolia (scene.js)
     await bootYield();
     tilesInit();
+    siklosClearTrees();    // čistina okolo Šiklóša (pred stavbou dlaždíc lesa)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
     staticBuild(buildStation);
@@ -509,6 +510,7 @@ async function boot(){
     document.getElementById('overlayLoad').style.display='none';
     document.body.classList.remove('loading');
     state='menu';
+    if(SG_PLAYED){ initAudio(); if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); Music.start(); }   // hudba hneď v menu – bez ďalšieho kliknutia
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)
   }catch(e){
@@ -518,4 +520,31 @@ async function boot(){
     err.textContent='Chyba pri spúšťaní: '+e.message;
   }
 }
-boot();
+// úvodná obrazovka „HRAJ“: boot() (a s ním zvuk načítania a hudba) až po geste hráča – inak prehliadač zvuk zablokuje.
+// ?dev (režim vývojára) a ?go (testy) ju preskočia.
+let SG_PLAYED=false;   // hráč stlačil HRAJ – prehliadač už dovolí zvuk, hudba môže hrať hneď v menu
+function startGateInit(){
+  const G=document.getElementById('startGate'), q=location.search;
+  if(!G || /[?&](dev|go)\b/.test(q)){ if(G) G.remove(); boot(); return; }
+  let done=false;
+  ldSoundPrepare().catch(e=>console.debug('zvuk načítavania:', e));   // zvuk načítania sa pripraví, kým hráč neklikne
+  // na pozadí stojí prvá scéna načítania (zastavená 2 s od začiatku – po nábehu), rozbehne sa po HRAJ
+  const ov=document.getElementById('overlayLoad'), anims= ov && ov.getAnimations? ov.getAnimations({ subtree:true }) : [];
+  for(const a of anims){ a.pause(); a.currentTime=2000; }
+  document.body.classList.add('gate');
+  const go=e=>{
+    if(done) return;
+    if(e && e.type==='keydown' && (/^(Shift|Control|Alt|Meta|Tab|CapsLock|F\d+)$/.test(e.key))) return;
+    done=true; if(e) e.preventDefault();
+    window.removeEventListener('keydown',go,true);
+    // animácie načítania od prvej scény (zvuk načítania sa zladí podľa ich fázy)
+    for(const a of anims){ a.currentTime=0; a.play(); }
+    document.body.classList.remove('gate');
+    SG_PLAYED=true; G.remove(); boot();
+  };
+  document.getElementById('sgPlay').addEventListener('click',go);
+  G.addEventListener('pointerdown',e=>{ if(e.target.id!=='sgPlay') go(e); });
+  window.addEventListener('keydown',go,true);
+  document.getElementById('sgPlay').focus();
+}
+startGateInit();

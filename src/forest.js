@@ -4,6 +4,7 @@
 const FOREST_CELL=10;                       // bunka masky lesa (m)
 const FOREST_H={ forest:13, wood:13, scrub:3.2, heath:2.5, orchard:5 };
 const FOREST_R={ near:450, far:620 };       // stromy do `near`, plocha korún za `far` (medzi tým ostáva, čo je)
+const FOREST_CLEAR=[];                       // čistiny v lese {x,z,r} (napr. okolo pamätníka Šiklóš) – bez korún aj stromov
 let FOREST_MAT=null;
 
 // maska lesa dlaždice (bunky 10 m s okrajom jednej bunky), plocha korún a poloha stromov
@@ -18,6 +19,7 @@ function* buildForestTile(t){
       let k=null;
       for(const wd of ws){ const b=wd._bb; if(x<b[0]||x>b[1]||z<b[2]||z>b[3]) continue; if(pointInPoly(x,z,wd.pts)){ k=wd.kind; break; } }
       if(k){ const nr=nearestRoad(x,z); if(nr && nr.d<nr.seg.hw+3.5) k=null; }      // nad cestou les nie je
+      if(k) for(const q of FOREST_CLEAR) if(Math.hypot(x-q.x,z-q.z)<q.r){ k=null; break; }
       kind[j*M+i]=k;
     }
     if(j%8===7) yield;
