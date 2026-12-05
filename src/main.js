@@ -453,6 +453,7 @@ async function boot(){
     staticBuild(buildShopDetails);
     staticBuild(buildTesco);          // veľká hala s obkladom, vstupom, bilbordmi a kioskom (landmarks.js)
     staticBuild(buildTescoPylon);
+    staticBuild(buildHypernova);      // Hypernova z r. 2002 za Tescom – hala, vstup, rampa, stožiar (landmarks.js)
     staticBuild(buildSquare);
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)

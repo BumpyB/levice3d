@@ -197,6 +197,14 @@ function bldInit(){
       if(b.area<130 && Math.hypot(b.cx-V.x,b.cz-V.z)<7) b.custom='tesco-vestibule';
       else if(b.area>150 && b.area<260 && Math.hypot(b.cx+167.6,b.cz+894.7)<10) b.custom='tesco-dock';
       else if(b.area<70 && Math.hypot(b.cx+219.8,b.cz+792.6)<7) b.custom='tesco-annex'; } }
+  // Hypernova za Tescom (stav z r. 2002 – 2008): halu kreslí buildHypernova (landmarks.js).
+  // b.namSigns = žiadne súčasné obchodné tabule (Möbelix a i.), na fasáde je len logo Hypernova.
+  for(const b of WORLD.buildings) if(b.id===HYPERNOVA_ID){ b.custom='hypernova'; b.namSigns=true; }
+  { const H=WORLD.buildings.find(q=>q.id===HYPERNOVA_ID);
+    if(H) for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id)) || b.custom || b.area>170) continue;
+      let d=1e9; for(let i=0;i<H.pts.length;i++){ const a=H.pts[i], c=H.pts[(i+1)%H.pts.length];
+        d=Math.min(d, pointSegDist(b.cx,b.cz,a.x,a.z,c.x,c.z)); }
+      if(d<8) b.custom='hypernova-annex'; } }        // LLS časti: zastrešenie vstupu, pás pri vstupe, prístrešok rampy
   for(const b of WORLD.buildings){
     if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
       b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }
