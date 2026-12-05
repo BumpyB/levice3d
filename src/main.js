@@ -420,6 +420,7 @@ async function boot(){
     await bootYield();
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
+    sepsHalls();           // ESt Levice: budovy v areáli sú prevádzkové haly (pred tilesInit, inak ich berie dlaždica ako bežné)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     klcAddCrossings();     // prechod pre chodcov pri obecnom úrade v Kľačanoch (klacany.js)
     rbInit();              // kruhové objazdy: zvýšené ostrovy (roundabouts.js)
@@ -430,6 +431,7 @@ async function boot(){
     await bootYield();
     tilesInit();
     siklosClearTrees();    // čistina okolo Šiklóša (pred stavbou dlaždíc lesa)
+    sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
     staticBuild(buildStation);
@@ -467,6 +469,7 @@ async function boot(){
     buildSes();            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
+    staticBuild(buildSeps);         // ESt Levice – SEPS 400 kV a 110 kV rozvodňa pri Krížnom vrchu (seps.js)
     await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
     buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
