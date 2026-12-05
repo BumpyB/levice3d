@@ -125,6 +125,10 @@ function renderMini(){
     for(const T of FARM.tractors){ if(!T.active) continue;
       if(T.trailer && T.hB!==undefined) miniVeh(T.tF.x+Math.cos(T.hB)*-1.75,T.tF.z+Math.sin(T.hB)*-1.75,T.hB,5.5,2.4,'#4f8a55','#1d3a20');
       miniVeh(T.x+Math.cos(T.h)*.95,T.z+Math.sin(T.h)*.95,T.h,4,2,'#d81f15','#4a0905'); } }
+  // kamióny s návesom (trucks.js) – náves aj ťahač
+  if(typeof TRUCKS!=='undefined' && TRUCKS.ok) for(const T of TRUCKS.list){ if(!T.active) continue;
+    miniVeh(T.mx,T.mz,T.hT,13.4,2.7,'#c9ccd1','#3a3f45');
+    miniVeh(T.x+Math.cos(T.h)*1.2,T.z+Math.sin(T.h)*1.2,T.h,6.8,2.6, T.M? '#'+T.M.M.paintHex.toString(16).padStart(6,'0') : '#dad7cf','#2a2d31'); }
   // vlaky (aj odstavené)
   mctx.fillStyle='#c8102e'; mctx.strokeStyle='#5a0714'; mctx.lineWidth=1;
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){ if(!c.mesh.visible || c.cx===undefined) continue;

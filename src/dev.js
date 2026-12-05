@@ -71,6 +71,7 @@ function devNpcObjects(){
   for(const B of (typeof BUSES!=='undefined'? BUSES : [])) L.push(B.mesh);
   for(const C of (typeof TRAFFIC!=='undefined'? TRAFFIC.cars : [])) L.push(C.g);
   if(typeof FARM!=='undefined'){ for(const C of FARM.combines||[]) L.push(C.g); for(const T of FARM.tractors||[]){ L.push(T.g); if(T.tr) L.push(T.tr.g); } }
+  if(typeof TRUCKS!=='undefined') for(const T of TRUCKS.list){ if(T.g) L.push(T.g); if(T.tg) L.push(T.tg); }
   for(const T of (typeof TRAINS!=='undefined'? TRAINS.moving : [])) for(const c of T.cars) L.push(c.mesh);
   return L.filter(Boolean);
 }
@@ -153,6 +154,7 @@ function devLoop(dt){
   sun.position.set(DEV.x+DN.off.x,DEV.y+DN.off.y,DEV.z+DN.off.z); sun.target.position.set(DEV.x,DEV.y,DEV.z);
   if(DEV.npcOn){
     updatePeds(dt,true); updateBuses(dt,true); updateTraffic(dt,true); updateFarm(dt,true); updateTrains(dt,true); updateCyclists(dt,true);
+    if(typeof updateTrucks==='function') updateTrucks(dt,true);   // kamióny (trucks.js)
   }
   updateProtesters(dt,false); updateCrossings(dt); updateHelicopter(dt,false);
   updateMochovce(dt); updateKnock(dt);

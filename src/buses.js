@@ -72,40 +72,158 @@ function busTextures(kind){
   return { right:mk(1024,256,(g)=>side(g,true)), left:mk(1024,256,(g)=>side(g,false)), front, rear };
 }
 // materiály karosérie podľa schémy (poradie ako busGeo.parts: pravý, ľavý, predok, zadok, strecha + strešná jednotka)
+// boky a strecha obojstranne – cez čelné sklo aj okno šoféra je vidno do kabíny a bez toho by sme sa na vnútornej strane karosérie pozerali cez autobus von
 function busSchemeMats(kind){
-  const T=busTextures(kind), S=BUS_SCHEMES[kind], mat=t=>new THREE.MeshLambertMaterial({ map:t, emissiveMap:t.dnMask, emissive:0x000000 });
-  return { body:[mat(T.right),mat(T.left),mat(T.front),mat(T.rear),new THREE.MeshLambertMaterial({ color:S.roof })], unit:new THREE.MeshLambertMaterial({ color:S.unit }), unitL:S.unitL };
+  const T=busTextures(kind), S=BUS_SCHEMES[kind], mat=(t,side)=>new THREE.MeshLambertMaterial({ map:t, emissiveMap:t.dnMask, emissive:0x000000, side:side||THREE.FrontSide });
+  const DS=THREE.DoubleSide;
+  return { body:[mat(T.right,DS),mat(T.left,DS),mat(T.front),mat(T.rear),new THREE.MeshLambertMaterial({ color:S.roof, side:DS })], unit:new THREE.MeshLambertMaterial({ color:S.unit }), unitL:S.unitL };
+}
+/* --- šofér prímestských liniek -------------------------------------------------------------
+   „Typický šofér“: veľký pupok, oranžové tričko, slnečné okuliare, ľavá ruka von oknom a pravá na volante.
+   Sedí vľavo (na Slovensku sa jazdí vpravo). Autobus mal dosiaľ čelné sklo aj okná len namaľované na plátne,
+   kabína za nimi teda nebola vidno – otvor (BUS_WS, BUS_WK) zodpovedá presne namaľovanému sklu (BUS_GLASS),
+   okolo neho ostáva namaľovaný rám a v otvore je priehľadné sklo. Okno šoféra ostáva otvorené – trčí z neho ruka. */
+const BUS_WS={ x:1.16, yA:1.38, yB:2.58 };                  // otvor čelného skla: x od stredu, spodok a vrch (v súradniciach karosérie)
+const BUS_WK={ zA:5.10, zB:3.535, yA:1.27, yB:2.30 };       // otvor okna šoféra (ľavý bok): predný/zadný okraj, spodok/vrch – okno stiahnuté pod pás, nad ním ostáva namaľované sklo
+function busCabMat(c,em){ const m=new THREE.MeshLambertMaterial({ color:c, emissive:em||0 }); m.userData.shared=true; return m; }
+// zlučovač dielov: viac geometrií podľa materiálu → jedno kreslenie na materiál (šofér má desiatky drobných dielov)
+function busParts(){
+  const L=[], m4=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), one=new THREE.Vector3(1,1,1), p=new THREE.Vector3();
+  const add=(geo,mat,x,y,z,rx,ry,rz)=>{ e.set(rx||0,ry||0,rz||0); q.setFromEuler(e); p.set(x||0,y||0,z||0); m4.compose(p,q,one);
+    const g=geo.index? geo.toNonIndexed() : geo.clone(); g.applyMatrix4(m4); L.push([g,mat]); geo.dispose(); };
+  return {
+    box(mat,w,h,d,x,y,z,rx,ry,rz){ add(new THREE.BoxGeometry(w,h,d),mat,x,y,z,rx,ry,rz); },
+    cyl(mat,r,len,seg,x,y,z,rx,ry,rz){ add(new THREE.CylinderGeometry(r,r,len,seg||8),mat,x,y,z,rx,ry,rz); },
+    sph(mat,r,sx,sy,sz,x,y,z){ const g=new THREE.SphereGeometry(r,10,7); g.scale(sx||1,sy||1,sz||1); add(g,mat,x,y,z); },
+    geo(g,mat,x,y,z,rx,ry,rz){ add(g,mat,x,y,z,rx,ry,rz); },
+    // tyč medzi dvoma bodmi (ruka, stĺpik volantu)
+    rod(mat,r,a,b,seg){ const dx=b[0]-a[0], dy=b[1]-a[1], dz=b[2]-a[2], l=Math.hypot(dx,dy,dz)||1;
+      const g=new THREE.CylinderGeometry(r,r,l,seg||7), qq=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0), new THREE.Vector3(dx/l,dy/l,dz/l));
+      m4.compose(new THREE.Vector3((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2), qq, one); const G=g.toNonIndexed(); G.applyMatrix4(m4); g.dispose(); L.push([G,mat]); },
+    build(){ const by=new Map(); for(const [g,m] of L){ if(!by.has(m)) by.set(m,[]); by.get(m).push(g); }
+      const out=[];
+      for(const [mat,gs] of by){ let n=0; for(const g of gs) n+=g.attributes.position.count;
+        const P=new Float32Array(n*3), N=new Float32Array(n*3), U=new Float32Array(n*2); let o=0;
+        for(const g of gs){ const c=g.attributes.position.count; P.set(g.attributes.position.array,o*3); N.set(g.attributes.normal.array,o*3);
+          if(g.attributes.uv) U.set(g.attributes.uv.array,o*2); o+=c; g.dispose(); }
+        const G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.BufferAttribute(P,3));
+        G.setAttribute('normal',new THREE.BufferAttribute(N,3)); G.setAttribute('uv',new THREE.BufferAttribute(U,2));
+        G.computeBoundingSphere(); G.userData.shared=true; out.push({ geo:G, mat }); }
+      L.length=0; return out; } };
+}
+// materiály kabíny a šoféra (zdieľajú ich všetky autobusy)
+function busCabMats(){
+  return { trim:busCabMat(0x24282e),                        // palubovka, sedadlo, volant, podlaha
+    panel:busCabMat(0x8e959c),                              // vnútorná stena za kabínou (cez okno šoféra nie je vidno až na druhú stranu)
+    shirt:busCabMat(0xef7417,0x331000),                     // oranžové tričko – mierny žiarivý základ, aby bol šofér vidno aj v noci
+    skin:busCabMat(0xe0b189,0x241a0e),
+    dark:busCabMat(0x191c20) };                             // nohavice, topánky, vlasy, okuliare, fúziky
+}
+// kabína: podlaha, palubovka, sedadlo, volant – je v každom autobuse (cez sklo nie je vidno do podvozku)
+function busCabParts(M){
+  const P=busParts(), D=.62;   // D = súradnica x sedadla šoféra (vľavo, na Slovensku sa jazdí vpravo)
+  P.box(M.trim, 2.36,.16,3.30, 0,.54,4.30);          // podlaha kabíny (až po čelnú stenu)
+  P.box(M.trim, 2.36,.92,.60, 0,1.00,5.35);          // palubovka tesne za čelným sklom, hornou hranou vyčnieva spod okna
+  P.box(M.panel, 2.50,2.54,.10, 0,1.77,2.95);        // stena za kabínou (cez okno nie je vidno cez celý autobus)
+  P.box(M.trim, .16,.34,.16, D,.76,3.72);            // vzpera sedadla
+  P.box(M.trim, .52,.18,.58, D,.96,3.82);            // sedák
+  P.box(M.trim, .52,.80,.16, D,1.45,3.42, -.10,0,0); // operadlo
+  P.box(M.trim, .30,.26,.14, D,1.92,3.34, -.10,0,0); // opierka hlavy
+  P.rod(M.trim,.055,[D,1.34,5.10],[D,1.50,4.80],8);  // stĺpik volantu
+  P.geo(new THREE.TorusGeometry(.21,.032,5,16), M.trim, D,1.58,4.84, 1.15,0,0);  // obeh volantu (nakloňený ako v autobuse)
+  P.cyl(M.trim,.07,.07,10, D,1.58,4.86, 1.15+Math.PI/2,0,0);                     // stred volantu
+  P.rod(M.dark,.02,[.15,2.99,5.62],[.15,2.56,5.66]); // záves vnútorného zrkadielka
+  P.box(M.dark,.32,.12,.05, .15,2.48,5.66, -.15,0,0);
+  return P.build();
+}
+// šofér: nohy pod volantom, oranžové tričko s pupkom, slnečné okuliare, fúziky, ľavá ruka von oknom
+function busDriverParts(M){
+  const P=busParts(), D=.62;
+  P.box(M.dark,.46,.32,.42, D,1.18,3.88);            // kolená
+  for(const sx of [-.15,.15]){
+    P.box(M.dark,.20,.22,.56, D+sx,1.20,4.28);       // stehná
+    P.box(M.dark,.18,.50,.20, D+sx,.93,4.60);        // holené
+    P.box(M.dark,.19,.13,.34, D+sx,.70,4.72); }      // topánky
+  P.box(M.shirt,.52,.54,.38, D,1.58,3.82, -.08,0,0); // trup
+  for(const sx of [-.30,.30]) P.sph(M.shirt,.145, 1,1,1, D+sx,1.78,3.78);        // plecia
+  P.sph(M.shirt,.30, 1.12,1.00,1.06, D,1.42,4.02);   // pupok – prehnutý cez volant, spodkom presahuje palubovku
+  P.cyl(M.skin,.075,.18,8, D,1.90,3.80);             // krk
+  P.sph(M.skin,.17, 1,1.05,1, D,2.06,3.84);          // hlava
+  P.box(M.dark,.32,.12,.26, D,2.15,3.74);            // vlasy (cez čelo ako čiapka)
+  P.box(M.dark,.30,.075,.07, D,2.09,4.01);           // slnečné okuliare
+  for(const sx of [-.15,.15]) P.box(M.dark,.03,.04,.15, D+sx,2.08,3.90);         // strannice
+  P.box(M.dark,.11,.035,.05, D,1.985,4.02);          // fúziky
+  // pravá ruka na volante
+  P.rod(M.shirt,.085,[D-.30,1.78,3.78],[D-.40,1.50,4.18]);
+  P.rod(M.skin,.062,[D-.40,1.50,4.18],[D-.19,1.55,4.78]);
+  P.sph(M.skin,.075, 1,1,1, D-.18,1.56,4.82);        // dlaň na obehu
+  // ľavá ruka: loket na spodnom ráme okna, predlaktie aj dlaň trčia von z karosérie
+  P.rod(M.shirt,.085,[D+.30,1.78,3.78],[1.16,1.34,4.02]);
+  P.rod(M.skin,.06,[1.16,1.34,4.02],[1.42,1.18,4.50]);
+  P.sph(M.skin,.07, 1,1,1, 1.43,1.16,4.55);
+  return P.build();
 }
 function buildBusGeometry(){
   const dark=new THREE.MeshLambertMaterial({ color:0x1b1f24 });
-  // telo: 4 boky + strecha, vlastné UV (pravý bok = −x, predok = +z)
+  // telo: 4 boky + strecha, vlastné UV (pravý bok = −x, predok = +z); otvory skiel sú vyrezané, textúra sa vzorkuje po metroch
   const hw=BUS_W/2, hl=BUS_L/2, y0=.32, y1=BUS_H;
-  const quad=(p0,p1,p2,p3)=>{ const g=new THREE.BufferGeometry();
+  const VV=y=>(y-y0)/(y1-y0);                                   // UV zvislo: spodok plecha (y0) je spodok textúry
+  const quad=(p0,p1,p2,p3,uv)=>{ const g=new THREE.BufferGeometry();
     g.setAttribute('position',new THREE.Float32BufferAttribute([...p0,...p1,...p2, ...p0,...p2,...p3],3));
-    g.setAttribute('uv',new THREE.Float32BufferAttribute([0,0,1,0,1,1, 0,0,1,1,0,1],2)); g.computeVertexNormals(); return g; };
+    const u=uv||[[0,0],[1,0],[1,1],[0,1]];
+    g.setAttribute('uv',new THREE.Float32BufferAttribute([...u[0],...u[1],...u[2], ...u[0],...u[2],...u[3]],2));
+    g.computeVertexNormals(); return g; };
+  // viac štvoruholníkov jedného boku do jednej siete (jedno kreslenie za bok)
+  const merge=list=>{ let n=0; for(const g of list) n+=g.attributes.position.count;
+    const P=new Float32Array(n*3), N=new Float32Array(n*3), U=new Float32Array(n*2); let o=0;
+    for(const g of list){ const c=g.attributes.position.count; P.set(g.attributes.position.array,o*3); N.set(g.attributes.normal.array,o*3);
+      U.set(g.attributes.uv.array,o*2); o+=c; g.dispose(); }
+    const G=new THREE.BufferGeometry(); G.setAttribute('position',new THREE.BufferAttribute(P,3));
+    G.setAttribute('normal',new THREE.BufferAttribute(N,3)); G.setAttribute('uv',new THREE.BufferAttribute(U,2));
+    G.userData.shared=true; return G; };
+  const FU=x=>(x+hw)/BUS_W, LU=z=>(hl-z)/BUS_L;                 // UV predku (od ľavého po pravý okraj) a ľavého boku (od predku po zadok)
+  const fq=(x0,x1,ya,yb)=>quad([x0,ya,hl],[x1,ya,hl],[x1,yb,hl],[x0,yb,hl],   // predok: pohľad spredu má +x vpravo
+    [[FU(x0),VV(ya)],[FU(x1),VV(ya)],[FU(x1),VV(yb)],[FU(x0),VV(yb)]]);
+  const lq=(zA,zB,ya,yb)=>quad([hw,ya,zA],[hw,ya,zB],[hw,yb,zB],[hw,yb,zA],   // ľavý bok: zA je prednejší bod (+z)
+    [[LU(zA),VV(ya)],[LU(zB),VV(ya)],[LU(zB),VV(yb)],[LU(zA),VV(yb)]]);
   const geos=[
     quad([-hw,y0,-hl],[-hw,y0,hl],[-hw,y1,hl],[-hw,y1,-hl]),     // pravý bok (pohľad zvonku: predok vpravo)
-    quad([hw,y0,hl],[hw,y0,-hl],[hw,y1,-hl],[hw,y1,hl]),          // ľavý bok
-    quad([-hw,y0,hl],[hw,y0,hl],[hw,y1,hl],[-hw,y1,hl]),          // predok (+z): pohľad spredu má +x vpravo
+    merge([ lq(hl,-hl,y0,BUS_WK.yA), lq(hl,-hl,BUS_WK.yB,y1),   // ľavý bok s oknom šoféra vyrezaným z pásu okien
+            lq(hl,BUS_WK.zA,BUS_WK.yA,BUS_WK.yB), lq(BUS_WK.zB,-hl,BUS_WK.yA,BUS_WK.yB) ]),
+    merge([ fq(-hw,hw,y0,BUS_WS.yA), fq(-hw,hw,BUS_WS.yB,y1),   // predok (+z): rám okolo čelného skla
+            fq(-hw,-BUS_WS.x,BUS_WS.yA,BUS_WS.yB), fq(BUS_WS.x,hw,BUS_WS.yA,BUS_WS.yB) ]),
     quad([hw,y0,-hl],[-hw,y0,-hl],[-hw,y1,-hl],[hw,y1,-hl]),      // zadok (−z): pohľad zozadu má −x vpravo
     quad([-hw,y1,-hl],[-hw,y1,hl],[hw,y1,hl],[hw,y1,-hl]) ];      // strecha
+  // čelné sklo: priehľadná doska v otvore (vlastnosti skla ako kabína traktora v farm.js)
+  const wsGlass=new THREE.PlaneGeometry(BUS_WS.x*2-.02, BUS_WS.yB-BUS_WS.yA-.02);
+  wsGlass.translate(0,(BUS_WS.yA+BUS_WS.yB)/2,hl-.05); wsGlass.userData.shared=true;
+  const wsMat=new THREE.MeshPhongMaterial({ color:0x2c3d48, specular:0xa9bcc8, shininess:80, transparent:true, opacity:.38, depthWrite:false, side:THREE.DoubleSide });
+  wsMat.userData.shared=true;
   const roofUnit=new THREE.BoxGeometry(1.7,.32,1); roofUnit.translate(0,BUS_H+.16,0);
   const ears=new THREE.BoxGeometry(.08,.5,.16);
   const wheel=new THREE.CylinderGeometry(.5,.5,.32,14); wheel.rotateZ(Math.PI/2);
   const hub=new THREE.CylinderGeometry(.24,.24,.34,10); hub.rotateZ(Math.PI/2);
-  return { geos, roofUnit, ears, wheel, hub, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }), schemes:{ city:busSchemeMats('city'), region:busSchemeMats('region') } };
+  const CM=busCabMats();
+  return { geos, roofUnit, ears, wheel, hub, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }),
+    wsGlass, wsMat, cab:busCabParts(CM), drv:busDriverParts(CM),
+    schemes:{ city:busSchemeMats('city'), region:busSchemeMats('region') } };
 }
 function makeBusMesh(){
   const G=busGeo, grp=new THREE.Group(), body=new THREE.Group(); grp.add(body);
   const C=G.schemes.city, parts=G.geos.map((g,i)=>{ const me=new THREE.Mesh(g,C.body[i]); me.castShadow=true; body.add(me); return me; });
   const ru=new THREE.Mesh(G.roofUnit,C.unit); ru.castShadow=true; body.add(ru);
+  // kabína (sklo, palubovka, sedadlo) je v každom autobuse; šoféra sadia len na prímestské linky (busScheme)
+  const cab=new THREE.Group(); cab.add(new THREE.Mesh(G.wsGlass,G.wsMat));
+  for(const p of G.cab) cab.add(new THREE.Mesh(p.geo,p.mat));
+  const drv=new THREE.Group(); for(const p of G.drv) drv.add(new THREE.Mesh(p.geo,p.mat));
+  drv.visible=false; body.add(cab,drv);
   for(const sx of [-1,1]){   // „uši" – spätné zrkadlá pred čelným sklom
     const e=new THREE.Mesh(G.ears,G.dark); e.position.set(sx*(BUS_W/2+.12),2.55,BUS_L/2+.18); e.rotation.z=sx*.25; body.add(e);
     const arm=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,.35),G.dark); arm.position.set(sx*(BUS_W/2+.06),2.85,BUS_L/2+.05); body.add(arm); }
   for(const z of [BUS_AXF,BUS_AXR]) for(const sx of [-1,1]){
     const w=new THREE.Mesh(G.wheel,G.dark); w.position.set(sx*(BUS_W/2-.2),.5,z); grp.add(w);
     const h=new THREE.Mesh(G.hub,G.hubMat); h.position.set(sx*(BUS_W/2-.19),.5,z); grp.add(h); }
-  grp.userData={ parts, ru }; busScheme(grp,'city'); dnBusGlow(grp);
+  grp.userData={ parts, ru, drv }; busScheme(grp,'city'); dnBusGlow(grp);
   scene.add(grp); return grp;
 }
 // prefarbenie autobusu podľa linky (mestská = elektrobus, prímestská = staršia Arriva); strešná jednotka: batérie / klimatizácia
@@ -113,6 +231,7 @@ function busScheme(mesh, kind){
   const U=mesh.userData; if(U.kind===kind) return; U.kind=kind;
   const S=busGeo.schemes[kind]; U.parts.forEach((m,i)=>m.material=S.body[i]);
   U.ru.material=S.unit; U.ru.scale.z=S.unitL; U.ru.position.z= kind==='city'? 0 : 2.2;
+  if(U.drv) U.drv.visible= kind==='region';   // šofér s pupkom patrí na prímestské linky, mestské elektrobusy ostávajú bez neho
 }
 
 /* --- linky MHD: trasy zo skutočných OSM relácií (route=bus) → jazdný pruh vpravo od osi cesty --- */
@@ -429,6 +548,8 @@ function updateBuses(dt, live){
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       // traktor s vlečkou: autobus ide za ním, nepredbieha
       if(typeof farmBodies==='function') for(const o of farmBodies()){ if(Math.abs(o.x-B.x)>45 || Math.abs(o.z-B.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,38); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-2.5); }
+      // kamión s návesom: autobus tiež spomali a ide za ním
+      if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-B.x)>50 || Math.abs(o.z-B.z)>50) continue; const a=ahead(o.x,o.z,2.4,-1,44); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-3); }
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
       // zastávky linky: zabrzdí k tabuli a postojí 5–9 s
       if(B.stopT>0){ B.stopT-=dt; vT=0; if(B.stopT<=0) B.ns++; }

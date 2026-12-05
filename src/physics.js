@@ -144,6 +144,7 @@ function physics(dt) {
   }
   trafficCollide();                                          // NPC autá
   farmCollide();                                             // kombajn, traktory a vlečky
+  truckCollide();                                            // kamióny s návesom (trucks.js)
   busCollide();                                              // autobusy Arriva
   // stromy (kmeň = kruh)
   if (WORLD.treeGrid) {

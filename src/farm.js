@@ -508,6 +508,8 @@ function farmRoadBlock(T){
   for(const B of BUSES){ if(!B.active || Math.abs(B.x-T.x)>35 || Math.abs(B.z-T.z)>35) continue; const a=ahead(B.x,B.z,2.2,-2,30); if(a!==null) blk=Math.min(blk,a-T.hl-(typeof BUS_L!=='undefined'? BUS_L/2 : 6)-2); }
   for(const o of FARM.tractors){ if(o===T || !o.active || o.mode!=='road' || Math.abs(o.x-T.x)>30 || Math.abs(o.z-T.z)>30) continue;
     if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.2) continue; const a=ahead(o.x,o.z,1.8,0,25); if(a!==null) blk=Math.min(blk,a-T.hl-o.hl-2); }
+  if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-T.x)>45 || Math.abs(o.z-T.z)>45) continue;   // kamión s návesom
+    if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.2) continue; const a=ahead(o.x,o.z,2.2,0,32); if(a!==null) blk=Math.min(blk,a-T.hl-o.hl-2.5); }
   return blk;
 }
 function farmTractorRoad(T, dt){

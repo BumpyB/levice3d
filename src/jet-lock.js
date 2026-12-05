@@ -1,6 +1,6 @@
 'use strict';
 // Levice 3D – navádzané rakety stíhačky: podržaním medzerníka (mobil 🎯 ZAMERAŤ) sa po ~1 s zamkne cieľ blízko zameriavača
-// (NPC auto, autobus, vagón/lokomotíva, kombajn, traktor – alebo slnko: tepelne navádzaná raketa ho naháňa).
+// (NPC auto, autobus, kamión, vagón/lokomotíva, kombajn, traktor – alebo slnko: tepelne navádzaná raketa ho naháňa).
 // Zamknutý cieľ = červený zameriavač; raketa (R) ho potom sleduje. Zásah zničí vozidlo (aj nenavádzaná raketa do 6 m).
 const JET_LOCK={ T:null, cand:null, t:0, locked:false, beepT:0, v:new THREE.Vector3(), p:new THREE.Vector3(), q:new THREE.Vector3(), ax:0, ay:0, cx:0, cy:0 };
 const JET_LOCK_TIME=1.1, JET_LOCK_PX=70, JET_LOCK_RANGE=4500, JET_LOCK_CONE=.55;
@@ -11,6 +11,7 @@ function jetLockPos(T, out, from){
   if(T.kind==='traffic'){ if(!o.active) return null; return out.set(o.x,o.y+.8,o.z); }
   if(T.kind==='bus'){ if(!o.active || o.cx===undefined) return null; return out.set(o.cx,o.y+1.5,o.cz); }
   if(T.kind==='farm'){ if(!o.active) return null; return out.set(o.x,o.y+(o.isCombine? 2.2 : 1.3),o.z); }
+  if(T.kind==='truck'){ if(!o.active) return null; return out.set(o.x+Math.cos(o.h)*1.2,o.y+2.2,o.z+Math.sin(o.h)*1.2); }
   if(T.kind==='train'){ const c=o.c; if(o.T.gone || !c.mesh.visible || c.cx===undefined || !(TRAINS.moving.includes(o.T) || TRAINS.parked.includes(o.T))) return null;
     return out.set(c.cx, c.mesh.matrix.elements[13]+2, c.cz); }
   if(T.kind==='sam'){ if(!o.alive) return null; return out.set(o.x,o.y+2.5,o.z); }
@@ -25,6 +26,7 @@ function jetLockTargets(){
   for(const B of BUSES) if(B.active && B.cx!==undefined) L.push({ kind:'bus', o:B });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined) L.push({ kind:'train', o:{ T, c } });
   if(typeof FARM!=='undefined' && FARM.ok){ for(const C of FARM.combines) if(C.active) L.push({ kind:'farm', o:C }); for(const T of FARM.tractors) if(T.active) L.push({ kind:'farm', o:T }); }
+  if(typeof TRUCKS!=='undefined' && TRUCKS.ok) for(const T of TRUCKS.list) if(T.active) L.push({ kind:'truck', o:T });   // kamión s návesom
   if(typeof samLockTargets==='function') samLockTargets(L);   // batérie PVO Mochoviec
   if(SKY.sunDir && SKY.sun && SKY.sun.visible && SKY.sunDir.y>.02) L.unshift({ kind:'sun', o:SKY });   // slnko prvé (má prednosť)
   return L;
@@ -81,6 +83,7 @@ function jetVehBoxes(){
   const out=[];
   if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars) if(C.active) out.push({ kind:'traffic', o:C, x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl, hw:C.hw, ht:1.6 });
   for(const B of BUSES) if(B.active && B.cx!==undefined) out.push({ kind:'bus', o:B, x:B.cx, z:B.cz, y:B.y, h:B.h, hl:BUS_L/2, hw:BUS_W/2, ht:BUS_H });
+  if(typeof truckBodies==='function') for(const b of truckBodies(true)) out.push({ kind:'truck', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:3.9 });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined)
     out.push({ kind:'train', o:{ T, c }, x:c.cx, z:c.cz, y:c.mesh.matrix.elements[13], h:c.h, hl:(c.L||14)/2, hw:1.5, ht:4.3 });
   return out;
@@ -95,6 +98,7 @@ function jetVehObstacleAt(x,y,z){
 }
 function jetDestroy(b){
   if(b.kind==='traffic'){ const C=b.o; C.kn=null; trafficDespawn(C); }
+  else if(b.kind==='truck'){ if(typeof truckWreck==='function') truckWreck(b.o); }
   else if(b.kind==='bus'){ b.o.active=false; b.o.mesh.visible=false; }
   else if(b.kind==='train'){ const T=b.o.T;
     if(TRAINS.moving.includes(T)) T.gone=true;
@@ -113,4 +117,4 @@ function jetWreckNear(x,y,z){
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
   return what;
 }
-const JET_WRECK_MSG={ traffic:'🎯 Zásah – auto zničené!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };
+const JET_WRECK_MSG={ traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

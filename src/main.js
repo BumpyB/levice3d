@@ -337,6 +337,7 @@ function loop(tms){
   updateBuses(dt, state!=='paused');  // autobusy tiež
   updateTraffic(dt, state!=='paused');   // NPC autá (Felicie)
   updateFarm(dt, state!=='paused');      // kombajn a traktory (farm.js)
+  updateTrucks(dt, state!=='paused');    // kamióny s návesom (trucks.js)
   updateTrains(dt, state!=='paused'); // vlaky
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
@@ -480,6 +481,7 @@ async function boot(){
     buildSky();
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
     farmInit();                // kombajn CLAAS a traktory Zetor (reflektor kombajnu je v scéne od začiatku)
+    truckInit();               // kamióny s návesom – vlastný graf širokých ciest a trasy cez mesto
     await bootYield();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     buildJet();                // MiG-29 pre štart na letisku Tekovský Hrádok

@@ -147,6 +147,8 @@ function updateTraffic(dt, live){
     for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-C.x)>20 || Math.abs(c.z-C.z)>20) continue; const a=ahead(c.x,c.z,1.4,0,14); if(a!==null) blk=Math.min(blk,a-C.hl-2); }
     // traktor s vlečkou na ceste – autá idú za ním
     for(const o of farmBodies()){ if(Math.abs(o.x-C.x)>40 || Math.abs(o.z-C.z)>40) continue; const a=ahead(o.x,o.z,2.2,-1,35); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2); }
+    // kamión s návesom na ceste – autá spomalia za ním
+    if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-C.x)>45 || Math.abs(o.z-C.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,40); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2.5); }
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
     C.brake=vT<C.v-.5;

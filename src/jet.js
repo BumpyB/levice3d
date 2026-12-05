@@ -459,7 +459,7 @@ function jetHitObstacle(){
   const p=JET.pos, h=jetObstacleAt(p.x,p.y,p.z); if(!h) return false;
   if(h.kind==='bld') JET.pos.addScaledVector(_jF.set(0,0,1).applyQuaternion(JET.q),-(6+JET.V*.05));   // výbuch pred stenou (inak ho zakryje budova)
   if(jetIsReactor(h)){ jetCrash('💥 Náraz do reaktorovej budovy!'); JET.reactor=h.b; return true; }   // najprv výbuch stíhačky, potom cutscéna
-  jetCrash(h.kind==='tower'? '💥 Havária – chladiaca veža' : h.kind==='chim'? '💥 Havária – komín' : h.kind==='wire'? '💥 Havária – náraz do elektrického vedenia' : h.kind==='ptower'? '💥 Havária – stožiar vysokého napätia' : h.kind==='veh'? (h.V.kind==='train'? '💥 Havária – náraz do vlaku' : h.V.kind==='bus'? '💥 Havária – náraz do autobusu' : '💥 Havária – náraz do auta') : h.kind==='farm'? (h.V.isCombine? '💥 Havária – náraz do kombajnu' : '💥 Havária – náraz do traktora') : '💥 Havária – náraz do budovy'); return true;
+  jetCrash(h.kind==='tower'? '💥 Havária – chladiaca veža' : h.kind==='chim'? '💥 Havária – komín' : h.kind==='wire'? '💥 Havária – náraz do elektrického vedenia' : h.kind==='ptower'? '💥 Havária – stožiar vysokého napätia' : h.kind==='veh'? (h.V.kind==='train'? '💥 Havária – náraz do vlaku' : h.V.kind==='bus'? '💥 Havária – náraz do autobusu' : h.V.kind==='truck'? '💥 Havária – náraz do kamióna' : '💥 Havária – náraz do auta') : h.kind==='farm'? (h.V.isCombine? '💥 Havária – náraz do kombajnu' : '💥 Havária – náraz do traktora') : '💥 Havária – náraz do budovy'); return true;
 }
 // ukazovateľ plynu v paneli vľavo dole (zvislý pás; na mobile vodorovný navrchu)
 // mobil: posuvník plynu (levice-3d.html #thrSlider) – 0 % dole … 100 % hore, ťahom prstom; plyn ostane, kde ho pustíš.

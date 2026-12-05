@@ -344,13 +344,12 @@ function buildTowerBlocks(){
 
 // Reklamný stožiar pred Tescom (modrá priehradová konštrukcia, tabuľa TESCO s lampami, 0–24, čerpacia stanica)
 function buildTescoPylon(){
-  const seed={ x:-95, z:-718 };                                   // trávnatý ostrovček pri vjazde z Tureckého radu
+  // poloha podľa ortofota ZBGIS: trávnatý pás medzi parkoviskom a vjazdom z Tureckého radu (päta priehradového
+  // driku; trojuholníkový vrch s tabuľami je na snímke kvôli sklonu posunutý o ~9 m na juh, tieň padá na parkovisko)
   if(!WORLD.pois || !WORLD.pois.some(p=>/tesco/i.test(p.name||''))) return;
   const clear=(x,z)=>{ const out=[]; WORLD.roadGrid.query(x,z,out); let m=1e9, seg=null;
     for(const s of out){ const c=segClosest(x,z,s.ax,s.az,s.bx,s.bz), d=c.d-s.hw; if(d<m){ m=d; seg=s; } } return { d:m, seg }; };
-  let best=null;
-  for(let dx=-10;dx<=10;dx+=.5) for(let dz=-10;dz<=10;dz+=.5){ const x=seed.x+dx, z=seed.z+dz, c=clear(x,z);
-    const sc=Math.min(c.d,4)-Math.hypot(dx,dz)*.08; if(!best || sc>best.sc) best={ x, z, sc, seg:c.seg }; }
+  const best={ x:-107, z:-740 }; best.seg=clear(best.x,best.z).seg;
   const { x, z }=best, gy=groundH(x,z);
   // tabule kolmo na Turecký rad (čitateľné z oboch smerov jazdy)
   let rd=null, rdD=1e9; { const out=[]; WORLD.roadGrid.query(x,z,out); for(const s of out){ if(s.rank===undefined || !/Tureck/.test(s.name||'')) continue; const c=segClosest(x,z,s.ax,s.az,s.bx,s.bz); if(c.d<rdD){ rdD=c.d; rd=s; } } }
@@ -889,48 +888,70 @@ function buildHypernova(){
     for(let i=0;i<4;i++) lamp(XE+.3,yC+1.9,-999+i*3.5,Math.PI/2);
     const w1=hnWordPlane(12.5,2.1); w1.rotation.y=-Math.PI/2; w1.position.set(westX(-1020)-.18,yC+.2,-1020); scene.add(w1);
     const w2=hnMarkPlane(3.6,4.3); w2.rotation.y=-Math.PI/2; w2.position.set(westX(-1035)-.18,yC+.1,-1035); scene.add(w2); }
-  // --- nárožie: dve vysoké sklené steny s modrou mriežkou, šikmá presklená strecha, dosky s logom ---
-  const SCR=12, scrBot=gA+6.1, scrTop=roofY+5.3, scrY=(scrBot+scrTop)/2, sh=scrTop-scrBot, ZE=ZS-SCR/2;
+  // --- nárožie: presklená „veža“ 12 × 12 m s pultovou strechou (podľa fotiek) ---
+  // Najvyššia je pri rohu a pozdĺž východnej steny (z Tureckého radu je vrch vodorovný), smerom na západ
+  // strecha klesá – južná stena je preto lichobežník so šikmou hornou hranou. Pomery z fotky (vzťažené na šírku
+  // veže nad markízou): vrch pri rohu ≈ 1,04 × šírka, nízky koniec ≈ 0,75 × šírka; logo ≈ 0,55 × šírka v strede steny.
+  const SCR=12, scrBot=gA+6.1, Hc=bandY+12.45, Hl=bandY+9.05, oH=1.5, ZE=ZS-SCR/2;
   const glassSc=M(0xffffff,{ map:hnPaleTex(5,3) });               // výplň nárožia (v noci svieti)
   const glassEn=M(0xffffff,{ map:hnGlassTex(6,1,HN_BLUE) });      // modré sklo vstupnej steny
-  const barV=new THREE.BoxGeometry(.18,sh,.18); barV.userData.shared=true;
-  const barH=new THREE.BoxGeometry(SCR+.18,.18,.18); barH.userData.shared=true;
-  const trG=new THREE.BoxGeometry(.16,5.4,.16); trG.userData.shared=true;
-  const trTex=(g,W,H)=>{                                          // priestorový rám šikmej strechy nad stenou
-    g.strokeStyle='#4f7ba9'; g.lineWidth=Math.max(2,W/70);
-    for(let i=0;i<=9;i++){ const x=W*i/9; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H); g.stroke(); }
-    for(let j=0;j<=3;j++){ const y=H*j/3; g.beginPath(); g.moveTo(0,y); g.lineTo(W,y); g.stroke(); }
-    g.lineWidth=Math.max(1,W/150);
-    for(let i=0;i<9;i++){ const x=W*i/9; g.beginPath(); g.moveTo(x,H); g.lineTo(x+W/9,0); g.stroke(); }
-    g.lineWidth=Math.max(4,W/40); g.strokeRect(g.lineWidth/2,g.lineWidth/2,W-g.lineWidth,H-g.lineWidth); };
-  const tilt=.5, trH=5.4;
-  // jedna stena nárožia: os je stred steny, rotY otočí sklo smerom od fasády, side ukazuje ku rohu
-  const cornerWall=(cx,cz,rotY,side)=>{   // side: +1 = roh je na kladnej lokálnej osi x
+  const barU=new THREE.BoxGeometry(.18,1,.18); barU.userData.shared=true;     // jednotkové tyče (natiahnu sa scale)
+  const barX=new THREE.BoxGeometry(1,.18,.18); barX.userData.shared=true;
+  const dg=new THREE.BoxGeometry(1,.15,.15); dg.userData.shared=true;
+  // štvoruholník v rovine xy skupiny (ľavý dolný, pravý dolný, pravý horný, ľavý horný); UV podľa celej výšky výplne
+  const trap=(x0,x1,ya0,yb0,ya1,yb1,z,mat,G)=>{ const vH=Hc-oH-scrBot, U=x=>(x+SCR/2)/SCR, V=y=>(y-scrBot)/vH;
+    const geo=new THREE.BufferGeometry();
+    geo.setAttribute('position',new THREE.Float32BufferAttribute([x0,ya0,z, x1,yb0,z, x1,yb1,z, x0,ya1,z],3));
+    geo.setAttribute('uv',new THREE.Float32BufferAttribute([U(x0),V(ya0), U(x1),V(yb0), U(x1),V(yb1), U(x0),V(ya1)],2));
+    geo.setIndex([0,1,2,0,2,3]); geo.computeVertexNormals();
+    const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; G.add(m); return m; };
+  const rod=(G,x0,y0,x1,y1,z,geo)=>{ const m=new THREE.Mesh(geo||barX,blueSol), L=Math.hypot(x1-x0,y1-y0);   // tyč medzi dvoma bodmi v rovine steny
+    m.scale.x=L; m.position.set((x0+x1)/2,(y0+y1)/2,z); m.rotation.z=Math.atan2(y1-y0,x1-x0); m.castShadow=true; G.add(m); };
+  // jedna stena nárožia: os je stred steny, rotY otočí sklo smerom od fasády, side ukazuje ku rohu, slope = šikmý vrch
+  const cornerWall=(cx,cz,rotY,side,slope)=>{
     const G=new THREE.Group(); G.position.set(cx,0,cz); G.rotation.y=rotY; scene.add(G);
-    const oH=2.3, glH=sh-oH;                                       // hore ostáva len otvorený rám
-    const gl=new THREE.Mesh(new THREE.PlaneGeometry(SCR,glH),glassSc); gl.position.set(0,scrBot+glH/2,.45); G.add(gl);
-    for(let i=0;i<=4;i++){ const m=new THREE.Mesh(barV,blueSol);
-      m.position.set(-SCR/2+SCR*i/4,scrY,.56); m.castShadow=true; G.add(m); }
-    for(let j=0;j<=4;j++){ const m=new THREE.Mesh(barH,blueSol);
-      m.position.set(0,scrBot+sh*j/4,.56); m.castShadow=true; G.add(m); }
-    const dg=new THREE.BoxGeometry(1,.15,.15); dg.userData.shared=true;          // výstuhy v otvorenom ráme
-    for(let i=0;i<4;i++){ const bayW=SCR/4, L=Math.hypot(bayW,oH);
-      const m=new THREE.Mesh(dg,blueSol); m.scale.x=L;
-      m.position.set(-SCR/2+bayW*(i+.5),scrTop-oH/2,.5); m.rotation.z=Math.atan2(oH,bayW)*(i%2? -1:1);
-      m.castShadow=true; G.add(m); }
-    const p=hnMarkPlane(6.6,6.6); p.position.set(side,roofY+1.7,.8); G.add(p);   // veľké logo blízko rohu
-    for(let i=0;i<5;i++) lamp(-SCR/2+1.2+i*(SCR-2.4)/4,scrTop+.15,.55,0,1.9,G);  // lampy na dlhých ramenách
-    const sc=Math.cos(tilt), sn=Math.sin(tilt), trW=SCR-2.6, xO=-side*1.3;      // strecha končí pred rohom (rez)
-    const sg=new THREE.Mesh(new THREE.PlaneGeometry(trW,trH),glassSc);           // šikmá presklená strecha
-    sg.position.set(xO,scrTop+trH/2*sc-.2,.4-trH/2*sn); sg.rotation.x=-tilt; sg.receiveShadow=true; G.add(sg);
-    const tr=hnCanvasPlane(trW,trH,trTex,true,60);                               // rám na nej
-    tr.position.set(xO,scrTop+trH/2*sc-.12,.45-trH/2*sn); tr.rotation.x=-tilt; G.add(tr);
-    for(const q2 of [-1,1]){ const m=new THREE.Mesh(trG,blueSol);                // vonkajšie nosníky
-      m.position.set(xO+q2*(trW/2-.1),scrTop+trH/2*sc-.15,.45-trH/2*sn); m.rotation.x=-tilt; m.castShadow=true; G.add(m); }
-    const roh=new THREE.Mesh(new THREE.BoxGeometry(.3,scrTop+trH*sc*.88-scrBot,.3),blueSol);
-    roh.position.set(side*SCR/2,(scrBot+scrTop+trH*sc*.88)/2,.5); roh.castShadow=true; G.add(roh); };  // rohový stĺp cez celú výšku
-  cornerWall(XE-SCR/2,ZS,0,1);            // južná strana nárožia – hľadí na parkovisko
-  cornerWall(XE,ZE,Math.PI/2,-1);         // východná strana nárožia – hľadí na Turecký rad
+    const top=x=> slope? Hl+(Hc-Hl)*(side*x+SCR/2)/SCR : Hc, xa=-SCR/2, xb=SCR/2;
+    // spodok otvoreného rámu: pri šikmej stene vodorovne nad logom (nad ním je na fotke trojuholník s výstuhami), inak pás oH pod vrchom
+    const ob=x=> slope? Hl : top(x)-oH;
+    trap(xa,xb, scrBot,scrBot, ob(xa),ob(xb), .45, glassSc, G);                    // výplň; hore ostáva otvorený rám
+    for(let i=0;i<=4;i++){ const x=xa+SCR*i/4, h=top(x)-scrBot, m=new THREE.Mesh(barU,blueSol);   // zvislé stĺpiky
+      m.scale.y=h; m.position.set(x,scrBot+h/2,.56); m.castShadow=true; G.add(m); }
+    const yLow=Math.min(ob(xa),ob(xb));
+    for(let j=0;j<3;j++) rod(G,xa,scrBot+(yLow-scrBot)*j/3,xb,scrBot+(yLow-scrBot)*j/3,.56);    // vodorovné priečle
+    rod(G,xa,ob(xa),xb,ob(xb),.56); rod(G,xa,top(xa),xb,top(xb),.56);              // spodok a vrch otvoreného rámu
+    for(let i=0;i<4;i++){ const x0=xa+SCR*i/4, x1=x0+SCR/4, up=i%2===0;            // výstuhy v otvorenom ráme (cik-cak)
+      if(top(up? x1 : x0)-ob(up? x1 : x0)<.3) continue;                            // pri nízkom konci šikmej steny nie je miesto
+      rod(G,x0,up? ob(x0) : top(x0),x1,up? top(x1) : ob(x1),.5,dg); }
+    const lgS=6.6, lgTop=Hl-.2, lx=side*.3;
+    const p=hnMarkPlane(lgS,lgS); p.position.set(lx,lgTop-lgS/2,.8); G.add(p);       // logo v strede steny, tesne pod nízkym koncom strechy
+    for(let i=0;i<5;i++) lamp(lx-2.6+i*1.3,lgTop+.15,.75,0,1.1,G);                  // svietidlá nad logom (fotka)
+    const roh=new THREE.Mesh(barU,blueSol); roh.scale.set(1.7,Hc-scrBot,1.7);        // rohový stĺp cez celú výšku
+    roh.position.set(side*SCR/2,(scrBot+Hc)/2,.5); roh.castShadow=true; G.add(roh);
+    return G; };
+  cornerWall(XE-SCR/2,ZS,0,1,true);        // južná strana nárožia – hľadí na parkovisko, vrch stúpa k rohu
+  cornerWall(XE,ZE,Math.PI/2,-1,false);    // východná strana nárožia – hľadí na Turecký rad, vrch vodorovný
+  // zadné steny nad strechou haly (severná ako lichobežník, západná po nízky koniec) – veža je uzavretá
+  { const xw=XE-SCR, xe=XE+.45, zn=ZS-SCR, zs=ZS+.45;
+    const N=new THREE.Group(); N.position.set(XE-SCR/2,0,zn); scene.add(N);
+    trap(-SCR/2,SCR/2, roofY,roofY, Hl,Hc, 0, glassSc, N);
+    rod(N,-SCR/2,Hl,SCR/2,Hc,0); for(let i=0;i<=4;i++){ const x=-SCR/2+SCR*i/4, h=Hl+(Hc-Hl)*i/4-roofY, m=new THREE.Mesh(barU,blueSol);
+      m.scale.y=h; m.position.set(x,roofY+h/2,0); N.add(m); }
+    const W=new THREE.Group(); W.position.set(xw,0,ZE); W.rotation.y=Math.PI/2; scene.add(W);
+    trap(-SCR/2,SCR/2, roofY,roofY, Hl,Hl, 0, glassSc, W); rod(W,-SCR/2,Hl,SCR/2,Hl,0);
+    // pultová strecha: sklo a priestorový rám, od východnej hrany (Hc) k západnej (Hl)
+    const trTex=(g,W2,H2)=>{ g.strokeStyle='#4f7ba9'; g.lineWidth=Math.max(2,W2/70);
+      for(let i=0;i<=6;i++){ const x=W2*i/6; g.beginPath(); g.moveTo(x,0); g.lineTo(x,H2); g.stroke(); }
+      for(let j=0;j<=6;j++){ const y=H2*j/6; g.beginPath(); g.moveTo(0,y); g.lineTo(W2,y); g.stroke(); }
+      g.lineWidth=Math.max(1,W2/150);
+      for(let i=0;i<6;i++) for(let j=0;j<6;j++){ g.beginPath(); g.moveTo(W2*i/6,H2*j/6); g.lineTo(W2*(i+1)/6,H2*(j+1)/6); g.stroke(); }
+      g.lineWidth=Math.max(4,W2/40); g.strokeRect(g.lineWidth/2,g.lineWidth/2,W2-g.lineWidth,H2-g.lineWidth); };
+    const trM=hnCanvasPlane(4,4,trTex,true,90).material; trM.userData.shared=true;
+    const roofQ=(mat,dy)=>{ const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute([xe,Hc+dy,zs, xe,Hc+dy,zn, xw,Hl+dy,zn, xw,Hl+dy,zs],3));
+      geo.setAttribute('uv',new THREE.Float32BufferAttribute([0,0, 1,0, 1,1, 0,1],2));
+      geo.setIndex([0,2,1,0,3,2]); geo.computeVertexNormals();
+      const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; scene.add(m); return m; };
+    roofQ(glassSc,0); roofQ(trM,.08); }
   // --- markíza okolo rohu: modrá rímsa na žltých valcoch, zastrešuje vchod z oboch strán ---
   { const D=4.3, top=bandY-.02, xW=XE-13.5, xF=XE+D, zN=ZS-14;
     box(xW,xF,ZS,ZS+D,top-.34,top,capM);                          // doska popri južnej stene cez nárožie
@@ -1034,16 +1055,9 @@ function buildHypernova(){
       box(x-.63,x+.63,z-.95,z+.95,gz,gz+1.15,greenM);
       const l=new THREE.Mesh(lidG,darkM); l.position.set(x,gz+1.2,z); l.castShadow=true; scene.add(l); } }
   // --- totem pri križovatke: biely stĺp, žltá tabuľa s logom, modrý pás „Nákupné centrum" ---
-  // v skutočnosti stál pri križovatke Tureckého radu s príjazdovou cestou od parkoviska, nie vnútri neho
-  { const seed={ x:-79, z:-950 };                                     // trávnatý roh medzi príjazdovou cestou a Tureckým radom
-    const out=[]; WORLD.roadGrid.query(seed.x,seed.z,out);
-    let best=null;
-    for(let dx=-8;dx<=8;dx+=1) for(let dz=-8;dz<=8;dz+=1){ const x=seed.x+dx, z=seed.z+dz;
-      let d=1e9; for(const s of out){ const q2=segClosest(x,z,s.ax,s.az,s.bx,s.bz); d=Math.min(d,q2.d-s.hw); }
-      if(d<3 || d>8) continue;                                         // pri vozovke, ale nie v nej
-      const bb=[]; WORLD.bldGrid.query(x,z,bb);
-      if(bb.some(q=>q.pts && !q.noRender && pointInPoly(x,z,q.pts))) continue;
-      const sc=-Math.hypot(dx,dz)+Math.min(d,5)*.7; if(!best||sc>best.sc) best={ x, z, sc }; }
+  // poloha podľa ortofota ZBGIS: trávnatý roh pri príjazdovej ceste od severnej križovatky Tureckého radu, južne od priechodu
+  // (päta z tieňa a sklonu stožiara na snímke; tabuľa je natiahnutá V–Z, teda čelom k autám prichádzajúcim od križovatky)
+  { const best={ x:-102.5, z:-1024 };
     if(best){ const { x, z }=best, gz=groundH(x,z);
       box(x-.8,x+.8,z-.8,z+.8,gz,gz+.3,concM);
       const pole=new THREE.Mesh(new THREE.CylinderGeometry(.3,.36,6.4,10),M(0xd6d5d0,{ side:THREE.FrontSide }));
@@ -1064,9 +1078,9 @@ function buildHypernova(){
       const fm=new THREE.MeshLambertMaterial({ map:t }); fm.userData.shared=true;
       const sd=new THREE.MeshLambertMaterial({ color:0x9aa1a7 }); sd.userData.shared=true;
       const board=new THREE.Mesh(new THREE.BoxGeometry(4.6,2.75,.3),[sd,sd,sd,sd,fm,fm]);
-      board.position.set(x,gz+7.9,z); board.rotation.y=Math.PI/2; board.castShadow=true; scene.add(board);
-      box(x-.18,x+.18,z-2.3,z+2.3,gz+9.25,gz+9.42,sd);                    // rama nad tabuľou
-      for(const s of [-1,1]) for(let i=0;i<2;i++) lamp(x+s*.22,gz+9.56,z-1.3+i*2.6,s*Math.PI/2);
+      board.position.set(x,gz+7.9,z); board.castShadow=true; scene.add(board);   // čelo na sever a juh
+      box(x-2.3,x+2.3,z-.18,z+.18,gz+9.25,gz+9.42,sd);                    // rama nad tabuľou
+      for(const s of [-1,1]) for(let i=0;i<2;i++) lamp(x-1.3+i*2.6,gz+9.56,z+s*.22,s>0? 0 : Math.PI);
       const pb={ pts:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([aq,bq])=>({ x:x+aq, z:z+bq })),
         cx:x, cz:z, area:4, levels:0, type:'hypernova', noRender:true, id:-7912, rad:1.6 };
       WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb); } }
