@@ -190,6 +190,13 @@ function bldInit(){
     for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id)) || b.area<300) continue; const d=Math.hypot(b.cx-U.x,b.cz-U.z); if(d<ud){ ud=d; ub=b; } }
     if(ub) ub.custom='klc-urad'; }
   for(const b of WORLD.buildings) if(b.id===DESKA_ID) b.custom='deska-bar';   // Deska bar – vlastný model (buildDeskaBar)
+  // Tesco na Tureckom rade: halu kreslí buildTesco (landmarks.js); LLS časti pred/za halou sú jej pavilón a rampa
+  for(const b of WORLD.buildings) if(b.id===TESCO_ID) b.custom='tesco';
+  { const V=project(48.223436,18.597402);                                     // vstupný pavilón (LLS)
+    for(const b of WORLD.buildings){ if(!/^lls/.test(String(b.id))) continue;
+      if(b.area<130 && Math.hypot(b.cx-V.x,b.cz-V.z)<7) b.custom='tesco-vestibule';
+      else if(b.area>150 && b.area<260 && Math.hypot(b.cx+167.6,b.cz+894.7)<10) b.custom='tesco-dock';
+      else if(b.area<70 && Math.hypot(b.cx+219.8,b.cz+792.6)<7) b.custom='tesco-annex'; } }
   for(const b of WORLD.buildings){
     if(b.kind==='train_station' && /Levice/.test(b.name||'') && b.lid){   // železničná stanica: valbová strecha, odkvap ~7,7 m (fasádu dokreslí buildStation)
       b.station=true; b.lid={ ...b.lid, rs:'hipped', rh:Math.max(2.5, Math.min(4, b.lid.h-7.6)), across:false }; }

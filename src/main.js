@@ -451,6 +451,7 @@ async function boot(){
     await bootYield();
     staticBuild(buildBusStation);
     staticBuild(buildShopDetails);
+    staticBuild(buildTesco);          // veľká hala s obkladom, vstupom, bilbordmi a kioskom (landmarks.js)
     staticBuild(buildTescoPylon);
     staticBuild(buildSquare);
     staticBuild(buildDeskaBar);
