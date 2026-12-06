@@ -794,20 +794,21 @@ function jetWarnings(dt){
     W.alt=!JET.gear && agl<60 && !W.pullup;
   }
   let red=false, newAmber=false;
+  const lzpQuiet=typeof samAllDead==='function' && samAllDead(), mute=k=>lzpQuiet && (k==='lzp' || k==='lzpnear');   // PVO zničená – LZP1 len na HUD, bez tónu a hlasu
   for(const [k,,c] of JET_WARN_DEF){ const on=!!W[k]; JET_WARN.items[k].classList.toggle('on',on);
-    if(on && c==='r') red=true; if(on && c==='a' && !JET_WARN.last[k]){ const now=performance.now(); JET_WARN.ann=JET_WARN.ann||{};
+    if(on && c==='r' && !mute(k)) red=true; if(on && c==='a' && !mute(k) && !JET_WARN.last[k]){ const now=performance.now(); JET_WARN.ann=JET_WARN.ann||{};
       if(now-(JET_WARN.ann[k]||-1e9)>15000){ newAmber=true; JET_WARN.ann[k]=now; } }   // tá istá oranžová výstraha s tónom a hlasom najviac raz za 15 s
     JET_WARN.last[k]=on; }
   // zvuk: červené – rýchle pípanie (opakovane), oranžové – dvojtón pri vzniku
   JET_WARN.beepT-=dt;
-  if(red && JET_WARN.beepT<=0){ JET_WARN.beepT=.42; jetWarnTone(W.missile? [1700,1700,1700] : W.pullup? [1250,1250] : W.stall? [880,700] : W.lzp? [520,520] : [1000],W.missile? .07 : .11,.06); }
+  if(red && JET_WARN.beepT<=0){ JET_WARN.beepT=.42; jetWarnTone(W.missile? [1700,1700,1700] : W.pullup? [1250,1250] : W.stall? [880,700] : W.lzp && !lzpQuiet? [520,520] : [1000],W.missile? .07 : .11,.06); }
   if(!red) JET_WARN.beepT=0;
   if(newAmber) jetWarnTone([660,880],.16,.05);
   // hlas po slovensky: najsúrnejšia červená sa opakuje každé ~2,5 s, oranžová raz pri vzniku
   JET_WARN.sayT-=dt;
-  const top=JET_WARN_DEF.find(([k,,c])=>c==='r' && W[k]);
-  if(top && (JET_WARN.sayT<=0 || JET_WARN.lastTop!==top[0])){ JET_WARN.sayT=2.5; jetSayKey(top[0],true); }   // nová výstraha hneď, tá istá každé 2,5 s
-  else if(!top && newAmber){ const a=JET_WARN_DEF.find(([k,,c])=>c==='a' && W[k]); if(a) jetSayKey(a[0],false); }
+  const top=JET_WARN_DEF.find(([k,,c])=>c==='r' && W[k] && !mute(k));
+  if(top && (JET_WARN.sayT<=0 || JET_WARN.lastTop!==top[0])){ JET_WARN.sayT=top[0]==='lzp'? 10 : 2.5; jetSayKey(top[0],true); }   // nová výstraha hneď, tá istá každé 2,5 s (zakázaný priestor každých 10 s)
+  else if(!top && newAmber){ const a=JET_WARN_DEF.find(([k,,c])=>c==='a' && W[k] && !mute(k)); if(a) jetSayKey(a[0],false); }
   JET_WARN.lastTop=top? top[0] : null;
   if(!top && !Object.values(W).some(Boolean) && JET_WARN.speaking){ JET_WARN.speaking=false; try{ speechSynthesis.cancel(); }catch(e){} try{ JET_WARN.src && JET_WARN.src.stop(); }catch(e){} JET_WARN.sayT=0; }
 }

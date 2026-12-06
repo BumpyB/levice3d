@@ -477,6 +477,8 @@ function samWarn(W){
   if(near) SAM.nearUntil=now+3;
   W.lzpnear=!SAM.inside && now<(SAM.nearUntil||0);
 }
+// všetky batérie zničené – priestor nikto nebráni, hlasové hlásenia LZP1 mlčia (do novej stíhačky, samReset)
+function samAllDead(){ return SAM.built && SAM.sites.length>0 && SAM.sites.every(S=>!S.alive); }
 function samLockTargets(L){ for(const S of SAM.sites) if(S.alive && S.g.visible) L.push({ kind:'sam', o:S }); }
 function samWreckNear(x,y,z){
   let hit=false;
