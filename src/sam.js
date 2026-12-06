@@ -15,9 +15,9 @@ const SAM_GRACE=4, SAM_HOSTILE=10, SAM_MAXAIR=2, SAM_FUZE=12, SAM_KILL=18;   // 
 const SAM_FLARES=30, SAM_CHAFF=30, SAM_SALVO_CD=.6;   // MiG-29: 2 výmetnice BVP-30-26M, spolu 60 nábojov (svetlice PPI-26 a chaff PPR-26)
 // druhy batérií: rad = radarová dlhého dosahu, ir = krátkeho dosahu s tepelným navádzaním
 // L, d = dĺžka a priemer rakety (rad ~ 48N6 systému S-300: 7,5 m × 0,515 m; ir ~ 9M37: 2,2 m × 0,12 m), ign = studený štart
-// (raketu vyhodí plyn z kontajnera, motor sa zapáli až nad ním), smoke = veľkosť dymu
-const SAM_KIND={ rad:{ range:9000, ant:7, reload:7, vmax:1150, burn:4.5, acc:300, gmax:30, life:18, L:7.5, d:.515, ign:.45, smoke:1 },
-                 ir:{ range:5500, ant:3.2, reload:5, vmax:750, burn:3, acc:350, gmax:24, life:12, L:2.2, d:.12, ign:0, smoke:.45 } };
+// (raketu vyhodí plyn z kontajnera, motor sa zapáli až nad ním), smoke = veľkosť dymu, ammo = rakety na batérii (4 kontajnery / rúry)
+const SAM_KIND={ rad:{ range:9000, ant:7, reload:7, vmax:1150, burn:4.5, acc:300, gmax:30, life:18, L:7.5, d:.515, ign:.45, smoke:1, ammo:4 },
+                 ir:{ range:5500, ant:3.2, reload:5, vmax:750, burn:3, acc:350, gmax:24, life:12, L:2.2, d:.12, ign:0, smoke:.45, ammo:4 } };
 const _sA=new THREE.Vector3(), _sB=new THREE.Vector3(), _sC=new THREE.Vector3(), _sUp=new THREE.Vector3(0,1,0);
 
 function samInit(){
@@ -45,11 +45,13 @@ function samLauncherModel(){
   const g=new THREE.Group(), M=samMats(); samChassis(g,11);
   const piv=new THREE.Group(); piv.position.set(0,2.1,-4.6); g.add(piv);
   const tg=new THREE.CylinderGeometry(.42,.42,7.5,12); tg.translate(0,3.75,0);
+  const rounds=[];   // rakety v kontajneroch: po výstrele zmizne veko (prázdny kontajner je otvorený)
   for(const [x,z] of [[-.47,-.47],[.47,-.47],[-.47,.47],[.47,.47]]){ const t=new THREE.Mesh(tg,M.tube); t.position.set(x,0,z); piv.add(t);
-    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.44,.44,.08,12),M.dark); cap.position.set(x,7.5,z); piv.add(cap); }
+    const cap=new THREE.Mesh(new THREE.CylinderGeometry(.44,.44,.08,12),M.dark); cap.position.set(x,7.5,z); piv.add(cap);
+    rounds.push({ mesh:cap, at:new THREE.Vector3(x,4,z) }); }
   const frame=new THREE.Mesh(new THREE.BoxGeometry(2.2,.3,2.2),M.dark); frame.position.y=.15; piv.add(frame);
   piv.rotation.x=.12;                 // os y kontajnerov = takmer zvisle, mierne dozadu
-  g.userData.piv=piv; return g;
+  g.userData.piv=piv; g.userData.rounds=rounds; return g;
 }
 function samIrLauncherModel(){   // krátky dosah: podvozok s otočnou vežou, 4 rúry na ramenách po bokoch optického zameriavača
   const g=new THREE.Group(), M=samMats(); samChassis(g,7.5);
@@ -58,9 +60,12 @@ function samIrLauncherModel(){   // krátky dosah: podvozok s otočnou vežou, 4
   const eye=new THREE.Mesh(new THREE.BoxGeometry(.7,.8,.8),M.dark); eye.position.set(0,1,0); tur.add(eye);
   const piv=new THREE.Group(); piv.position.set(0,1.05,0); tur.add(piv);
   const tg=new THREE.CylinderGeometry(.14,.14,2.4,10); tg.rotateX(Math.PI/2);
+  const rounds=[];   // rakety v rúrach: vystrelená rúra zmizne (prázdne rameno)
   for(const sx of [-1,1]){ const arm=new THREE.Mesh(new THREE.BoxGeometry(.12,.12,1.2),M.dark); arm.position.set(sx*.55,0,0); arm.rotation.z=Math.PI/2; piv.add(arm);
-    for(const [dx,dy] of [[0,.16],[0,-.16]]){ const t=new THREE.Mesh(tg,M.tube); t.position.set(sx*(.85+dx),dy,.2); piv.add(t); } }
-  piv.rotation.x=-.35; g.userData.piv=piv; g.userData.tur=tur; return g;
+    for(const [dx,dy] of [[0,.16],[0,-.16]]){ const t=new THREE.Mesh(tg,M.tube); t.position.set(sx*(.85+dx),dy,.2); piv.add(t);
+      rounds.push({ mesh:t, at:new THREE.Vector3(sx*(.85+dx),dy,1.5) }); } }
+  rounds.sort((a,b)=>b.at.y-a.at.y || a.at.x-b.at.x);   // vľavo hore, vpravo hore, vľavo dole, vpravo dole
+  piv.rotation.x=-.35; g.userData.piv=piv; g.userData.tur=tur; g.userData.rounds=[rounds[0],rounds[1],rounds[2],rounds[3]]; return g;
 }
 function samRadarModel(){
   const g=new THREE.Group(), M=samMats(); samChassis(g,9);
@@ -70,9 +75,20 @@ function samRadarModel(){
   const face=new THREE.Mesh(new THREE.BoxGeometry(3.9,2.3,.05),M.dark); face.position.z=.15; face.rotation.x=-.25; head.add(face);
   g.userData.head=head; return g;
 }
-// miesto batérie: rovné pole bez budov a ciest, mimo areálu elektrárne
+// vodná plocha (OSM jazerá, nádrže) alebo rieka do 20 m – batéria nesmie stáť vo vode
+function samInWater(x,z){
+  for(const wa of WORLD.waterAreas||[]){
+    if(!wa.bb){ let a=1e9,b=1e9,c=-1e9,d=-1e9; for(const p of wa.pts){ a=Math.min(a,p.x); b=Math.min(b,p.z); c=Math.max(c,p.x); d=Math.max(d,p.z); } wa.bb=[a-25,b-25,c+25,d+25]; }
+    if(x<wa.bb[0]||z<wa.bb[1]||x>wa.bb[2]||z>wa.bb[3]) continue;
+    if(pointInPoly(x,z,wa.pts)) return true;
+    for(let i=0;i<wa.pts.length;i++){ const p=wa.pts[i], q=wa.pts[(i+1)%wa.pts.length]; if(pointSegDist(x,z,p.x,p.z,q.x,q.z)<20) return true; } }
+  if(WORLD.riverGrid){ const Q=[]; WORLD.riverGrid.query(x,z,Q); for(const r of Q) if(segClosest(x,z,r.ax,r.az,r.bx,r.bz).d<(r.hw||4)+20) return true; }
+  return false;
+}
+// miesto batérie: rovné pole bez budov, ciest a vody, mimo areálu elektrárne
 function samSpotOk(x,z){
   const B=[]; WORLD.bldGrid.query(x,z,B); if(B.length) return false;
+  if(samInWater(x,z)) return false;
   const R=[]; WORLD.roadGrid.query(x,z,R); for(const s of R) if(segClosest(x,z,s.ax,s.az,s.bx,s.bz).d<(s.hw||4)+18) return false;
   if(typeof mochInPlant==='function' && mochInPlant(x,z)) return false;
   if(WORLD.bounds && !pointInPoly(x,z,WORLD.bounds)) return false;
@@ -81,18 +97,23 @@ function samSpotOk(x,z){
 }
 function samBuild(){
   SAM.built=true; samInit();
-  for(const [ang,kind] of [[30,'rad'],[120,'ir'],[210,'rad'],[300,'ir']]){
-    const a=ang*Math.PI/180, K=SAM_KIND[kind]; let spot=null;
-    for(let r=0;r<=600 && !spot;r+=40) for(let k=0;k<12 && !spot;k++){ const b=k/12*Math.PI*2, R=2350+(k%2? r : -r*.5);
+  // pri každom načítaní iné rozostavenie: celé pootočené, každá batéria ±20° a 2,2–3,2 km od stredu; druhy sa striedajú (obkľúčenie ostáva)
+  const rot=Math.random()*360, kinds=Math.random()<.5? ['rad','ir'] : ['ir','rad'];
+  for(let i=0;i<4;i++){
+    const kind=kinds[i%2], K=SAM_KIND[kind]; let spot=null;
+    for(let tr=0;tr<8 && !spot;tr++){   // bez voľného miesta (les, voda, obec) skúsi iný náhodný uhol a vzdialenosť – vždy 4 batérie
+    const a=(rot+i*90+(Math.random()*40-20)*(1+tr*.5))*Math.PI/180, R0=2200+Math.random()*1000, b0=Math.random()*Math.PI*2;
+    for(let r=0;r<=600 && !spot;r+=40) for(let k=0;k<12 && !spot;k++){ const b=b0+k/12*Math.PI*2, R=R0+(k%2? r : -r*.5);
       const x=LZP1.x+Math.cos(a)*R+Math.cos(b)*r*.6, z=LZP1.z+Math.sin(a)*R+Math.sin(b)*r*.6;
-      if(samSpotOk(x,z) && samSpotOk(x+Math.cos(a+Math.PI/2)*28,z+Math.sin(a+Math.PI/2)*28)) spot={ x, z }; }
+      const ry=Math.random()*Math.PI*2, c=Math.cos(ry), sn=Math.sin(ry);   // otočenie stanovišťa; radar stojí v (-16, 6) od vozidla
+      if(samSpotOk(x,z) && (kind!=='rad' || samSpotOk(x-16*c+6*sn, z+16*sn+6*c))) spot={ x, z, ry }; } }
     if(!spot) continue;
-    const S={ x:spot.x, z:spot.z, y:groundH(spot.x,spot.z), kind, K, alive:true, cd:2+Math.random()*3, track:0 };
-    S.g=new THREE.Group(); S.g.position.set(S.x,S.y,S.z); S.g.rotation.y=Math.random()*Math.PI*2; scene.add(S.g);
-    if(kind==='rad'){ const L=samLauncherModel(); S.g.add(L); S.piv=L.userData.piv; S.pivRest=.12;
+    const S={ x:spot.x, z:spot.z, y:groundH(spot.x,spot.z), kind, K, alive:true, cd:2+Math.random()*3, track:0, ammo:K.ammo };
+    S.g=new THREE.Group(); S.g.position.set(S.x,S.y,S.z); S.g.rotation.y=spot.ry; scene.add(S.g);
+    if(kind==='rad'){ const L=samLauncherModel(); S.g.add(L); S.piv=L.userData.piv; S.pivRest=.12; S.rounds=L.userData.rounds;
       const R=samRadarModel(); R.position.set(-16,0,6); R.rotation.y=.5; S.g.add(R); S.head=R.userData.head;
       R.position.y=groundH(S.x+R.position.x,S.z+R.position.z)-S.y; }   // radar stojí na svojom teréne (otočenie skupiny je malá chyba)
-    else { const L=samIrLauncherModel(); S.g.add(L); S.piv=L.userData.piv; S.tur=L.userData.tur; S.pivRest=-.35; }
+    else { const L=samIrLauncherModel(); S.g.add(L); S.piv=L.userData.piv; S.tur=L.userData.tur; S.pivRest=-.35; S.rounds=L.userData.rounds; }
     S.g.traverse(o=>{ if(o.isMesh){ o.castShadow=true; o.userData.mat0=o.material; } });
     SAM.sites.push(S); }
   console.log('PVO Mochovce: '+SAM.sites.length+' batérie ('+SAM.sites.map(S=>S.kind).join(', ')+')');
@@ -210,8 +231,11 @@ function samLaunch(S){
   const K=S.K; let M=SAM.mis.find(m=>!m.on && m.kind===S.kind);
   if(!M){ M={ g:samMissileMesh(K), kind:S.kind, pos:new THREE.Vector3(), dir:new THREE.Vector3(), vel:new THREE.Vector3() }; SAM.mis.push(M); }
   S.g.updateMatrixWorld(true); const wq=S.piv.getWorldQuaternion(new THREE.Quaternion());
-  if(S.kind==='rad'){ S.piv.localToWorld(M.pos.set(0,4,0)); M.dir.set(0,1,0).applyQuaternion(wq).normalize(); }   // zvislý štart z kontajnera
-  else { S.piv.localToWorld(M.pos.set((S.side=-(S.side||1))*.85,0,1.5)); M.dir.set(0,0,1).applyQuaternion(wq).normalize(); }   // šikmo z rúry, striedavo vľavo/vpravo
+  const rd=S.rounds[S.K.ammo-S.ammo]; S.ammo--; rd.mesh.visible=false;   // ďalší plný kontajner / rúra v poradí
+  S.piv.localToWorld(M.pos.copy(rd.at));
+  if(S.kind==='rad') M.dir.set(0,1,0).applyQuaternion(wq).normalize();   // zvislý štart z kontajnera
+  else M.dir.set(0,0,1).applyQuaternion(wq).normalize();                 // šikmo z rúry, striedavo vľavo/vpravo
+  if(S.ammo<=0) showMsg(S.kind==='rad'? '📡 Radarová batéria PVO vystrieľala všetky rakety' : '🎯 Batéria PVO krátkeho dosahu vystrieľala všetky rakety',1800);
   M.on=true; M.t=0; M.V=K.ign? 32 : 45; M.lit=!K.ign; M.trailAcc=0; M.tgt='jet'; M.emit=0; M.site=S; M.K=K; M.tries=0; M.lostT=0; M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.setFromUnitVectors(_sA.set(0,0,1),M.dir);
   const d=M.pos.distanceTo(JET.pos); jetSfx('launch', Math.max(.2,1-d/5000));
   samLaunchCloud(M,S); if(M.lit) samIgnite(M);
@@ -415,7 +439,7 @@ function samUpdate(dt){
     else { S.track=0; S.trackNeed=0; if(near && S.head) S.head.rotation.y+=dt*1.6; }
     S.cd-=dt;
     // batérie nestrieľajú naraz: medzi ľubovoľnými dvoma odpáleniami náhodne 2–5 s (SAM.gap), prvé sledovanie 1,5–3,5 s
-    if(engage && S.track>(S.trackNeed||(S.trackNeed=1.5+Math.random()*2)) && S.cd<=0 && SAM.gap<=0 && inAir<SAM_MAXAIR){ samLaunch(S); inAir++; S.cd=S.K.reload+Math.random()*4; S.trackNeed=0; SAM.gap=2+Math.random()*3; }
+    if(engage && S.track>(S.trackNeed||(S.trackNeed=1.5+Math.random()*2)) && S.cd<=0 && SAM.gap<=0 && inAir<SAM_MAXAIR && S.ammo>0){ samLaunch(S); inAir++; S.cd=S.K.reload+Math.random()*4; S.trackNeed=0; SAM.gap=2+Math.random()*3; }
   }
   // hláška pri strate radarového kontaktu (len keď ho predtým mal aspoň jeden radar)
   if(SAM.hostile && alive){ if(SAM.tracking) SAM.wasTracked=true; else if(SAM.wasTracked){ SAM.wasTracked=false; showMsg('📡 Radary PVO ťa stratili – drž sa nízko za terénom',1600); } }
@@ -426,13 +450,13 @@ function samUpdate(dt){
   if(SAM_FX.smoke){ samFxStep(SAM_FX.smoke,dt); samFxStep(SAM_FX.fire,dt); }
   for(const B of SAM.booms) jetBoomStep(B,dt);
 }
-// stíhačka znova na dráhe: rakety a svetlice preč, batérie opravené, mier
+// stíhačka znova na dráhe: rakety a svetlice preč, batérie opravené a nabité, mier
 function samReset(){
   for(const M of SAM.mis){ M.on=false; M.g.visible=false; }
   for(const F of SAM.flares){ F.on=false; F.g.visible=false; }
   for(const C of SAM.chaff){ C.on=false; C.g.visible=false; }
   for(const S of [SAM_FX.smoke,SAM_FX.fire]) if(S){ S.age.fill(1e9); samFxStep(S,0); }
-  for(const S of SAM.sites) S.revealed=false;
+  for(const S of SAM.sites){ S.revealed=false; S.ammo=S.K.ammo; for(const r of S.rounds) r.mesh.visible=true; }   // nová stíhačka = batérie znova nabité
   for(const S of SAM.sites) if(!S.alive){ S.alive=true; S.g.traverse(o=>{ if(o.isMesh) o.material=o.userData.mat0; }); S.piv.rotation.x=S.pivRest; }
   SAM.cmQ=null; SAM.hostile=false; SAM.inside=false; SAM.hostT=0; SAM.jOk=false; SAM.nearUntil=0; if(SAM.jvS) SAM.jvS.set(0,0,0); SAM.flareMsg=false;
 }
@@ -468,14 +492,17 @@ function samMapDraw(g,s,rot){
   g.beginPath(); g.arc(x,z,r,0,Math.PI*2); g.fill(); g.stroke(); g.setLineDash([]);
   g.translate(x,z+r*.55); g.rotate(-rot); g.font='700 9px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle';
   g.lineWidth=3; g.strokeStyle='rgba(255,255,255,.85)'; g.strokeText('LZP1',0,0); g.fillStyle='#b01010'; g.fillText('LZP1',0,0); g.restore();
-  // batérie PVO (len odhalené – po prvom zameraní stíhačky): radarová = štvorec (trojuholník je šípka stíhačky), krátky dosah (tepelné rakety) = kosoštvorec; pri sledovaní blikajú, zničená = sivý krížik
+  // batérie PVO (len odhalené – po prvom zameraní stíhačky): radarová = štvorec (trojuholník je šípka stíhačky), krátky dosah (tepelné rakety) = kosoštvorec; pri sledovaní blikajú, bez rakiet len obrys, zničená = sivý krížik
   const blink=(performance.now()%500)<250;
   for(const S of SAM.sites){ if(!S.revealed) continue; const sx=(S.x-car.x)*s, sz=(S.z-car.z)*s;
     g.save(); g.translate(sx,sz); g.rotate(-rot); g.lineWidth=1.2;
     if(!S.alive){ g.strokeStyle='#555'; g.lineWidth=2; g.beginPath(); g.moveTo(-3.5,-3.5); g.lineTo(3.5,3.5); g.moveTo(3.5,-3.5); g.lineTo(-3.5,3.5); g.stroke(); g.restore(); continue; }
-    g.fillStyle=S.track>0 && blink? '#ffffff' : S.kind==='rad'? '#a80f0f' : '#ff8a00'; g.strokeStyle='#2a0505'; g.beginPath();
+    const col=S.kind==='rad'? '#a80f0f' : '#ff8a00';
+    g.fillStyle=S.track>0 && blink? '#ffffff' : col; g.strokeStyle='#2a0505'; g.beginPath();
     if(S.kind==='rad'){ g.rect(-4,-4,8,8); } else { g.moveTo(0,-4.5); g.lineTo(4,0); g.lineTo(0,4.5); g.lineTo(-4,0); }
-    g.closePath(); g.fill(); g.stroke(); g.restore(); }
+    g.closePath();
+    if(S.ammo>0) g.fill(); else { g.lineWidth=2; g.strokeStyle=S.track>0 && blink? '#ffffff' : col; }   // bez rakiet = len obrys (radar môže ďalej sledovať)
+    g.stroke(); g.restore(); }
   g.fillStyle=(performance.now()%400)<200? '#ff2020' : '#ffffff';
   for(const M of SAM.mis){ if(!M.on) continue; g.beginPath(); g.arc((M.pos.x-car.x)*s,(M.pos.z-car.z)*s,2.6,0,Math.PI*2); g.fill(); }
 }

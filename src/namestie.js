@@ -883,6 +883,127 @@ function namBuildDituria(){
     const d=q(.15,0); namBox(d.x,gp-.3,d.z,6.1,4.9,.1,r,new THREE.MeshLambertMaterial({ color:0x1b1d1e })); }
 }
 
+// ============ Plastika Zrodenie („vajce“) – pešia zóna pred rotundou OC Ditúria ============
+// Socha s pitnou fontánkou od Richarda Keťka, osadená 2001 na Ulici Ľ. Štúra; v júli 2025 opravená a vrátená na
+// pôvodné miesto. Z nerezového plechu je vajíčko a dve ponúkajúce ruky, z medi (zeleno patinovanej) je plášť,
+// ktorý sa prelýna cez vajce, a odtrhnutý kruhový kryt. Rozmery, náklon aj poloha sú odhad z troch fotiek
+// používateľa: vajce ~1,85 m vysoké, plášť nad neho presahuje ~0,45 m, kruh z malých kockiek má priemer ~3,7 m.
+// Body: prechozí pás OSM (way 41060327) asi 19 m západne od stredu sklenenej rotundy, čelom od OC.
+const NAM_VAJCE={ lat:48.218468, lon:18.606109, tilt:.3, tiltShell:.2, k:1.34, phiMax:2.05, rx:.78, ry:.92 };
+
+// patinovaná meď – zelené fľaky s hnedými prechodmi (plášť a kryt)
+function vajcePatinaTex(){
+  if(vajcePatinaTex.t) return vajcePatinaTex.t;
+  const cv=texCanvas(256,256,(g,W,H)=>{ g.fillStyle='#7ba396'; g.fillRect(0,0,W,H);
+    for(let i=0;i<520;i++){ const c=['#5e8d7e','#93b9aa','#4a7a6c','#a8c8ba','#8a7a58','#9a7050'][Math.random()*6|0];
+      g.globalAlpha=.10+Math.random()*.2; g.fillStyle=c;
+      g.beginPath(); g.arc(Math.random()*W,Math.random()*H,3+Math.random()*13,0,Math.PI*2); g.fill(); }
+    for(let i=0;i<70;i++){ g.globalAlpha=.10+Math.random()*.12; g.fillStyle=Math.random()<.6? '#567f70' : '#8f7a55';   // stopy stekajúcej vody
+      const x=Math.random()*W; g.fillRect(x,Math.random()*H*.6,2+Math.random()*3,H*.25+Math.random()*H*.4); }
+    g.globalAlpha=1; namNoise(g,W,H,150,.04); });
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=4; return vajcePatinaTex.t=t;
+}
+
+// žulová dlažba z malých kockiek (kruh pod nohami)
+function vajceSettTex(){
+  if(vajceSettTex.t) return vajceSettTex.t;
+  const cv=texCanvas(256,256,(g,W,H)=>{ const n=16, s=W/n; g.fillStyle='#7c7a76'; g.fillRect(0,0,W,H);
+    for(let r=0;r<n;r++) for(let k=0;k<n;k++){ const v=Math.random()*24-12|0;
+      g.fillStyle='rgb('+(172+v)+','+(170+v)+','+(164+v)+')'; g.fillRect(k*s+1.5,r*s+1.5,s-3,s-3); } });
+  const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(3.0,3.0);
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return vajceSettTex.t=t;
+}
+
+// vajce: plnšie ako elipsoid – horná polovica je širšia, spodná užšia (profiel r·(1+0,12·cos theta))
+function vajceEggGeo(rx,ry){
+  const g=new THREE.SphereGeometry(1,18,12), P=g.attributes.position;
+  for(let i=0;i<P.count;i++){ const y=P.getY(i), f=1+.12*y;
+    P.setX(i,P.getX(i)*f*rx); P.setY(i,y*ry); P.setZ(i,P.getZ(i)*f*rx); }
+  g.computeVertexNormals(); return g;
+}
+
+// plášť: časť o niečo väčšieho „vajca“ ako vajce samo, otvorená vpredu; hore presahuje cez vajce, po stranách
+// sa zužuje do hrotu – tvar rozštiepanej šupiny. theta od vrcholu, phi od zadnej strany (0 = za vajcom)
+function vajceShellGeo(sx,sy,sz,phiMax){
+  const NU=44, NV=10, pos=[], uv=[], idx=[];
+  for(let i=0;i<=NU;i++){
+    const u=i/NU*2-1, a=Math.abs(u), phi=u*phiMax;
+    let tA=.03+1.25*a*a, tB=2.10-1.55*Math.pow(a,1.6); if(tB<tA) tB=tA;
+    const dx=Math.sin(phi), dz=-Math.cos(phi), w=1+.035*Math.sin(phi*3+1.2)+.02*Math.sin(phi*7.3);
+    for(let j=0;j<=NV;j++){ const t=tA+(tB-tA)*j/NV, rt=Math.sin(t)*w;
+      pos.push(dx*rt*sx, Math.cos(t)*sy, dz*rt*sz); uv.push(i/NU, j/NV); } }
+  for(let i=0;i<NU;i++) for(let j=0;j<NV;j++){ const A=i*(NV+1)+j, B=A+NV+1; idx.push(A,B,A+1, B,B+1,A+1); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
+// odtrhnutý kruhový kryt: plochá medená platňa s mierne nerovným (trhaným) okrajom, lícom do +z
+function vajceDiscGeo(r,seed){
+  const g=new THREE.CylinderGeometry(r,r*.96,.07,22,1); g.rotateX(Math.PI/2);
+  const P=g.attributes.position;
+  for(let i=0;i<P.count;i++){ const x=P.getX(i), y=P.getY(i); if(Math.hypot(x,y)<1e-4) continue;
+    const ang=Math.atan2(y,x), f=1+.035*Math.sin(ang*4.7+seed)+.02*Math.sin(ang*9.3+seed*2.4);
+    P.setX(i,x*f); P.setY(i,y*f); }
+  g.computeVertexNormals(); return g;
+}
+
+// ponúkajúca dlaň z nerezového plechu: dlaň, štyri prsty, palec a predlaktie zaryté do vajca (smer +x)
+function vajceHand(st){
+  const G=new THREE.Group();
+  const palm=new THREE.Mesh(new THREE.BoxGeometry(.34,.055,.34),st); palm.position.set(.21,0,0); palm.rotation.z=.16; G.add(palm);
+  const fG=new THREE.CylinderGeometry(.048,.042,.22,5,1); fG.rotateZ(Math.PI/2); fG.userData.shared=true;
+  for(let k=0;k<4;k++){ const f=new THREE.Mesh(fG,st); f.position.set(.48,.05,-.115+k*.077); f.rotation.y=(k-1.5)*.09; f.rotation.z=.26; G.add(f); }
+  const tG=new THREE.CylinderGeometry(.038,.056,.20,5,1); tG.rotateZ(Math.PI/2+.5); tG.userData.shared=true;
+  const th=new THREE.Mesh(tG,st); th.position.set(.36,.03,.20); G.add(th);
+  const wG=new THREE.CylinderGeometry(.13,.17,.36,8,1); wG.rotateZ(Math.PI/2); wG.userData.shared=true;
+  const w=new THREE.Mesh(wG,st); w.position.set(-.07,.01,0); G.add(w);
+  return G;
+}
+
+function namBuildVajce(){
+  const V=NAM_VAJCE, c=project(V.lat,V.lon), C0=project(...NAM_DIT.drum.c);
+  const h=Math.atan2(c.z-C0.z, c.x-C0.x);                       // čelom od rotundy (smer OC → plastika)
+  let g0=1e9, g1=-1e9;
+  for(let k=0;k<=8;k++){ const a=k/8*Math.PI*2, v=groundH(c.x+Math.cos(a)*1.85, c.z+Math.sin(a)*1.85);
+    g0=Math.min(g0,v); g1=Math.max(g1,v); }
+  const y0=(g0+g1)/2, fx=Math.cos(h), fz=Math.sin(h);
+  const G=new THREE.Group(); G.position.set(c.x,y0,c.z); G.rotation.y=Math.PI/2-h; scene.add(G);
+  const st=new THREE.MeshPhongMaterial({ color:0xd6dbdf, specular:0xffffff, shininess:150, flatShading:true });
+  const cu=new THREE.MeshPhongMaterial({ map:vajcePatinaTex(), specular:0x24352e, shininess:22, flatShading:true, side:THREE.DoubleSide });
+  cu.userData.shared=true; st.userData.shared=true;      // textúry sú zdieľané – pri odľahčení sa nesmú zničiť
+  // podstavec: betónový rám s kruhom z kockiek na povrchu a svetlou doskou pod vajcom; vrch je nad dlažbou
+  // pešej zóny (tá má polygonOffset a nepíše hĺbku), inak by ju prekryla
+  const stone=new THREE.MeshLambertMaterial({ color:0xd7d2c6 });
+  const settM=new THREE.MeshLambertMaterial({ map:vajceSettTex() }); settM.userData.shared=true;
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1.82,1.9,.52,36),[stone,settM,stone]);
+  base.position.y=-.185; base.receiveShadow=true; base.castShadow=true; G.add(base);
+  const apron=new THREE.Mesh(new THREE.CircleGeometry(.88,24),new THREE.MeshLambertMaterial({ color:0xc6c2b8 }));
+  apron.rotation.x=-Math.PI/2; apron.position.y=.085;
+  apron.receiveShadow=true; G.add(apron);
+  // kanalizačná vpusť vedľa kruhu (na fotkách vpravo dole)
+  { const p={ x:c.x+fx*1.1-fz*2.4, z:c.z+fz*1.1+fx*2.4 };
+    const mh=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.06,14),new THREE.MeshLambertMaterial({ color:0x5a5854 }));
+    mh.position.set(p.x-c.x, groundH(p.x,p.z)-y0+.07, p.z-c.z); mh.receiveShadow=true; G.add(mh); }
+  // vajce a ruky sú pokosené dopredu, plášť je naklonený ešte viac – preto sa vzadu spúšťa až k zemi
+  const cy=V.ry*.94;
+  const EG=new THREE.Group(); EG.rotation.x=V.tilt; G.add(EG);
+  const egg=new THREE.Mesh(vajceEggGeo(V.rx,V.ry),st); egg.position.y=cy; egg.castShadow=true; EG.add(egg);
+  const hdR=vajceHand(st); hdR.position.set(V.rx*.85,cy-.05,.06); hdR.rotation.set(0,.10,-.06); EG.add(hdR);
+  const hdL=vajceHand(st); hdL.position.set(-V.rx*.85,cy+.09,.02); hdL.rotation.y=Math.PI+.12; hdL.rotation.z=.06; EG.add(hdL);
+  const SG=new THREE.Group(); SG.rotation.x=V.tilt+V.tiltShell; G.add(SG);
+  const sh=new THREE.Mesh(vajceShellGeo(V.rx*V.k,V.ry*V.k*1.05,V.rx*V.k,V.phiMax),cu); sh.position.y=cy;
+  sh.castShadow=true; SG.add(sh);
+  const disc=new THREE.Mesh(vajceDiscGeo(.50,1.7),cu);
+  disc.position.set(.22,cy+.26,V.rx*.78); disc.rotation.set(-.46,-.18,.08); disc.castShadow=true; SG.add(disc);
+  // kolízia (chodec ani auto neprejde), plastika je viditeľná aj pre stíhačku
+  const P=(s,w)=>({ x:c.x+fx*s-fz*w, z:c.z+fz*s+fx*w });
+  const pb={ pts:[P(-1.85,-1.85),P(1.85,-1.85),P(1.85,1.85),P(-1.85,1.85)], cx:c.x, cz:c.z, area:13.7, levels:0,
+    type:'barrier', noRender:true, id:'vajce', rad:2.2, yT:y0+2.2 };
+  if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(c.x,c.z,pb);
+}
+
 // ============ pešia zóna (OSM highway=pedestrian, data/pedestrian.js z tools/pedestrian.py) ============
 // betónová zámková dlažba podľa fotky od používateľa: sivé obdĺžnikové kocky v radoch s posunom, občas svetlejšia veľká doska.
 // Ulice = pásy pozdĺž osi (rady kociek idú pozdĺž ulice), v lomoch kruhy; plochy námestia vynechané (dlažba z buildSquare).
@@ -1294,6 +1415,7 @@ function buildNamestie(){
   namBuildKanarik();
   namBuildDituria();
   buildPedestrianZone();
+  namBuildVajce();                 // až po dlažbe – podstavec ju prečnieva
   namBuildPosta(); namBuildJozef(); namBuildVuez();
   namBuildSud(); namBuildMlyn(); namBuildSilo();
   console.log('Námestie hrdinov: mestský úrad, Golden Eagle, hotel Lev, Kleinov dom, Kalvínsky dvor, Jozefčekov dom, VÚEZ, okresný súd, Schoellerov mlyn, Astrum Laus, Bellis, Ditúria, Nitrazdroj (Kanárik), pošta –', Object.keys(NAM.b).length, 'budov');

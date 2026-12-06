@@ -417,6 +417,7 @@ async function boot(){
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     namMark();             // Námestie hrdinov: mestský úrad, hotely, Kleinov dom, Ditúria, Kanárik, pošta – vlastný model (namestie.js)
+    shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotely Atóm a Rozkvet – vlastný model (shops.js)
     abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
     await bootYield();
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
@@ -432,6 +433,8 @@ async function boot(){
     await bootYield();
     tilesInit();
     siklosClearTrees();    // čistina okolo Šiklóša (pred stavbou dlaždíc lesa)
+    artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
+    artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
@@ -459,10 +462,29 @@ async function boot(){
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
+    staticBuild(artBuildStefanik);    // socha M. R. Štefánika v mestskom parku (public-art.js)
+    staticBuild(artBuildMozaiky);     // dve fasádne mozaiky – rohová budova a hala ESt Levice
+    staticBuild(artBuildTrojnyStlp);  // Trojičný stĺp 1777 (public-art.js)
+    staticBuild(artBuildPannaMaria);  // mariánsky stĺp 1786, Kalvínsky dvor (public-art.js)
+    staticBuild(artBuildKittenberger);// busta K. Kittenbergera 2021 (public-art.js)
+    staticBuild(artBuildStur);        // pomník Ľ. Štúra 2007 (public-art.js)
+    staticBuild(artBuildStefanikTlmace); // busta M. R. Štefánika v Tlmačoch (public-art.js)
+    staticBuild(artBuildFilko);       // Pocta kozmu – Stano Filko 1973 (public-art.js)
+    staticBuild(artBuildRudavsky);    // Svedectvo – Andrej Rudavský 1966/67 (public-art.js)
+    staticBuild(artBuildPrumyslny);   // Priemyselný stĺp (Štefánikova trieda, autor nezistený)
+    staticBuild(artBuildHodiny);        // Tzv. slnečné hodiny s planétami (Štefánikova, autor nezistený)
+    staticBuild(artBuildHusle);       // socha ženy s husľami – vnútroblok na Marxovej
+    staticBuild(artBuildGitara);      // socha ženy s gitarou – Z. Nejedlého, pred internátom
+    staticBuild(artBuildMatka);       // socha ženy s dieťaťom – Dopravná ulica
+    staticBuild(artBuildDievcata);    // súsošie troch dievčat – mestský park
+    staticBuild(artBuildRyba);        // mozaiková ryba na pieskovisku v parku
+    staticBuild(artBuildRybnicky);    // bronzové súsošie pri obchode – Rybníky III.
+    staticBuild(artBuildMozaikaHrad); // voľne stojaca mozaika pri levickom hrade
     await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
+    staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotely Atóm a Rozkvet (shops.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
