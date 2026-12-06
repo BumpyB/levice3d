@@ -39,7 +39,9 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
 - **Kontrola syntaxe:** `for f in src/*.js; do node --check "$f"; done`
 - **Jednosúborový build** (len keď o to používateľ požiada): `python3 tools/bundle.py` → `dist/levice-3d-jeden-subor.html`
 - **Testy – headless Chromium (Playwright):**
-  - GPU: `--use-angle=gl --ignore-gpu-blocklist --enable-gpu` (bez GPU: `--use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist`, ťažké testy cez `nice -n 19`).
+  - **Vždy cez GPU:** `--use-angle=gl --ignore-gpu-blocklist --enable-gpu` (stroj má GTX 1060). **Swiftshader nepoužívaj** – vykresľuje procesorom a zaťaží 13+ jadier. Ak GPU v teste nefunguje, zastav a povedz to používateľovi, neprepínaj na swiftshader.
+  - Naraz beží najviac jeden headless Chromium; po teste ho zatvor (`browser.close()`), nenechávaj bežať procesy na pozadí cez `nohup`.
+  - Test spúšťaj **v popredí** a počkaj na jeho koniec, nie na pozadí (`&`) s odhadnutým `sleep`: `cd /tmp/levice && timeout 300 nice -n 10 node run.js test.js > test.out 2>&1; cat test.out` (`timeout` ho zastaví, keby sa zasekol).
   - Sieť zablokovať (`page.route(/^https?:/, r=>r.abort())`). `?go` → hra pripravená pri `state === 'menu'`.
   - **Režim vývojára:** `?dev`, počkať na `state === 'dev'` (bez auta, hudby a NPC, voľná kamera). `DEV.view(x,z,h, tx,tz,th)` alebo `DEV.gotoLL(lat,lon,{h})` + `DEV.lookAt(…)`, potom `await DEV.settle()`; `DEV.panel(false)`, `DEV.retro(false)` (čisté snímky), `DEV.npc(true)`, `DEV.time('night'|'day'|'dusk'|'dawn')`, `DEV.fog(false)`, `DEV.info()`.
 - **Nasadenie:** GitHub Pages (`.github/workflows/pages.yml`) samo doplní `?v=<sha1>` ku `<script src>` – v repozitári nechávaj odkazy bez verzie.
@@ -60,6 +62,12 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
    - pri klonovaní súprav (`clone()`) treba premapovať odkazy na objekty v `userData`
 8. **Dáta:** pri regenerovaní dát okolia nové dáta pridávať (`--add`), nie sťahovať celý región znova; potom overiť, že `WORLD.klacany` a všetky `b.custom` Kľačian existujú (podrobnosti v notes.md).
 9. **Pamätihodnosti podľa fotiek:** nevymýšľať nápisy a detaily; čo je odhad, zapísať ako odhad.
+
+## Dočasné súbory
+
+- Všetky dočasné a testovacie súbory (skripty, snímky, výstupy testov) vytváraj v `/tmp/levice/`, nikdy nie v projekte.
+- Dočasné súbory **nemaž** – systém ich vymaže sám pri reštarte.
+- `rm` nepoužívaj, kým ťa o to používateľ výslovne nepožiada.
 
 ## Odovzdanie práce (handoff)
 
