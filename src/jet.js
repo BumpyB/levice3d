@@ -759,9 +759,7 @@ function jetCamera(dt){
   JET.cam.y=Math.max(JET.cam.y, groundH(JET.cam.x,JET.cam.z)+1.5);
   camera.position.copy(JET.cam);
   JET.camUp.lerp(_jA.set(0,1,0).lerp(U,.35).normalize(),Math.min(1,dt*3)); camera.up.copy(JET.camUp);
-  // otras pri tresku – len stíhačka MiG-29; Albatros má kameru bez otrasov (na žiadosť používateľa)
-  const sh=(JET.type==='l39'? 0 : (JET.shake||0)*1.2);
-  if(sh>0) camera.position.add(_jA.set((Math.random()-.5)*sh,(Math.random()-.5)*sh,(Math.random()-.5)*sh));
+  // kamera lietadiel bez otrasov (na žiadosť používateľa) – JET.shake sa ráta ďalej, ale kameru nehýbe
   camera.lookAt(JET.pos.x+F.x*25, JET.pos.y+F.y*25+2, JET.pos.z+F.z*25);
   const fov=62+Math.min(16,JET.V*.06)+(JET.ab?4:0); camera.fov+=(fov-camera.fov)*.05;
   // bližšia rovina orezania podľa výšky kamery: pri dohľade 4 km a near 0,5 m nestačí presnosť hĺbky a vzdialené polia, cesty

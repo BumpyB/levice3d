@@ -1005,3 +1005,8 @@
 - **MiG – ovládanie:** `jetUpdate` volá `l39GunUpdate`. Dotykové tlačidlo `#tGun` (V) sa v L-39 skryje. V nápovede a úvodnej hláške pribudol kláves V.
 - Pri úprave `jetRearm` (jednoriadková funkcia) komentár pohltil zvyšok riadku – opravené. Pozor pri vkladaní do jednoriadkových funkcií.
 - Overené `/tmp/levice/miggun.js` (arkáda, 40 nábojov za ~1,5 s, auto zničené jedným zásahom, snímky `mig-gun.png`, `mig-muzzle.png`), 0 chýb. L-39 po refaktoringu znova overené `gun.js` (streľba, auto po 2 zásahoch, PVO po 4), 0 chýb.
+
+### 2026-12-09 – Claude (MiG-29: kamera bez otrasov)
+- **Nahlásil používateľ:** „to sekanie kamery daj preč aj z MiGu“.
+- **`src/jet.js` (`jetCamera`):** odstránený náhodný posun kamery podľa `JET.shake` – kamera oboch lietadiel je bez otrasov. `JET.shake` sa ďalej nastavuje (tresk M 1, tvrdé dosadnutie, zlomené koleso, rolovanie), ale nič ho nečíta; zvuky a hlášky ostávajú.
+- **Overenie:** `node --check`; `/tmp/levice/l39cam.js` (GPU) – s `JET.shake=1` posun kamery MiGu aj L-39 medzi snímkami **0 m** (predtým MiG až 1,11 m), 0 chýb.
