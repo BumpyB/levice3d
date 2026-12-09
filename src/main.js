@@ -58,7 +58,7 @@ function initTouch(){
   cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
 }
 window.addEventListener('keydown', e=>{
-  if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyG|KeyB|KeyM|KeyV|KeyF|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
+  if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyK|KeyG|KeyB|KeyM|KeyV|KeyF|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();   // Tab = veľká mapa (nie presun fokusu)
   keys[e.code]=true;
   if(e.code==='Space' && state==='menu') startDrive();
@@ -74,7 +74,12 @@ window.addEventListener('keydown', e=>{
   }
   if(e.code==='KeyP' && (state==='drive'||state==='paused')){
     if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
-    else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
+    else gameResume();
+  }
+  // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H alebo P pokračuje
+  if(e.code==='KeyH' && !e.repeat && (state==='drive'||state==='paused')){
+    if(state==='drive'){ state='paused'; HELP_OPEN=true; hornOff(); }
+    else gameResume();
   }
   if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
   if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
@@ -83,9 +88,11 @@ window.addEventListener('keydown', e=>{
     else if(l39Near()) l39Enter();
     else if(jetNear()) jetEnter();
     else showMsg('L-39 a MiG-29 stoja na odbavovacej ploche v Tekovskom Hrádku',2600); }
-  if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
+  if(e.code==='KeyK' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }   // klaksón (H je nápoveda)
 });
-window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
+window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyK') hornOff(); });
+let HELP_OPEN=false;   // pauza vyvolaná klávesom H – zobrazí nápovedu kláves (#hint)
+function gameResume(){ HELP_OPEN=false; state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
 window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOff(); });
 initTouch();
 document.getElementById('mini').addEventListener('click', ()=>{ if(state==='drive'||state==='paused') BIGMAP.touchOn=!BIGMAP.touchOn; });   // dotyk: veľká mapa
@@ -207,7 +214,7 @@ function startDrive(){
   }
   state='drive';
   if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? '✈️ L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, 🛩️ vystúpiť' : '✈️ L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
-  else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, X arkáda/simulácia',6000);
+  else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🔫 kanón, 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, V kanón, X arkáda/simulácia',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
@@ -388,6 +395,8 @@ function loop(tms){
     for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
   }
   document.body.classList.toggle('paused', state==='paused');   // trvalý nápis PAUZA
+  if(state!=='paused') HELP_OPEN=false;
+  document.body.classList.toggle('helpOpen', HELP_OPEN);        // nápoveda kláves len počas pauzy cez H
   updatePeds(dt, state!=='paused');
   updateProtesters(dt, state==='drive');   // chodci chodia už aj v menu
   updateVillageBanner(dt);   // názov obce pri vjazde

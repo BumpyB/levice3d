@@ -96,6 +96,8 @@ function jetCoreTex(){
     const cg=g.createRadialGradient(c-6,c-6,2,c,c,30); cg.addColorStop(0,'#5a2a14'); cg.addColorStop(1,'#140806'); g.fillStyle=cg; g.beginPath(); g.arc(c,c,30,0,Math.PI*2); g.fill();   // kužeľ
     g.lineWidth=14; g.strokeStyle='#120806'; g.beginPath(); g.arc(c,c,c-7,0,Math.PI*2); g.stroke(); }));                                                                        // okraj
 }
+// ústie kanóna GŠ-30-1 v modeli MiG-29 (ľavé = +x, z = 11,22 − vzdialenosť od hrotu sondy): ľavý koreň krídla ~5,25 m od hrotu
+const JET_GUN_MUZ={ x:.62, y:.03, z:11.22-5.25 };
 function buildJet(){
   const camo=jetCamoTex(), M=new THREE.MeshLambertMaterial({ map:camo }), dark=new THREE.MeshLambertMaterial({ color:0x2c3237 }),
     nose=new THREE.MeshLambertMaterial({ color:0x5f686e }), metal=new THREE.MeshLambertMaterial({ color:0x55585a }),
@@ -130,6 +132,9 @@ function buildJet(){
     for(let k=0;k+1<ST.length;k++) for(let i=0;i<R;i++){ const a=k*R+i, b2=k*R+(i+1)%R, c=a+R, d=b2+R; idx.push(a,c,b2, b2,c,d); }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
     g.setIndex(idx); g.computeVertexNormals(); add(g,M); }
+  // kanón GŠ-30-1 v ľavom koreni krídla (LERX): krátka hlaveň s tmavým ústím pred otvorom (poloha odhad podľa fotiek)
+  add(new THREE.CylinderGeometry(.045,.05,.38,10).rotateX(Math.PI/2),dark,m=>m.position.set(JET_GUN_MUZ.x,JET_GUN_MUZ.y,JET_GUN_MUZ.z-.17));
+  add(new THREE.CylinderGeometry(.06,.06,.05,10).rotateX(Math.PI/2),metal,m=>m.position.set(JET_GUN_MUZ.x,JET_GUN_MUZ.y,JET_GUN_MUZ.z));
   // radóm (tmavší) a sonda
   add(jetLoft([{z:Z(1.4),w:.03,h:.03,y:-.25},{z:Z(1.7),w:.17,h:.175,y:-.225},{z:Z(2.0),w:.282,h:.287,y:-.175},{z:Z(2.45),w:.356,h:.36,y:-.12}],16,2.3),nose);
   add(new THREE.CylinderGeometry(.02,.035,1.4,6).rotateX(Math.PI/2),metal,m=>m.position.set(0,-.25,Z(.7)));
@@ -263,17 +268,20 @@ function jetEnable(on){
   if(on && JET.type==='l39' && !JET.parkedMig) jetStandParked(true);
   const hint=document.getElementById('hint');   // nápoveda ovládania vpravo dole: pre stíhačku iná (pôvodnú si odloží)
   if(hint){ if(!JET.hintCar) JET.hintCar=hint.innerHTML;
-    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
+    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>V</b> – kanón GŠ-30 · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
   document.body.classList.toggle('jet',on);
   const nb=document.getElementById('tNitro'); if(nb) nb.innerHTML= on? '<span>🔥</span>FORSÁŽ' : '<span>🔥</span>NITRO';
   const hb2=document.getElementById('tHand'); if(hb2) hb2.innerHTML= on? '<span>⛔</span>BRZDY' : '<span>⛔</span>RUČNÁ';   // panel vľavo dole: ukazovateľ plynu namiesto žltého pásu (levice-3d.html)
   // L-39 rakety ani klamné ciele nemá: na mobile mu ostane tlačidlo KLAPKY (posiela F) a PODVOZOK,
-  // RAKETA a ZAMERAŤ sa skryjú (doteraz boli v L-39 mrtvé – F tam patrí klapkám).
+  // ZAMERAŤ sa skryje a z tlačidla RAKETA je KANÓN (F tam patrí klapkám).
   const l39=on && JET.type==='l39';
   document.body.classList.toggle('l39fly',l39);
   const fb=document.getElementById('tFlare');
   if(fb && fb._l39!==l39){ fb._l39=l39;
     fb.innerHTML= l39? '<span>🛩️</span>KLAPKY<small>0/25/45°</small>' : '<span>✨</span>KLAMNÉ<small>ciele · auto</small>'; }
+  // tlačidlo RAKETA v L-39 strieľa z kanóna GŠ-23 (medzerník; R je v L-39 vyváženie)
+  const tf=document.getElementById('tFire');
+  if(tf && tf._l39!==l39){ tf._l39=l39; tf.dataset.key= l39? 'Space' : 'KeyR'; tf.innerHTML= l39? '<span>🔫</span>KANÓN' : '<span>🚀</span>RAKETA'; }
   // väčší dohľad v lietadle: dlaždice ďalej (hmla v jetUpdate podľa výšky), auto má pôvodné polomery
   if(!JET.tilesR) JET.tilesR=[TILES.R_LOAD,TILES.R_KEEP];
   TILES.R_LOAD= on? (IS_TOUCH? 1500 : 4000) : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1];
@@ -337,6 +345,7 @@ function jetExit(){
   _jF.set(0,0,1).applyQuaternion(JET.q);
   const x=JET.pos.x, z=JET.pos.z, h=Math.atan2(_jF.z,_jF.x);
   jetEnable(false);                                 // MiG sa vráti na stojan pred hangárom (jetStandParked)
+  if(typeof l39GunClear==='function') l39GunClear();   // strely kanóna po vystúpení zmiznú
   placeCar(x-Math.sin(h)*9, z+Math.cos(h)*9, h);    // auto 9 m nabok – mimo krídla
   showMsg(IS_TOUCH? '🚗 Vystúpil si z MiG-29 – nastúpiš znova pri stojane tlačidlom 🛩️' : '🚗 Vystúpil si z MiG-29 – nastúpiš znova pri stojane klávesom N',2600);
   return true;
@@ -387,6 +396,7 @@ function jetRot(ax,ay,az,ang,local){ _jQ.setFromAxisAngle(_jA.set(ax,ay,az),ang)
 function jetUpdate(dt){
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomUpdate(dt); return; }
   jetMissilesUpdate(dt);
+  if(typeof l39GunUpdate==='function') l39GunUpdate(dt);   // kanón GŠ-30-1 (kláves V, l39.js)
   samUpdate(dt);   // zakázaný priestor LZP1, PVO Mochoviec a svetlice (sam.js)
   if(JET.reactorHitT>0 && (JET.reactorHitT-=dt)<=0){ const b=JET.reactorHit; JET.reactorHit=null; mochBoomStart(b); return; }   // raketa v reaktore → cutscéna
   if(JET.collapseT>0){ jetNoseCollapseStep(dt); return; }
@@ -621,7 +631,8 @@ function jetBoomStep(B,dt){
 }
 const JET_BOOM={ g:null, parts:[] };
 function jetCrash(msg){
-  JET.crashT=3.5; JET.group.visible=false; JET.V=0; if(JET.vel) JET.vel.set(0,0,0); showMsg(msg,2500);
+  JET.crashT=3.5; JET.group.visible=false; JET.V=0;
+  if(JET.type==='l39' && typeof L39!=='undefined' && L39.group){ L39.group.visible=false; L39.stallT=0; }   // L-39 zmizne aj pri zostrelení PVO (sam.js volá priamo jetCrash) if(JET.vel) JET.vel.set(0,0,0); showMsg(msg,2500);
   if(!JET_BOOM.B){ JET_BOOM.B=jetMakeBoom(); JET_BOOM.g=JET_BOOM.B.g; }
   jetBoomStart(JET_BOOM.B, JET.pos, 1); jetSfx('boom',1);
 }
@@ -669,7 +680,10 @@ function jetOnRoad(x,z){
   return false;
 }
 function jetAtAirport(){ return letiskoOnPaved(JET.pos.x,JET.pos.z) || letiskoOnGrass(JET.pos.x,JET.pos.z); }
-function jetRearm(){ for(const S of JET.stores||[]){ S.on=true; S.g.visible=true; } JET_MIS.emptyMsg=false; JET_MIS.reload=0; JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false; }
+function jetRearm(){ for(const S of JET.stores||[]){ S.on=true; S.g.visible=true; }
+  JET_MIS.emptyMsg=false; JET_MIS.reload=0; JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false;
+  if(typeof L39_GUN!=='undefined') L39_GUN.nMig=L39_GUN.max;   // s raketami sa nabije aj kanón
+}
 function jetMissilesUpdate(dt){
   JET_MIS.cd=Math.max(0,JET_MIS.cd-dt);
   if(keys['KeyR'] && state==='drive' && JET_MIS.cd<=0) jetFire();   // podržané R / tlačidlo RAKETA = paľba (dotyk nemá opakovanie klávesu)
@@ -1022,6 +1036,10 @@ function jetHudDraw(){
   const ok=H.v.z<=1, ax=(H.v.x+1)/2*W, ay=(1-H.v.y)/2*Hh;
   const locked=typeof jetLockDraw==='function' && jetLockDraw(g, C), red='rgba(255,40,30,.95)';
   g.save(); samHudDraw(g,W,Hh,S); g.restore();   // smer k raketám PVO, počet svetlíc
+  // kanón GŠ-30-1: zameriavací krúžok (dopad na 600 m s predsunom) a počet nábojov (l39.js)
+  if(typeof l39GunSight==='function'){ g.save();
+    l39GunSight(g,(x,y,z)=>{ _jA.set(x,y,z).project(camera); return _jA.z>1? null : { x:(_jA.x+1)/2*W, y:(1-_jA.y)/2*Hh }; },col,true);
+    const nG=L39_GUN.nMig; g.fillStyle=nG===0? red : col; g.font=font(13*S); g.textAlign='center'; g.fillText('GŠ-30  '+nG,W/2,Hh-70*S); g.restore(); }
   g.strokeStyle=col; g.fillStyle=col; g.lineWidth=Math.max(1.3,1.6*S);
   if(JET.arcade){ if(ok){ if(locked) g.strokeStyle=red; g.setLineDash([6*C,4*C]); g.strokeRect(ax-22*C,ay-15*C,44*C,30*C); g.setLineDash([]); } return; }
   if(ok){

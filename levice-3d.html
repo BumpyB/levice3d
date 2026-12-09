@@ -440,6 +440,52 @@
       color: #e6edf5;
     }
 
+    /* nápoveda kláves je skrytá – ukáže ju pauza klávesom H, v strede obrazovky */
+    #hint {
+      display: none;
+    }
+
+    body.helpOpen #hint {
+      display: block;
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      right: auto;
+      bottom: auto;
+      transform: translate(-50%, -50%);
+      z-index: 31;
+      max-width: 92vw;
+      padding: 18px 26px;
+      font-size: 15px;
+      line-height: 1.9;
+      text-align: left;
+      color: #b9c6d4;
+      background: rgba(12, 18, 28, .9);
+      border-radius: 16px;
+      box-shadow: 0 6px 30px rgba(0, 0, 0, .35);
+    }
+
+    body.helpOpen #hint::before {
+      content: "⏸ PAUZA – OVLÁDANIE";
+      display: block;
+      margin-bottom: 8px;
+      color: #ffd23f;
+      font: 800 24px "Segoe UI", Arial, sans-serif;
+      letter-spacing: 2px;
+    }
+
+    body.helpOpen #hint::after {
+      content: "H alebo P – pokračovať";
+      display: block;
+      margin-top: 10px;
+      color: #dbe6f5;
+      font-weight: 600;
+    }
+
+    body.helpOpen #pauseBanner {
+      display: none;
+    }
+
     #miniWrap {
       position: absolute;
       right: 16px;
@@ -893,9 +939,9 @@
       display: flex !important;
     }
 
-    /* L-39 je cvičný stroj – nemá rakety ani klamné ciele, tie tlačidlá sa v ňom skryjú */
-    body.touch.jet.l39fly #tFire,
+    /* L-39 nemá rakety ani klamné ciele – ZAMERAŤ sa skryje, tlačidlo RAKETA strieľa z kanóna (jet.js) */
     body.touch.jet.l39fly #tLock,
+    body.touch.jet.l39fly #tGun,
     body.jet.l39fly .tsmall .jetOnly {
       display: none !important;
     }
@@ -944,6 +990,15 @@
       border-color: #ffd23c;
     }
 
+    /* kanón MiG-29 (V) – vľavo od PODVOZKU, nad KLAMNÝMI CIEĽMI */
+    #tGun {
+      right: calc(270px + env(safe-area-inset-right));
+      bottom: calc(116px + env(safe-area-inset-bottom));
+      width: 84px;
+      height: 84px;
+      border-color: #ff9a5a;
+    }
+
     #tGear {
       right: calc(176px + env(safe-area-inset-right));
       bottom: calc(116px + env(safe-area-inset-bottom));
@@ -979,6 +1034,13 @@
       body.touch.jet #tLock {
         right: calc(82px + env(safe-area-inset-right));
         bottom: calc(292px + env(safe-area-inset-bottom));
+        width: 64px;
+        height: 64px;
+      }
+
+      body.touch.jet #tGun {
+        right: calc(10px + env(safe-area-inset-right));
+        bottom: calc(312px + env(safe-area-inset-bottom));
         width: 64px;
         height: 64px;
       }
@@ -2288,7 +2350,7 @@
     </div>
     <div id="topmsg"></div>
     <div id="villageBanner"><b></b><span></span></div>
-    <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie</span></div>
+    <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie · H nápoveda</span></div>
     <div id="chase"></div>
     <div id="street"></div>
     <div id="miniWrap"><canvas id="mini" width="216" height="170"></canvas>
@@ -2296,7 +2358,7 @@
     </div>
     <div id="hint">
       <b>Šípky / WASD</b> – plyn a riadenie<br>
-      <b>Medzerník / B</b> – ručná brzda (drift) · <b>H</b> – klaksón<br>
+      <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
       <b>V</b> – iné auto (Peugeot / BMW / Felicia / Zetor) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
@@ -2311,6 +2373,7 @@
     <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
     <div class="tbtn jetBtn" id="tLock" data-key="Space"><span>🎯</span>ZAMERAŤ</div>
     <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
+    <div class="tbtn jetBtn" id="tGun" data-key="KeyV"><span>🔫</span>KANÓN</div>
     <div class="tbtn jetBtn" id="tFlare" data-key="KeyF"><span>✨</span>KLAMNÉ<small>ciele · auto</small></div>
     <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span>🛬</span>PODVOZOK<small>vysunutý</small></div>
     <div id="thrSlider">
@@ -2319,7 +2382,7 @@
       <div class="knob">0</div>
     </div>
     <div class="tsmall">
-      <div class="tbtn" data-key="KeyH" title="klaksón">📯</div>
+      <div class="tbtn" data-key="KeyK" title="klaksón">📯</div>
       <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
@@ -2360,11 +2423,11 @@
           <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
         </div>
         <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
-        <div><b>Klaksón</b> <kbd>H</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
+        <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
         <div><b>Auto</b> <kbd>V</kbd> prepína Peugeot 307, BMW M5, Škoda Felicia a Zetor 7245</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
-        <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
+        <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
       <div class="tkeys"><b>Joystick</b> vľavo – hore plyn, dole brzda/cúvanie, do strán riadenie<br>
         <b>🔥 Nitro</b> · <b>⛔ Ručná brzda</b> (drift) · ťahaj prstom po obrazovke – rozhliadanie, dvoma prstami

@@ -943,3 +943,65 @@
 - **Výškovka a krídelká sa kreslili opačne** (`l39Surfaces`): v l39.py je kladné `de` = odtoková hrana dole (nos dole) a kladné `da` = náklon doprava (pravé krídelko hore). Teraz `stab: ang=-s.sx*dE`, `ail: ang=-dA`; smerovka a klapky boli správne. Overené snímkou `/tmp/levice/cl-defl*.png`.
 - **Smerovka:** člen `−dr·mx4` z l39.py dával pri plnom pedáli 3× väčší klopivý moment ako plné krídelká – lietadlo sa po stlačení E prevrátilo (p až 300 °/s). Úprava hry `L39M.rudRoll=.1` (pravdepodobne iné jednotky, ako pri `mx5`). Klávesový pedál nabieha plynulo (`L39.yawK`, ~0,7 s) a vo vzduchu dáva polovičnú výchylku (na zemi plnú kvôli riadeniu kolesa). Meranie `rudtest.js` pri 350 km/h: šmyk ~6–8°, náklon od vzpery krídla ~25° za 3 s, bez prevrátenia; `mitkeys.js` vzlet bez zmeny.
 - **Erb na kýli** posunutý do stredu pevnej časti kýla modelu (d 10,70, y 1,45, 0,55 m) – predtým visel pred nábežnou hranou.
+
+### 2026-12-09 – Claude Code: L-39 – prehodené zotrvačnosti
+- `L39M`: v l39.py je os y zvislá, takže `Iy = 2310` (kgf·m·s²) je zotrvačnosť v zatáčaní a `Iz = 1890` v klopení nosa. Hra ich mala prehodené; teraz `IyPitch 1890·9,81`, `IzYaw 2310·9,81` (poznámka aj v hlavičke `src/l39.js`).
+- Overené: `mitkeys.js` (vzlet 621 m pri 192 km/h, bez zmeny), `rudtest.js` (polovičný pedál pri 350 km/h: šmyk ~7°, bez prevrátenia), 0 chýb.
+
+### 2026-12-09 – Claude Code: približovacie svetlá od okraja letiska
+- `buildLztApproach` (`src/letisko.js`): rad približovacích svetiel už nezačína 30 m za prahom na tráve letiska, ale na okraji letiska – prvý bod predĺženej osi dráhy mimo obrysu `LZT_AREA` (`LZT.apprStart`, teraz 66 m od prahu). Rad má 570 m (svetlá každých 30 m), priečky 120 a 270 m za okrajom; zelené svetlá prahu a okrajové svetlá dráhy sa nemenili.
+- Overené `/tmp/levice/appr.js` (snímky `appr-day.png`, `appr-top.png`), 0 chýb.
+
+### 2026-12-09 – Claude Code: L-39 – kanón GŠ-23L pod trupom
+- **Model** (`buildL39`): sivá gondola pod plochým bruchom za prednou kabínou (stanice 2,6–5,0 m od hrotu, y −0,89 až −1,20), závesný nosník a dve hlavne vedľa seba (`L39_GUN_MUZ`); tvar a rozmery sú odhad podľa fotiek L-39ZA.
+- **Streľba** (nová sekcia F na konci `src/l39.js`, `l39GunUpdate` volá `l39Update`): medzerník (v L-39 bol voľný), 150 nábojov, 3 400 rán/min, 715 m/s + rýchlosť stroja, malý rozptyl, tiaž bez odporu vzduchu. Každá druhá strela je stopovka – všetky stopovky sú jedna `LineSegments` (jedno vykreslenie).
+  - Zásah: zem, budovy, veže a komíny sa testujú bodovo s krokom ≤ 3 m (`l39GunHitAt`). Vozidlá a poľnohospodárske stroje sa testujú prienikom úsečky s kvádrom (`l39GunSegBox`) – strela preletí za snímku ~15 m a bodový test auto preskočil.
+  - Vozidlo zničia 2 zásahy (`jetDestroy`/`farmWreckNear`), batériu PVO 4 zásahy do 7 m (`samWreckNear`); dopad = záblesk + prach, zničenie = malý výbuch (`jetMakeBoom`).
+  - Zvuk: krátke rany v úsekoch 0,21 s, plánovaných vopred. Po pustení medzerníka, pauze alebo vystúpení zvuk sám dohrá, nič nezostane bežať.
+  - Doplnenie po 4 s státia na letisku bez streľby; po havárii má nové L-39 plnú gondolu (`l39Reset`).
+- **HUD:** krúžok kanóna (dopad na 600 m vrátane poklesu strely) a počítadlo `GŠ-23 n` (`l39GunHud`). V nápovede `l39Hint` pribudol medzerník.
+- **Mobil:** v L-39 je z tlačidla RAKETA tlačidlo KANÓN (`jetEnable` mu prepne `data-key` na `Space`); ZAMERAŤ zostáva skryté.
+- Overené `/tmp/levice/gun.js` a `gun2.js`:
+  - za 60 snímok (~1,5 s v teste) vystrelených 88 nábojov, všetky dopadli;
+  - auto zničené po 2. zásahu, batéria PVO po 4;
+  - streľba v strmom lete na zem (snímky `gun-air*.png`), gondola zblízka (`gun-pod*.png`);
+  - 0 chýb.
+- Zostáva: hmotnosť gondoly (~300 kg) sa do letového modelu nepočíta; odpor pokrýva už existujúce `cdStore`.
+
+### 2026-12-09 – Claude Code: L-39 – prístrojová doska a zameriavač namiesto HUD
+- Skutočné L-39C/ZA HUD nemá (ZA: odrazový gyroskopický zameriavač ASP-3NMU), preto `l39HudDraw` (`src/l39.js`) už nekreslí pásky, rebrík ani značku dráhy letu. Odstránené `l39HudFrame`, `l39TapeVal`, `l39GunHud`.
+- **Zameriavač** `l39GunSight`: pevný krížik v osi kanóna a pohyblivý krúžok zo 6 kosoštvorcov. Krúžok ukazuje dopad na 600 m vrátane poklesu strely a predsunu −ω·t letu; ω je tlmená zmena smeru nosa, posun najviac 0,14 rad. Veľkosť krúžku zodpovedá 15 m rozpätiu cieľa na 600 m. Kresba je odhad v štýle ASP-3.
+- **Doska prístrojov** (na PC dole medzi panelom jazdy a pravým okrajom, na dotyku hore):
+  - rýchlomer 0–1 000 km/h,
+  - umelý horizont s guličkou sklzu (`l39Horizon`),
+  - výškomer s 2 ručičkami a okienkom,
+  - variometer ±30 m/s (`l39VsDial`),
+  - kompas s otočnou ružicou (`l39Compass`),
+  - otáčkomer v % N1,
+  - stĺpec kontroliek `l39Lamps`: podvozok, klapky, brzdy, PÁD, G, vyváženie, rádiovýškomer RV, náboje.
+- Nápoveda kláves `#hint` sa počas letu posunie nad dosku (`style.bottom`); po vystúpení sa vráti (`l39Exit`).
+- Rozloženie, stupnice a rozsah RV sú odhad, nie kópia dosky L-39.
+- Overené `/tmp/levice/hud.js` (snímky `hud-ground.png`, `hud-air.png`), 0 chýb. Rozloženie na dotykovom displeji som neoveril snímkou.
+
+### 2026-12-09 – Claude Code: kláves H = pauza s nápovedou, klaksón na K
+- `#hint` (nápoveda kláves vpravo dole) je trvalo skrytá (`levice-3d.html`, CSS). Kláves **H** pauzne hru (`state='paused'`, `HELP_OPEN`) a zobrazí nápovedu v strede obrazovky s nadpisom „⏸ PAUZA – OVLÁDANIE“; nápis PAUZA sa vtedy neukáže. Ďalšie H alebo P pokračuje (`gameResume` v `src/main.js`). Slučka zruší `HELP_OPEN`, keď hra nie je v pauze. Obsah nápovedy sa naďalej mení podľa vozidla (auto / MiG / L-39).
+- **Klaksón** sa presunul z H na **K** (keydown/keyup, dotykové tlačidlo 📯 `data-key="KeyK"`, texty v nápovede a na úvodnej obrazovke).
+- Z `src/l39.js` vypadlo posúvanie nápovedy nad prístrojovú dosku – už nie je potrebné.
+- Overené `/tmp/levice/help.js`: auto aj L-39, H → pauza + nápoveda, H/P → pokračuje, K trúbi; snímky `help-car.png`, `help-l39.png`; 0 chýb.
+
+### 2026-12-09 – Claude Code: L-39 zmizne aj po zostrelení PVO
+- `sam.js` pri zásahu volá priamo `jetCrash`, ktorý skrýval len model MiGu – L-39 ostal visieť vo vzduchu. `jetCrash` (`src/jet.js`) teraz pri `JET.type==='l39'` skryje aj `L39.group`. `l39Reset` ho po 3,5 s znova ukáže. Odstavený MiG na stojane sa po resete ukáže tiež.
+- Overené `/tmp/levice/crash.js`, 0 chýb.
+
+### 2026-12-09 – Claude Code: kanón GŠ-30-1 aj na MiG-29
+- Sekcia F v `src/l39.js` slúži obom strojom; parametre sú v `L39_GUN_SPEC`:
+  - L-39: GŠ-23, medzerník, 3 400 rán/min, 715 m/s, auto zničia 2 zásahy, PVO 4;
+  - MiG: GŠ-30, kláves **V** (medzerník je zámok rakiet), 1 650 rán/min, 860 m/s, auto zničí 1 zásah, PVO 2.
+- Pomocné funkcie: `l39GunMuzzle`, `l39GunVel`, `l39GunClear`.
+- Náboje sú oddelené: `L39_GUN.n` (L-39), `L39_GUN.nMig` (MiG), oba po 150.
+- Doplnenie nábojov MiGu: s raketami v `jetRearm`, po 4 s státia na letisku a v arkáde 5 s po minutí.
+- **MiG – model:** krátka hlaveň v ľavom koreni krídla (`JET_GUN_MUZ` v `src/jet.js`, poloha odhad).
+- **MiG – HUD:** zameriavací krúžok s predsunom (`l39GunSight(g,P,col,true)`) a počítadlo `GŠ-30 n` dole v strede.
+- **MiG – ovládanie:** `jetUpdate` volá `l39GunUpdate`. Dotykové tlačidlo `#tGun` (V) sa v L-39 skryje. V nápovede a úvodnej hláške pribudol kláves V.
+- Pri úprave `jetRearm` (jednoriadková funkcia) komentár pohltil zvyšok riadku – opravené. Pozor pri vkladaní do jednoriadkových funkcií.
+- Overené `/tmp/levice/miggun.js` (arkáda, 40 nábojov za ~1,5 s, auto zničené jedným zásahom, snímky `mig-gun.png`, `mig-muzzle.png`), 0 chýb. L-39 po refaktoringu znova overené `gun.js` (streľba, auto po 2 zásahoch, PVO po 4), 0 chýb.

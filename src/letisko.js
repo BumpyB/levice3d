@@ -209,15 +209,18 @@ function lztWindsock(p){
   WORLD.buildings.push(pb); WORLD.bldGrid.add(p.x,p.z,pb);
 }
 // štart na prahu dráhy (JV koniec), auto smeruje po dráhe na severozápad
-/* ---------- približovacie svetlá na severozápad od dráhy (smer príletu na dráhu SZ → JV): 600 m rad svetiel na stĺpoch
-   v osi dráhy každých 30 m, priečky pri 150 a 300 m, bežiace záblesky („zajačik“) k prahu, zelené svetlá prahu, biele
+/* ---------- približovacie svetlá na severozápad od dráhy (smer príletu na dráhu SZ → JV): 570 m rad svetiel na stĺpoch
+   v predĺženej osi dráhy každých 30 m od okraja letiska (LZT_AREA) von, priečky 120 a 270 m za okrajom, bežiace záblesky („zajačik“) k prahu, zelené svetlá prahu, biele
    okrajové svetlá dráhy. Sprity bez útlmu veľkosťou (stále rovnaká veľkosť na obrazovke) a mimo hmly – vidno ich zo 4 km.
    Svietia len pri stíhačke. ---------- */
 function buildLztApproach(A, dx, dz, nx, nz, E){
   const pts=[], strobes=[], green=[], edge=[], poles=[];
   const P=(s,t)=>({ x:A.x+dx*s+nx*t, z:A.z+dz*s+nz*t });
-  for(let s=30;s<=600;s+=30){ for(const t of [-1.5,0,1.5]) pts.push(P(s,t)); strobes.push(P(s,0)); poles.push(P(s,0)); }
-  for(const s of [150,300]) for(let t=-15;t<=15;t+=3) if(Math.abs(t)>2){ pts.push(P(s,t)); poles.push(P(s,t)); }
+  // rad začína až na okraji letiska (obrys LZT_AREA v predĺženej osi dráhy) – nie na tráve letiska pred prahom
+  const area=lztLL(LZT_AREA); let s0=0; while(s0<1500 && pointInPoly(P(s0,0).x,P(s0,0).z,area)) s0+=1;
+  LZT.apprStart=s0;
+  for(let s=s0;s<=s0+570;s+=30){ for(const t of [-1.5,0,1.5]) pts.push(P(s,t)); strobes.push(P(s,0)); poles.push(P(s,0)); }
+  for(const s of [s0+120,s0+270]) for(let t=-15;t<=15;t+=3) if(Math.abs(t)>2){ pts.push(P(s,t)); poles.push(P(s,t)); }
   for(let t=-7.5;t<=7.5;t+=2.5) green.push(P(3,t));
   const L=Math.hypot(E.x-A.x,E.z-A.z); for(let s=0;s<=L;s+=40) for(const t of [-7,7]) edge.push(P(-s,t));
   const tex=new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.4,'rgba(255,255,255,.7)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); }));
