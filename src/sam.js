@@ -406,9 +406,10 @@ function samUpdate(dt){
   else { SAM.inside=false; if(SAM.hostile && (SAM.hostT-=dt)<=0){ SAM.hostile=false; showMsg('PVO Mochovce prestala paľbu',1400); } }
   if(!alive){ SAM.inside=false; }
   // klamné ciele: F (podržanie = dávka každých 0,5 s); arkáda doplní 5 s po minutí
-  if(keys['KeyF'] && state==='drive' && SAM.flareCD<=0) samFlareSalvo();
+  // L-39 klamné ciele nemá (je to cvičný stroj) – F v ňom patrí klapkám, nie svetliciam
+  if(keys['KeyF'] && state==='drive' && JET.on && JET.type==='mig' && SAM.flareCD<=0) samFlareSalvo();
   if(SAM.cmQ && SAM.cmQ.length){ SAM.cmT+=dt; while(SAM.cmQ.length && SAM.cmQ[0].t<=SAM.cmT){ const q=SAM.cmQ.shift(); if(JET.crashT<=0) samCmPair(q.f,q.c); } }   // séria párov
-  if(JET.arcade && JET.flares!==undefined && JET.flares<=0 && JET.chaff<=0 && JET.crashT<=0 && (SAM.flareReload=(SAM.flareReload||0)+dt)>5){
+  if(JET.arcade && JET.type==='mig' && JET.flares!==undefined && JET.flares<=0 && JET.chaff<=0 && JET.crashT<=0 && (SAM.flareReload=(SAM.flareReload||0)+dt)>5){
     JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false; showMsg('✨ Svetlice a chaff doplnené',1100); }
   // batérie: radar sleduje, po 1,5 s sledovania odpálenie (najviac SAM_MAXAIR rakiet vo vzduchu)
   let inAir=0; for(const M of SAM.mis) if(M.on && M.tgt==='jet') inAir++;

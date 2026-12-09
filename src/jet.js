@@ -5,7 +5,7 @@
 // Q/E smerovka (na zemi predné koleso),
 // Ctrl / B brzdy, medzerník zámok navádzanej rakety (jet-lock.js), G podvozok, R raketa, C pohľad dozadu. Dotyk: joystick = knipel, NITRO = forsáž, RUČNÁ = brzdy, plyn sám.
 // Model: predok +z, hore +y, vpravo −x; počiatok 2 m nad zemou pri vysunutom podvozku (kolesá na y = −2).
-const JET={ navMode:1, landMode:2, arcade:(()=>{ try{ return localStorage.getItem('levice3dJetArcade')!=='0'; }catch(e){ return true; } })(),   /* predvolená arkáda, kým hráč nezvolí simuláciu (X) */ surf:[], nozzles:[], cs:{ p:0, r:0, y:0 }, nozR:.46, on:false, built:false, group:null, pos:new THREE.Vector3(), q:new THREE.Quaternion(), V:0, thr:0, ab:false, gear:true, ground:true,
+const JET={ navMode:1, landMode:2, arcade:(()=>{ try{ return localStorage.getItem('levice3dJetArcade')!=='0'; }catch(e){ return true; } })(),   /* predvolená arkáda, kým hráč nezvolí simuláciu (X) */ surf:[], nozzles:[], cs:{ p:0, r:0, y:0 }, nozR:.46, on:false, built:false, type:'mig', lim:null,   /* 'mig' | 'l39' – L-39 Albatros (src/l39.js) zdieľa tento stav, kameru, zvuk aj HUD; lim = medze výstrah */ group:null, pos:new THREE.Vector3(), q:new THREE.Quaternion(), V:0, thr:0, ab:false, gear:true, ground:true,
   sink:0, crashT:0, gearH:2.0, cam:new THREE.Vector3(), camUp:new THREE.Vector3(0,1,0), flames:[], gearParts:[], lights:[] };
 // výkony ako skutočný MiG-29 pri zemi (2 × RD-33: 2 × 50 kN, s forsážou 2 × 81 kN, ~15 t): odlepenie ~260 km/h (zdvihnutie
 // predného kolesa ~240), plný plyn ~1 080 km/h (M 0,88), s forsážou ~1 500 km/h (M 1,22); rozbeh motora ~3 s (m/s)
@@ -253,21 +253,107 @@ function jetSetArcade(on){
 function jetEnable(on){
   if(!JET.built) return;
   JET.on=on; JET.group.visible=on; if(carGroup) carGroup.visible=!on;
+  // stojan MiGu zostáva platný, aj keď sa lieta s L-39 – na ploche stojí a je to prekážka.
+  // Pri štarte stíhačky sa naopak uvoľní (vzlieta priamo z neho, resp. z dráhy).
+  if(on && JET.type!=='l39'){ JET.parkedMig=false;
+    // L-39 práve lietané nie je – postavíme ho na jeho stojan (model aj kolízna plocha);
+    // l39HomeStand si polohu MiGu odloží a vráti (L39.pos je ten istý objekt ako JET.pos)
+    if(L39.built) l39HomeStand(); }
+  // L-39: MiG-29 stojí na svojom stojane (aj keď predtým lietal) – je viditeľný a je to prekážka
+  if(on && JET.type==='l39' && !JET.parkedMig) jetStandParked(true);
   const hint=document.getElementById('hint');   // nápoveda ovládania vpravo dole: pre stíhačku iná (pôvodnú si odloží)
   if(hint){ if(!JET.hintCar) JET.hintCar=hint.innerHTML;
     hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
   document.body.classList.toggle('jet',on);
   const nb=document.getElementById('tNitro'); if(nb) nb.innerHTML= on? '<span>🔥</span>FORSÁŽ' : '<span>🔥</span>NITRO';
   const hb2=document.getElementById('tHand'); if(hb2) hb2.innerHTML= on? '<span>⛔</span>BRZDY' : '<span>⛔</span>RUČNÁ';   // panel vľavo dole: ukazovateľ plynu namiesto žltého pásu (levice-3d.html)
+  // L-39 rakety ani klamné ciele nemá: na mobile mu ostane tlačidlo KLAPKY (posiela F) a PODVOZOK,
+  // RAKETA a ZAMERAŤ sa skryjú (doteraz boli v L-39 mrtvé – F tam patrí klapkám).
+  const l39=on && JET.type==='l39';
+  document.body.classList.toggle('l39fly',l39);
+  const fb=document.getElementById('tFlare');
+  if(fb && fb._l39!==l39){ fb._l39=l39;
+    fb.innerHTML= l39? '<span>🛩️</span>KLAPKY<small>0/25/45°</small>' : '<span>✨</span>KLAMNÉ<small>ciele · auto</small>'; }
   // väčší dohľad v lietadle: dlaždice ďalej (hmla v jetUpdate podľa výšky), auto má pôvodné polomery
   if(!JET.tilesR) JET.tilesR=[TILES.R_LOAD,TILES.R_KEEP];
   TILES.R_LOAD= on? (IS_TOUCH? 1500 : 4000) : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1];
   TILES.R_FULL= on && !IS_TOUCH? 2500 : Infinity;   // 2,5–4 km zjednodušené dlaždice (terén, cesty, budovy, lesy)
   camera.far= on && !IS_TOUCH? 4500 : 4000; camera.updateProjectionMatrix();
-  if(on){ jetReset(); if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.05); }
-  else { jetSound(0,false); jetCameraOff(); samClear(); if(JET_WARN.el) for(const k in JET_WARN.items) JET_WARN.items[k].classList.remove('on'); }
+  if(on){ jetReset(); if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
+    // L-39: MiG-29 zostáva schovaný, lieta sa model z src/l39.js (zdieľa JET); nápoveda je jeho vlastná
+    if(JET.type==='l39'){ JET.group.visible=!!JET.parkedMig; if(L39.group) L39.group.visible=true; l39Hint(); } }
+  else { jetSound(0,false); jetCameraOff(); samClear(); if(JET_WARN.el) for(const k in JET_WARN.items) JET_WARN.items[k].classList.remove('on');
+    jetStandParked(); }   // MiG-29 sa vráti na svoj stojan pred hangárom (je viditeľné lietadlo)
+}
+/* MiG-29 odstavený na stojane pred hangárom – stroj je viditeľný, aj keď sa s ním nelieta,
+   aby na ploche stáli obe lietadlá (MiG vľavo, L-39 vpravo) aj keď k nim prídeš autom.
+   Kým sa s MiGom nelieta, jeho fyzika nebeží – stojan je len postavenie modelu. Štart z menu
+   („TEKOVSKÝ HRÁDOK“) aj jetReset stroj vždy postavia na dráhu, takže let to ničím nenaruší.
+   force: volá jetEnable pri nastúpení do L-39, keď je JET.on už zapnuté (MiG treba odstaviť aj tak). */
+const JET_GEARH_MIG=2.0;
+function jetStandParked(force){
+  if(!JET.built || state==='dev' || (!force && (JET.on || JET.crashT>0))) return;
+  const s=(typeof LZT!=='undefined' && LZT.standMig)? LZT.standMig : (typeof letiskoSpawn==='function'? letiskoSpawn() : null);
+  if(!s) return;
+  // JET.pos, JET.q aj letový stav sú ZDIEĽANÉ s L-39 (L39.pos/L39.q) – stojan preto hodnoty po sebe vráti,
+  // inak by odstavenie MiGu presunulo polohu, orientáciu aj stav druhého stroja.
+  const px=JET.pos.x, py=JET.pos.y, pz=JET.pos.z, pq=JET.q.clone(), gh=JET.gearH,
+        sv={ V:JET.V, thr:JET.thr, spool:JET.spool, gear:JET.gear, ground:JET.ground, sink:JET.sink },
+        pv=JET.vel? JET.vel.clone() : null;
+  JET.gearH=JET_GEARH_MIG;                          // výšku osi má vždy lietané lietadlo – tu MiG
+  JET.pos.set(s.x, groundH(s.x,s.z)+JET.gearH, s.z);
+  JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-s.h);
+  JET.V=0; JET.thr=0; JET.spool=0; JET.gear=true; JET.ground=true; JET.sink=0;
+  if(JET.vel) JET.vel.set(0,0,0);
+  for(const p of JET.gearParts) p.visible=true;
+  JET.parkedMig=true;                               // na stojane skutočne stojí – prekážka platí
+  JET.group.visible=true; jetMesh(0); jetParkBox(s);
+  JET.gearH=gh; Object.assign(JET,sv); if(pv) JET.vel.copy(pv);
+  JET.pos.set(px,py,pz); JET.q.copy(pq);
+}
+/* Nastúpenie do MiGu z auta na stojane pred hangárom (kláves N, ako pri L-39) a vystúpenie po zastavení.
+   jetEnable(true) postaví stroj na dráhu (jetReset) – tu ho vrátime na stojan, odkiaľ sa roluje na dráhu. */
+function jetNear(){
+  if(!JET.built || JET.on || state!=='drive' || !JET.parkedMig || typeof LZT==='undefined' || !LZT.standMig) return null;
+  const s=LZT.standMig, d=Math.hypot(car.x-s.x, car.z-s.z);
+  return d<15? { d } : null;
+}
+function jetEnter(){
+  const s=typeof LZT!=='undefined'? LZT.standMig : null;
+  if(!s || !JET.built || JET.on) return false;
+  JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG;
+  jetEnable(true);                                  // auto, kamera, zvuk, HUD; L-39 sa postaví na svoj stojan
+  if(typeof L39_SIGN!=='undefined' && L39_SIGN.el) L39_SIGN.el.style.display='none';   // pozvánka na nastúpenie patrí len k autu
+  JET.pos.set(s.x, groundH(s.x,s.z)+JET.gearH, s.z);
+  JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-s.h);
+  JET.cam.set(s.x-Math.cos(s.h)*30, JET.pos.y+8, s.z-Math.sin(s.h)*30);
+  car.x=s.x; car.z=s.z; car.h=s.h; jetMesh(0);
+  showMsg('✈️ MiG-29 – plyn PgUp, po ploche len pomaly na dráhu (mimo spevnenej plochy sa zlomí podvozok). Vystúpiš klávesom N po zastavení.',8000);
+  return true;
+}
+function jetExit(){
+  if(!JET.on || JET.type==='l39') return false;
+  if(!JET.ground || JET.V>2.5){ showMsg('Najprv úplne zastav (pod 9 km/h)',2500); return false; }
+  _jF.set(0,0,1).applyQuaternion(JET.q);
+  const x=JET.pos.x, z=JET.pos.z, h=Math.atan2(_jF.z,_jF.x);
+  jetEnable(false);                                 // MiG sa vráti na stojan pred hangárom (jetStandParked)
+  placeCar(x-Math.sin(h)*9, z+Math.cos(h)*9, h);    // auto 9 m nabok – mimo krídla
+  showMsg(IS_TOUCH? '🚗 Vystúpil si z MiG-29 – nastúpiš znova pri stojane tlačidlom 🛩️' : '🚗 Vystúpil si z MiG-29 – nastúpiš znova pri stojane klávesom N',2600);
+  return true;
+}
+// kolízna plocha odstaveného MiGu – auto do neho nenarazí (rovnaký vzor ako l39ParkBox)
+function jetParkBox(p){
+  if(JET.pb) return;
+  const mk=(len,wid,off,id)=>{ const ch=Math.cos(p.h), sh=Math.sin(p.h), u={x:ch,z:sh}, v={x:-sh,z:ch};
+    const c={ x:p.x+u.x*off, z:p.z+u.z*off };
+    const pts=[[-len/2,-wid/2],[len/2,-wid/2],[len/2,wid/2],[-len/2,wid/2]].map(([a,b])=>({ x:c.x+u.x*a+v.x*b, z:c.z+u.z*a+v.z*b }));
+    return { pts, cx:c.x, cz:c.z, area:len*wid, levels:0, lv:0, kind:'yes', type:'house', custom:'jet-park',
+      id, jetPark:true, yT:groundH(c.x,c.z)+5.2, rad:Math.hypot(len,wid)/2+1.5, spec:off }; };
+  JET.pb=[ mk(17,2.8,1,'jetParkFus'), mk(4.5,13.6,-2.5,'jetParkWing') ];
+  for(const e of JET.pb){ WORLD.buildings.push(e); WORLD.bldGrid.add(e.cx,e.cz,e); }
 }
 function jetReset(){
+  if(JET.type==='l39'){ l39Reset(); return; }   // L-39 má vlastné postavenie aj podvozok (src/l39.js)
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomEnd(); return; }   // R počas cutscény ju ukončí (mochBoomEnd zavolá jetReset znova)
   JET.reactor=null; JET.collapseT=0; for(const p of JET.noseParts||[]) p.visible=true;
   const s=letiskoSpawn(); if(!s) return;
@@ -283,6 +369,10 @@ function jetReset(){
 window.addEventListener('keydown',e=>{
   if(JET.on && (e.code==='PageUp' || e.code==='PageDown')) e.preventDefault();   // plyn – stránka sa neposúva
   if(!JET.on || state!=='drive' || e.repeat) return;
+  if(JET.type==='l39'){                        // L-39: X a knipl číta l39Input spojitý stav, sem patria len prepínače
+    if(e.code==='KeyG') l39GearToggle();
+    else if(e.code==='KeyF') l39FlapCycle();
+    jetGearHud(); return; }
   if(e.code==='KeyX'){ jetSetArcade(!JET.arcade); return; }
   if(e.code==='KeyG' && !JET.ground){ JET.gear=!JET.gear; for(const p of JET.gearParts) p.visible=JET.gear; showMsg(JET.gear? 'Podvozok vysunutý' : 'Podvozok zasunutý',1000); }
   jetGearHud();
@@ -446,7 +536,7 @@ function jetUpdate(dt){
 const _jQB=[];
 function jetObstacleAt(x,y,z){
   _jQB.length=0; WORLD.bldGrid.query(x,z,_jQB);
-  for(const b of _jQB){ if(b.yT===undefined || b.noRender || !b.pts || y-1>b.yT || (b.heliPark && !HELI.parked)) continue; if(pointInPoly(x,z,b.pts)) return { kind:'bld', b }; }
+  for(const b of _jQB){ if(b.yT===undefined || b.noRender || !b.pts || y-1>b.yT || (b.heliPark && !HELI.parked) || (b.l39Park && L39.state!=='parked') || (b.jetPark && !JET.parkedMig)) continue; if(pointInPoly(x,z,b.pts)) return { kind:'bld', b }; }
   if(typeof MOCH!=='undefined'){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
     for(const C of MOCH.chims) if(Math.hypot(x-C.x,z-C.z)<C.r+4 && y<groundH(C.x,C.z)+C.h) return { kind:'chim' }; }
   if(typeof farmObstacleAt==='function'){ const f=farmObstacleAt(x,y,z); if(f) return f; }   // kombajny, traktory a vlečky (farm.js)
@@ -480,9 +570,10 @@ function jetSliderHud(){
 const JET_HUD={ bar:document.getElementById('thrBar'), fill:document.getElementById('thrFill'), pct:document.getElementById('thrPct'), last:-1 };
 function jetThrottleHud(){
   jetSliderHud();
-  const M=jetMach().toFixed(2), v=Math.round(JET.thr*100)+(JET.ab? 1000 : 0)+M+(JET.abrk>.5?'b':'')+JET_CHUTE.state+Math.round((JET.alpha||0)*57.3)+(JET.arcade?'A':''); if(v===JET_HUD.last || !JET_HUD.fill) return; JET_HUD.last=v;
+  const arc=JET.type!=='l39' && JET.arcade;   // L-39 (src/l39.js) lieta len v simulácii – bez nálepky ARKÁDA
+  const M=jetMach().toFixed(2), v=Math.round(JET.thr*100)+(JET.ab? 1000 : 0)+M+(JET.abrk>.5?'b':'')+JET_CHUTE.state+Math.round((JET.alpha||0)*57.3)+(arc?'A':''); if(v===JET_HUD.last || !JET_HUD.fill) return; JET_HUD.last=v;
   const p=Math.round(JET.thr*100)+'%'; JET_HUD.fill.style[IS_TOUCH? 'width' : 'height']=p;
-  JET_HUD.bar.classList.toggle('ab',JET.ab); JET_HUD.pct.textContent=(JET.arcade? 'ARKÁDA · ' : '')+(JET.ab? 'FORSÁŽ' : Math.round(JET.thr*100)+' %')+' · M '+M.replace('.',',')+(JET.ground||JET.arcade? '' : ' · α '+Math.round((JET.alpha||0)*57.3)+'°')+(JET.abrk>.5? ' · BRZDY' : '')+(JET_CHUTE.state===1? ' · 🪂' : '');
+  JET_HUD.bar.classList.toggle('ab',JET.ab); JET_HUD.pct.textContent=(arc? 'ARKÁDA · ' : '')+(JET.ab? 'FORSÁŽ' : Math.round(JET.thr*100)+' %')+' · M '+M.replace('.',',')+(JET.ground||arc? '' : ' · α '+Math.round((JET.alpha||0)*57.3)+'°')+(JET.abrk>.5? ' · BRZDY' : '')+(JET_CHUTE.state===1? ' · 🪂' : '');
 }
 function jetMesh(dt){
   const G=JET.group; G.position.copy(JET.pos); G.quaternion.copy(JET.q);
@@ -557,6 +648,7 @@ function jetMissileMesh(big,onJet){
   g.userData.sat=true; scene.add(g); return g;
 }
 function jetFire(){
+  if(JET.type==='l39') return;                 // L-39 Albatros je cvičný stroj – rakety nemá
   if(!JET.on || JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on) || JET_MIS.cd>0) return;
   const S=JET.stores.find(s=>s.on); if(!S){ if(!JET_MIS.emptyMsg){ JET_MIS.emptyMsg=true; showMsg(JET.arcade? 'Rakety minuté – nové o chvíľu' : 'Rakety minuté – pristaň a zastav',1800); } return; }
   JET_MIS.cd=.35; S.on=false; S.g.visible=false; JET_MIS.reload=0;
@@ -653,7 +745,9 @@ function jetCamera(dt){
   JET.cam.y=Math.max(JET.cam.y, groundH(JET.cam.x,JET.cam.z)+1.5);
   camera.position.copy(JET.cam);
   JET.camUp.lerp(_jA.set(0,1,0).lerp(U,.35).normalize(),Math.min(1,dt*3)); camera.up.copy(JET.camUp);
-  const sh=(JET.shake||0)*1.2; if(sh>0) camera.position.add(_jA.set((Math.random()-.5)*sh,(Math.random()-.5)*sh,(Math.random()-.5)*sh));   // otras pri tresku
+  // otras pri tresku – len stíhačka MiG-29; Albatros má kameru bez otrasov (na žiadosť používateľa)
+  const sh=(JET.type==='l39'? 0 : (JET.shake||0)*1.2);
+  if(sh>0) camera.position.add(_jA.set((Math.random()-.5)*sh,(Math.random()-.5)*sh,(Math.random()-.5)*sh));
   camera.lookAt(JET.pos.x+F.x*25, JET.pos.y+F.y*25+2, JET.pos.z+F.z*25);
   const fov=62+Math.min(16,JET.V*.06)+(JET.ab?4:0); camera.fov+=(fov-camera.fov)*.05;
   // bližšia rovina orezania podľa výšky kamery: pri dohľade 4 km a near 0,5 m nestačí presnosť hĺbky a vzdialené polia, cesty
@@ -782,15 +876,16 @@ function jetWarnings(dt){
   const W={};
   if(air) samWarn(W);   // raketa PVO, zakázaný priestor, radar – aj v arkáde a na zemi
   if(live){
+    const LM=JET.lim||{ stall:220, g:8, gear:350, gearspd:550, amax:JET_AMAX };   // L-39 má iné medze (JET.lim)
     const kmh=JET.V*3.6, agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z)-JET.gearH, vy=JET.vel? JET.vel.y : 0;
     // náraz do terénu: čas do dotyku pri súčasnom klesaní (aj terén pred stíhačkou o 3 s)
     const F=_jF.set(0,0,1).applyQuaternion(JET.q), ax=JET.pos.x+F.x*JET.V*3, az=JET.pos.z+F.z*JET.V*3, aglA=JET.pos.y-groundH(ax,az)-JET.gearH;
-    const tti= vy<-1? agl/-vy : 1e9, landing=JET.gear && kmh<380 && vy>-6;
+    const tti= vy<-1? agl/-vy : 1e9, landing=JET.gear && kmh<LM.gear && vy>-6;
     W.pullup=!landing && (tti<6 || aglA<5+Math.max(0,-vy)*1.5);
-    W.stall=(JET.alpha||0)>JET_AMAX*.85 || (kmh<220 && agl>15);
-    W.over_g=(JET.nLoad||0)>8;
-    W.gear=!JET.gear && agl<150 && kmh<350 && vy<-1;
-    W.gearspd=JET.gear && kmh>550;
+    W.stall=(JET.alpha||0)>LM.amax*.85 || (kmh<LM.stall && agl>15);
+    W.over_g=(JET.nLoad||0)>LM.g;
+    W.gear=!JET.gear && agl<150 && kmh<LM.gear && vy<-1;
+    W.gearspd=JET.gear && kmh>LM.gearspd;
     W.alt=!JET.gear && agl<60 && !W.pullup;
   }
   let red=false, newAmber=false;
@@ -907,6 +1002,7 @@ function jetHudDraw(){
   if(!JET_SIGHT.cv){ if(!show) return;
     const cv=document.createElement('canvas'); cv.id='jetHud'; cv.style.cssText='position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:4';
     document.body.appendChild(cv); JET_SIGHT.cv=cv; JET_SIGHT.g=cv.getContext('2d'); }
+  if(JET.type==='l39'){ l39HudDraw(JET_SIGHT.cv, JET_SIGHT.g); return; }   // L-39 kreslí pásmový HUD do tej istej plátna
   const H=JET_SIGHT, cv=H.cv, g=H.g;
   if(!show){ if(H.on){ g.clearRect(0,0,cv.width,cv.height); H.on=false; } return; }
   H.on=true;

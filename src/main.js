@@ -64,7 +64,8 @@ window.addEventListener('keydown', e=>{
   if(e.code==='Space' && state==='menu') startDrive();
   if(state==='menu' && !e.repeat && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(e.code)){   // výber auta v menu
     const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc), d=/Right|KeyD/.test(e.code)? 1 : -1;
-    if(ks.length>1 && !JET.on) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
+    // pri voľbe lietadla sa auto nevyberá (štartuje sa v stroji, Šipky/Obrátia slúžia len na auto)
+    if(ks.length>1 && !JET.on && !START_OVL[startPlace]) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
   if(e.code==='KeyM'){
     // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
     audio.musicOff=!audio.musicOff;
@@ -75,8 +76,13 @@ window.addEventListener('keydown', e=>{
     if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
     else { state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
   }
-  if(e.code==='KeyR' && state==='drive'){ if(JET.on) jetFire(); else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba)
+  if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
   if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev') nextCar();                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
+  if(e.code==='KeyN' && !e.repeat && state==='drive'){                     // L-39 / MiG-29: nastúpiť z auta pri stojane / vystúpiť na zemi (src/l39.js, src/jet.js)
+    if(JET.on){ if(JET.type==='l39') l39Exit(); else jetExit(); }
+    else if(l39Near()) l39Enter();
+    else if(jetNear()) jetEnter();
+    else showMsg('L-39 a MiG-29 stoja na odbavovacej ploche v Tekovskom Hrádku',2600); }
   if(e.code==='KeyH' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyH') hornOff(); });
@@ -94,7 +100,8 @@ const START_PLACES=[
   { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
   { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
   { key:'mochovce', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
-  { key:'letisko', label:'TEKOVSKÝ HRÁDOK', info:'stíhačka MiG-29', at:()=>letiskoSpawn() } ];
+  { key:'letisko', label:'TEKOVSKÝ HRÁDOK', info:'stíhačka MiG-29', at:()=>letiskoSpawn() },
+  { key:'l39', label:'LETISKO – L-39', info:'Albatros na ploche pred hangárom', at:()=>l39Spawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -114,11 +121,60 @@ function buildPlacePick(){
     bt.addEventListener('click', e=>{ e.stopPropagation(); setStartPlace(P.key); });
     if(P.key===startPlace) bt.classList.add('sel'); box.appendChild(bt); }
   const h=document.createElement('div'); h.className='pickHint'; h.textContent='Kde začneš'; box.after(h);
+  startOvlApply();   // a s voľbou miesta aj nápoveda ovládania na úvodnej obrazovke
 }
 function setStartPlace(key){
   const P=START_PLACES.find(p=>p.key===key), s=P&&P.at(); if(!s) return;
-  startPlace=key; placeCar(s.x,s.z,s.h); jetEnable(key==='letisko'); spawnAllPeds();   // na letisku stíhačka namiesto auta
+  startPlace=key;
+  // na letisku sedíš hneď v lietadle – MiG-29, alebo L-39 Albatros (zdieľajú JET, src/l39.js)
+  if(key!=='l39'){ JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG; }
+  if(key==='l39'){ if(!l39Start()) placeCar(s.x,s.z,s.h); }   // sedíš v L-39 (auto odloží jetReset); keby stroj nie je, aspoň auto na ploche
+  else { placeCar(s.x,s.z,s.h);
+    jetEnable(key==='letisko');   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
+    // inde sa nelieta: L-39 späť na stojan (inak by ostalo, kde pristálo, alebo schované) – až po
+    // vypnutí lietadla, aby l39Pose (píše zdieľané JET.pos) nepresunulo práve lietaný stroj
+    if(key!=='letisko' && L39.built) l39HomeStand(); }
+  spawnAllPeds();
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
+  startOvlApply();
+}
+// --- úvodná obrazovka: po voľbe lietadla ukážeme ovládanie stroja (rovnaké ako nápoveda v hre)
+// a skryme výber auta; popis auta a text o autách si poznamenáme pri prvom prepnutí, aby sa vrátili späť
+const START_OVL={
+  letisko:{ machine:'MiG-29',
+    keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Forsáž</b> <kbd>ľavý Shift</kbd></div>'+
+      '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> alebo <kbd>↑</kbd><kbd>↓</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
+      '<div><b>Brzdy</b> <kbd>Ctrl</kbd> / <kbd>B</kbd> · <b>Podvozok</b> <kbd>G</kbd> · <b>Raketa</b> <kbd>R</kbd> (podrž = paľba) · <b>Klamné ciele</b> <kbd>F</kbd></div>'+
+      '<div><b>Zámok rakety</b> drž <kbd>medzerník</kbd> pri cieli · <b>Arkáda / simulácia</b> <kbd>X</kbd></div>'+
+      '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>🔥</b> forsáž<br><b>🎯</b> zameraj (drž pri cieli) · <b>🚀</b> raketa (drž = paľba) · <b>🛬</b> podvozok<br>Ťahaj prstom po obrazovke – rozhliadanie',
+    spots:'Stroj čaká na <b>prahu dráhy</b> (juhovýchodný koniec), smeruje na severozápad. <b>Plyn</b> na 100 % (podrž <kbd>PgUp</kbd>), po pár stovkách metrov <b>G</b> – podvozok hore, a stúpaj. Pri rýchlosti okolo <b>1 200 km/h</b> (M 1) sa ozve <b>sonický tresk</b>.<br>Nad Mochovcami je <b>zakázaný priestor</b> s radarom a hliadkou PVO – namieria si ťa rakety LZP-1. Protilietadlový kanón dostane aj vrtuľník.' },
+  l39:{ machine:'AERO L-39 ALBATROS',
+    keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Vyvažovanie</b> <kbd>T</kbd><kbd>R</kbd></div>'+
+      '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
+      '<div><b>Klapky</b> <kbd>F</kbd> 0/25/45° · <b>Podvozok</b> <kbd>G</kbd> · <b>Brzdy</b> <kbd>X</kbd> (vo vzduchu vzdušná brzda)</div>'+
+      '<div><b>Vystúpiť / nastúpiť</b> <kbd>N</kbd> (na zemi, do 9 km/h) · <b>Pauza</b> <kbd>P</kbd></div>'+
+      '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br>Ťahaj prstom po obrazovke – rozhliadanie',
+    spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – radar, PVO a hliadková stíhačka.' } };
+const START_OVL_SAH={};   // pôvodné texty úvodnej obrazovky (auto), odložené pri prvom prepnutí
+function startOvlApply(){
+  const card=document.querySelector('#overlayStart .card'); if(!card) return;
+  const k=card.querySelector('.keys'), t=card.querySelector('.tkeys'), c=card.querySelector('.car'),
+        s=card.querySelector('.spots'), p=document.getElementById('carPick'), b=document.getElementById('startbtn');
+  const hp=p? p.nextElementSibling : null;   // nápoveda „Vyber si auto…“ patrí k výberu auta (initCarPick ju vložil za neho)
+  if(START_OVL_SAH.keys===undefined){ START_OVL_SAH.keys=k? k.innerHTML : ''; START_OVL_SAH.tkeys=t? t.innerHTML : '';
+    START_OVL_SAH.spots=s? s.innerHTML : '';
+    START_OVL_SAH.car=c? c.textContent : ''; START_OVL_SAH.btn=b? b.textContent : ''; }
+  const O=START_OVL[startPlace];
+  if(k) k.innerHTML= O? O.keys : START_OVL_SAH.keys;
+  if(t) t.innerHTML= O? O.touch : START_OVL_SAH.tkeys;
+  if(s) s.innerHTML= (O&&O.spots)? O.spots : START_OVL_SAH.spots;
+  // pri stroji ukážeme namiesto názvu auta jeho označenie a skryjeme výber auta (do auta sa nesadá)
+  if(c){ if(O){ c.textContent=O.machine; c.style.display=''; } else { c.textContent=START_OVL_SAH.car; c.style.display='none'; } }
+  if(p) p.style.display= O? 'none' : '';
+  if(hp && hp.classList.contains('pickHint')) hp.style.display= O? 'none' : '';
+  if(b) b.textContent= O? 'STLAČ MEDZERNÍK A LIETAJ' : START_OVL_SAH.btn;
 }
 // deň / noc na štarte (potom cyklus beží ďalej; v menu sa hneď prejaví na scéne)
 const START_TIMES=[{ key:'day', label:'☀️ DEŇ', info:'dopoludnie', t:()=>60 }, { key:'night', label:'🌙 NOC', info:'reflektory, lampy, svietiace okná', t:()=>DN.T*.7 }];
@@ -150,7 +206,8 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
-  if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, X arkáda/simulácia',6000);
+  if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? '✈️ L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, 🛩️ vystúpiť' : '✈️ L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
+  else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, X arkáda/simulácia',6000);
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
@@ -322,8 +379,8 @@ function loop(tms){
   let dt=Math.min((tms-last)/1000,.033); last=tms;
 
   if(state==='drive'){
-    if(JET.on) jetUpdate(dt);              // stíhačka (Tekovský Hrádok)
-    else { physics(dt/2); physics(dt/2); }  // dva kroky fyziky na snímku (stabilnejší šmyk)
+    if(JET.on){ (JET.type==='l39'? l39Update : jetUpdate)(dt); }   // stíhačka MiG-29 / L-39 Albatros (Tekovský Hrádok)
+    else { physics(dt/2); physics(dt/2); l39BoardHint(); }  // dva kroky fyziky na snímku (stabilnejší šmyk); pri stojane ponúkne nastúpenie
     driveT+=dt; odo+=Math.hypot(car.vx,car.vz)*dt;
     if(horn.nodes){ hornT-=dt; if(hornT<=0){ hornScare(); hornT=.6; } }
     updatePlace(dt);
@@ -353,7 +410,7 @@ function loop(tms){
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
   lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
   satUpdate(dt);   // stíhačka nad 1 km: satelitný pohľad (ortofoto na teréne)
-  if(JET.on) jetLockUpdate(dt);   // zámok navádzanej rakety (medzerník) – po kamere
+  if(JET.on && JET.type!=='l39') jetLockUpdate(dt);   // zámok navádzanej rakety (medzerník) – po kamere; L-39 rakety nemá
   jetHudDraw();   // HUD stíhačky (zameriavač, sklon, náklon) – po konečnej polohe kamery
   updateTiles(car.x, car.z, (IS_TOUCH? 2 : 3)+(JET.on? 2 : 0));   // stíhačka letí rýchlo – viac času na stavbu   // dostavba dlaždíc okolo auta
   updateHorizon(dt);
@@ -507,6 +564,8 @@ async function boot(){
     await bootYield();
     try{ await buildCarModel(); }catch(e){ console.log('Model auta sa nenačítal ('+e.message+') – kreslím procedurálne auto.'); buildCar(); }
     buildJet();                // MiG-29 pre štart na letisku Tekovský Hrádok
+    buildL39(); l39Stand(); l39Park();   // L-39 Albatros – druhé lietadlo, stojí na odbavovacej ploche (src/l39.js)
+    jetStandParked();                    // MiG-29 prestavený na stojan pred hangárom (vedľa L-39)
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
     buildKlcParkedCombine();   // zaparkovaný kombajn pri zastávke ul. M. Kukučína (klacany.js)
     initSkids();

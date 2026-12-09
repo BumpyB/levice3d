@@ -1,0 +1,1248 @@
+'use strict';
+// Levice 3D – Aero L-39 Albatros (druhé lietadlo na letisku Tekovský Hrádok, stojí na stojane pri hangári)
+//
+// LETOVÝ MODEL = prepis otvoreného modelu 6DOF „L39-aero-model“ (Python, licencia MIT – text nižšie):
+//   https://github.com/urslab-irbas/L39-aero-model (l39.py, verzia 1.2.0, Zenodo 10.5281/zenodo.24497160)
+//   Madzharov, A. (2026): A six-degree-of-freedom flight-dynamics model of the L-39 aircraft with
+//   polynomial approximation of the aerodynamic characteristics. Aerospace Research in Bulgaria (podané).
+//   Aerodynamika a motor podľa N. Patev (2004): Ръководство по авиационни тренажори – Моделиране на
+//   движението на самолет L-39, NVU „V. Levski“ (polynómy z projektovej dokumentácie L-39, opravené
+//   podľa tunela a letových skúšok).
+// Z originálu doslovne: polynómy cx1, cy1, cy5, cy6, mz1, mz5, mz11, mz12, mx1, mx4, mx5, mx10, my3, my5,
+//   konštanty (−0,96 β, −0,0154 δe/°, −0,20 ωx, −0,27 ωy, −0,0015 δr/°, 0,09·cy², −0,1 pri páde),
+//   S = 18,8 m², b = 9,11 m, c̄ = 2,15 m, m = 4 100 kg, motor AI-25TL (otáčky n1, τ = 4 s, ťah v kgf),
+//   atmosféra, rozsah kormidiel ±30° / ±17° / ±30°, plyn 0,55 (voľnobeh) … 1.
+// SÚSTAVY: originál počíta v ruskej telesnej sústave (x dopredu, y hore, z doprava), hra v štandardnej
+//   (x dopredu, y doprava, z dole). Prevod: ωx = p, ωy = −r, ωz = q; Mx = L, My = −N, Mz = M;
+//   cy = CL, cx = CD, cz = CY (bočná sila doprava); α a β majú v oboch rovnaký zmysel.
+//   Výchylky kormidiel sú v origináli v stupňoch – tu sa prepočítavajú z radiánov stavu.
+// ZOTRVAČNOSTI: l39.py má Ix, Iy, Iz = 535, 2310, 1890 a delí nimi momenty v N·m; zodpovedajú však
+//   jednotkám kgf·m·s² z Pateva (535 kg·m² by pri rozpätí 9,5 m a 4,1 t bol polomer zotrvačnosti 0,36 m).
+//   Hra ich preto násobí 9,81 (5 248 / 22 661 / 18 541 kg·m²) – rozhodnutie hry, nie originálu.
+// DOPLNKY HRY (v origináli nie sú, všade označené): plynulý prechod do pádu (originál skáče z cy1 na cy5),
+//   pokles vztlaku pri veľmi veľkom α a pád pri zápornom α, vztlakové klapky 0/25/45°, odpor podvozka,
+//   bremien a brzdiacich klapiek, servo kormidiel 0,05 s, obmedzenie rýchlosti otáčania pri malej
+//   rýchlosti, zem (podvozok, brzdy, tráva), nárazy a havárie. Pitch moment od klapiek sa nepočíta
+//   (mz berie vztlak bez klapiek) – inak by pri 45° nestačila výškovka na vyrovnanie.
+//
+// Licencia pôvodného kódu (l39.py), ktorý je tu prepísaný do JavaScriptu:
+//   MIT License – Copyright (c) 2026 Anastas Madzharov
+//   Permission is hereby granted, free of charge, to any person obtaining a copy of this software and
+//   associated documentation files (the "Software"), to deal in the Software without restriction,
+//   including without limitation the rights to use, copy, modify, merge, publish, distribute,
+//   sublicense, and/or sell copies of the Software, and to permit persons to whom the Software is
+//   furnished to do so, subject to the following conditions:
+//   The above copyright notice and this permission notice shall be included in all copies or
+//   substantial portions of the Software.
+//   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT
+//   NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+//   NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES
+//   OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+//   CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+//
+// VZHĽAD: L-39C Vzdušných síl OS SR po generálnej oprave – vrchné plochy FS 36270 Medium Grey a
+// FS 36118 Gunship Grey, spodné plochy FS 36375 Light Ghost Grey, antireflexná plocha pred kabínou.
+// Tvar a rozloženie škvŕn, taktické číslo a detaily (napr. motív 100. narodenín O. Smika na kýle,
+// ktorý má stroj 5254) sú vlastné zjednodušenia podľa voľne dostupných fotiek – odhad.
+// Rozmery skutočného L-39C: dĺžka 12,13 m, rozpätie 9,46 m (s koncovými nádržami), výška 4,77 m.
+// Model: predok +z, hore +y, vpravo −x; počiatok v osi motorov, kolesá na y = −L39_GEARH.
+const L39_GEARH=1.95, L39_LEN=12.13;      // výška osi motorov nad zemou pri vysunutom podvozku (reálny L-39 ~1,95 m)
+// výška povrchu pod kolesami – surfaceH() vracia { h, seg }; ako referenčná výška je aktuálna
+// výška bodu, aby sa stroj mohol postaviť aj na mostovku (surfaceH berie most len do 2,2 m)
+const l39SurfH=(x,z,refY)=>surfaceH(x,z,refY===undefined? 1e4 : refY).h;
+const L39={ on:false, built:false, group:null, type:'l39',
+  parked:null,          // { x, z, h } – stojan / posledné odstavenie (pre interakciu „nastúpiť“)
+  state:'parked',       // 'parked' | 'fly' | 'gone'
+  st:{ x:0, y:0, z:0, n1:0, u:68, v:0, w:0, p:0, q:0, r:0, T:0, de:0, da:0, dr:0, aDot:0, dFx:0, dFy:0, dFz:0, dLx:0, dMy:0, dNz:0 },
+  pos:JET.pos, q:JET.q, vel:(JET.vel||(JET.vel=new THREE.Vector3())),   // zdieľané so stíhačkou (kamera, zvuk, PVO, mapa)
+  V:0, thr:0, spool:0, gear:true, gearT:1, ground:true, alpha:0, beta:0, nLoad:1, crashT:0, sink:0,
+  inP:0, inY:0, tailT:0, hold:0, holdP:0, holdQ:0, holdR:0, hullDmp:0,
+  M:0, vs:0, alphaDeg:0, wheelA:0, wheels:3, blink:0, steerN:0, noseSteer:null, pb:null,
+  flap:0, flapT:0, brake:0, trim:0, aMax:.30, gearH:L39_GEARH, sig:1, aS:340, rho:1.225,
+  surf:[], noz:[], lights:[], gearParts:[], mainGear:[], noseGear:null, doors:[], boom:null,
+  snd:null, cs:{ p:0, r:0, y:0 }, offT:0, stallT:0, buffet:0, aPrev:0, hudOn:false };
+
+/* ============ A. LETOVÝ MODEL (predloha: l39.py, L39-aero-model, licencia MIT) ============ */
+const L39_D2R=Math.PI/180;
+const L39M={
+  S:18.8, b:9.11, c:2.15,  // plocha krídla [m²], rozpätie a stredná tetiva [m]            (l39.py)
+  m:4100,                  // hmotnosť [kg]                                                (l39.py)
+  Ix:535*9.81, IyPitch:2310*9.81, IzYaw:1890*9.81, Ixz:0,   // kgf·m·s² z l39.py → kg·m² (pozri hlavičku)
+  deMax:30*L39_D2R, daMax:17*L39_D2R, drMax:30*L39_D2R,     // rozsah výškovky, krideliek, smerovky (l39.py)
+  TAct:0.05,               // časová konštanta serva kormidiel [s] – doplnok hry
+  g:9.81,
+  hMax:13000,              // najväčšia výška modelu [m]
+  aStall:.29,              // menovitý medzný uhol nábehu pre HUD a výstrahy [rad] (cy6 pri M 0,15 je 0,29)
+  flapCL:.0215,         // nárast CL na stupeň vyosenia vzperiek – doplnok hry (odhad)
+  flapCD:.0020,         // nárast CD na stupeň vyosenia vzperiek – doplnok hry (odhad; pri 45° ΔCD 0,09, indukovaný
+                        // odpor vztlaku klapiek pridáva 0,09·CL² v l39Aero – rozbeh s 45° ~570 m)
+  cdGear:.020,          // odpor vysunutého podvozka – doplnok hry (odhad)
+  cdStore:.004,         // odpor prídavných nádrží a kanónového puzdra – doplnok hry (odhad)
+  cdBrake:.03,          // odpor vypustených brzdnych klapiek – doplnok hry (odhad)
+  muRoll:.028,          // valivý odpor kolies na asfalte – doplnok hry
+  rudRoll:.1,           // úprava hry: klopivý moment od smerovky (mx4) ×0,1 – v l39.py dáva plný pedál 3× viac ako plné krídelká
+                        // (pri skutočných lietadlách ~10 %), lietadlo sa po kopnutí do pedálu okamžite prevrátilo; pravdepodobne iné jednotky (ako mx5)
+  muBrake:.42,          // brzdný súčiniteľ kolies na asfalte – doplnok hry
+  muSide:1.15,          // bočný záber pneumatiky na asfalte (v násobku normálovej sily) – doplnok hry
+  grassRoll:2.6, grassSide:.55,   // tráva: väčší valivý odpor a výrazne slabší bočný záber – odhad
+  vGearMax:119          // najväčšia rýchlosť pre vysunutý podvozok [m/s] (430 km/h) – odhad, doplnok hry
+};
+
+// štandardná atmosféra presne ako atm() v l39.py: hustota a rýchlosť zvuku
+function l39Atm(h){
+  const H=Math.max(-500,Math.min(L39M.hMax+9000,h));
+  const rho=1.225*Math.pow(Math.max(.02,1-H/44300),4.256);
+  L39.sig=rho/1.225; L39.aS=20.047*Math.sqrt(Math.max(150,288.15-6.5e-3*H)); L39.rho=rho; return rho;
+}
+// nadmorská výška a výška nad terénom (rovnaký prepočet ako HUD stíhačky)
+function l39AltM(){ return L39.pos.y-L39.gearH+(typeof DEM!=='undefined'&&DEM.ok? DEM.base-GEOID_N : 0); }
+function l39Agl(){ return L39.pos.y-groundH(L39.pos.x,L39.pos.z)-L39.gearH; }
+
+// polynóm ako np.polyval (prvý koeficient = najvyššia mocnina)
+function l39Poly(c,x){ let r=0; for(let i=0;i<c.length;i++) r=r*x+c[i]; return r; }
+// polynómy podľa Macha – coeffs(M) z l39.py (koeficienty doslovne)
+const L39P={
+  cx1:[4.6071,-8.7777,6.1683,-1.942,0.2661,-0.0122,0.023],
+  cy1:[427.78,-1112.2,1037.3,-427.7,77.007,-4.6132,4.4158],
+  cy5:[37.442,-74.654,44.817,-5.7505,-1.0525,0.1506,0.914],
+  cy6:[-0.0388,-3.0388,4.059,-1.252,0.0462,0.3],
+  my3:[-0.058718,0.10277,0.033169,0.19524],
+  mz1:[-0.36451,0.36082,-0.1099,0.010243,0.042108],
+  mz5:[268.56,-858.15,1093.7,-708.80,247.65,-45.782,4.0469,-0.12810,0.32999],
+  mz11:[911.16,-2187.4,1861.9,-676.29,104.45,-5.2877,19.039],
+  mz12:[2331.7,-5618.5,4904.8,-1904.4,323.05,-19.044,6.1631],
+  mx1:[0.504,-1.133,0.7879,0,-0.2676,0.1421,-0.0306,0.0023,0.0015],
+  mx4:[0.0015627,-0.0038264,0.0033264,0.0011537],
+  // polynómy podľa cy (rhs() v l39.py)
+  my5:[0.012580,-0.056991,0.0077878,0.14348,0.084738,0.16867],
+  mx10:[-0.020544,0.072837,-0.010521,-0.15617,0.026120,0.14757,0.068556,0.070154],
+  mx5:[0.0094,-0.0299,0.0238,-0.0685] };
+// koeficienty pre dané M; polynómy sú fitované do ~M 0,8 – vyššie (L-39 tam nelieta) sa držia na okraji
+const L39F={ M:-1 };
+function l39Coeffs(M){
+  const m=Math.max(0,Math.min(.8,M)); if(Math.abs(m-L39F.M)<1e-4) return L39F;
+  L39F.M=m; for(const k of ['cx1','cy1','cy5','cy6','my3','mz1','mz5','mz11','mz12','mx1','mx4']) L39F[k]=l39Poly(L39P[k],m);
+  return L39F;
+}
+const l39Mach=V=>Math.max(0,Math.min(.95,V/L39.aS));
+// vztlak bez klapiek: cy_fun z l39.py; fak = 1 za medzným uhlom cy6(M), vtedy cy = cy5(M).
+// Originál skáče z lineárnej vetvy rovno na cy5 – hra prechádza plynulo na 2° (doplnok hry), pri |α| nad
+// 40° vztlak klesá k nule pri 90° a pri zápornom α je pád symetrický (originál ho nemá – doplnok hry).
+const L39CY={ cy:0, fak:0 };
+function l39CyFun(a,F){
+  const lin=x=>-0.007+F.cy1*(x-0.012217), aw=.035, aNeg=-(F.cy6*.75);
+  let cy, fak=0;
+  if(a>F.cy6){ fak=Math.min(1,(a-F.cy6)/aw); cy=lin(F.cy6)*(1-fak)+F.cy5*fak; }
+  else if(a<aNeg){ const t=Math.min(1,(aNeg-a)/aw); cy=lin(aNeg)*(1-t)-F.cy5*.6*t; }
+  else cy=lin(a);
+  const x=Math.abs(a); if(x>.7) cy*=Math.max(0,(Math.PI/2-x)/(Math.PI/2-.7));
+  L39CY.cy=cy; L39CY.fak=fak; return L39CY;
+}
+
+/* prevod medzi sústavami: JET.q otáča MODEL (predok +z, hore +y, vpravo −x) do sveta;
+   telesná sústava (x dopredu, y vpravo, z dole) je v modeli otočená pevnou maticou _l39B2M */
+const _l39B2M=new THREE.Matrix4().makeBasis(new THREE.Vector3(0,0,1), new THREE.Vector3(-1,0,0), new THREE.Vector3(0,-1,0));
+const _l39B2Q=new THREE.Quaternion().setFromRotationMatrix(_l39B2M);
+const _l39WB=new THREE.Matrix4(), _l39BW=new THREE.Matrix4(), _l39MR=new THREE.Matrix4();
+const _l39V=new THREE.Vector3(), _l39W=new THREE.Vector3(), _l39Q=new THREE.Quaternion(), _l39DQ=new THREE.Quaternion();
+function l39Basis(){ _l39MR.makeRotationFromQuaternion(JET.q); return _l39WB.multiplyMatrices(_l39MR,_l39B2M); }   // teleso → svet
+function l39BasisInv(){ _l39BW.copy(l39Basis()).transpose(); return _l39BW; }                                      // svet → teleso
+function l39Q2B(){ return _l39Q.copy(JET.q).multiply(_l39B2Q.invert()); }   // quaternion teleso → svet
+
+// aerodynamické sily a momenty v aktuálnom stave → L39AC (rhs() z l39.py v štandardnej sústave osí)
+const L39AC={ CL:0, CD:0, CY:0, Cl:0, Cm:0, Cn:0, V:0, M:0, q:0, a:0, b:0, cy:0 };
+function l39Aero(S){
+  const V=Math.max(6,Math.hypot(S.u,S.v,S.w)), rho=L39.rho, qbar=.5*rho*V*V, M=V/L39.aS;
+  const a=Math.atan2(S.w,S.u), b=Math.asin(Math.max(-1,Math.min(1,S.v/V)));
+  const F=l39Coeffs(M), C=l39CyFun(a,F), cy=C.cy;
+  // výchylky kormidiel v stupňoch (derivácie podľa Pateva sú na 1°)
+  const de=S.de/L39_D2R, da=S.da/L39_D2R, dr=S.dr/L39_D2R;
+  // polynómy podľa cy sú fitované pre bežný let – mimo neho (pád, státie) sa cy pre ne drží v medziach
+  const cyc=Math.max(0,Math.min(1.3,cy));
+  const mx5=l39Poly(L39P.mx5,cyc), mx10=l39Poly(L39P.mx10,cyc), my5=l39Poly(L39P.my5,cyc);
+  const hb=L39M.b/(2*V), hc=L39M.c/V;
+  const AC=L39AC;
+  AC.V=V; AC.M=M; AC.q=qbar; AC.a=a; AC.b=b; AC.cy=cy;
+  AC.CL=Math.max(-1.5,Math.min(2.4,cy+L39M.flapCL*L39.flap/L39_D2R));   // + klapky (doplnok)
+  // indukovaný odpor 0,09·cy² (l39.py) z celkového vztlaku – aj vztlak klapiek indukuje odpor
+  AC.CD=F.cx1+0.09*AC.CL*AC.CL+L39M.flapCD*L39.flap/L39_D2R+(JET.gear? L39M.cdGear : 0)+L39M.cdStore+L39.brake*L39M.cdBrake;
+  AC.CY=-0.96*b-dr*(1.4e-3+0.3e-3*M);
+  // mx = da·mx1 − dr·mx4 + β·mx5 + b/2V·(−0,20·ωx + ωy·mx10), ωx = p, ωy = −r
+  AC.Cl=da*F.mx1-dr*F.mx4*L39M.rudRoll+b*mx5+hb*(-0.20*S.p-S.r*mx10);
+  // mz = mz1 + cy·(0,048 − mz5) − 0,0154·δe − c/V·(mz11·ωz + mz12·α̇) − 0,1·fak, ωz = q
+  AC.Cm=F.mz1+cy*(0.048-F.mz5)-0.0154*de-hc*(F.mz11*S.q+F.mz12*S.aDot)-0.1*C.fak;
+  // N = −my, my = −0,0015·dr − β·my3 + b/2V·(my5·ωx − 0,27·ωy)
+  AC.Cn=0.0015*dr+b*F.my3-hb*(my5*S.p+0.27*S.r);
+  return AC;
+}
+
+// motor AI-25TL – engine() z l39.py doslovne (n1 otáčky [1/min], ťah v kgf → N); thr 0,55 = voľnobeh
+const L39E={ dn1:0, P:0 };
+function l39Engine(n1,V,H,thr){
+  const maxn1=17600, maxV=277.8, a=20.047*Math.sqrt(Math.max(150,288.15-6.5e-3*H)), M=V/a;
+  const fl5=thr>.55? 1 : 0;
+  const Fn1=(1.351*thr**4-2.1284*thr**3+0.195*thr**2+1.1661*thr+0.418)*maxn1;
+  const FnVol=6617.6+23.18*V+0.28*H, flVol=FnVol>Fn1? 1 : 0, tau=4;
+  const Fn3=(-0.85187*(M/.85)**3+1.7075*(M/.85)**2+0.14143*(M/.85)-0.0026990)*640;
+  const Fn4=(1.1423*thr**3-2.4282*thr**2+0.2863*thr+1.004)*640;
+  L39E.dn1=(1/tau)*(-n1+(Fn1+0.236*H-Fn3-Fn4+(FnVol-Fn1)*flVol));
+  const r=n1/maxn1;
+  const Fp4=(14.425*r**5-29.718*r**4+22.187*r**3-6.7024*r**2+0.8218*r-0.00005)*640;
+  const v=V/maxV; const Fp8=(v>.74? -1 : 15.207*v**4-26.538*v**3+13.728*v**2-4.1316*v+0.73637)*95;
+  const h=H/18000; const Fp1=(h>.75? 0 : 9.159*h**4-16.24*h**3+8.126*h**2-2.022*h+1.0019)*900;
+  const Fp2=1.181*v**4-3.382*v**3+3.94*v**2-2.077*v+0.995;
+  const Fp3=2.17*r**4-0.102*r**3-1.64*r**2+0.6*r-0.004;
+  const hh=H/12500; const Fp5=(hh>.8? -1 : 1.007*hh**2-2.4956*hh+0.3635)*455;
+  const Fp6=r<.8? 0 : 32.32*r**5-67.05*r**4+48.74*r**3-14.42*r**2+1.42*r-0.0001;
+  const Fp7=r>.8? 0 : 1;
+  L39E.P=Math.max(0,(Fp4+Fp7*Fp8+fl5*(Fp1*Fp2*Fp3+Fp5*Fp6))*9.81);   // záporný ťah pri vypnutom motore nedáva zmysel
+  return L39E;
+}
+// ustálené otáčky pre daný plyn (štart na dráhe s bežiacim motorom)
+function l39N1Eq(V,H,thr){ let n=0; for(let i=0;i<600;i++) n+=l39Engine(n,V,H,thr).dn1*.2; return n; }
+
+/* jeden integračný krok dĺžky h (Runge–Kutta 1. rádu; vonkajšok volá kroky ≤ 10 ms).
+   Sily: ťah pozdĺž osi x, aerodynamika v sústave letu stočenej o α a β (AeroSim CX, CZ, CY), tiaž. */
+function l39Step(h,S){
+  l39Atm(l39AltM());
+  const AC=l39Aero(S), qS=AC.q*L39M.S, ca=Math.cos(AC.a), sa=Math.sin(AC.a), cb=Math.cos(AC.b), sb=Math.sin(AC.b);
+  // sila: ťah pozdĺž osi x telesa, odpor + vztlak + bočná sila v sústave letu otočenej o α a β do telesa
+  let Fx=qS*(-AC.CD*ca*cb-AC.CY*ca*sb+AC.CL*sa)+S.T;
+  let Fy=qS*(-AC.CD*sb+AC.CY*cb);
+  let Fz=qS*(-AC.CD*sa*cb-AC.CY*sa*sb-AC.CL*ca);
+  let Lm=qS*L39M.b*AC.Cl, Mm=qS*L39M.c*AC.Cm, Nm=qS*L39M.b*AC.Cn;
+  // Na zemi berieme z podvozkových síl posuvné sily a moment zatáčania; momenty náklonu
+  // a sklonu preberá kinematika podvozka v l39Ground (tužé kolesá by inak rozhoupával os kolmo).
+  if(JET.ground){ l39Ground(S,h); Fx+=S.dFx; Fy+=S.dFy; Fz+=S.dFz; Nm+=S.dNz; }
+  // tiaž v telesnej sústave
+  l39BasisInv(); _l39W.set(0,-L39M.g,0).applyMatrix4(_l39BW);
+  // pohybové rovnice telesa
+  const du=(Fx/L39M.m+S.r*S.v-S.q*S.w+_l39W.x), dv=(Fy/L39M.m+S.p*S.w-S.r*S.u+_l39W.y), dw=(Fz/L39M.m+S.q*S.u-S.p*S.v+_l39W.z);
+  // Eulerove rovnice pre symetrické teleso s deviacným momentom zotrvačnosti Ixz v rovine symetrie
+  // (l39.py má Ixz = 0):  Ixx·ṗ − Ixz·ṙ = L + Ixz·p·q − (Izz − Iyy)·q·r
+  //                     −Ixz·ṗ + Izz·ṙ = N + (Ixx − Iyy)·p·q − Ixz·q·r
+  //                       Iyy·q̇       = M − (Ixx − Izz)·p·r − Ixz·(p² − r²)
+  const Ix=L39M.Ix, Iy=L39M.IyPitch, Iz=L39M.IzYaw, Ixz=L39M.Ixz, det=Ix*Iz-Ixz*Ixz;
+  const A=Lm+Ixz*S.p*S.q-(Iz-Iy)*S.r*S.q, C=Nm+(Ix-Iy)*S.p*S.q-Ixz*S.q*S.r;
+  const dp=(Iz*A+Ixz*C)/det, dr=(Ixz*A+Ix*C)/det;
+  const dq=(Mm-(Ix-Iz)*S.p*S.r-Ixz*(S.p*S.p-S.r*S.r))/Iy;
+  S.u+=du*h; S.w+=dw*h;
+  if(JET.ground && L39.hold>0){
+    // POZEMNÝ REŽIM: kolesá viažu bočný pohyb a orientáciu stroja (ciele počíta l39Ground)
+    const g=L39.hold, kp=Math.min(1,h*8)*(1-g), kc=Math.min(1,h*8)*g;
+    S.v+=dv*h*kp+(0-S.v)*kc;      S.p+=dp*h*kp+(L39.holdP-S.p)*kc;
+    S.q+=dq*h*kp+(L39.holdQ-S.q)*kc;  S.r+=dr*h*kp+(L39.holdR-S.r)*kc;
+  } else {
+    S.v+=dv*h; S.p+=dp*h; S.q+=dq*h; S.r+=dr*h;
+    if(JET.ground && L39.hullDmp){ const kd=1-L39.hullDmp; S.p*=kd; S.q*=kd; S.r*=kd; }
+  }
+  // medze integrovania – model platí do ~330 m/s a ~300 °/s; mimo toho by explicitná integrácia narosla do NaN
+  S.u=Math.max(-40,Math.min(330,S.u)); S.v=Math.max(-160,Math.min(160,S.v)); S.w=Math.max(-160,Math.min(160,S.w));
+  S.p=Math.max(-5.2,Math.min(5.2,S.p)); S.q=Math.max(-5.2,Math.min(5.2,S.q)); S.r=Math.max(-5.2,Math.min(5.2,S.r));
+  // uhol nábehu na ďalší krok (α̇ pre členy s α̇) – derivácia podľa času z aktuálnych derivácií
+  const aNew=Math.atan2(S.w+dw*h,S.u+du*h);
+  S.aDot=Math.max(-3,Math.min(3,(aNew-AC.a)/h));
+  // poloha a orientácia
+  l39Basis(); _l39V.set(S.u,S.v,S.w).applyMatrix4(_l39WB);
+  L39.pos.x+=_l39V.x*h; L39.pos.y+=_l39V.y*h; L39.pos.z+=_l39V.z*h;
+  L39.vel.copy(_l39V);
+  // uhlová rýchlosť (teleso → model) a integrácia quaternionu v lokálnom priestore
+  _l39W.set(S.p,S.q,S.r).applyMatrix4(_l39B2M);
+  _l39DQ.set(_l39W.x*h*.5,_l39W.y*h*.5,_l39W.z*h*.5,1).normalize();
+  _l39Q0.copy(JET.q);
+  JET.q.multiply(_l39DQ);
+  JET.q.normalize();                       // drží jednotkovú dĺžku (explicitná integrácia by pomaly unikal)
+  /* OTÁČANIE OKOLO HLAVNÝCH KOLIES: stroj, čo na zemi dvíha nos, sa otáča okolo hlavného podvozka
+     a nie okolo ŤS. Bez rovnakej posuvnej korekcie by rotačná rýchlosť tlačila kolesá do dráhy,
+     pružiny by stroj nadvihli a sklon by sa rozhoupal. */
+  if(JET.ground && L39.hold>0){
+    _l39P.set(0,-L39_GEARH,L39G.wheels[0].z).applyQuaternion(_l39Q0);
+    _l39R.set(0,-L39_GEARH,L39G.wheels[0].z).applyQuaternion(JET.q);
+    L39.pos.x-=_l39R.x-_l39P.x; L39.pos.y-=_l39R.y-_l39P.y; L39.pos.z-=_l39R.z-_l39P.z;
+    L39.vel.y+=(_l39P.y-_l39R.y)/h;         // ŤS pri rotácii mierne stúpa – stroj sedí na hlavnom podvozku
+  }
+}
+
+/* ovládanie – klávesnica a dotykové ovládanie (rovnaké rozdelenie ako pri stíhačke).
+   Os v rozsahu −1…1: pitch kladný = ťah k sebe (nos hore), roll kladný = doprava, yaw kladný = nožný pedal vpravo */
+function l39Input(dt){
+  const k=keys, live=JET.on&&state==='drive'&&JET.crashT<=0;
+  const ax={ thr:JET.thr||0, pitch:0, roll:0, yaw:0, trim:JET.trim||0 };
+  if(!live) return ax;
+  if(k['PageUp']) ax.thr=Math.min(1,ax.thr+dt*.55);
+  if(k['PageDown']) ax.thr=Math.max(0,ax.thr-dt*.55);
+  JET.thr=ax.thr;
+  ax.pitch=(k['KeyS']||k['ArrowDown']?1:0)-(k['KeyW']||k['ArrowUp']?1:0)+(IS_TOUCH? -(TOUCH.up?1:0)+(TOUCH.down?1:0) : 0);
+  ax.roll=(k['KeyD']||k['ArrowRight']?1:0)-(k['KeyA']||k['ArrowLeft']?1:0)+(IS_TOUCH? TOUCH.steer : 0);
+  // pedál z klávesnice nabieha plynulo (~0,7 s na plnú výchylku) – skok na plných 30° smerovky za 0,05 s
+  // pôsobil ako kopnutie do pedálu a lietadlo sa prudko stáčalo; pustenie vracia rýchlejšie
+  const yT=(k['KeyE']?1:0)-(k['KeyQ']?1:0), y0=L39.yawK||0;
+  L39.yawK= yT===0? y0-Math.sign(y0)*Math.min(Math.abs(y0),dt*3) : y0+Math.max(-dt*1.4,Math.min(dt*1.4,yT-y0));
+  ax.yaw=L39.yawK*(JET.ground? 1 : .5);                 // vo vzduchu klávesa = polovičný pedál (plných 30° dáva šmyk ~15°); na zemi plný kvôli riadeniu kolesa
+  if(k['KeyT']) ax.trim+=dt*.06; if(k['KeyR']) ax.trim-=dt*.06;      // vyvažovanie kolieskom (T / R)
+  JET.trim=Math.max(-L39M.deMax,Math.min(L39M.deMax,ax.trim)); ax.trim=JET.trim;
+  ax.pitch=Math.max(-1,Math.min(1,ax.pitch)); ax.roll=Math.max(-1,Math.min(1,ax.roll)); ax.yaw=Math.max(-1,Math.min(1,ax.yaw));
+  L39.inP=ax.pitch; L39.inY=ax.yaw;                     // poloha kniplov aj pre pozemnú kinematiku
+  return ax;
+}
+
+/* ==== B. ZEM – kontaktné body, podvozkové pružiny, valenie, riadenie (doplnok hry) ==== */
+/* Všetko, čo sa môže dotknúť povrchu, je jeden kontaktný bod: tri kolesá a driek trupu
+   (chvost, brucho, príď). Body sú v modelovej sústave (x vpravo −, y hore, z dopredu) a poloha
+   aj sily používajú tú istú rotáciu (_l39RM) – keby geometria a sily počítali orientáciu
+   rozdielne, lietadlo by sa na zemi okamžite rozkmitalo.
+   Skutočný L-39: rozvor 4,55 m (hlavné kolesá 0,55 m za ŤS, predné 4,48 m pred ŤS),
+   rozchyl hlavného podvozka 3,5 m. Tuhosť, tlmenie, trenie a bočný záber pneumatík letový model
+   neobsahuje – letový model je len pre voľný let, preto sú odhad. */
+const L39G={
+  k:4.2e5, c:1.7e4,             // pružina a tlmič podvozku [N/m, N·s/m] – odhad
+  stroke:.04, pull:2.5e3,       // vôľa prudenia a najväčšia ťažná sila podvozka (koleso neodskočí)
+  kH:4.0e5, cH:2.6e4,           // drak trupu je tuhý, ale pri podretí musí Pohltiť energiu
+  muSide:L39M.muSide,           // bočný záber pneumatiky na asfalte (v násobku normálovej sily)
+  Cal:1.2e5, Cdv:9e3,           // bočná sila z uhla sklzu kolesa [N/rad] a z rýchlosti sklzu [N·s/m]
+                                // (pri tuhosti 1,2·10⁵ sa pneumatika „chytí“ už pri sklze ~10°, čo
+                                // zodpovedá skutočnej pneumatike – pri mäkšej by chvost podmetal)
+  steer:.32, base:5.03,         // najväčší uhol stočenia predného kolesa [rad], rozvor podvozka [m]
+  rotRate:.087, rotV:55,        // rýchlosť otáčania pri plnom potiahnutí [rad/s] (5 °/s) pri 55 m/s,
+                                // pod ňou klesá s druhou mocninou rýchlosti – ako klesá účinnosť výškovky
+  rateMax:.35,                  // najväčšia rýchlosť zatáčania na zemi [rad/s] (~20 °/s)
+  latA:5.2,                     // najväčšie bočné pretáčenie na brzdách pneumatík [m/s²]
+  // Podvozok drží orientáciu, kým nesedí na kolesách – teda až do odtrhnutia, nie len do 40 m/s.
+  // Meranie 2026-12-07: pri 45 m/s bez viazania sa stroj bez zásahu za 0,5 s stočil o 60 ° a za 2 s
+  // otočil o 180 ° – náklon a sklon totiž v l39Step zabezpečuje práve toto viazanie (momenty podvozkových
+  // síl sa tam vedome ignorujú) a voľná rotácia ich nenahradí. Zmena tuhosti/tlmenia pneumatík nepomohla,
+  // s viazaním po 68 m/s behala L-39 po dráhe rovnobežne až k odtrhnutiu.
+  holdV0:30, holdV1:68,         // do 30 m/s viaže orientáciu podvozek naplno, nad 68 m/s preberá kormidlo
+  wheels:[ {z:-.55,sx:1.75}, {z:-.55,sx:-1.75}, {z:4.48,sx:0} ],   // sx = rameno rozchylu (kladné vľavo)
+  // body, ktoré sa smú dotknúť až po kolesách: chvost (odhad z fotiek – geometria dáva ~20°,
+  // reálny L-39 začne driet o nie skôr), brucho pod kabinou a príď.
+  hull:[ {z:-5.4,y:-.40,tail:true}, {z:-1.0,y:-1.17}, {z:2.2,y:-1.29}, {z:4.6,y:-1.03} ]   // podľa modelu (brucho y −0,89, spodok chvosta −0,40 v stanici 11,6)
+};
+const _l39R=new THREE.Vector3(), _l39F=new THREE.Vector3(), _l39U=new THREE.Vector3(), _l39P=new THREE.Vector3();
+const _l39Vp=new THREE.Vector3(), _l39Rr=new THREE.Vector3(), _l39Fw=new THREE.Vector3(), _l39E=new THREE.Vector3();
+const _l39RM=new THREE.Matrix4();
+const _l39Q0=new THREE.Quaternion();   // rotácia pred integračným krokom (korekcia okolo podvozka)   // rotácia modelovej sústavy (predok +z) → svet (podvozkové sily)
+// zostaví rotáciu a vodorovné osi stroja; s 'S' doplní aj uhlovú rýchlosť vo svete
+function l39GroundBasis(S){
+  _l39RM.makeRotationFromQuaternion(JET.q);                           // model → svet
+  _l39F.set(0,0,1).applyMatrix4(_l39RM);                              // pozdĺžna os trupu vo svete
+  _l39U.copy(_l39F); _l39U.y=0;
+  if(Math.hypot(_l39U.x,_l39U.z)<1e-4) _l39U.set(1,0,0);                 // kolmý let – os sa nedá použiť
+  _l39U.normalize();
+  _l39R.set(-_l39U.z,0,_l39U.x);                                      // vodorovný vektor doprava
+  if(S) _l39W.set(S.p,S.q,S.r).applyMatrix4(_l39B2M).applyMatrix4(_l39RM);
+  return _l39RM;
+}
+function l39GearDown(){ return JET.gear && L39.gearT>.9; }   // JET.gear je živý prepínač (L39.gear sa len kreslí)
+/* Výška najnižšieho kontaktného bodu nad povrchom (dráha, tráva, most). Riadi dotyk so zemou,
+   odtrhnutie a výšku podvozka v HUD – preto musí počítať z rovnakých bodov ako sily. */
+function l39AglGear(){
+  l39GroundBasis();
+  let low=Infinity;
+  const pts=[];
+  if(l39GearDown()) for(const w of L39G.wheels) pts.push([w.sx,-L39_GEARH,w.z]);
+  for(const b of L39G.hull) pts.push([0,b.y,b.z]);
+  for(const p of pts){
+    _l39P.set(p[0],p[1],p[2]).applyMatrix4(_l39RM);
+    const py=L39.pos.y+_l39P.y;
+    low=Math.min(low, py-l39SurfH(L39.pos.x+_l39P.x, L39.pos.z+_l39P.z, py+2));
+  }
+  if(!isFinite(low)) low=L39.pos.y-groundH(L39.pos.x,L39.pos.z)-L39_GEARH;
+  return low;
+}
+/* Sily od povrchu: v každom kontaktnom bode pružina a tlmič, trenie v smere jazdy, bočný záber
+   pneumatiky a stočené predné koleso. Súčet sa dáva do telesnej sústavy ako sila a moment k ŤS,
+   preto lietadlo pri rotovaní sedí na hlavnom podvozku a predné koleso sa ľahne až pri zdvihnutí nosa. */
+function l39Ground(S,h){
+  l39GroundBasis(S);
+  const g0=groundH(L39.pos.x,L39.pos.z), vgs=Math.hypot(L39.vel.x,L39.vel.z);
+  // STOČENIE PREDNÉHO KOLESA: uhol rýchlo klesá s rýchlosťou – na rolovaní je polomer otáčania
+  // asi 11 m, ale pri vyššej rýchlosti by plné pootočenie okamžite podvrátilo podvozek.
+  const steer=L39.cs.y*L39G.steer/(1+(vgs/18)*(vgs/18));
+  L39.steerN=steer;                        // uhol stočenia (L39.noseSteer je grafická osa kolesa!)
+  // TRÁVA: kolesá majú väčší valivý odpor a výrazne slabší bočný záber (L-39 na tráve „pláva“)
+  const paved=typeof letiskoOnPaved==='function'? letiskoOnPaved(L39.pos.x,L39.pos.z) : true,
+    muRoll=L39M.muRoll*(paved? 1 : L39M.grassRoll), muSide=L39G.muSide*(paved? 1 : L39M.grassSide);
+  L39._fgx=0; L39._fgy=0; L39._fgz=0; L39._mgx=0; L39._mgy=0; L39._mgz=0;
+  let Ny=0, wheelN=0, hullN=0, sink=0, penMax=0;
+  const down=l39GearDown();
+  /* 1) zoznam kontaktov – najprv poloha a normálová sila, potom trenie (potrebuje rýchlosť bodu) */
+  const cs=[];
+  if(down) for(const w of L39G.wheels) cs.push({ x:w.sx, y:-L39_GEARH, z:w.z, wheel:true });
+  for(const b of L39G.hull) cs.push({ x:0, y:b.y, z:b.z, wheel:false, tail:!!b.tail });
+  for(const c of cs){
+    _l39P.set(c.x,c.y,c.z).applyMatrix4(_l39RM);                      // rameno k ŤS vo svete
+    const py=L39.pos.y+_l39P.y, sh=l39SurfH(L39.pos.x+_l39P.x, L39.pos.z+_l39P.z, py+2), pen=sh-py;
+    if(pen<=0) continue;
+    _l39Vp.copy(L39.vel).add(_l39Rr.copy(_l39P).cross(_l39W));         // rýchlosť kontaktného bodu
+    // Tlmenie je aj pri zdvíhaní (prudenie má odpor v oboch smeroch) a koleso je viazané k draku –
+    // podvozok dokáže aj ťahať (najviac L39G.pull). Bez toho by kolesá pri klesaní odskočili,
+    // potom by znova udreli a lietadlo by sa na rolovani samo rozkmitalo do piruety.
+    let N=c.wheel? L39G.k*(pen+L39G.stroke)-L39G.c*_l39Vp.y-L39G.k*L39G.stroke
+                 : L39G.kH*Math.min(pen,.3)-L39G.cH*_l39Vp.y;
+    N=Math.max(c.wheel? -L39G.pull : 0, Math.min(N, c.wheel? 2.4e5 : 4e5));
+    if(N<=0 && !c.wheel) continue;
+    if(pen<-L39G.stroke) continue;
+    const Nf=Math.max(0,N);                                           // trenie patrí len tlaku
+    c.pen=pen; c.N=N; c.py=py;
+    Ny+=N; if(c.wheel) wheelN++; else hullN++;
+    sink=Math.min(sink,_l39Vp.y); penMax=Math.max(penMax,pen);
+    if(c.tail && vgs>16) S.tailStrike=true;
+    _l39Fw.set(0,N,0);
+    const vl=_l39Vp.dot(_l39U);
+    if(c.wheel){
+      // trenie v smere jazdy (valivý odpor + brzda); pri státí samovoľne vymizne, inak by stroj sám išiel vzad
+      const mu=muRoll+L39.brake*L39M.muBrake, fd=Math.min(mu*Nf, Math.abs(vl)*Nf*18+mu*Nf*.5);
+      _l39Fw.addScaledVector(_l39U, -Math.sign(vl)*fd);
+      // BOČNÝ ZÁBER: sila rastie s uhlom sklzu kolesa (až potom s rýchlosťou sklzu) a je orezaná
+      // trením μ·N. Koleso ide tam, kam je otočené – preto lietadlo zatočí a nie len nekĺže do boku.
+      if(c.x) _l39E.copy(_l39R);
+      else _l39E.copy(_l39R).multiplyScalar(Math.cos(steer)).addScaledVector(_l39U, -Math.sin(steer));
+      const slip=_l39Vp.dot(_l39E), al=Math.atan2(slip, Math.max(3.5,Math.abs(vl)));
+      _l39Fw.addScaledVector(_l39E, -Math.max(-muSide*Nf, Math.min(muSide*Nf, L39G.Cal*al+slip*L39G.Cdv)));
+    } else {
+      // driek trupu o povrch – šmýkanie všetkými smermi, kov o asfalt (trenie 0,7)
+      _l39Fw.addScaledVector(_l39U, -Math.max(-.7*Nf, Math.min(.7*Nf, vl*.7*Nf*4)));
+      _l39Fw.addScaledVector(_l39R, -Math.max(-.7*Nf, Math.min(.7*Nf, _l39Vp.dot(_l39R)*.7*Nf*4)));
+    }
+    L39._fgx+=_l39Fw.x; L39._fgy+=_l39Fw.y; L39._fgz+=_l39Fw.z;
+    _l39Vp.copy(_l39P).cross(_l39Fw);                                 // moment sily k ŤS
+    L39._mgx+=_l39Vp.x; L39._mgy+=_l39Vp.y; L39._mgz+=_l39Vp.z;
+  }
+  /* POZEMNÝ REŽIM – doplnok hry. Letový model (l39.py) platí pre voľný let: pri rýchlosti
+     rolovania v ňom kormidlá takmer nič neotočia a podvozkové sily (kolesá sú tužé body bez
+     deformácie pneumatiky) by sklon a náklon rozhoupali. Kým sú kolesá na zemi, orientáciu aj
+     bočný pohyb viaže kinematika podvozka; nad L39G.holdV1 (rýchlosť, kde už stroj letí) autorita
+     mizne a preberá kormidlo. Posuvné sily, odpruženie a nárazy ostávajú fyzikálne. */
+  const W=L39M.m*L39M.g;
+  const hold=wheelN&&Ny>.25*W? Math.max(0,Math.min(1,1-(vgs-L39G.holdV0)/(L39G.holdV1-L39G.holdV0))) : 0;
+  // SKLON: pilot velí rýchlosť otáčania, medzuje ju chrbát alebo príď trupu
+  const qAuth=Math.min(1,(vgs/L39G.rotV)*(vgs/L39G.rotV));            // účinnosť výškovky rastie s r²
+  let qT=Math.max(-1,Math.min(1,L39.inP||0))*L39G.rotRate*qAuth;
+  if(S.tailStrike && qT>0) qT=0;                                        // chrbát trupu je na zemi
+  for(const c of cs) if(!c.wheel && c.pen>0 && c.z>0 && qT<0) qT=0;     // príď narazil do dráhy
+  // NÁKLON: kolesá držia stroj vodorovne – krídlo o dráhu znamená zlomené krídelko
+  const pT=Math.max(-.25,Math.min(.25, -l39Bank()*.9));
+  // ZATÁČANIE: kolesá sa nešmýkajú, takže polomer stopy = rozvor / tan uhla predného kolesa
+  const rCap=Math.min(L39G.rateMax, L39G.latA/Math.max(3,vgs));   // obmedzenie, aby pneumatiky neboli smýkané
+  const rT=Math.max(-rCap,Math.min(rCap, vgs*Math.tan(steer)/L39G.base));
+  L39.hold=hold; L39.holdP=pT; L39.holdQ=down? qT : 0; L39.holdR=rT;
+  // driek trupu o povrch (podvozek zasunutý) – konštrukcia sa láme, uhlové rýchlosti hasnú
+  L39.hullDmp= (!wheelN && hullN)? Math.min(1,h*3) : 0;
+  L39.wheels=wheelN; L39.hullHit=hullN; L39.pen=penMax;
+  L39.sinkMain=down? sink : 0; L39.sink=-Math.min(sink,l39GearDown()? 0 : sink);
+  L39._N=Ny;
+  if(hullN||wheelN){                                                  // sily a momenty do integrácie
+    _l39W.set(L39._fgx,L39._fgy,L39._fgz).applyMatrix4(l39BasisInv());
+    S.dFx=_l39W.x; S.dFy=_l39W.y; S.dFz=_l39W.z;
+    _l39W.set(L39._mgx,L39._mgy,L39._mgz).applyMatrix4(l39BasisInv());
+    S.dLx=_l39W.x; S.dMy=_l39W.y; S.dNz=_l39W.z;
+  } else { S.dFx=S.dFy=S.dFz=0; S.dLx=S.dMy=S.dNz=0; }
+  return Ny;
+}
+
+/* ==== C. KROK HRY – riadenie, oneskorenia, odtrhnutie a dosadnutie ==== */
+const L39_CEIL=13500;                   // strop hry (model platí do 13 km, vyššie už nedáva zmysel)
+
+// príkaz kormidiel = výchylka od pilota + vyvažovanie (L-39 nemá tlmič – originál ho tiež nemá); servo 0,05 s.
+// Znamienka podľa l39.py: kladná výškovka sklápa nos dole (−0,0154/°), kladné kridelká náklon doprava
+// (mx1 > 0), kladná smerovka nos doprava (N = +0,0015/°). Motor: otáčky n1 s τ = 4 s (l39Engine).
+function l39Control(h,I,S){
+  /* OBMEDZENIE RÝCHLOSTI OTÁČANIA – doplnok hry. Výškovka je priamy povel výchylky a bez medze
+     ju podržanie S roztočí: pri 185 km/h bol po 2 s náklon 27 ° a po 4 s 77 ° (α 174 °), stroj
+     sa preklopil a havaroval (meranie 2026-12-07). Pilot takú rýchlosť nedá – otáča maximálne
+     ~10 °/s. Medza rastie s druhou mocninou rýchlosti (ako účinnosť výškovky), nad ~72 m/s už
+     nič neobmedzuje, takže ostré zákruty zostávajú. Autorita kniplu pri nej plynulo mizne,
+     takže stroj drží medznú rýchlosť otáčania a netlačí sa do ďalšej výchylky. */
+  const Vc=Math.max(6,Math.hypot(S.u,S.v,S.w)), vk=Math.max(.15,Math.min(1.6,(Vc/L39G.rotV)*(Vc/L39G.rotV)));
+  const qLim=L39G.rotRate*2.3*vk;
+  // autorita kniplu klesá k nule, keď rýchlosť otáčania dosiahne medzu (plynulé, bez cvakania)
+  let aq=1;
+  if(I.pitch>0) aq=Math.max(0,Math.min(1,(qLim-S.q)/qLim));
+  else if(I.pitch<0) aq=Math.max(0,Math.min(1,(qLim+S.q)/qLim));
+  // vyváženie posúva neutrál výškovky; T (kladné vyváženie) musí ťahať nos hore rovnako ako S
+  const deC=Math.max(-L39M.deMax,Math.min(L39M.deMax, -I.pitch*aq*L39M.deMax - I.trim));
+  const daC=Math.max(-L39M.daMax,Math.min(L39M.daMax, I.roll*L39M.daMax));
+  const drC=Math.max(-L39M.drMax,Math.min(L39M.drMax, I.yaw*L39M.drMax));
+  const kk=1-Math.exp(-h/L39M.TAct);
+  S.de+=(deC-S.de)*kk; S.da+=(daC-S.da)*kk; S.dr+=(drC-S.dr)*kk;
+  // plyn hry 0…1 → páka l39.py 0,55 (voľnobeh) … 1. Odstavený stroj má motor vypnutý (S.engOn false):
+  // naštartuje sa až pridaním plynu (doplnok hry), dovtedy otáčky dobiehajú k nule a ťah je nulový –
+  // vzorec l39.py dáva aj pri n1 = 0 asi 0,7 kN (člen Fp8), čo by stroj tlačilo dopredu
+  if(!S.engOn && I.thr>.001){ S.engOn=true; if(typeof showMsg==='function') showMsg('Motor štartuje',1200); }
+  if(S.engOn){ const E=l39Engine(S.n1||0, Math.max(0,S.u), Math.max(0,l39AltM()), .55+.45*I.thr);
+    S.n1=Math.max(0,(S.n1||0)+E.dn1*h); S.T=E.P; }
+  else { S.n1=Math.max(0,(S.n1||0)*(1-h/4)); S.T=0; }
+  L39.spool=Math.min(1,S.n1/17600);
+  L39.cs.y+=(I.yaw-L39.cs.y)*(1-Math.exp(-h*.9));      // natočenie predného kolesa (riadenie na zemi)
+}
+
+// náklon, sklon a kurz z quaternionu (kvôli HUD a kontrolám pri pristátí)
+// kurz v hracej sústave (dopredu = (cos h, sin h)) – pozor, nie kompasový azimut!
+function l39Heading(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.atan2(_l39F.z,_l39F.x); }
+function l39Pitch(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.asin(Math.max(-1,Math.min(1,_l39F.y))); }
+function l39Bank(){ _l39R.set(-1,0,0).applyQuaternion(JET.q); _l39U.set(0,1,0).applyQuaternion(JET.q);
+  return Math.atan2(-_l39R.y,_l39U.y); }
+
+function l39Touch(){
+  const S=L39.st, vy=L39.vel.y, bank=Math.abs(l39Bank()), a=Math.atan2(S.w,S.u);
+  JET.ground=true;
+  if(L39.gearT<.92) return l39Crash('💥 Pristátie so zasunutým podvozkom');
+  if(bank>.42) return l39Crash('💥 Pristátie v prílišnom náklone');
+  if(a>.28) return l39Crash('💥 Chvost narazil do dráhy');   // geodeticky cca 19°, 16° je istota – odhad
+  if(vy<-6.2) return l39Crash('💥 Príliš tvrdé dosadnutie');
+  if(L39.V>L39M.vGearMax) return l39Crash('💥 Pristátie pri prílišnej rýchlosti');
+  S.p*=.25; S.r*=.25; S.q*=.45;
+  if(vy<-2.6){ showMsg('Tvrdšie dosadnutie',1200); }
+}
+
+function l39Update(dt){
+  if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomUpdate(dt); return; }
+  samUpdate(dt);                                                       // zakázaný priestor LZP1, PVO Mochoviec
+  if(JET.crashT>0){ JET.crashT-=dt; jetBoom(dt);
+    if(JET.crashT<=0){ l39Reset(); showMsg('✈️ Nové L-39 na dráhe',1500); }
+    jetSound(0,false); jetWarnings(dt); return; }
+  dt=Math.min(dt,.05);
+  const S=L39.st, I=l39Input(dt);
+  // poistka: ak by integrácia narastla mimo platnosť modelu (zrážka, extrémny vstup), stroj havaruje a nie je NaN
+  if(!isFinite(L39.pos.x+L39.pos.y+L39.pos.z+S.u+S.v+S.w+S.p+S.q+S.r)) return l39Crash('💥 Porucha riadiaceho systému');
+  // brzda: X alebo B (B posiela aj dotykové tlačidlo BRZDY) – na zemi kolesová, vo vzduchu vzdušná brzda
+  if(typeof keys!=='undefined' && (keys['KeyX'] || keys['KeyB'])) L39.brake=JET.ground? 1 : Math.min(1,L39.brake+dt*2);
+  // parkovacia brzda (doplnok hry): stojaci stroj na zemi s plynom na nule drží na mieste – ťah voľnobehu
+  // (2,6 kN podľa l39.py) je väčší ako valivý odpor (~1,1 kN), takže by sa sám pomaly rozbiehal
+  else if(JET.ground && I.thr<=.001 && L39.V<1.4) L39.brake=1;   // pod 5 km/h so stiahnutým plynom zastaví a drží
+  else L39.brake=Math.max(0,L39.brake-dt*(JET.ground?3:.8));
+  l39Flap(dt);
+  if(JET.gearAnim){ L39.gearT+=(JET.gear?1:-1)*dt*1.4;
+    if((JET.gear&&L39.gearT>=1)||(!JET.gear&&L39.gearT<=0)){ L39.gearT=JET.gear?1:0; JET.gearAnim=false; }
+    l39GearVisual(); }
+  const n=Math.max(1,Math.ceil(dt/(JET.ground? .004 : .008))), h=dt/n;   // na zemi sú tuhšie pružiny → kratší krok
+  S.tailStrike=false;
+  for(let i=0;i<n;i++){
+    l39Control(h,I,S);
+    l39Step(h,S);
+    const agl=l39AglGear();
+    // odtrhnutie: kolesá prestali tlačiť do dráhy (na zemi ich drží kinematika, preto stačí 12 cm)
+    if(JET.ground){ if(L39.wheels===0 && agl>.35 && S.u>28) JET.ground=false; }   // kolesá odľahčené a už aj odtrhnuté
+    else if(agl<=.02){ l39Touch(); if(JET.crashT>0) return; }
+  }
+  // podretie chvosta o dráhu – krátke odretie je len nepríjemné, pri rýchlosti sa láme konštrukcia
+  L39.tailT = S.tailStrike? L39.tailT+dt : Math.max(0, L39.tailT-dt*2);
+  if(L39.tailT>.6 && L39.V>20) return l39Crash('💥 Chvost narazil do dráhy');
+  if(S.tailStrike && L39.tailT<.05) showMsg('⚠️ Pozor, chvost!', 900);
+  // náraz do stavby, veže alebo drôtu (zdieľané so stíhačkou)
+  if(!JET.ground && l39AglGear()<80 && jetHitObstacle()) return;
+  // odvodené veličiny pre HUD, zvuk a výstrahy
+  if(!JET.ground) L39.wheels=0;                     // na zemi počíta počet dotknutých kolies l39Ground
+  const Vr=Math.hypot(S.u,S.v,S.w), V=Math.max(1,Vr), qbar=.5*L39.rho*V*V*L39M.S;
+  L39.V=Vr; JET.V=Vr;   // skutočná rýchlosť (HUD, parkovacia brzda); V ≥ 1 len pre delenie L39.thr=I.thr; JET.thr=I.thr; JET.spool=L39.spool;   // plyn aj pre HUD a zvuk (zdieľané) 
+  // pri státí a na zemi je relatívny vietor po osi trupu – α a β nedáva zmysel derivovať z takmer nulovej rýchlosti
+  JET.alpha=V>6? Math.atan2(S.w,S.u) : 0; JET.beta=V>6? Math.asin(Math.max(-1,Math.min(1,S.v/V))) : 0;
+  JET.nLoad=(qbar*L39AC.CL)/(L39M.m*L39M.g); JET.sink=L39.vel.y;
+  L39.M=Math.min(.95,V/L39.aS); L39.vs=L39.vel.y;
+  L39.alphaDeg=Math.round(JET.alpha*180/Math.PI*10)/10;
+  L39.stallT=Math.abs(JET.alpha)>L39M.aStall*.92? Math.min(1.5,L39.stallT+dt*1.6) : Math.max(0,L39.stallT-dt*2.2);
+  // rolovanie – kolesá sa točia podľa skutočnej rýchlosti
+  L39.wheelA+= (JET.ground? V : 0)/.36*dt + (JET.gearT>.5? V*.02*dt : 0);
+  if(L39.pos.y>L39_CEIL){ L39.pos.y=L39_CEIL; if(L39.vel.y>0) L39.vel.y=0; }
+  // svet okolo: dlaždice (terén, cesty, budovy), silueta horizontu aj ostatné moduly sa stavajú okolo
+  // polohy „auta" (updateTiles(car.x,car.z)) – bez presunutia by L-39 odletelo z načítaného okolia
+  // a letelo nad prázdnou mapou. Rýchlosť nedávame, aby nikoho nezrazilo.
+  car.x=L39.pos.x; car.z=L39.pos.z; car.y=L39.pos.y-L39.gearH; car.h=l39Heading(); car.vx=car.vz=0;
+  odo+=L39.V*dt;
+  // hmla podľa výšky: v lietadle sa dlaždice stavajú do TILES.R_LOAD (2,5 km) a hmle sa musí rovnako
+  // odsúvať vzdialenosť, inak by stroj vo výške narazil na hmlovú stenu a zem pod ním zmizla
+  if(scene.fog){ const gH=groundH(L39.pos.x,L39.pos.z), alt=L39.pos.y-gH,
+      k=Math.min(1,Math.max(0,alt-40)/300), F=TILES.R_LOAD-100;
+    scene.fog.far=Math.min(F,1500+k*(F-1500)); scene.fog.near=500+k*(F*.45-500); }
+  jetSound(I.thr,false); jetThrottleHud(); jetWarnings(dt);
+  l39Mesh(dt);
+}
+
+/* ==== D. PRÍSLUŠENSTVO, HAVÁRIA, REŠTART ==== */
+// vztlakové klapky: 0 / 25° (vzlet) / 45° (pristátie) – v l39.py nie sú, odhad podľa L-39C
+function l39Flap(dt){ if(Math.abs(L39.flap-L39.flapT)<.003) return;
+  L39.flap+=Math.max(-dt*.087,Math.min(dt*.087,L39.flapT-L39.flap)); }
+function l39FlapCycle(){
+  // 0 → 25° → 45° → 0. Pozor na prah: 45° je 0,7854 rad, takže stredná medzihodnota musí byť nižšie
+  // ako 0,8 – inak by sa zo štyridsiatich piatich stupňov nedalo vrátiť na nulu (koleso zasekne).
+  L39.flapT= L39.flapT<.1? .4363 : L39.flapT<.7? .7854 : 0;
+  showMsg('Klapky '+Math.round(L39.flapT*180/Math.PI)+'°',1100);
+}
+// podvozok: vysúvať aj zasúvať do 430 km/h (odhad medznej rýchlosti), s oneskorením 5 s (l39GearAnim)
+function l39GearToggle(){
+  if(L39.V*3.6>430){ showMsg('⚠️ Podvozok len do 430 km/h',1200); return; }
+  // poistka – na zemi (do 1,5 m nad dráhou) sa podvozok nedá zasunúť, inak by stroj klesol na brucho
+  if(!JET.ground && l39AglGear()<1.5){ showMsg('⚠️ Podvozok až po výstupe (nad 1,5 m)',1200); return; }
+  if(JET.ground){ showMsg('⚠️ Podvozok sa na zemi už nedá zasunúť',1200); JET.gear=true; JET.gearAnim=L39.gearT<1; return; }
+  JET.gear=!JET.gear; JET.gearAnim=true;
+  showMsg(JET.gear? 'Podvozok vysúvam' : 'Podvozok zasúvam',900);
+}
+// havária – výbuch aj kamión preberá stíhačka (jetCrash pracuje len s JET.*)
+function l39Crash(msg){ L39.stallT=0; if(L39.group) L39.group.visible=false; jetCrash(msg); }   // model zmizne v ohnivej guli, po 3,5 s nový stroj
+// nové lietadlo po havárii – postaví sa na počiatok dráhy (nie na stojan), pripravené na vzlet
+function l39Reset(){
+  const s=(typeof letiskoSpawn==='function'? letiskoSpawn() : null) || l39Spawn(); if(!s) return;
+  L39.V=0; L39.state='fly'; L39.tailT=0; L39.hold=0; L39.brake=0; L39.gear=JET.gear=true;
+  L39.pos.set(s.x, l39SurfH(s.x,s.z)+L39_GEARH, s.z);
+  JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-s.h);
+  L39.vel.set(0,0,0);
+  const S=L39.st; S.u=S.v=S.w=S.p=S.q=S.r=0; S.T=0; S.de=S.da=S.dr=0; S.aDot=0;
+  JET.V=0; JET.thr=0; JET.spool=0; JET.alpha=0; JET.beta=0; JET.nLoad=1; JET.sink=0; JET.shake=0;
+  JET.gear=true; JET.gearAnim=false; JET.ground=true; JET.trim=0; L39.gearT=1;
+  L39.coreG=.14; if(L39.coreM) L39.coreM.color.setScalar(.14);   // motor beží na voľnobeh (ako MiG po resete)
+  S.n1=l39N1Eq(0,Math.max(0,l39AltM()),.55); L39.spool=S.n1/17600; S.engOn=true;   // motor beží – otáčky voľnobehu (l39Engine)
+  L39.flap=0; L39.flapT=0; L39.brake=0; L39.stallT=0; L39.wheelA=0;
+  JET.group.visible=!!JET.parkedMig;   // jetCrash/cutscéna MiG schovali – na stojane však stále stojí
+  if(!L39.group) return;
+  L39.group.visible=true; for(const p of L39.gearParts) p.visible=true; l39GearVisual();
+  car.x=s.x; car.z=s.z; car.h=s.h; car.vx=car.vz=0; car.y=L39.pos.y-L39_GEARH;
+  JET.cam.set(s.x-Math.cos(s.h)*26, L39.pos.y+7, s.z-Math.sin(s.h)*26); JET.camOff=null;
+  if(TILES.list.length) tilesEnsure(s.x,s.z,450);
+  l39Mesh(0); jetThrottleHud(); jetGearHud();
+}
+
+/* ==== E. VZHĽAD – L-39C (predok +z, hore +y, vpravo −x; počiatok v osi motorov = ŤS) ==== */
+const L39_ZCG=6.2;                    // ŤS 6,2 m od hrotu (reálny L-39C má dĺžku 12,13 m)
+const l39Z=d=>L39_ZCG-d;              // stanica d [m] od hrotu → súradnica z modelu
+const L39_TACT='5302';                // taktické číslo podľa fotografie poskytnutej používateľom (L-39ZAM 5302)
+
+/* -- Farebná schéma: biely vrch, modrý pás po strane trupa, červený spodok, modré koncové nádrže.
+      Podklad: fotografie stroja 5302 (Aerobatická team Vzdušných síl SR) od používateľa.
+      Polohy a šírky jednotlivých polí sú odčítané z fotky, presné rozmery meraní nie sú – odhad. -- */
+const L39_CW='#e9ebe8', L39_CB='#1a74bb', L39_CR='#d52a1e';      // biela / modrá / červená odčítané z fotografie
+
+// textura trupu: vodorovné pásy podľa skutočnej výšky (os motora y = 0), pozdĺž osy x = stanica od hrotu 0..12,13 m
+function l39SkinTex(){
+  const W=1024, H=256, X=d=>d/L39_LEN*W, Y=y=>(1-(y+.95)/1.95)*H;
+  const TOP=[[1.9,-.42],[2.6,-.18],[3.4,.02],[4.6,.16],[6.0,.24],[7.5,.30],[9.0,.34],[10.5,.34],[11.5,.30],[12.13,.24]],
+    BOT=[[1.9,-.42],[2.6,-.34],[4.0,-.28],[5.5,-.24],[7.0,-.22],[8.5,-.20],[10.0,-.18],[11.5,-.16],[12.13,-.14]];
+  const t=new THREE.CanvasTexture(texCanvas(W,H,g=>{
+    g.fillStyle=L39_CW; g.fillRect(0,0,W,H);
+    const edge=(pts,rev)=>{ for(const p of (rev? pts.slice().reverse() : pts)) g.lineTo(X(p[0]),Y(p[1])); };
+    g.beginPath(); g.moveTo(X(BOT[0][0]),Y(BOT[0][1])); edge(BOT); g.lineTo(X(12.13),H); g.lineTo(X(1.9),H); g.closePath();
+    g.fillStyle=L39_CR; g.fill();                                        // červený spodok – rastie od podvozkovej šachty dozadu
+    g.beginPath(); g.moveTo(X(TOP[0][0]),Y(TOP[0][1])); edge(TOP); edge(BOT,true); g.closePath();
+    g.fillStyle=L39_CB; g.fill();                                        // modrý pás medzi bielou a červenou
+    g.fillStyle=L39_CB; g.fillRect(0,0,X(.26),H);                        // modrá špička nábežnej hrany
+  }));
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t;
+}
+// textura krídla: pozdĺž rozpätia (x = |rozpätie|/4,6 m), po tetive jednotvaré.
+// Plátno má dve polovice: horná patrí **horným** plochám (biela, ako na fotkách 5302), dolná **spodným**
+// (červené pole v polovici rozpätia). Ktorá sa použije, vyberá UV_WING postavený na výške vrcholu.
+function l39WingTex(){
+  const S=a=>a/4.35*256;
+  return new THREE.CanvasTexture(texCanvas(256,32,g=>{ g.fillStyle=L39_CW; g.fillRect(0,0,256,32);
+    g.fillStyle=L39_CR; g.fillRect(S(2.00),16,S(0.95),16);               // červené pole len na spodnej strane (pohľad zdola z fotky)
+    g.fillStyle=L39_CB; g.fillRect(S(4.12),0,256-S(4.12),32); }));       // prechod do modrej koncovej nádrže (obe strany)
+}
+// textura výškovky: biela s modrou špicou
+function l39StabTex(){
+  return new THREE.CanvasTexture(texCanvas(64,4,g=>{ g.fillStyle=L39_CW; g.fillRect(0,0,64,4);
+    g.fillStyle=L39_CB; g.fillRect(64*.90,0,64*.10,4); }));
+}
+// textura kýla: biela s modrým pruhom pri smerovke (pruh je rovnobežný so závesom smerovky – z výkresu aj fotky)
+function l39FinTex(){
+  const X=d=>(d-8.7)/(12.4-8.7)*256, Y=y=>(1-y/2.90)*256;
+  return new THREE.CanvasTexture(texCanvas(256,256,g=>{ g.fillStyle=L39_CW; g.fillRect(0,0,256,256);
+    g.fillStyle=L39_CB; g.beginPath(); g.moveTo(X(10.78),Y(.60)); g.lineTo(X(11.18),Y(.60));
+    g.lineTo(X(12.29),Y(2.90)); g.lineTo(X(11.89),Y(2.90)); g.closePath(); g.fill(); }));
+}
+// UV počítané zo súradníc vrcholov (podklad pre textúry vyššie); off = posun geometrie (záves kormidlovej plochy)
+function l39UvFrom(g,off,fn){
+  const p=g.attributes.position, uv=[];
+  for(let i=0;i<p.count;i++) uv.push(...fn(p.getX(i)+off[0],p.getY(i)+off[1],p.getZ(i)+off[2]));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2)); return g;
+}
+// mapovania: trup (stanica zo súradnice z, výška), výškovka a kýl (stanica, výška).
+// Krídlo tu mapovanie nemá – potrebuje vlastné, lebo vrch a spodok majú rôzne farby (l39WingTex, buildL39).
+// vrch koreňa krídla (nábeh pred krídlom vedľa nasávaní) je biely ako krídlo: vrcholy trupu obrátené nahor
+// pod úrovňou pásu dostanú bielu (v = 1) – podľa vrcholov, nie trojuholníkov, inak by hranica bola zubatá
+const L39_UV_SKIN=(x,y,z,ny)=>[(L39_ZCG-z)/L39_LEN, ny>.5 && y<-.1 && Math.abs(x)>.45 && L39_ZCG-z>4.8 && L39_ZCG-z<9? 1 : (y+.95)/1.95], L39_UV_STAB=x=>[Math.abs(x)/2.05,.5],
+  L39_UV_FIN=(x,y,z)=>[(L39_ZCG-z-8.7)/3.7,y/2.90];
+// označenie stroja: biele taktické číslo (na modrom páse), štátny znak SR (červený štít, biely dvojkríž, modré trojvršie)
+// a nápis "Aero L 39" – vzhľad aj farby podľa poskytnutej fotografie stroja 5302, kresba znaku je zjednodušená.
+// Číslo aj nápis sa kreslia tak, aby vyplnili celé plátno (roztiahnu sa cez measureText) – placka označenia má potom správny pomer strán.
+function l39MarkTex(kind){
+  const [W,H]=kind==='num'? [216,72] : kind==='type'? [256,51] : kind==='intake'? [128,76] : [128,128];
+  return new THREE.CanvasTexture(texCanvas(W,H,(g,w,h)=>{ g.clearRect(0,0,w,h);
+    if(kind==='intake'){                                    // nábežný okraj nasávania: tmavý otvor s tenkou kovovou obrubou
+      g.fillStyle='#191f23'; g.beginPath(); g.ellipse(w/2,h/2,w/2-3,h/2-3,0,0,7); g.fill();
+      g.strokeStyle='#4a5257'; g.lineWidth=5; g.beginPath(); g.ellipse(w/2,h/2,w/2-7,h/2-7,0,0,7); g.stroke();   // vnútorný lem, nie biely prstenec
+      g.fillStyle='rgba(150,162,170,.16)'; g.beginPath(); g.ellipse(w*.40,h*.32,w*.24,h*.10,0,0,7); g.fill(); return; }
+    if(kind==='num'||kind==='type'){
+      g.fillStyle=kind==='num'? '#f2f4f2' : '#123b63';
+      g.font=kind==='num'? 'bold 64px sans-serif' : 'italic bold 64px Georgia,serif';
+      g.textAlign='left'; g.textBaseline='alphabetic';
+      const t=kind==='num'? L39_TACT : 'Aero L 39', m=g.measureText(t), asc=m.actualBoundingBoxAscent||46;
+      g.setTransform((w-8)/m.width,0,0,(h-8)/asc,4,h-4); g.fillText(t,0,0); return; }   // základňa textu je na dolnom okraji plátna
+    const shield=()=>{ g.beginPath(); g.moveTo(20,14); g.lineTo(108,14); g.lineTo(108,70);
+      g.quadraticCurveTo(106,104,64,118); g.quadraticCurveTo(22,104,20,70); g.closePath(); };
+    shield(); g.fillStyle='#d52a1e'; g.fill();
+    g.save(); shield(); g.clip();                                            // trojvršie orezať podľa štítu
+    g.fillStyle='#1a74bb';
+    for(const [cx,cy,r] of [[38,104,15],[64,95,17],[90,104,15]]){ g.beginPath(); g.arc(cx,cy,r,0,7); g.fill(); }
+    g.fillRect(10,104,108,24); g.restore();
+    g.strokeStyle='#f4f5f3'; g.lineCap='round'; g.lineWidth=9; g.beginPath();
+    g.moveTo(64,28); g.lineTo(64,84); g.moveTo(47,44); g.lineTo(81,44); g.moveTo(41,62); g.lineTo(87,62); g.stroke(); }));
+}
+/* --- MODEL: tvar trupu, krídla, chvosta, kabíny, nasávaní, koncových nádrží a dýzy je zo SketchUp
+   modelu L-39 od používateľa (data/l39-model.js, prevod tools/l39_dae.py). Vlastné zostávajú náter
+   (textúry nižšie, UV zo súradníc), podvozok, vzdušné brzdy, sedadlá, označenia, svetlá a jadro motora. --- */
+// diel modelu: pozície Int16 v mm, normály Int8 (vyhladené s lomom 45° už pri prevode)
+function l39DaeGeo(k){
+  const D=window.LEVICE_L39.parts[k], pb=atob(D.p), qb=atob(D.q), n=D.n*9, pos=new Float32Array(n), nor=new Float32Array(n);
+  for(let i=0;i<n;i++){
+    let v=pb.charCodeAt(2*i)|pb.charCodeAt(2*i+1)<<8; if(v>32767) v-=65536; pos[i]=v/1000;
+    let q=qb.charCodeAt(i); if(q>127) q-=256; nor[i]=q/127; }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(pos,3)); g.setAttribute('normal',new THREE.BufferAttribute(nor,3)); return g;
+}
+// UV zo súradníc a zvislej zložky normály (vrch a spodok krídla majú rôzny náter)
+function l39UvN(g,fn){
+  const p=g.attributes.position, n=g.attributes.normal, uv=new Float32Array(p.count*2);
+  for(let i=0;i<p.count;i++){ const u=fn(p.getX(i),p.getY(i),p.getZ(i),n.getY(i)); uv[2*i]=u[0]; uv[2*i+1]=u[1]; }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); return g;
+}
+// kormidlová plocha z modelu: skupina sa otáča okolo nábežnej hrany plochy (A → B, vnútorný → vonkajší koniec,
+// pri smerovke spodok → vrch). Smer osi je rovnaký ako pri pôvodných plochách, takže znamienka v l39Surfaces platia.
+function l39DaeHinged(G,k,mat,kind,uv){
+  const [A,B]=window.LEVICE_L39.hinge[k], g=l39UvN(l39DaeGeo(k),uv); g.translate(-A[0],-A[1],-A[2]);
+  const grp=new THREE.Group(); grp.position.set(A[0],A[1],A[2]);
+  const m=new THREE.Mesh(g,mat); m.castShadow=true; grp.add(m); G.add(grp);
+  return { g:grp, axis:new THREE.Vector3(B[0]-A[0],B[1]-A[1],B[2]-A[2]).normalize(), kind, sx:Math.sign(A[0])||1, a:0 };
+}
+function buildL39(){
+  if(!LZT.hangar || !window.LEVICE_L39) return;                // stojan sa počíta až po postavení hangára
+  const D=window.LEVICE_L39;
+  const M=new THREE.MeshLambertMaterial({ map:l39SkinTex() }),  // trup: biely vrch, modrý pás, červený spodok
+    WG=new THREE.MeshLambertMaterial({ map:l39WingTex() }),      // krídlo (pole podľa rozpätia)
+    ST=new THREE.MeshLambertMaterial({ map:l39StabTex() }),      // výškovka (biela, modrá špica)
+    FN=new THREE.MeshLambertMaterial({ map:l39FinTex() }),       // kýl (biely, modrý pruh pri smerovke)
+    WL=new THREE.MeshLambertMaterial({ color:0xe9ebe8 }),       // biela: rám kabíny, nasávania, dvere šácht
+    BL=new THREE.MeshLambertMaterial({ color:0x1a74bb }),       // modrá: koncové nádrže
+    FR=new THREE.MeshLambertMaterial({ color:0x2f353a }),       // tmavé diely (kokpit, sedadlá)
+    MT=new THREE.MeshLambertMaterial({ color:0x5b5f63 }),       // kov (podvozok, dýza)
+    TY=new THREE.MeshLambertMaterial({ color:0x1b1c1e }),       // pneumatiky
+    LN=new THREE.MeshPhongMaterial({ color:0xc9d2d8, shininess:90, specular:0xffffff }),   // kryty svetiel na koncoch nádrží
+    GL=new THREE.MeshPhongMaterial({ color:0x5b6c78, shininess:120, specular:0xc2d4de, transparent:true, opacity:.40, depthWrite:false }),
+    nozM=new THREE.MeshLambertMaterial({ map:jetNozzleTex() });
+  // žeravé jadro motora vo výfuku – rovnaká textúra aj správanie ako MiG-29 (jas podľa plynu,
+  // v noci nehasne); L-39 má jediný motor AI-25TL bez forsáže, takže bez plameňa za dýzou
+  const coreM=new THREE.MeshBasicMaterial({ map:jetCoreTex(), color:0x202020, fog:false });
+  coreM.userData.glow=true; L39.coreM=coreM;
+  // SketchUp model nemá všade uzavreté plochy (kokpit, dýza) – rub musí byť vidieť
+  for(const m of [M,WG,ST,FN,WL,BL,FR,MT,LN,GL,nozM]) m.side=THREE.DoubleSide;
+  const G=new THREE.Group();
+  const add=(par,geo,m,o)=>{ const me=new THREE.Mesh(geo,m); if(o) o(me); me.castShadow=true; par.add(me); return me; };
+  const A0=(geo,m,o)=>add(G,geo,m,o);
+  L39.group=G; L39.surf=[]; L39.gearParts=[]; L39.mainGear=[]; L39.doors=[]; L39.lights=[]; L39.wheelsMesh=[]; L39.abrk=[];
+
+  // krídlo: vrch biely, spodok s červeným poľom – polovicu textúry vyberá smer normály
+  const UV_WING=(x,y,z,ny)=>[Math.abs(x)/4.35,ny>-.3? .75 : .25];   // zvislé čelá plôch patria k vrchu (biele)
+  A0(l39UvN(l39DaeGeo('fuse'),L39_UV_SKIN),M);
+  A0(l39UvN(l39DaeGeo('wing'),UV_WING),WG);
+  A0(l39UvN(l39DaeGeo('stab'),L39_UV_STAB),ST);
+  A0(l39UvN(l39DaeGeo('fin'),L39_UV_FIN),FN);
+  A0(l39DaeGeo('tank'),BL);                                     // koncové nádrže – na stroji tímu modré
+  A0(l39DaeGeo('lens'),LN);                                     // kryty svetiel na prednom konci nádrží
+  A0(l39DaeGeo('intake'),WL);                                   // obruby nasávaní za kabínou
+  A0(l39DaeGeo('frame'),WL);                                    // rám prekrytu kabíny
+  A0(l39DaeGeo('glass'),GL,m=>{ m.castShadow=false; m.renderOrder=2; });
+  A0(l39DaeGeo('nozzle'),MT);                                   // dýza
+  for(const k of ['ail+','ail-']) L39.surf.push(l39DaeHinged(G,k,WG,'ail',UV_WING));
+  for(const k of ['flp+','flp-']) L39.surf.push(l39DaeHinged(G,k,WG,'flp',UV_WING));
+  for(const k of ['stab+','stab-']) L39.surf.push(l39DaeHinged(G,k,ST,'stab',L39_UV_STAB));
+  L39.surf.push(l39DaeHinged(G,'rud',FN,'rud',L39_UV_FIN));
+  A0(new THREE.CylinderGeometry(.016,.026,1.05,6).rotateX(Math.PI/2),MT,m=>m.position.set(0,-.725,l39Z(-.45)));  // dlhá pitotova trubica z hrotu (~1,1 m)
+
+  /* kokpit: model má pod prekrytom len otvor až po brucho – tmavá vaňa bez vrchu a dve vystreľovacie sedadlá
+     (prekryt je nad nimi v y 0,79, parapet v y ~0) */
+  { const x=.40, y0=-.50, y1=-.02, z0=l39Z(2.45), z1=l39Z(5.62);
+    const P=[[-x,y0,z0],[x,y0,z0],[x,y0,z1],[-x,y0,z1],[-x,y1,z0],[x,y1,z0],[x,y1,z1],[-x,y1,z1]], pos=[];
+    for(const f of [[0,1,2,3],[0,1,5,4],[1,2,6,5],[2,3,7,6],[3,0,4,7]])
+      for(const i of [0,1,2,0,2,3]) pos.push(...P[f[i]]);
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals();
+    A0(g,FR,m=>{ m.castShadow=false; }); }
+  for(const d of [3.55,4.95]){
+    A0(new THREE.BoxGeometry(.36,.30,.40),FR,m=>m.position.set(0,.14,l39Z(d)));                  // vystreľovacie sedadlá
+    A0(new THREE.BoxGeometry(.26,.22,.16),FR,m=>m.position.set(0,.36,l39Z(d+.22))); }             // opierka hlavy pod sklom
+  A0(new THREE.BoxGeometry(.014,.15,.30),FR,m=>m.position.set(0,.775,l39Z(6.95)));                // listová anténa na chrbte (odhad)
+
+  /* výfuk: v trupe modelu je za dýzou rúra motora (polomer ~0,23 m, os y −0,055) – bola by vidieť biela
+     s pásmi náteru, preto ju zvnútra prekrýva tmavá šrafovaná vložka a na jej dne je jadro motora */
+  { const NZ=D.nozzle, r=.215, y=-.055, dA=11.0, dB=NZ.d0+.06, rB=NZ.r-.02;   // vložka sa za koncom rúry rozšíri k okraju dýzy
+    A0(l39UvN(jetLoft([{z:l39Z(dA),w:r,h:r,y},{z:l39Z(11.55),w:r,h:r,y},{z:l39Z(dB),w:rB,h:rB,y:NZ.y}],22,2.2),
+      (x,yy,z)=>[ (Math.atan2(x,yy-y)/(Math.PI*2)+.5)*2, (l39Z(dA)-z)/(dB-dA) ]),nozM,m=>{ m.castShadow=false; });
+    A0(new THREE.CircleGeometry(r,20).rotateY(Math.PI),FR,m=>{ m.position.set(0,y,l39Z(dA-.02)); m.castShadow=false; });   // slepá priehradka
+    A0(new THREE.CircleGeometry(r-.01,22).rotateY(Math.PI),coreM,m=>{ m.position.set(0,y,l39Z(dA+.002)); m.castShadow=false; }); }
+
+  // vzdušná brzda: dve ploché dosky pod bruchom, záves pozdĺž osi (smeruje dopredu), otvárajú sa nadol;
+  // v zatvorenom stave ležia na bruchu (y −0,78 v stanici 8,55)
+  for(const sx of [-1,1]){ const hg=new THREE.Group(); hg.position.set(0,-.785,l39Z(8.55)); G.add(hg);
+    add(hg,l39UvFrom(jetSlab([[.02,0],[.28,0],[.28,-.90],[.02,-.90]],.03,(a,b,c)=>[sx*a,c,b]),[0,-.785,l39Z(8.55)],L39_UV_SKIN),M);
+    L39.abrk.push({ g:hg, sx }); }
+
+  /* --- podvozok: predné koleso (riadené, skladá sa dopredu) a dva hlavné (skladajú sa dovnútra).
+         Model ho nemá; stanice kolies sú podľa L39G.wheels (z=−0,55 / 4,48), záves hlavného je v spodku krídla --- */
+  function gearLeg(par,x,py,z,leg,wr,ww,oleo){
+    const fold=new THREE.Group(); fold.position.set(x,py,z); par.add(fold);
+    add(fold,new THREE.CylinderGeometry(.075,.082,leg*.55,10),MT,m=>m.position.y=-leg*.275);          // valec tlmiča
+    add(fold,new THREE.CylinderGeometry(.05,.05,leg*.52,10),WL,m=>m.position.y=-leg*.55-.02);         // chrómová piestnica
+    add(fold,new THREE.BoxGeometry(.17,.11,.11),MT,m=>m.position.y=-leg+.03);
+    if(oleo) add(fold,new THREE.BoxGeometry(.09,.34,.07),MT,m=>m.position.set(0,-leg+.20,.10));       // vedenie (torque link)
+    const w=add(fold,new THREE.CylinderGeometry(wr,wr,ww,16).rotateZ(Math.PI/2),TY,m=>m.position.y=-leg);
+    add(fold,new THREE.CylinderGeometry(wr*.5,wr*.5,ww*1.08,10).rotateZ(Math.PI/2),MT,m=>m.position.y=-leg);
+    L39.wheelsMesh.push(w);
+    return { g:fold, wheel:w, leg };
+  }
+  const nSteer=new THREE.Group(); nSteer.position.set(0,-.10,l39Z(1.72)); G.add(nSteer);   // stoplica riadenia predného kolesa
+  const noseG=gearLeg(nSteer,0,-.02,0,L39_GEARH-.12-.28,.28,.16,true);
+  L39.noseSteer=nSteer; L39.noseGear=noseG;
+  // hlavný podvozok: záves je v spodku krídla (y −0,64 v rozchode 1,75 m)
+  for(const sx of [-1,1]){ const mg=gearLeg(G,sx*1.75,-.62,l39Z(6.75),L39_GEARH-.62-.34,.34,.20,false); mg.sx=sx; L39.mainGear.push(mg); }
+  for(const [x,y,z,sx,w,l] of [[-.26,-.83,l39Z(1.55),-1,.26,.86],[.26,-.83,l39Z(1.55),1,.26,.86],
+    [-1.15,-.70,l39Z(6.85),-1,.52,1.15],[1.15,-.70,l39Z(6.85),1,.52,1.15]]){       // dvere šácht (brucho pod nosom, spodok krídla)
+    const d=new THREE.Group(); d.position.set(x,y,z); G.add(d);
+    add(d,new THREE.BoxGeometry(w,.03,l),WL,m=>m.position.set(sx*w/2,0,0));
+    L39.doors.push({ g:d, sx }); }
+  L39.gearParts=[noseG.g,...L39.mainGear.map(m=>m.g),...L39.doors.map(d=>d.g)];
+
+  /* --- označenie: biele taktické číslo na modrom páse, znak SR na kýli a pod krídlom, nápis "Aero L 39" --- */
+  const nmM=new THREE.MeshLambertMaterial({ map:l39MarkTex('num'), transparent:true, polygonOffset:true, polygonOffsetFactor:-2 }),
+    crM=new THREE.MeshLambertMaterial({ map:l39MarkTex('crest'), transparent:true, polygonOffset:true, polygonOffsetFactor:-2 }),
+    tyM=new THREE.MeshLambertMaterial({ map:l39MarkTex('type'), transparent:true, polygonOffset:true, polygonOffsetFactor:-2 });
+  // placka označenia prehnutá cez trup ( trup je guľatý – rovná placka by na okrajoch odstávala ); r = polomer zahnutia
+  const decal=(w,h,r)=>{ if(!r) return new THREE.PlaneGeometry(w,h);
+    const g=new THREE.PlaneGeometry(w,h,4,2), p=g.attributes.position;
+    for(let i=0;i<p.count;i++) p.setZ(i,-(p.getY(i)*p.getY(i))/(2*r));
+    g.computeVertexNormals(); return g; };
+  /* [šírka, výška, x, y, stanica od hrotu, otočenie, materiál, zahnutie] – x je o niečo viac ako polovičná šírka
+     trupu modelu v danom mieste (inak placku potah skryje); číslo je pootočené podľa zužovania trupu dozadu */
+  for(const [w,h,x,y,d,ry,mt,bn] of [[.75,.25,.69,.01,9.15,Math.PI/2+.19,nmM,.60],[.75,.25,-.69,.01,9.15,-Math.PI/2-.19,nmM,.60],
+    [.55,.55,.068,1.45,10.70,Math.PI/2,crM],[.55,.55,-.068,1.45,10.70,-Math.PI/2,crM],   /* znak v strede pevnej časti kýla (model: nábeh v y 1,2 je v d ~9,85, kýl hrubý do 0,066) */
+    [.50,.075,.775,.30,6.90,Math.PI/2,tyM,.30],[.50,.075,-.775,.30,6.90,-Math.PI/2,tyM,.30]]){
+    const me=new THREE.Mesh(decal(w,h,bn),mt); me.position.set(x,y,l39Z(d)); me.rotation.y=ry; G.add(me); }
+  for(const sx of [-1,1]){ const me=new THREE.Mesh(new THREE.PlaneGeometry(.9,.9),crM);   // znak pod bielym panelom krídla
+    me.position.set(sx*3.55,-.53,l39Z(6.55)); me.rotation.x=Math.PI/2; G.add(me); }
+
+  /* --- svetlá: výhradne sprity (počet svetiel scény sa nesmie meniť – AGENTS.md).
+         Navigačné sú v krytoch na prednom konci koncových nádrží, tvorbové na hrote kýla. --- */
+  const dot=new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15);
+    gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); }));
+  for(const [x,y,z,c,s,form] of [[4.66,-.38,l39Z(5.18),0xff2a2a,.34,'navL'],[-4.66,-.38,l39Z(5.18),0x2aff4a,.34,'navR'],
+    [0,2.86,l39Z(11.8),0xffffff,.30,'form'],[0,-.92,l39Z(2.0),0xfff0cc,.26,'land'],[0,.76,l39Z(6.5),0xff3a20,.24,'beacon']]){
+    const mt=new THREE.SpriteMaterial({ map:dot, color:c, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false });
+    mt.userData.glow=true; const sp=new THREE.Sprite(mt); sp.position.set(x,y,z); sp.scale.set(s,s,1); sp.userData.form=form;
+    sp.visible=false; G.add(sp); L39.lights.push(sp); }
+
+  G.visible=false; G.userData.sat=true; scene.add(G); L39.built=true;
+  l39GearVisual();
+}
+
+// podvozok: vysunutý (gearT=1) zvislo, zasunutý sa zloží – hlavný dopredu do krídla, predný dopredu do trupu
+function l39GearVisual(){
+  const t=Math.max(0,Math.min(1,L39.gearT==null? 1 : L39.gearT)), f=1-t;
+  for(const m of L39.mainGear||[]){ m.g.rotation.z=f*m.sx*1.30; m.g.position.x=m.sx*(1.75-f*.70); }
+  if(L39.noseGear){ L39.noseGear.g.rotation.x=-f*1.10; L39.noseGear.g.position.z=-f*.55; }
+  for(const d of L39.doors||[]) d.g.rotation.z=-f*d.sx*1.25;              // dvere padajú von od šachty
+  for(const g of L39.gearParts||[]) g.visible=f<.985;
+}
+
+// kormidlá podľa stavu integrácie. Kladné otočenie skupiny okolo osi závesu (vnútorný → vonkajší koniec) zdvíha
+// odtokovú hranu ľavej plochy (x > 0), pravej (os mieri na −x) ju spúšťa; smerovka (os nahor) ide kladne doprava.
+// Podľa l39.py: kladné de = odtoková hrana DOLE (Cm = −0,0154·de, nos dole) → ťah knipla k sebe zdvihne výškovku;
+// kladné da = náklon doprava → pravé krídelko hore, ľavé dole; kladné dr = nos doprava → smerovka doprava.
+function l39Surfaces(){
+  const S=L39.st, dA=S.da, dE=S.de, dR=S.dr, dF=-L39.flap;
+  for(const s of L39.surf){ let ang=0;
+    if(s.kind==='ail') ang=-dA;                   // krídelká sú diferenciálne – závesová os je na druhej strane zrkadlená, preto bez sx
+    else if(s.kind==='flp') ang=s.sx*dF;          // klapky oboch krídiel naraz
+    else if(s.kind==='stab') ang=-s.sx*dE;     // výškovka symetricky (kladné de = hrana dole)
+    else ang=dR;                                  // smerovka
+    if(Math.abs(ang-s.a)<1e-4) continue; s.a=ang; s.g.quaternion.setFromAxisAngle(s.axis,ang); }
+  // L39.brake je kolesová brzda (KeyX); vo vzduchu tá istá klávesa otvára vzdušnú brzdu.
+  // Na zemi ju neotváraj – inak by visela z brucha už na stojane, kde je parkovacia brzda vždy stlačená.
+  for(const b of L39.abrk||[]) b.g.rotation.x=-(JET.ground? 0 : (L39.brake||0))*.85;   // klapka klesá von z brucha (záves je vpredu)
+}
+
+// trup podľa integrácie + otáčanie kolies, riadenie predného kolesa a svetlá podľa dennej doby
+function l39Mesh(dt){
+  if(!L39.built || !L39.group) return;
+  const G=L39.group; G.position.copy(L39.pos); G.quaternion.copy(L39.q);
+  l39Surfaces();
+  for(const w of L39.wheelsMesh||[]) w.rotation.x=L39.wheelA||0;
+  if(L39.noseSteer) L39.noseSteer.rotation.y=-(L39.cs.y||0)*L39G.steer*Math.max(.15,1-Math.min(1,(L39.V||0)/34));
+  // navigačné / tvorbové svetlá: noc naplno, súmrak stlmené, deň vypnuté; maják bliká aj cez deň (~42/min)
+  const dl=typeof DN!=='undefined'? DN.L : 1, nav=JET.on? (dl<.55? 1 : dl<.8? .35 : 0) : 0;
+  L39.blink=(L39.blink||0)+(dt||0);
+  const bk=JET.on && L39.blink%1.43<.12? 1 : 0;
+  for(const sp of L39.lights||[]){
+    const f=sp.userData.form;
+    let o=f==='beacon'? bk*1.2 : nav;
+    if(f==='land') o=JET.ground && JET.on && (L39.V||0)<17? .9 : nav;
+    sp.material.opacity=Math.min(1,o); sp.visible=o>.02; }
+  // jas jadra vo výfuku podľa plynu – rovnaký priebeh ako jetNozzles pri MiGu (voľnobeh tma, plný plyn oranžová)
+  if(L39.coreM){ const tg=JET.on? .14+.62*(L39.spool||0) : .03;
+    L39.coreG=(L39.coreG??tg)+(tg-(L39.coreG??tg))*Math.min(1,(dt||0)*2.5);
+    L39.coreM.color.setScalar(Math.min(1,L39.coreG*(.95+Math.random()*.08))); }
+  if(typeof letiskoLightsUpdate==='function') letiskoLightsUpdate(dt||0);
+}
+
+
+
+/* ============ F. HUD – zelené pásmové HUD (rýchlosť, výška, kurz, náklon, klesanie, G) ============ */
+const L39_R2D=180/Math.PI;
+const L39HUD={ w:0, h:0, val:[0,0,0], frame:null };
+const _l39PV=new THREE.Vector3();
+
+// priemet svetového bodu na obrazovku (použije rovnakú kameru ako scéna)
+function l39HudProj(x,y,z){
+  _l39PV.set(x,y,z).project(camera);
+  if(_l39PV.z>1) return null;
+  return { x:(_l39PV.x*.5+.5)*L39HUD.w, y:(-_l39PV.y*.5+.5)*L39HUD.h };
+}
+// rámec HUD: vodorovný smer stroja + „hore“ stabilizované voči náklonu (funguje aj hore nohami)
+function l39HudFrame(){
+  const fwd=new THREE.Vector3(0,0,1).applyQuaternion(L39.q);
+  const upB=new THREE.Vector3(0,1,0).applyQuaternion(L39.q);   // modelové „hore“ – inak by bol umelý horizont hore nohami
+  const fh=new THREE.Vector3(fwd.x,0,fwd.z);
+  if(fh.lengthSq()<2e-3) return L39HUD.frame;               // takmer zvislý let – drží sa posledný rámec
+  fh.normalize();
+  const up=new THREE.Vector3(upB.x-fh.x*(upB.dot(fh)), upB.y-fh.y*(upB.dot(fh)), upB.z-fh.z*(upB.dot(fh)));
+  if(up.lengthSq()<1e-6) return L39HUD.frame;
+  up.normalize();
+  const fr={ fh:fh, up:up, rt:new THREE.Vector3().crossVectors(fh,up), roll:l39Bank(), pitch:l39Pitch() };
+  L39HUD.frame=fr; return fr;
+}
+// hodnota pásky s tlmením (aby nebleskovala) – vracia zobrazenú hodnotu
+function l39TapeVal(i,to){
+  const H=L39HUD; H.val[i]+=(to-H.val[i])*.16;
+  return H.val[i];
+}
+function l39HudDraw(cv,g){
+  const show=JET.on && state==='drive' && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on) && !keys['KeyC'];
+  const w=cv.width=Math.max(640,innerWidth), h=cv.height=Math.max(480,innerHeight);
+  L39HUD.w=w; L39HUD.h=h;
+  if(!show){ g.clearRect(0,0,w,h); if(typeof JET_SIGHT!=='undefined') JET_SIGHT.on=false; return; }
+  if(typeof JET_SIGHT!=='undefined') JET_SIGHT.on=true;   // plátno je popísané – pri vypnutí HUD ho treba vymazať
+  const cx=Math.round(w/2), cy=Math.round(h/2);
+  const GRN='rgba(72,255,140,.92)', AMB='rgba(255,200,80,.95)', RED='rgba(255,86,86,.95)';
+  g.clearRect(0,0,w,h); g.strokeStyle=GRN; g.fillStyle=GRN; g.lineWidth=1.6;
+  g.textBaseline='middle'; g.textAlign='center'; g.font='600 13px ui-monospace,monospace';
+  const F=l39HudFrame(), P=(wx,wy,wz)=>l39HudProj(wx,wy,wz);
+  const px=L39.pos.x, py=L39.pos.y, pz=L39.pos.z;
+  const V=Math.max(0,L39.V), kmh=V*3.6, alt=l39AltM(), vs=L39.vs, n=JET.nLoad||1;   // skutočná rýchlosť – na zemi ukazuje 0
+
+  /* páska rýchlosti vľavo (km/h) */
+  const vDisp=l39TapeVal(0,kmh), stp=kmh>500? 50 : kmh>250? 25 : 10, span=2*stp+10;
+  const y0=cy-150, y1=cy+150;
+  g.strokeStyle='rgba(72,255,140,.45)'; g.beginPath(); g.moveTo(cx-150,y0); g.lineTo(cx-150,y1); g.stroke();
+  g.fillStyle=GRN; g.textAlign='right';
+  for(let v=Math.floor((vDisp-span)/stp)*stp; v<vDisp+span; v+=stp){ if(v<0) continue;
+    const y=y0+(vDisp-v)/(2*span)*(y1-y0); if(y<y0-2||y>y1+2) continue;
+    const big=v%(stp*2)===0;
+    g.strokeStyle=GRN; g.beginPath(); g.moveTo(cx-150,y); g.lineTo(cx-150+(big?12:7),y); g.stroke();
+    if(big) g.fillText(String(Math.round(v)), cx-158, y); }
+  g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(cx-236,cy-13,74,26); g.strokeStyle=AMB; g.strokeRect(cx-236,cy-13,74,26);
+  g.fillStyle=AMB; g.font='700 17px ui-monospace,monospace'; g.fillText(Math.round(kmh)+' km/h', cx-199, cy+1);
+  g.font='600 11px system-ui,sans-serif'; g.fillStyle=GRN; g.fillText('rýchlosť', cx-199, cy+25);
+
+  /* páska výšky vpravo (m) */
+  const aDisp=l39TapeVal(1,alt), astp=50, aspan=2*astp+50;
+  g.strokeStyle='rgba(72,255,140,.45)'; g.beginPath(); g.moveTo(cx+150,y0); g.lineTo(cx+150,y1); g.stroke();
+  g.textAlign='left'; g.font='600 13px ui-monospace,monospace';
+  for(let v=Math.floor((aDisp-aspan)/astp)*astp; v<aDisp+aspan; v+=astp){
+    const y=y0+(aDisp-v)/(2*aspan)*(y1-y0); if(y<y0-2||y>y1+2) continue;
+    const big=v%100===0;
+    g.strokeStyle=GRN; g.beginPath(); g.moveTo(cx+150,y); g.lineTo(cx+150-(big?12:7),y); g.stroke();
+    // číslo v páske preskočiť, kde je rámované okno s výškou a jeho popis – inak sa texty zlievajú
+    if(big && Math.abs(y-cy)>42) g.fillText(String(Math.round(v)), cx+158, y); }
+  g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(cx+162,cy-13,74,26); g.strokeStyle=AMB; g.strokeRect(cx+162,cy-13,74,26);
+  g.fillStyle=AMB; g.font='700 17px ui-monospace,monospace'; g.textAlign='center';
+  g.fillText(String(Math.round(alt/5)*5)+' m', cx+199, cy+1);
+  g.font='600 11px system-ui,sans-serif'; g.fillStyle=GRN; g.fillText('nadm. výška', cx+199, cy+25);
+  // rádiový výškomer – pri pristátí je dôležitejší ako nadmorská výška
+  const aglH=py-groundH(px,pz)-L39.gearH;
+  if(aglH<150){
+    const hs=aglH<0? '0' : String(Math.round(aglH));
+    g.fillStyle=aglH<20? RED : aglH<60? AMB : GRN;
+    g.font='700 15px ui-monospace,monospace'; g.textAlign='right';
+    g.fillText('nad zemou '+hs+' m', cx+150, cy+178);
+    g.textAlign='center'; g.fillStyle=GRN; }
+
+  /* páska klesania / stúpania (m/s), vpravo von */
+  const vy=cy-vs*(110/20);
+  g.strokeStyle='rgba(72,255,140,.5)'; g.beginPath(); g.moveTo(cx+262,cy-110); g.lineTo(cx+262,cy+110); g.stroke();
+  g.textAlign='left'; g.font='600 11px ui-monospace,monospace';
+  for(const s of [-20,-10,0,10,20]){ const y=cy-s*(110/20); g.fillStyle=GRN; g.fillRect(cx+258,y-1,8,2); g.fillText(String(s), cx+270, y); }
+  g.fillStyle=Math.abs(vs)>9? AMB : GRN; g.beginPath(); g.moveTo(cx+258,vy); g.lineTo(cx+250,vy-5); g.lineTo(cx+250,vy+5); g.fill();
+
+  /* kurz (hlavička) hore */
+  // kurz v hlavičke je kompasový azimut (sever = −z), rovnako ako ho má stíhačka
+  const hdg=(Math.atan2(F.fh.x,-F.fh.z)*L39_R2D+360)%360;
+  const hDisp=l39TapeVal(2,hdg>180&&L39HUD.val[2]<180? hdg-360 : hdg<180&&L39HUD.val[2]>180? hdg+360 : hdg);
+  g.strokeStyle='rgba(72,255,140,.45)'; g.beginPath(); g.moveTo(cx-120,64); g.lineTo(cx+120,64); g.stroke();
+  g.textAlign='center'; g.font='600 12px ui-monospace,monospace';
+  for(let v=Math.floor((hDisp-26)/5)*5; v<=hDisp+26; v+=5){
+    const x=cx+(v-hDisp)*4.4; if(Math.abs(x-cx)>118) continue;
+    g.strokeStyle=GRN; g.beginPath(); g.moveTo(x,64); g.lineTo(x,v%10===0?54:59); g.stroke();
+    if(v%30===0){ const l=((Math.round(v)%360)+360)%360; if(l%30===0) g.fillText(String(Math.round(l/10)%36).padStart(2,'0'), x, 42); } }
+  g.fillStyle=AMB; g.beginPath(); g.moveTo(cx,62); g.lineTo(cx-5,53); g.lineTo(cx+5,53); g.fill();
+  g.fillStyle='rgba(0,0,0,.55)'; g.fillRect(cx-26,22,52,20); g.strokeStyle=AMB; g.strokeRect(cx-26,22,52,20);
+  g.fillStyle=AMB; g.font='700 15px ui-monospace,monospace'; g.fillText(String(Math.round(hdg)%360).padStart(3,'0')+'°', cx, 33);
+
+  /* rebrík sklonu (svetovo stabilizovaný, funguje aj hore nohami).
+     Smer čiary sa berie z priemetu dvoch bodov (nie zo svetového vektora „vpravo“):
+     svetový vektor sa správa k pixelom na obrazovke len náhodou – na východo-západnom
+     kurze by bol jeho x,y posun nulový a rebrík by sa zrútil do jedného bodu. */
+  if(F && F.fh){
+    const R=1600, SC=Math.min(1.4,Math.max(.7,Math.min(w,h)/760));
+    for(let pp=-30;pp<=30;pp+=5){
+      const pr=pp*L39_D2R, c=Math.cos(pr), s=Math.sin(pr);
+      const dx=F.fh.x*c+F.up.x*s, dy=F.fh.y*c+F.up.y*s, dz=F.fh.z*c+F.up.z*s;
+      const m=P(px+dx*R, py+dy*R, pz+dz*R); if(!m) continue;
+      if(Math.abs(m.x-cx)>w*.46 || Math.abs(m.y-cy)>h*.46) continue;
+      const e=P(px+dx*R+F.rt.x*.02*R, py+dy*R+F.rt.y*.02*R, pz+dz*R+F.rt.z*.02*R); if(!e) continue;
+      let vx=e.x-m.x, vy=e.y-m.y; const vl=Math.hypot(vx,vy); if(!(vl>1e-3)) continue;
+      vx/=vl; vy/=vl;
+      const half=(pp===0? 92 : pp%10===0? 44 : 20)*SC;
+      g.strokeStyle=pp===0? AMB : GRN; g.lineWidth=pp===0? 2 : 1.5;
+      g.beginPath(); g.moveTo(m.x-vx*half,m.y-vy*half); g.lineTo(m.x+vx*half,m.y+vy*half); g.stroke();
+      // popisok je na konci čiary pozdĺž nej (inak by pri náklone visel mimo); rebrík sa
+      // obmedzuje na ±25 ° – nad tým je mimo zorného poľa a len by sa krátil o stavový riadok
+      if(pp%10===0 && pp!==0 && Math.abs(pp)<=25){ g.font='600 12px ui-monospace,monospace'; g.textAlign='center';
+        const lx=half+15*SC;
+        g.fillText(String(pp), m.x-vx*lx, m.y-vy*lx);
+        g.fillText(String(pp), m.x+vx*lx, m.y+vy*lx); } }
+    g.lineWidth=1.6;
+  }
+
+  /* stupnica náklonu + ručička */
+  const br=132;
+  g.strokeStyle='rgba(72,255,140,.85)';
+  for(const a of [-60,-45,-30,-20,-10,0,10,20,30,45,60]){ const ar=a*L39_D2R;
+    const sx=Math.sin(ar), sy=-Math.cos(ar), n1=a%30===0? 14 : 7;
+    g.beginPath(); g.moveTo(cx+sx*br, cy+sy*br); g.lineTo(cx+sx*(br-n1), cy+sy*(br-n1)); g.stroke(); }
+  g.fillStyle=AMB; g.beginPath(); g.moveTo(cx,cy-br+3); g.lineTo(cx-6,cy-br-8); g.lineTo(cx+6,cy-br-8); g.fill();
+  g.save(); g.translate(cx,cy); g.rotate(-F.roll); g.strokeStyle=AMB; g.lineWidth=2;
+  g.beginPath(); g.moveTo(-22,br-7); g.lineTo(-9,br-7); g.lineTo(0,br+1); g.lineTo(9,br-7); g.lineTo(22,br-7); g.stroke(); g.restore();
+
+  /* rýchlosť zákruty (ω = g·tg φ / V, °/s) a bočný kĺz (uhol β, °).
+     „Kĺzavka“ je gulička/ukazovateľ kĺzu, nie uhol – popis preto hovorí, čo sa naozaj meria. */
+  const beta=JET.beta||0, rate=Math.abs(F.roll)>0.01? -Math.tan(F.roll)*9.81/Math.max(12,V)*L39_R2D : 0;
+  // popis nad ukazovateľom a hodnota pod ním – na rovnakom riadku sa texty prekrývali
+  g.textAlign='left'; g.font='600 12px system-ui,sans-serif'; g.fillStyle=GRN;
+  g.fillText('RÝCHL. ZÁKRUTY', cx-118, h-108); g.fillText('BOČNÝ KĽZ', cx+34, h-108);
+  const zb=Math.max(-6,Math.min(6,rate)), zx=cx-70, wzb=zb/6*44;
+  g.fillStyle='rgba(72,255,140,.35)'; g.fillRect(zx-46,h-84,92,7);
+  g.fillStyle=Math.abs(zb)>4.2? AMB : GRN; g.fillRect(Math.min(zx,zx+wzb),h-86,Math.max(2,Math.abs(wzb)),11);
+  g.fillStyle=GRN; g.fillRect(zx-1,h-88,2,15); g.textAlign='center'; g.fillText(zb.toFixed(1)+'°/s', zx, h-92);
+  const sl=Math.max(-1,Math.min(1,beta*L39_R2D/7)), sxp=cx+80+sl*44;
+  g.fillStyle='rgba(72,255,140,.35)'; g.fillRect(cx+36,h-84,88,7);
+  g.fillStyle=Math.abs(beta*L39_R2D)>4? AMB : GRN; g.fillRect(sxp-2,h-88,4,15); g.fillRect(cx+79,h-88,2,15);
+  g.fillStyle=GRN; g.fillText((beta*L39_R2D).toFixed(1)+'°', cx+80, h-92);
+
+  /* G, M, plyn, stav */
+  g.font='700 15px ui-monospace,monospace'; g.fillStyle=n>6? RED : GRN; g.textAlign='left';
+  g.fillText('G '+n.toFixed(1), cx-236, cy-150);
+  g.fillStyle=GRN; g.fillText('M '+L39.M.toFixed(2), cx+162, cy-150);
+  g.strokeStyle=GRN; g.lineWidth=1.4; g.strokeRect(cx-300,cy-40,12,80);
+  g.fillStyle=L39.thr>.95? AMB : GRN; g.fillRect(cx-298,cy+38-L39.thr*76,8,L39.thr*76);
+  g.fillStyle=GRN; g.font='600 11px system-ui,sans-serif'; g.textAlign='center'; g.fillText('PLYN', cx-294, cy-50);
+  const st=(JET.gear? 'PODVOZOK DOLE' : 'podvozok hore')+'  ·  KLAPKY '+Math.round(L39.flap*L39_R2D)+'°'+(L39.brake? '  ·  BRZDY' : '');
+  g.fillText(st, cx, h-58);
+
+  /* vyváženie výškovky (koliesko T/R) – zvislý pásik ±25°: hore = nos hore (H), dole = nos dole (D);
+     na zemi sa vracia na nulu */
+  { const tw=78, tx=cx-236, ty=cy+72, tr=Math.max(-1,Math.min(1,(JET.trim||0)/L39M.deMax));
+    g.textAlign='center'; g.font='600 11px system-ui,sans-serif'; g.fillStyle=GRN;
+    g.fillText('VYVÁŽENIE', tx, ty-12);
+    g.strokeStyle='rgba(72,255,140,.5)'; g.beginPath(); g.moveTo(tx,ty); g.lineTo(tx,ty+tw); g.stroke();
+    for(const q of [-1,-.5,0,.5,1]){ const y=ty+tw/2-q*tw/2;
+      g.beginPath(); g.moveTo(tx,y); g.lineTo(tx+(q===0?10:6),y); g.stroke(); }
+    g.font='600 9px system-ui,sans-serif'; g.fillStyle=GRN; g.textAlign='right';
+    g.fillText('H', tx-7, ty+4); g.fillText('D', tx-7, ty+tw+4);     // H = nos hore, D = nos dole
+    const my=ty+tw/2-tr*tw/2;
+    g.fillStyle=Math.abs(tr)>.92? AMB : GRN; g.fillRect(tx-3,my-1.5,12,3);
+    g.fillStyle=GRN; g.font='600 11px ui-monospace,monospace'; g.textAlign='left';
+    g.fillText(Math.round(JET.trim*L39_R2D)+'°', tx+18, ty+tw/2+4); g.textAlign='center'; }
+  const aD=JET.alpha*L39_R2D;
+  if(aD>L39M.aStall*L39_R2D*.86 || (kmh<170 && py-groundH(px,pz)>20)){
+    g.fillStyle=RED; g.font='700 24px system-ui,sans-serif'; g.fillText('⚠ MEDZNÝ UHOL', cx, cy-186); }
+  if((JET.alpha||0)>L39M.aStall){ g.fillStyle=RED; g.font='700 13px ui-monospace,monospace'; g.fillText('α '+aD.toFixed(0)+'°', cx, cy-166); }
+
+  /* zámok zbraní + značka dráhy letu */
+  g.strokeStyle=AMB; g.lineWidth=1.8;
+  g.beginPath(); g.moveTo(cx-10,cy); g.lineTo(cx-3,cy); g.moveTo(cx+3,cy); g.lineTo(cx+10,cy);
+  g.moveTo(cx,cy-10); g.lineTo(cx,cy-3); g.moveTo(cx,cy+3); g.lineTo(cx,cy+10); g.stroke();
+  const vl=L39.vel, vlLen=vl.length();
+  if(vlLen>6){ const f=l39HudProj(px+vl.x/vlLen*2000, py+vl.y/vlLen*2000, pz+vl.z/vlLen*2000);
+    if(f){ const ux=(f.x-cx), uy=(f.y-cy), ul=Math.hypot(ux,uy)||1, nx=-uy/ul, ny=ux/ul, R=13;
+      g.strokeStyle=GRN; g.lineWidth=1.8; g.beginPath();
+      g.moveTo(f.x+ux/ul*R, f.y+uy/ul*R); g.lineTo(f.x+ux/ul*R+nx*R*.8, f.y+uy/ul*R+ny*R*.8);
+      g.moveTo(f.x+ux/ul*R, f.y+uy/ul*R); g.lineTo(f.x+ux/ul*R-nx*R*.8, f.y+uy/ul*R-ny*R*.8); g.stroke(); } }
+
+  /* obrys stroja */
+  g.save(); g.translate(cx,cy); g.rotate(F.roll); g.strokeStyle=GRN; g.lineWidth=2;
+  g.beginPath(); g.moveTo(0,-14); g.lineTo(6,-6); g.lineTo(3,-4); g.lineTo(3,9); g.lineTo(26,20); g.lineTo(26,24);
+  g.lineTo(3,19); g.lineTo(3,29); g.lineTo(12,36); g.lineTo(12,39); g.lineTo(-12,39); g.lineTo(-12,36); g.lineTo(-3,29);
+  g.lineTo(-3,19); g.lineTo(-26,24); g.lineTo(-26,20); g.lineTo(-3,9); g.lineTo(-3,-4); g.lineTo(0,-14); g.closePath();
+  g.stroke(); g.restore();
+}
+
+/* ============ G. STOJAN, NASTUPOVANIE A VYSTUPOVANIE (napojenie na hru) ============ */
+// medze výstrah (jetWarnings) – L-39 má iné rýchlosti a preťaženie ako MiG-29
+const L39_LIM={ stall:170, g:7.6, gear:300, gearspd:380, amax:L39M.aStall };
+
+// stojan na odbavovacej ploche pred hangárom – poradíme si, aj keby hangár z dát nevyšiel
+// (LZT.standL39 nastavuje buildLetisko: pravý stojan pred hangárom, vľavo je MiG-29)
+function l39Stand(){
+  if(L39.parked) return L39.parked;
+  const sp=(typeof letiskoSpawn==='function')? letiskoSpawn() : null;
+  let p=null;
+  if(typeof LZT!=='undefined' && LZT.standL39){ const q=LZT.standL39; p={ x:q.x, z:q.z, h:q.h }; }
+  else if(typeof LZT!=='undefined' && LZT.hangar){
+    const H=LZT.hangar, q=H.p(-2,42);
+    p={ x:q.x, z:q.z, h:sp? sp.h : Math.atan2(H.fz,H.fx) };      // hra: dopredu = (cos h, sin h)
+  } else if(sp) p={ x:sp.x-Math.sin(sp.h)*34, z:sp.z+Math.cos(sp.h)*34, h:sp.h };   // 34 m nabok od prahu
+  if(!p) return null;
+  if(typeof letiskoOnPaved==='function' && !letiskoOnPaved(p.x,p.z)) p.paved=false;
+  L39.parked=p; l39ParkBox(p);
+  if(!L39_HOME) L39_HOME={ x:p.x, z:p.z, h:p.h };   // stojan z naštartovania (l39ParkTo mení L39.parked)
+  return p;
+}
+// L-39 má byť na zemi a nie v budove; po pristátí odstavenie presne tam, kde stroj zastal
+function l39Spawn(){
+  const p=l39Stand(); if(!p) return null;
+  return { x:p.x, z:p.z, h:p.h };
+}
+// kolízna plocha stojaceho stroja (auto do neho nenarazí); rovnaký vzor ako heliPark (helicopter.js)
+function l39ParkBox(p){
+  if(L39.pb) return l39ParkBoxMove(p);
+  const mk=(len,wid,off,zg)=>{ const ch=Math.cos(p.h), sh=Math.sin(p.h), u={x:ch,z:sh}, v={x:-sh,z:ch}, c={ x:p.x+u.x*off, z:p.z+u.z*off };
+    const pts=[[-len/2,-wid/2],[len/2,-wid/2],[len/2,wid/2],[-len/2,wid/2]].map(([a,b])=>({ x:c.x+u.x*a+v.x*b, z:c.z+u.z*a+v.z*b }));
+    const e={ pts, cx:c.x, cz:c.z, area:len*wid, levels:0, lv:0, kind:'yes', type:'house', custom:'l39-park',
+      id:'l39Park'+zg, l39Park:true, yT:l39SurfH(p.x,p.z)+4.4, rad:Math.hypot(len,wid)/2+1.5, spec:off };
+    WORLD.buildings.push(e); WORLD.bldGrid.add(c.x,c.z,e); return e; };
+  L39.pb=[ mk(13.2,2.6,0.4,'fus'), mk(3.0,9.6,-1.4,'wing') ];
+}
+function l39ParkBoxMove(p){
+  if(!L39.pb) return;
+  for(const e of L39.pb){ const len=e.area/(e.id.endsWith('wing')? 9.6 : 2.6), wid=e.id.endsWith('wing')? 9.6 : 2.6;
+    const ch=Math.cos(p.h), sh=Math.sin(p.h), u={x:ch,z:sh}, v={x:-sh,z:ch}, c={x:p.x+u.x*e.spec, z:p.z+u.z*e.spec};
+    l39GridDrop(e);                                   // zo starej bunky mriežky preč, inak by sa pri každom odstavení hromadili
+    e.pts=[[-len/2,-wid/2],[len/2,-wid/2],[len/2,wid/2],[-len/2,wid/2]].map(([a,b])=>({ x:c.x+u.x*a+v.x*b, z:c.z+u.z*a+v.z*b }));
+    e.cx=c.x; e.cz=c.z; e.yT=l39SurfH(p.x,p.z)+4.4; WORLD.bldGrid.add(c.x,c.z,e); }
+}
+// odstráni záznam z bunky mriežky budov, kde bol naposledy pridaný (makeGrid nemá remove)
+function l39GridDrop(e){
+  const G=WORLD.bldGrid, k=Math.floor(e.cx/G.cell)+','+Math.floor(e.cz/G.cell), a=G.m.get(k);
+  if(!a) return; const i=a.indexOf(e); if(i>=0) a.splice(i,1);
+}
+// postaviť stroj na zem – motor vypnutý, podvozok dole, brzdy zabraté (mení len polohu a stav)
+function l39Pose(x,z,h){
+  L39.pos.set(x, l39SurfH(x,z)+L39_GEARH, z);
+  JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-h);
+  L39.vel.set(0,0,0);
+  const S=L39.st; S.u=S.v=S.w=S.p=S.q=S.r=0; S.T=0; S.de=S.da=S.dr=0; S.aDot=0;
+  JET.ground=true; L39.ground=true; L39.wheels=3; L39.V=0; JET.V=0; L39.thr=0; JET.thr=0; L39.spool=0; S.T=0; S.n1=0; S.engOn=false;   // motor vypnutý
+  JET.gear=true; L39.gearT=1; L39.brake=1; L39.stallT=0; L39.tailT=0; JET.trim=0;
+  L39.flap=0; L39.flapT=0;   // odstavený stroj má klapky zatiahnuté (l39Mesh ich podľa toho otočí)
+  L39.coreG=.03; if(L39.coreM) L39.coreM.color.setScalar(.03);   // odstavený stroj má motor vypnutý
+  if(L39.group){ L39.group.visible=true; for(const q of L39.gearParts) q.visible=true; l39GearVisual(); l39Mesh(0); }
+}
+// odstaviť stroj na (nové) miesto – kolízna plocha okolo neho platí, len kým na ňom stojí
+function l39ParkTo(x,z,h){
+  const p=L39.parked||{}; p.x=x; p.z=z; p.h=h; L39.parked=p; L39.state='parked';
+  l39ParkBoxMove(p); l39Pose(x,z,h);
+}
+function l39Park(){ if(L39.parked) l39ParkTo(L39.parked.x, L39.parked.z, L39.parked.h); }
+// stojan z naštartovania (odkladá ho l39Stand) – kam stroj vrátime, keď v menu vyberieš iné miesto
+// alebo keď vzlietne MiG-29, inak by L-39 ostalo stáť kdekoľvek pristálo, prípadne aj vo vzduchu
+let L39_HOME=null;
+function l39HomeStand(){
+  if(!L39_HOME) return false;
+  L39.state='parked';
+  // Práve štartuje MiG‑29: L39.pos/L39.q sú totožné s JET.pos/JET.q, preto polohu MiGu odložíme a po
+  // postavení Albatrosa vrátime – model L-39 tak ostane viditeľný na stojane. Ostatný stav (V, plyn,
+  // podvozok) l39Pose prepíše, ale volá sa len z jetEnable(true) tesne pred jetReset, ktorý ho nastaví nanovo.
+  if(JET.on && JET.type!=='l39'){
+    const px=JET.pos.x, py=JET.pos.y, pz=JET.pos.z, pq=JET.q.clone();
+    l39ParkTo(L39_HOME.x, L39_HOME.z, L39_HOME.h);
+    JET.pos.set(px,py,pz); JET.q.copy(pq); return true; }
+  l39ParkTo(L39_HOME.x, L39_HOME.z, L39_HOME.h);
+  return true;
+}
+
+// auto vedľa odstaveného stroja – 7 m nabok od osi (pri výstupe z lietadla)
+function l39CarSpawn(){
+  const p=L39.parked||l39Stand(); if(!p) return null;
+  return { x:p.x-Math.sin(p.h)*7, z:p.z+Math.cos(p.h)*7, h:p.h };
+}
+
+function l39Near(){
+  if(!L39.built || JET.on || state!=='drive') return null;
+  const p=L39.parked; if(!p || L39.state!=='parked') return null;
+  const d=Math.hypot(car.x-p.x, car.z-p.z);
+  return d<15? { d:d } : null;
+}
+function l39Enter(){
+  const p=l39Stand(); if(!p || !L39.built || JET.on) return false;
+  if(Math.hypot(car.x-p.x, car.z-p.z)>18){ showMsg('Ďaleko od L-39',1200); return false; }
+  JET.type='l39'; JET.lim=L39_LIM; JET.gearH=L39_GEARH;      // výška osi nad zemou pre AGL a výstrahy
+  jetEnable(true);                              // skryje auto, zapne kameru, zvuk a HUD stíhačky (spoločné); MiG ostáva na stojane
+  JET.crashT=0;
+  if(L39_SIGN.el) L39_SIGN.el.style.display='none';        // pozvánka na nastúpenie patrí len k autu
+  l39Pose(p.x,p.z,p.h); L39.state='fly';        // sedíme na stojane (kolízna plocha už neplatí)
+  l39Hint();
+  showMsg('✈️ L-39 Albatros – plyn PgUp; kým nie si na dráhe, len roluje. Dvakrát F (45°) a pri ~185 km/h mierne potiahni (S).',9000);
+  return true;
+}
+/* Štart hry priamo v L-39 (výber miesta v menu) – rovnaké pohodlie ako pri stíhačke: sedíme v
+   kokpite a stroj už stojí pripravený na dráhe. Na ploche pred hangárom je len odstavený (stojan
+   LZT.standL39, k nemu sa nastupuje klávesom N autom); priamy štart zo stojana by nedával zmysel –
+   stroj má predok kolmo na dráhu a rozbeh si vyžiada celú jej dĺžku, takže by prvý let končil v trase.
+   jetEnable(true) zavolá jetReset → l39Reset, ktorý stroj postaví na počiatok dráhy (20 m od prahu). */
+function l39Start(){
+  if(!L39.built) return false;
+  JET.type='l39'; JET.lim=L39_LIM; JET.gearH=L39_GEARH;
+  jetEnable(true);                                  // skryje auto, zapne kameru, zvuk a HUD, postaví stroj na dráhu; MiG ostáva na stojane
+  JET.crashT=0;
+  l39Hint();
+  showMsg('✈️ L-39 na dráhe – dvakrát F (klapky 45°), plný plyn (PgUp) a pri ~185 km/h mierne potiahni (S). Dráha je krátka, brzdni X.',9000);
+  return true;
+}
+function l39Exit(){
+  if(!JET.on || JET.type!=='l39') return false;
+  if(!JET.ground || L39.V>2.5){ showMsg('Najprv úplne zastav (pod 9 km/h)',2500); return false; }
+  const x=L39.pos.x, z=L39.pos.z, h=l39Heading();
+  l39ParkTo(x,z,h);                             // odstaviť presne tam, kde sme pristáli
+  jetEnable(false);                             // auto + pôvodná nápoveda a polomery dlaždíc
+  JET.type='mig'; JET.lim=null; JET.gearH=L39_GEARH;          // lietanie MiGu vypnuté – výška patrí odstavenému L-39
+  const c=l39CarSpawn(); if(c) placeCar(c.x,c.z,c.h);   // auto odložíme 7 m nabok od stroja
+  showMsg(IS_TOUCH? '🚗 Vystúpil si z L-39 – nastúpiš znova tlačidlom 🛩️' : '🚗 Vystúpil si z L-39 – nastúpiš znova klávesom N',2500);
+  return true;
+}
+function l39Hint(){
+  const hint=document.getElementById('hint'); if(!hint) return;
+  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
+}
+// jemná pozvánka vedľa odstaveného stroja (volá sa z hlavnej slučky, kedykoľvek ide auto)
+const L39_SIGN={ el:null };
+function l39BoardHint(){
+  // pozvánka platí pre L-39 aj pre MiG-29 na susednom stojane (jetNear v src/jet.js)
+  const nL=l39Near(), n=nL || (typeof jetNear==='function'? jetNear() : null), el=L39_SIGN.el||null;
+  if(L39_SIGN.near!==!!n){ L39_SIGN.near=!!n; document.body.classList.toggle('l39near',!!n); }   // dotykové tlačidlo 🛩️
+  if(!n){ if(el) el.style.display='none'; return; }
+  const kind=nL? 'l39' : 'mig';
+  if(!L39_SIGN.el){ const d=document.createElement('div');
+    d.style.cssText='position:fixed;left:50%;bottom:19%;transform:translateX(-50%);z-index:6;pointer-events:none;'+
+      'background:rgba(8,12,10,.78);border:1px solid rgba(120,255,170,.5);border-radius:8px;padding:7px 14px;'+
+      'color:#d8ffe6;font:600 15px system-ui,sans-serif;text-shadow:0 1px 2px #000';
+    document.body.appendChild(d); L39_SIGN.el=d; }
+  if(L39_SIGN.kind!==kind){ L39_SIGN.kind=kind;
+    L39_SIGN.el.innerHTML=(IS_TOUCH? '<b>🛩️</b>' : '<b>N</b>')+' – nastúpiť do '+(kind==='l39'? 'L-39 Albatros' : 'MiG-29'); }
+  L39_SIGN.el.style.display='block';
+}

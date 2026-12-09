@@ -78,9 +78,17 @@ function buildLetisko(){
   lztMesh(M, lztFlatMat(null,0xeeeeea,-3), 3);
   // hangár, lietadlá, rukáv
   if(hb){ hb.custom='lzt-hangar'; buildLztHangar(LZT.hangar); }
-  if(LZT.hangar){ const H=LZT.hangar;
-    lztPlane(H.p(-14,26), Math.atan2(H.fx,H.fz), 0xc8202a, 'OM-M999');   // nosom k dráhe
-    lztPlane(H.p(10,30), Math.atan2(H.fx,H.fz)+.5, 0x1f4f9c); }
+  if(LZT.hangar){ const H=LZT.hangar, hh=Math.atan2(H.fz,H.fx);   // hra: dopredu = (cos h, sin h)
+    // ľahké lietadlá presunuté na trávu vedľa hangára – betónovú plochu pred ním obsadili stíhačky.
+    // lztPlane() berie rotáciu modelu (nos je +z), teda inú konvenciu ako hra: preto atan2(fx,fz)
+    lztPlane(H.p(-(H.L/2+11),9), Math.atan2(H.fx,H.fz)+.45, 0xc8202a, 'OM-M999');
+    lztPlane(H.p(H.L/2+11,6), Math.atan2(H.fx,H.fz)-.4, 0x1f4f9c);
+    // stojany na ploche pred hangárom (tam, kde stáli ľahké lietadlá): v smere zápornej osi
+    // hangára MiG-29, v smere kladnej L-39. Odstup podľa dĺžky hangára (75 m), aby krídla
+    // (13,5 m) zostali na betóne a stroje stáli pred prostrednými poľami, nie nad sebou.
+    const sg=Math.max(8, Math.min(22, H.L*.27));
+    LZT.standMig=Object.assign(H.p(-sg,30), { h:hh });
+    LZT.standL39=Object.assign(H.p(sg,30), { h:hh }); }
   lztWindsock(along(L*.42,-24));
   buildLztApproach(A, -ux, -uz, nx, nz, E);
   LZT.built=true;

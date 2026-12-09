@@ -893,6 +893,23 @@
       display: flex !important;
     }
 
+    /* L-39 je cvičný stroj – nemá rakety ani klamné ciele, tie tlačidlá sa v ňom skryjú */
+    body.touch.jet.l39fly #tFire,
+    body.touch.jet.l39fly #tLock,
+    body.jet.l39fly .tsmall .jetOnly {
+      display: none !important;
+    }
+
+    /* nastúpiť do L-39 alebo MiG-29 (pri stojane v aute) / vystúpiť – na mobile nie je kláves N */
+    .tsmall .l39Only {
+      display: none;
+    }
+
+    body.jet .tsmall .l39Only,
+    body.l39near .tsmall .l39Only {
+      display: flex;
+    }
+
     body.jet .tsmall .carOnly {
       display: none;
     }
@@ -2306,6 +2323,7 @@
       <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
+      <div class="tbtn l39Only" data-key="KeyN" title="nastúpiť / vystúpiť – L-39, MiG-29">🛩️</div>
       <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
       <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>
     </div>
@@ -4283,6 +4301,7 @@
   <script src="data/engine-zetor.js"></script>
   <script src="data/sfx-combine.js"></script>
   <script src="data/heli-mi8.js"></script>
+  <script src="data/l39-model.js"></script>
   <!-- horizont okolia: profil kopcov z terénu (Terrarium z10, ±60 km), uhly v stotinách stupňa v 3 pásmach, veže Mochoviec -->
   <script src="data/horizon.js"></script>
   <script src="data/mochovce-tex.js"></script>
@@ -4315,6 +4334,7 @@
   <script src="src/ses.js"></script>
   <script src="src/seps.js"></script>
   <script src="src/jet.js"></script>
+  <script src="src/l39.js"></script>
   <script src="src/moch-boom.js"></script>
   <script src="src/satellite.js"></script>
   <script src="src/cars.js"></script>

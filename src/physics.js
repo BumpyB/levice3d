@@ -106,6 +106,8 @@ function physics(dt) {
     if (Math.hypot(b.cx - car.x, b.cz - car.z) > b.rad + 2) continue;
     if (b.canopy || b.ghost) continue;                        // prístrešok / lávka / vynechaná budova pod mostom
     if (b.heliPark && !HELI.parked) continue;                 // Mi-8 na heliporte – prekážka, len kým tam stojí
+    if (b.l39Park && L39.state!=='parked') continue;           // L-39 na ploche – prekážka, len kým na nej stojí
+    if (b.jetPark && !JET.parkedMig) continue;                // MiG na stojane – prekážka, len kým na ňom skutočne stojí
     if (b.knock && (b.knock.fallen || b.knock._fallDir)) continue;                  // zrazená lampa / tabuľa leží
     if (b.type === 'pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
     if (b.yT !== undefined && b.yT < car.y + .2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
