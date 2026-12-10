@@ -304,7 +304,7 @@ function updateCarMesh(dt){
   if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
   // výška a náklon podľa terénu pod štyrmi kolesami
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
-  const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y).h;   // terén alebo mostovka
+  const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y, 3.6).h;   // terén alebo mostovka; širší pás – šikmo pri zábradlí sú rohy auta nad parapetom a inak by kolesá „videli“ zem pod mostom a auto sa prepadlo
   const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
   const fl=gh(wx,wf), fr=gh(-wx,wf), rl=gh(wx,wr), rr=gh(-wx,wr);
   const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4;
@@ -546,6 +546,8 @@ async function boot(){
     staticBuild(artBuildRyba);        // mozaiková ryba na pieskovisku v parku
     staticBuild(artBuildRybnicky);    // bronzové súsošie pri obchode – Rybníky III.
     staticBuild(artBuildMozaikaHrad); // voľne stojaca mozaika pri levickom hrade
+    staticBuild(artBuildBmwStlp);     // vrak BMW na stĺpe pri nadjazde Kalnickej cesty
+    staticBuild(artBuildDinoJur);     // socha Dino – Jurský park, Jur nad Hronom
     await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)

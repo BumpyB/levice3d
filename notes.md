@@ -1010,3 +1010,18 @@
 - **Nahlásil používateľ:** „to sekanie kamery daj preč aj z MiGu“.
 - **`src/jet.js` (`jetCamera`):** odstránený náhodný posun kamery podľa `JET.shake` – kamera oboch lietadiel je bez otrasov. `JET.shake` sa ďalej nastavuje (tresk M 1, tvrdé dosadnutie, zlomené koleso, rolovanie), ale nič ho nečíta; zvuky a hlášky ostávajú.
 - **Overenie:** `node --check`; `/tmp/levice/l39cam.js` (GPU) – s `JET.shake=1` posun kamery MiGu aj L-39 medzi snímkami **0 m** (predtým MiG až 1,11 m), 0 chýb.
+
+### 2026-12-10 – Claude (vrak BMW na stĺpe pri nadjazde Kalnickej cesty)
+- **Podklad:** fotka od používateľa (pohľad z nadjazdu) a súradnice 48°12'49,3" N 18°35'23,0" E (`ART_BMW`).
+- **`src/public-art.js`:** `artBmwSpot` (poloha, najbližší bod nadjazdu, najvyššia mostovka do 25 m, smer predku – predkom doľava pri pohľade z mosta), `artBuildBmwStlp` (sivý betónový stĺp, auto ~0,6 m nad mostovkou, mierne predkom dolu), textúry `artBmwSideTex` / `artBmwCabTex` / `artBmwFrontTex`, profil karosérie `artBmwExtrude`. Sivý sedan typu E30 (typ je odhad), pokrčená kapota, rozbité ľavé svetlá, posunutý nárazník, modrobiely polep; nápis z fotky je nečitateľný → kreslený len ako škvrny. V `ART_POINTS2` čistina okolo stĺpa (`bmwstlp`) a priehľad medzi mostom a autom (`bmwvyhlad`). Kolízia stĺpa `artBarrier`. Volanie `staticBuild(artBuildBmwStlp)` v `src/main.js`.
+- **Overenie:** `node --check`; režim vývojára na GPU (`/tmp/levice/bmwshot2.js`) – snímky z mostovky, zboku a spredu, výška stĺpa 6,3 m, bez chýb.
+
+### 2026-12-10 – Claude (Dino v Jure nad Hronom)
+- **`src/public-art.js`:** `artBuildDinoJur` – betónová socha Dino (~5 m) v Jurskom parku, OSM node 6376348374 (`ART_DINO`), podklady domalenka.sk / ajdnes.sk (autor levický umelec Kamenský – krstné meno sa v zdrojoch líši) a fotka od používateľa. Krk z eliptických prstencov (`artDinoNeckGeo`), hlava z elipsoidov, hrdzavohnedá textúra `artDinoTex`, kopa bielych kameňov, kolízia `artBarrier`, čistina `dinojur` v `ART_POINTS2`. Zdroje dokladajú len jednu sochu – ďalšie dinosaury nie sú. Smer hlavy je odhad.
+- **Overenie:** režim vývojára (`/tmp/levice/dino.js`), snímky zboku a spredu, bez chýb.
+
+### 2026-12-10 – Claude (prepadávanie auta na nadjazde, chodci pri skoku)
+- **Príčina prepadávania (Kalnická):** auto šikmo pri zábradlí – vonkajšie kolesá boli mimo pásu `surfaceH` (hw+1,7 m), dostali výšku zeme pod mostom, priemer kolies stiahol auto do mostovky a potom prepadlo. Opravené v `updateCarMesh` (`src/main.js`): kolesá hľadajú mostovku v pásme `extra` 3,6 m. Na pôvodnom kóde test 7 prepadnutí z 354 nárazov, po oprave 0.
+- **`src/physics.js`:** bočné držanie na moste ide cez novú `bridgeNearestSeg` (najbližší úsek, len kolmá odchýlka) a platí aj na nájazdoch a pri koncoch mosta, ak je terén vedľa vozovky o > 1 m nižšie (západný nájazd Kalnickej je 2,3 m nad terénom a nemal držanie). Kmene stromov a zraziteľné lampy/tabule pod mostom auto nad nimi neodtláčajú (výšková kontrola).
+- **Chodci a cyklisti:** zrážka len ak je auto vo výške chodca (`peds.js` – rozdiel výšky auta a chodca −2,5 … 1,5 m, `cyclists.js` ±1,6 m) – pri skoku cez kruhový objazd ani z mosta sa ponad chodcov nič nehlási.
+- **Overenie (GPU):** `/tmp/levice/brall.js` (nárazy do bokov mostov a nájazdov nad 1 m na oboch nadjazdoch v meste, 30 a 80 m/s), `brfix.js` (jazda po celom moste – auto neuviazne), `pedjump.js` (skok ponad chodca → nezrazí, po zemi → zrazí), 0 chýb.

@@ -25,6 +25,20 @@ function nearestRoad(x, z) {
   }
   return best;
 }
+// najbližší cestný úsek mosta / nájazdu vo výške h (±1,5 m): { s, d, ox, oz } – d a (ox, oz) = kolmá odchýlka od osi úseku
+function bridgeNearestSeg(x, z, h) {
+  let best = null;
+  for (const s of WORLD.bridgeGrid.query(x, z, [])) {
+    if (s.rail) continue;
+    const dx = s.bx - s.ax, dz = s.bz - s.az, L2 = dx * dx + dz * dz || 1;
+    const t = Math.max(0, Math.min(1, ((x - s.ax) * dx + (z - s.az) * dz) / L2));
+    if (Math.abs(s.ha + (s.hb - s.ha) * t - h) > 1.5) continue;
+    const L = Math.sqrt(L2), nx = -dz / L, nz = dx / L, o = (x - s.ax) * nx + (z - s.az) * nz;   // len kolmá odchýlka – za koncom úseku auto nevracia späť
+    const d = Math.hypot(x - s.ax - dx * t, z - s.az - dz * t);
+    if (!best || d < best.dd) best = { s, d: Math.abs(o), ox: nx * o, oz: nz * o, dd: d };
+  }
+  return best;
+}
 function physics(dt) {
   const up = keys['ArrowUp'] || keys['KeyW'] || TOUCH.up, down = keys['ArrowDown'] || keys['KeyS'] || TOUCH.down;
   const left = keys['ArrowLeft'] || keys['KeyA'], right = keys['ArrowRight'] || keys['KeyD'];
@@ -93,10 +107,15 @@ function physics(dt) {
   // most: zábradlie drží auto na mostovke (okrem koncov), pod mostom sa jazdí normálne
   const sb = surfaceH(car.x, car.z, car.y);
   car.bridge = sb.seg && !sb.seg.ramp ? sb.seg.B : null;
-  if (sb.seg && !sb.seg.rail && !sb.seg.ramp && sb.d > 1e-6 && sb.seg.B.ends.every(e => Math.hypot(car.x - e.x, car.z - e.z) > 4)) {
-    const lim = sb.seg.hw + 1.35 - .95;
-    if (sb.d > lim) {
-      const nx = sb.ox / sb.d, nz = sb.oz / sb.d, push = sb.d - lim; car.x -= nx * push; car.z -= nz * push;
+  // drží aj na nájazde a pri koncoch mosta, ak je terén vedľa vozovky o viac ako 1 m nižšie (múrik nájazdu – inak auto spadlo dolu);
+  // kde sa pri konci mosta pripája cesta v úrovni terénu, ostáva voľný prejazd
+  const bc = sb.seg && !sb.seg.rail ? bridgeNearestSeg(car.x, car.z, sb.h) : null;   // najbližší úsek (v oblúku nájazdu nie susedný)
+  if (bc && bc.d > 1e-6) {
+    const lim = bc.s.hw + 1.35 - .95;
+    const atEnd = bc.s.ramp || bc.s.B.ends.some(e => Math.hypot(car.x - e.x, car.z - e.z) <= 4);
+    const drop = () => { const k = (bc.s.hw + 1.8) / bc.d; return sb.h - groundH(car.x - bc.ox + bc.ox * k, car.z - bc.oz + bc.oz * k) > 1; };
+    if (bc.d > lim && (!atEnd || drop())) {
+      const nx = bc.ox / bc.d, nz = bc.oz / bc.d, push = bc.d - lim; car.x -= nx * push; car.z -= nz * push;
       const vn = car.vx * nx + car.vz * nz; if (vn > 0) { car.vx -= vn * 1.4 * nx; car.vz -= vn * 1.4 * nz; }
     }
   }
@@ -109,6 +128,7 @@ function physics(dt) {
     if (b.l39Park && L39.state!=='parked') continue;           // L-39 na ploche – prekážka, len kým na nej stojí
     if (b.jetPark && !JET.parkedMig) continue;                // MiG na stojane – prekážka, len kým na ňom skutočne stojí
     if (b.knock && (b.knock.fallen || b.knock._fallDir)) continue;                  // zrazená lampa / tabuľa leží
+    if (b.knock && car.y - groundH(b.cx, b.cz) > 3) continue;                       // lampa / tabuľa pod mostom, auto ide po mostovke nad ňou
     if (b.type === 'pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
     if (b.yT !== undefined && b.yT < car.y + .2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
     if (b.passages) {                                          // prejazd budovou: auto drží v tuneli
@@ -153,6 +173,7 @@ function physics(dt) {
     const tr = []; WORLD.treeGrid.query(car.x, car.z, tr);
     for (const t of tr) {
       if (t.fallen || t._fallDir) continue;                     // zrazený strom leží
+      if (car.y - groundH(t.x, t.z) > 2.5) continue;             // auto na moste (alebo vo vzduchu) nad kmeňom – strom pod nadjazdom
       let nx = car.x - t.x, nz = car.z - t.z; const d = Math.hypot(nx, nz), R = 1.35 + t.r;
       if (d < R && d > 1e-6 && t._kn && knockHit(t, 'tree', t.x, t.z)) continue;   // strom spadne (knock.js)
       if (d < R && d > 1e-6) {

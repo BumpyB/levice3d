@@ -152,7 +152,7 @@ function updateCyclists(dt, live){
         if(Math.abs(lx)<tc.L/2+.5 && Math.abs(ly)<1.9){ cycKnock(c, Math.max(6,T.v), { vx:hx*T.v, vz:hz*T.v, x:tc.cx, z:tc.cz }); break; } }
       if(c.fall) break; }
     if(c.fall) continue;
-    if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8){
+    if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8 && (c.y===undefined || Math.abs(car.y-c.y+ROAD_Y)<1.6)){   // nie pri prelete ponad cyklistu
       NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
       thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
       cycKnock(c,csp); }

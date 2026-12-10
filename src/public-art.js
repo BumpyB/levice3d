@@ -490,7 +490,10 @@ const ART_POINTS2=[
   [ 'ryba',      4.0, ()=>artNearLL(48.2153910,18.6044150,12) ],   // ryba na pieskovisku – ihrisko Čarovná rybka (rešerša)
   [ 'rybnicky',  4.0, ()=>artNearLL(48.2060500,18.6125000,16) ],   // Rybníky III. vedľa obchodu (zastávka Koruna)
   [ 'mozaika',   4.0, ()=>({ x:project(...ART_MOS_HRAD.c).x, z:project(...ART_MOS_HRAD.c).z }) ],   // OSM way 1490770461 – pri buste Kittenbergera; fotka od používateľa (body 13664175105/6 ~170 m západne nesedia)
-  [ 'hodiny',    2.4, ()=>artByStreet('M. R. Štefánika',13,20,[48.21600,18.59950]) ]// tzv. slnečné hodiny (odhad)
+  [ 'hodiny',    2.4, ()=>artByStreet('M. R. Štefánika',13,20,[48.21600,18.59950]) ],// tzv. slnečné hodiny (odhad)
+  [ 'bmwstlp',   5.0, ()=>{ const B=artBmwSpot(); return { x:B.x, z:B.z }; } ],// vrak BMW na stĺpe pri nadjazde (súradnice od používateľa)
+  [ 'dinojur',   5.0, ()=>artNearLL(ART_DINO.lat,ART_DINO.lon,8) ],   // OSM node 6376348374 (tourism=artwork, statue) – Jurský park, Jur nad Hronom
+  [ 'bmwvyhlad', 4.5, ()=>{ const B=artBmwSpot(); return { x:(B.x+B.bx)/2, z:(B.z+B.bz)/2 }; } ]// priehľad z nadjazdu na auto (na fotke je vidno medzi stromami)
 ];
 
 function artClearAll(){
@@ -1827,4 +1830,237 @@ function artBuildHodiny(){
   hrot.castShadow=true; G.add(hrot);
   artBarrier(sp.x,sp.z,1.3,1.3,0,'slnečne-hodiny',P.gy+2.9);
   console.log('Tzv. slnečné hodiny s planétami (autor nezistený): '+Math.round(sp.x)+','+Math.round(sp.z));
+}
+
+
+/* ================================================================
+   VRAK BMW NA STĹPE – pri nadjazde Kalnickej cesty (Levice)
+   Podklad: fotka od používateľa (pohľad z nadjazdu, zábradlie modré)
+   a súradnice 48°12'49,3" s. š., 18°35'23,0" v. d.
+   Podľa fotky: sivý (strieborný) štvordverový sedan BMW radu 3
+   (typ E30 – odhad podľa tvaru karosérie) s rozbitým predkom
+   (pokrčená kapota, chýbajúce svetlo), na boku modrobiele polepy
+   a nápis, ktorý sa z fotky nedá prečítať – kreslí sa len ako
+   nečitateľné škvrny. Auto stojí na sivom betónovom stĺpe medzi
+   stromami, dĺžkou rovnobežne s nadjazdom, predkom doľava pri pohľade
+   z mosta. Odhady: výška stĺpa (auto ~ vo výške očí z mostovky),
+   rozmery podľa E30 (4,32 × 1,65 × 1,38 m), sklon predkom mierne dolu.
+   ================================================================ */
+const ART_BMW={ lat:48.2136944, lon:18.5897222 };
+
+// bok karosérie: sivý lak, špina, polepy a nečitateľný nápis (nevymýšľať text)
+function artBmwSideTex(){
+  if(artBmwSideTex.t) return artBmwSideTex.t;
+  const cv=texCanvas(1024,160,(g,W,H)=>{ const r=artRnd(733);
+    const gr=g.createLinearGradient(0,0,0,H); gr.addColorStop(0,'#b9bdc2'); gr.addColorStop(.45,'#9fa4aa'); gr.addColorStop(1,'#6f7378');
+    g.fillStyle=gr; g.fillRect(0,0,W,H);
+    const X=x=>(x+2.16)/4.32*W, Y=y=>H-(y-.22)/.70*H;                       // metre profilu → pixely
+    g.strokeStyle='rgba(40,44,48,.75)'; g.lineWidth=2;                            // škáry dverí
+    for(const x of [1.10,.06,-1.12]){ g.beginPath(); g.moveTo(X(x),Y(.88)); g.lineTo(X(x),Y(.32)); g.stroke(); }
+    g.fillStyle='rgba(25,25,28,.8)'; g.fillRect(X(-2.16),Y(.42),W,4);          // ochranná lišta
+    g.fillStyle='#2a2c30'; g.fillRect(X(.92),Y(.80),26,5); g.fillRect(X(-.20),Y(.80),26,5);   // kľučky
+    // modrobiely polep na zadných dverách a prednom blatníku
+    const blob=(cx,cy,rx,ry,c)=>{ g.fillStyle=c; g.beginPath();
+      for(let i=0;i<=18;i++){ const a=i/18*Math.PI*2, k=.75+r()*.4; g.lineTo(cx+Math.cos(a)*rx*k,cy+Math.sin(a)*ry*k); } g.fill(); };
+    blob(X(-.45),Y(.58),105,40,'rgba(52,86,150,.85)'); blob(X(-.40),Y(.60),55,22,'rgba(235,238,242,.85)');
+    blob(X(1.55),Y(.60),70,30,'rgba(70,96,140,.7)');
+    // nápis na zadnom blatníku – z fotky nečitateľný, len svetlé ťahy s červeným obrysom
+    g.lineCap='round';
+    for(let i=0;i<9;i++){ const x=X(-1.95)+i*24+r()*4, y=Y(.80);
+      g.strokeStyle='#c23a32'; g.lineWidth=11; g.beginPath(); g.moveTo(x,y); g.lineTo(x+r()*8,y+22); g.stroke();
+      g.strokeStyle='#eef0f2'; g.lineWidth=6; g.beginPath(); g.moveTo(x,y); g.lineTo(x+r()*8,y+22); g.stroke(); }
+    g.fillStyle='rgba(230,232,235,.75)'; for(let i=0;i<14;i++) g.fillRect(X(-.98)+i*13,Y(.62),8,7);   // drobný text pod ním
+    for(let i=0;i<500;i++){ g.fillStyle=r()<.5?'rgba(60,50,40,.12)':'rgba(255,255,255,.08)';      // špina a odreniny
+      g.fillRect(r()*W,r()*H,1+r()*3,1+r()*3); }
+  });
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return artBmwSideTex.t=t;
+}
+// bok kabíny: okná s čiernymi rámami, sivé stĺpiky
+function artBmwCabTex(){
+  if(artBmwCabTex.t) return artBmwCabTex.t;
+  const cv=texCanvas(512,128,(g,W,H)=>{
+    g.fillStyle='#a8adb2'; g.fillRect(0,0,W,H);
+    const X=x=>(x+1.20)/2.38*W, Y=y=>H-(y-.88)/.48*H;
+    const poly=(pts,c)=>{ g.fillStyle=c; g.beginPath(); for(const [x,y] of pts) g.lineTo(X(x),Y(y)); g.closePath(); g.fill(); };
+    poly([[1.12,.90],[.50,1.34],[-.96,1.34],[-1.16,.90]],'#141618');          // čierne rámy okien
+    poly([[1.02,.93],[.48,1.30],[.12,1.30],[.12,.93]],'#2a3540');               // predné okno
+    poly([[-.02,.93],[-.02,1.30],[-.62,1.30],[-.62,.93]],'#2a3540');           // zadné dvere
+    poly([[-.70,.93],[-.70,1.30],[-.90,1.30],[-1.06,.93]],'#2a3540');          // trojuholníkové okienko
+    g.fillStyle='rgba(200,215,230,.18)'; g.fillRect(X(.15),Y(1.28),X(.45)-X(.15),8);   // odlesk
+  });
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  return artBmwCabTex.t=t;
+}
+// predok: obličky masky, štyri okrúhle svetlá – ľavá dvojica rozbitá
+function artBmwFrontTex(){
+  if(artBmwFrontTex.t) return artBmwFrontTex.t;
+  const cv=texCanvas(256,64,(g,W,H)=>{
+    g.fillStyle='#1d1f22'; g.fillRect(0,0,W,H);
+    g.fillStyle='#8d9196'; g.fillRect(112,6,14,50); g.fillRect(130,6,14,50);   // obličky
+    g.fillStyle='#0c0d0e'; g.fillRect(115,10,8,42); g.fillRect(133,10,8,42);
+    const lamp=(x,ok)=>{ g.fillStyle=ok?'#d8dde0':'#2b2724'; g.beginPath(); g.arc(x,30,17,0,Math.PI*2); g.fill();
+      if(!ok){ g.strokeStyle='#6c6a66'; g.lineWidth=2; g.beginPath(); g.moveTo(x-12,20); g.lineTo(x+9,40); g.stroke(); } };
+    lamp(28,false); lamp(68,false); lamp(188,true); lamp(228,true);
+  });
+  const t=new THREE.CanvasTexture(cv); return artBmwFrontTex.t=t;
+}
+
+// profil (dĺžka x, výška y) vytiahnutý do šírky; lokálne +z = predok
+function artBmwExtrude(pts,w){
+  const sh=new THREE.Shape(); sh.moveTo(pts[0][0],pts[0][1]);
+  for(let i=1;i<pts.length;i++){ const p=pts[i];
+    if(p[2]) sh.absarc(p[0],p[1],p[2],Math.PI,0,true); else sh.lineTo(p[0],p[1]); }
+  sh.closePath();
+  const geo=new THREE.ExtrudeGeometry(sh,{ depth:w, bevelEnabled:false, curveSegments:10 });
+  geo.translate(0,0,-w/2); geo.rotateY(-Math.PI/2); return geo;                     // tvar x → lokálne z
+}
+
+// poloha auta, najbližší bod nadjazdu, výška mostovky a smer predku (raz vypočítané)
+function artBmwSpot(){
+  if(artBmwSpot.r) return artBmwSpot.r;
+  const c=project(ART_BMW.lat,ART_BMW.lon), gy=groundH(c.x,c.z);
+  let best=null;
+  for(const rd of WORLD.roads){ if(!rd.bridge || !rd.pts) continue;
+    for(let i=0;i<rd.pts.length-1;i++){ const a=rd.pts[i], b=rd.pts[i+1], dx=b.x-a.x, dz=b.z-a.z, L2=dx*dx+dz*dz||1;
+      const t=Math.max(0,Math.min(1,((c.x-a.x)*dx+(c.z-a.z)*dz)/L2)), px=a.x+dx*t, pz=a.z+dz*t, d=Math.hypot(c.x-px,c.z-pz);
+      if(!best || d<best.d) best={ d, px, pz }; } }
+  const r={ x:c.x, z:c.z, bx:c.x, bz:c.z+10, deck:gy+5, fx:1, fz:0 };
+  if(best && best.d<60){
+    r.bx=best.px; r.bz=best.pz;
+    // najvyššia mostovka do 25 m (najbližší bod býva na rampe, nie na moste)
+    const q=[]; if(WORLD.bridgeGrid) for(const [ox,oz] of [[0,0],[20,0],[-20,0],[0,20],[0,-20]]) WORLD.bridgeGrid.query(best.px+ox,best.pz+oz,q);
+    let hb=gy; for(const s of new Set(q)) for(const [x,z,h] of [[s.ax,s.az,s.ha],[s.bx,s.bz,s.hb]]) if(Math.hypot(x-best.px,z-best.pz)<25) hb=Math.max(hb,h);
+    r.deck=Math.max(gy+2,hb);
+    const vx=(c.x-best.px)/(best.d||1), vz=(c.z-best.pz)/(best.d||1);           // pohľad z mosta na auto
+    r.fx=vz; r.fz=-vx;                                                             // predok doľava od pozorovateľa
+  }
+  return artBmwSpot.r=r;
+}
+
+function artBuildBmwStlp(){
+  const B=artBmwSpot(), c={ x:B.x, z:B.z }, deck=B.deck, fx=B.fx, fz=B.fz;
+  const P=artPlace(c,{ x:fx, z:fz }), G=P.G;
+  const carY=Math.min(14,Math.max(3,deck+.6-P.gy));                               // spodok auta ~ vo výške očí z mostovky (odhad)
+
+  // betónový stĺp s pätkou a doskou pod autom
+  const cz=new THREE.MeshLambertMaterial({ color:0x9c9d9a }); cz.userData.shared=true;
+  const pole=new THREE.Mesh(new THREE.CylinderGeometry(.17,.19,carY,12),cz);
+  pole.position.y=carY/2; pole.castShadow=true; pole.receiveShadow=true; G.add(pole);
+  const foot=new THREE.Mesh(new THREE.CylinderGeometry(.34,.38,.25,12),cz); foot.position.y=.1; G.add(foot);
+  const iron=artIron();
+  const plate=new THREE.Mesh(new THREE.BoxGeometry(.6,.06,.9),iron); plate.position.y=carY-.03; G.add(plate);
+
+  // auto – mierne dolu predkom a naklonené
+  const A=new THREE.Group(); A.position.y=carY-.20; A.rotation.x=.05; A.rotation.z=-.02; G.add(A);
+  const paint=new THREE.MeshPhongMaterial({ color:0xa3a8ae, shininess:30, specular:0x333333 }); paint.userData.shared=true;
+  const sideT=artBmwSideTex(); sideT.repeat.set(1/4.32,1/.70); sideT.offset.set(.5,-.22/.70);
+  const sideM=new THREE.MeshPhongMaterial({ map:sideT, shininess:30, specular:0x333333 }); sideM.userData.shared=true;
+  const wF=1.36, wR=-1.21, wr=.30, ar=.36;
+  // spodná karoséria s podbehmi kolies; predok pokrčený a skrátený
+  const body=new THREE.Mesh(artBmwExtrude([[-2.16,.24],[wR-ar,.24],[wR,.24,ar],[wF-ar,.24],[wF,.24,ar],
+      [2.02,.24],[2.06,.42],[2.00,.70],[1.92,.82],[1.40,.88],[-1.95,.89],[-2.14,.84],[-2.17,.58]],1.64),[sideM,paint]);
+  body.castShadow=true; body.receiveShadow=true; A.add(body);
+  // kabína: bočné okná v textúre, čelné a zadné sklo tmavé, strecha z laku
+  const cabT=artBmwCabTex(); cabT.repeat.set(1/2.38,1/.48); cabT.offset.set(1.20/2.38,-.88/.48);
+  const cabM=new THREE.MeshLambertMaterial({ map:cabT }); cabM.userData.shared=true;
+  const glass=new THREE.MeshPhongMaterial({ color:0x1e262e, shininess:80, specular:0x666666 }); glass.userData.shared=true;
+  const cab=new THREE.Mesh(artBmwExtrude([[-1.20,.88],[1.18,.88],[.50,1.36],[-.95,1.36]],1.42),[cabM,glass]);
+  cab.castShadow=true; A.add(cab);
+  const roof=new THREE.Mesh(new THREE.BoxGeometry(1.40,.03,1.45),paint); roof.position.set(0,1.37,-.225); A.add(roof);
+  // pokrčená kapota – zadná časť rovná, predná zvlnená do „striešky“ a vybočená
+  const hood=new THREE.Mesh(new THREE.BoxGeometry(1.50,.04,.40),paint);
+  hood.position.set(0,.90,1.38); hood.castShadow=true; A.add(hood);
+  const crump=new THREE.Mesh(new THREE.BoxGeometry(1.46,.04,.36),paint);
+  crump.position.set(.04,.94,1.73); crump.rotation.set(-.22,.07,.06); crump.castShadow=true; A.add(crump);
+  const crump2=new THREE.Mesh(new THREE.BoxGeometry(1.42,.04,.24),paint);
+  crump2.position.set(.07,.95,1.98); crump2.rotation.set(.35,.07,.04); crump2.castShadow=true; A.add(crump2);
+  // predok s maskou a svetlami, nárazníky, zadné svetlá
+  const frM=new THREE.MeshLambertMaterial({ map:artBmwFrontTex() }); frM.userData.shared=true;
+  const fr=new THREE.Mesh(new THREE.PlaneGeometry(1.50,.36),frM); fr.position.set(0,.58,2.035); fr.rotation.x=-.12; A.add(fr);
+  const dark=new THREE.MeshLambertMaterial({ color:0x1b1c1e }); dark.userData.shared=true;
+  const bF=new THREE.Mesh(new THREE.BoxGeometry(1.62,.14,.12),dark); bF.position.set(-.04,.34,2.05); bF.rotation.y=.08; A.add(bF);   // nárazník posunutý nárazom
+  const bR=new THREE.Mesh(new THREE.BoxGeometry(1.66,.14,.12),dark); bR.position.set(0,.40,-2.18); A.add(bR);
+  const tail=new THREE.MeshLambertMaterial({ color:0x7a1612 }); tail.userData.shared=true;
+  for(const sx of [-1,1]){ const tl=new THREE.Mesh(new THREE.BoxGeometry(.46,.16,.03),tail); tl.position.set(sx*.56,.70,-2.17); A.add(tl); }
+  // kolesá: čierne pneumatiky, strieborné kryty
+  const tyre=new THREE.MeshLambertMaterial({ color:0x18191a }); tyre.userData.shared=true;
+  const hub=new THREE.MeshPhongMaterial({ color:0xc9cdd1, shininess:60 }); hub.userData.shared=true;
+  for(const z of [wF,wR]) for(const sx of [-1,1]){
+    const t=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr,.19,16),tyre); t.rotation.z=Math.PI/2; t.position.set(sx*.70,wr,z); t.castShadow=true; A.add(t);
+    const h=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.02,14),hub); h.rotation.z=Math.PI/2; h.position.set(sx*.80,wr,z); A.add(h); }
+  artBarrier(c.x,c.z,.6,.6,0,'bmw-stlp',P.gy+carY+1.5);
+  console.log('Vrak BMW na stĺpe (nadjazd Kalnická): '+Math.round(c.x)+','+Math.round(c.z)+' výška '+carY.toFixed(1)+' m');
+}
+
+
+/* ================================================================
+   DINO – Jurský park, Jur nad Hronom
+   Podklady: OSM node 6376348374 (tourism=artwork, artwork_type=statue),
+   domalenka.sk a ajdnes.sk (betónová socha vysoká 5 m s menom Dino,
+   autor levický umelec Kamenský – krstné meno sa v zdrojoch líši;
+   park zrekonštruovaný 2005 z fondov EÚ), fotka od používateľa.
+   Podľa fotky: hrdzavohnedý dlhý krk vyrastajúci zo zeme (rozšírená
+   päta), na vrchu hlava s pretiahnutým ňufákom otočená nabok, povrch
+   hrubo modelovaný; vedľa kopa bielych kameňov v tráve. Iné sochy
+   dinosaurov v parku zdroje ani fotka nedokladajú.
+   Odhady: smer hlavy, presné hrúbky krku a tvar hlavy.
+   ================================================================ */
+const ART_DINO={ lat:48.1231771, lon:18.6277914 };
+
+// hrdzavohnedý betón so zvislými stekmi a škvrnami
+function artDinoTex(){
+  if(artDinoTex.t) return artDinoTex.t;
+  const cv=texCanvas(256,512,(g,W,H)=>{ const r=artRnd(2005);
+    g.fillStyle='#8c4a36'; g.fillRect(0,0,W,H);
+    for(let i=0;i<900;i++){ const c=r()<.5?'rgba(60,25,15,.18)':'rgba(190,110,80,.14)';
+      g.fillStyle=c; g.fillRect(r()*W,r()*H,2+r()*8,2+r()*6); }
+    for(let i=0;i<40;i++){ g.fillStyle='rgba(50,22,14,.12)'; g.fillRect(r()*W,r()*H,2+r()*3,40+r()*140); }   // steky dažďa
+    for(let i=0;i<60;i++){ g.strokeStyle='rgba(55,25,15,.25)'; g.lineWidth=1.5;                             // stopy modelovania
+      const x=r()*W, y=r()*H; g.beginPath(); g.moveTo(x,y); g.quadraticCurveTo(x+10,y+r()*10-5,x+20+r()*20,y+r()*8-4); g.stroke(); }
+  });
+  const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping;
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return artDinoTex.t=t;
+}
+
+// krk z eliptických prstencov [výška, posun dopredu, polomer nabok, polomer dopredu]
+function artDinoNeckGeo(rings,n){
+  const pos=[], uv=[], idx=[];
+  rings.forEach(([y,zc,rx,rz],j)=>{ for(let i=0;i<=n;i++){ const a=i/n*Math.PI*2, wob=1+.05*Math.sin(a*3+j*1.7);
+    pos.push(Math.cos(a)*rx*wob, y, zc+Math.sin(a)*rz*wob); uv.push(i/n*2, y/2.5); } });
+  for(let j=0;j<rings.length-1;j++) for(let i=0;i<n;i++){ const a=j*(n+1)+i, b=a+n+1;
+    idx.push(a,b,a+1, a+1,b,b+1); }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+  g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
+  g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+
+function artBuildDinoJur(){
+  const sp=artSeed('dinojur');
+  const P=artPlace({ x:sp.x, z:sp.z },{ x:sp.fx, z:sp.fz }), G=P.G;
+  const m=new THREE.MeshLambertMaterial({ map:artDinoTex(), side:THREE.DoubleSide }); m.userData.shared=true;
+  const neck=new THREE.Mesh(artDinoNeckGeo([
+    [-.30,0,.95,1.05],[0,0,.88,.98],[.35,-.04,.66,.76],[1.1,-.12,.50,.60],[2.1,-.15,.43,.51],
+    [3.1,-.10,.39,.45],[3.8,.02,.37,.43],[4.25,.14,.38,.43],[4.55,.22,.34,.38],[4.75,.22,.22,.24],[4.84,.20,.04,.04]],22),m);
+  neck.castShadow=true; neck.receiveShadow=true; G.add(neck);
+  // hlava: lebka a pretiahnutý ňufák mierne skloneny dolu
+  const H=new THREE.Group(); H.position.set(0,4.50,.20); H.rotation.x=.18; G.add(H);
+  const sk=new THREE.Mesh(new THREE.SphereGeometry(1,16,12),m); sk.scale.set(.36,.32,.62); sk.position.set(0,.06,.38); sk.castShadow=true; H.add(sk);
+  const sn=new THREE.Mesh(new THREE.SphereGeometry(1,14,10),m); sn.scale.set(.25,.21,.50); sn.position.set(0,-.04,.92); sn.castShadow=true; H.add(sn);
+  const jaw=new THREE.Mesh(new THREE.SphereGeometry(1,12,8),m); jaw.scale.set(.22,.12,.46); jaw.position.set(0,-.18,.78); H.add(jaw);
+  const dark=new THREE.MeshLambertMaterial({ color:0x2a140e }); dark.userData.shared=true;
+  for(const sx of [-1,1]){
+    const brow=new THREE.Mesh(new THREE.SphereGeometry(1,10,8),m); brow.scale.set(.10,.08,.16); brow.position.set(sx*.27,.20,.48); H.add(brow);   // nadočnicový val
+    const eye=new THREE.Mesh(new THREE.SphereGeometry(.055,8,6),dark); eye.position.set(sx*.31,.12,.52); H.add(eye);
+    const nos=new THREE.Mesh(new THREE.SphereGeometry(.035,6,5),dark); nos.position.set(sx*.10,.08,1.36); H.add(nos); }
+  const mouth=new THREE.Mesh(new THREE.BoxGeometry(.40,.025,.70),dark); mouth.position.set(0,-.10,.92); H.add(mouth);
+  // kopa bielych kameňov vedľa sochy (z fotky)
+  const st=new THREE.MeshLambertMaterial({ color:0xd8d6cf }); st.userData.shared=true;
+  const rr=artRnd(77);
+  for(let i=0;i<7;i++){ const k=new THREE.Mesh(new THREE.DodecahedronGeometry(.28+rr()*.22,0),st);
+    k.scale.set(1,.55+rr()*.3,.8+rr()*.4); k.rotation.set(rr()*3,rr()*3,rr()*3);
+    k.position.set(3.2+rr()*1.4,.10,1.2+rr()*1.4); k.castShadow=true; k.receiveShadow=true; G.add(k); }
+  artBarrier(sp.x,sp.z,1.9,2.0,Math.atan2(sp.fx,sp.fz),'dino-jur',P.gy+5.2);
+  console.log('Dino – Jurský park, Jur nad Hronom (Kamenský): '+Math.round(sp.x)+','+Math.round(sp.z));
 }

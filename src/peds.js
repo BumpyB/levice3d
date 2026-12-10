@@ -325,7 +325,8 @@ function updatePeds(dt, live){
       if(Math.abs(px)<35 && Math.abs(pz)<35 && p.st!=='fly' && p.st!=='down' && p.st!=='getup'){
         const lx=px*fx+pz*fz, ly=-px*fz+pz*fx;
         const ex=CAR_HL+PED_RAD-Math.abs(lx), ey=CAR_HW+PED_RAD-Math.abs(ly);
-        if(ex>0 && ey>0 && p.y<1.2){
+        const dyC=car.y-((p.gy===undefined? groundH(p.x,p.z) : p.gy)+p.y);   // auto vo vzduchu nad chodcom (skok) alebo na moste nad ním ho nezrazí
+        if(ex>0 && ey>0 && p.y<1.2 && dyC<1.5 && dyC>-2.5){
           if(sp>3.2) knock(p, sp, ly);
           else if(ex<ey){ const s=Math.sign(lx)||1; p.x+=fx*s*ex; p.z+=fz*s*ex; }
           else { const s=Math.sign(ly)||1; p.x+=-fz*s*ey; p.z+=fx*s*ey; }
