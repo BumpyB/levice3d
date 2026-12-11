@@ -1757,7 +1757,7 @@
       position: absolute;
       inset: 0;
       opacity: 0;
-      will-change: opacity;
+      visibility: hidden;   /* skrytá scéna bez vrstvy v pamäti – Safari pri 19 vrstvách na celú obrazovku (Retina) prekročil limit a načítavanie zčernelo */
       animation: ldShow var(--ldT) linear infinite;
       animation-delay: calc(var(--i) * var(--ldT) / 19);
       overflow: hidden;
@@ -1770,6 +1770,7 @@
     @keyframes ldShow {
       0% {
         opacity: 0;
+        visibility: visible;
       }
 
       0.6579% {
@@ -1782,10 +1783,18 @@
 
       5.9211% {
         opacity: 0;
+        visibility: visible;
+      }
+
+      5.95%,
+      99.9% {
+        opacity: 0;
+        visibility: hidden;
       }
 
       100% {
         opacity: 0;
+        visibility: visible;
       }
     }
 
@@ -1801,7 +1810,6 @@
       position: absolute;
       left: 0;
       width: 100%;
-      will-change: transform;
       animation: var(--a) var(--ldT) linear infinite;
       animation-delay: calc(var(--i) * var(--ldT) / 19 + var(--d, 0s));
       transform: translateX(-40%);
@@ -1818,7 +1826,6 @@
       position: absolute;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(255, 255, 255, .95) 0, rgba(240, 240, 245, .7) 45%, rgba(230, 230, 240, 0) 70%);
-      will-change: transform, opacity;
       animation: ldSteam 3.6s linear infinite;
     }
 
@@ -1842,7 +1849,6 @@
       position: absolute;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(232, 205, 140, .75) 0, rgba(232, 205, 140, 0) 70%);
-      will-change: transform, opacity;
       animation: ldDust 1.6s linear infinite;
     }
 
@@ -1863,7 +1869,6 @@
     }
 
     .ldBlink {
-      will-change: opacity;
       animation: ldBlink .9s steps(1) infinite;
     }
 
@@ -1886,7 +1891,6 @@
     }
 
     .ldFlick {
-      will-change: transform, opacity;
       transform-origin: 100% 50%;
       animation: ldFlick .12s linear infinite alternate;
     }
@@ -1904,7 +1908,6 @@
     }
 
     .ldSpin {
-      will-change: transform;
       animation: ldSpin .9s linear infinite;
     }
 
@@ -1915,7 +1918,6 @@
     }
 
     .ldRotor {
-      will-change: transform;
       animation: ldRotor .14s linear infinite alternate;
     }
 
@@ -1930,7 +1932,6 @@
     }
 
     .ldSweep {
-      will-change: transform;
       transform-origin: 50% 0;
       animation: ldSweep 3.2s ease-in-out infinite alternate;
     }
@@ -1947,7 +1948,6 @@
 
     .ldCloud {
       position: absolute;
-      will-change: transform;
       animation: ldCloud 30s linear infinite;
     }
 
@@ -1962,7 +1962,6 @@
     }
 
     .ldBob {
-      will-change: transform;
       animation: ldBob 2.4s ease-in-out infinite alternate;
     }
 
@@ -2133,7 +2132,6 @@
     }
 
     .ldClimb {
-      will-change: transform;
       transform-origin: 70% 80%;
       animation: ldClimb var(--ldT) linear infinite;
       animation-delay: calc(var(--i) * var(--ldT) / 19);
@@ -2164,7 +2162,6 @@
       position: absolute;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(150, 150, 152, .85) 0, rgba(165, 165, 168, .5) 45%, rgba(180, 180, 184, 0) 70%);
-      will-change: transform, opacity;
       animation: ldSteam 4.8s linear infinite;
     }
 
@@ -2195,7 +2192,6 @@
 
     /* synchronizovaný prvok scény (bez polohy): --a = keyframes v sekundách scény / 85,5 */
     .ldSync {
-      will-change: transform, opacity;
       animation: var(--a) var(--ldT) linear infinite;
       animation-delay: calc(var(--i) * var(--ldT) / 19 + var(--d, 0s));
     }
@@ -2204,7 +2200,6 @@
       position: absolute;
       border-radius: 50%;
       background: radial-gradient(circle, rgba(20, 20, 22, .9) 0, rgba(40, 40, 44, .55) 45%, rgba(60, 60, 64, 0) 70%);
-      will-change: transform, opacity;
       animation: ldSteam 1.4s linear infinite;
     }
 

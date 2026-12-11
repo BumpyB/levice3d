@@ -149,25 +149,30 @@ function samMissileMesh(K){
   scene.add(g); return g;
 }
 
-/* ---------- dym a žiara štartu a stopy: dva časticové systémy (THREE.Points, každý jedno volanie kreslenia), kruhový zásobník.
+/* ---------- dym a žiara štartu a stopy: dva časticové systémy (inštancované štvorce otočené ku kamere, každý jedno volanie kreslenia), kruhový zásobník.
+   Predtým THREE.Points – veľkosť bodu má GPU obmedzenú (Safari/Mac 64–511 px, na Retine 2× skôr), blízke obláčiky sa orezali na kopu malých krúžkov.
    Dym: normálne miešanie, v noci tmavší (DN.L); oheň: aditívny, krátko žijúce častice za tryskou a záblesk pri zapálení. ---------- */
 const SAM_FX={ smoke:null, fire:null };
 function samFxSystem(N, additive){
   const pos=new Float32Array(N*3), size=new Float32Array(N), alpha=new Float32Array(N), col=new Float32Array(N*3);
-  const geo=new THREE.BufferGeometry();
-  geo.setAttribute('position',new THREE.BufferAttribute(pos,3)); geo.setAttribute('aSize',new THREE.BufferAttribute(size,1));
-  geo.setAttribute('aAlpha',new THREE.BufferAttribute(alpha,1)); geo.setAttribute('aCol',new THREE.BufferAttribute(col,3));
+  const geo=new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position',new THREE.BufferAttribute(new Float32Array([-1,-1,0, 1,-1,0, 1,1,0, -1,1,0]),3));   // rohy štvorca
+  geo.setIndex([0,1,2, 0,2,3]);
+  const ia=(a,n)=>{ const b=new THREE.InstancedBufferAttribute(a,n); b.setUsage(THREE.DynamicDrawUsage); return b; };
+  geo.setAttribute('iPos',ia(pos,3)); geo.setAttribute('aSize',ia(size,1)); geo.setAttribute('aAlpha',ia(alpha,1)); geo.setAttribute('aCol',ia(col,3));
+  geo.instanceCount=N;
   const mat=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, blending:additive? THREE.AdditiveBlending : THREE.NormalBlending,
-    uniforms:{ uTex:{ value:additive? samFlareTex() : jetPuffTex() }, uScale:{ value:400 }, uMax:{ value:256 }, uLight:{ value:1 },
+    uniforms:{ uTex:{ value:additive? samFlareTex() : jetPuffTex() }, uLight:{ value:1 },
       fogColor:{ value:new THREE.Color() }, fogNear:{ value:1e5 }, fogFar:{ value:2e5 } },
-    vertexShader:'attribute float aSize; attribute float aAlpha; attribute vec3 aCol; uniform float uScale, uMax; varying float vA; varying vec3 vC; varying float vD;'+
-      'void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vD=-mv.z; vA=aAlpha; vC=aCol; gl_PointSize=min(uMax, aSize*uScale/max(1.0,-mv.z)); if(aAlpha<=0.0) gl_PointSize=0.0; gl_Position=projectionMatrix*mv; }',
-    fragmentShader:'uniform sampler2D uTex; uniform float uLight; uniform vec3 fogColor; uniform float fogNear, fogFar; varying float vA; varying vec3 vC; varying float vD;'+
-      'void main(){ vec4 t=texture2D(uTex, gl_PointCoord); float f=smoothstep(fogNear,fogFar,vD); vec3 c=vC*'+(additive? '1.0' : 'uLight')+';'+
+    vertexShader:'attribute vec3 iPos; attribute float aSize; attribute float aAlpha; attribute vec3 aCol; varying float vA; varying vec3 vC; varying float vD; varying vec2 vUv;'+
+      'void main(){ vec4 mv=modelViewMatrix*vec4(iPos,1.0); mv.xy+=position.xy*aSize*0.5; vD=-mv.z; vA=aAlpha; vC=aCol; vUv=position.xy*0.5+0.5;'+   // aSize = priemer v metroch
+      ' gl_Position= aAlpha<=0.0? vec4(2.0,2.0,2.0,1.0) : projectionMatrix*mv; }',   // mŕtva častica mimo obrazovky
+    fragmentShader:'uniform sampler2D uTex; uniform float uLight; uniform vec3 fogColor; uniform float fogNear, fogFar; varying float vA; varying vec3 vC; varying float vD; varying vec2 vUv;'+
+      'void main(){ vec4 t=texture2D(uTex, vUv); float f=smoothstep(fogNear,fogFar,vD); vec3 c=vC*'+(additive? '1.0' : 'uLight')+';'+
       (additive? 'gl_FragColor=vec4(c*t.a*vA*(1.0-f), 1.0);' : 'gl_FragColor=vec4(mix(c,fogColor,f), t.a*vA);')+' }' });
   if(additive) mat.blending=THREE.AdditiveBlending;
   mat.userData.glow=true;   // dnScanTint ho nestmavuje (noc rieši uLight)
-  const P=new THREE.Points(geo,mat); P.frustumCulled=false; P.renderOrder=additive? 4 : 3; P.userData.sat=true; scene.add(P);
+  const P=new THREE.Mesh(geo,mat); P.frustumCulled=false; P.renderOrder=additive? 4 : 3; P.userData.sat=true; scene.add(P);
   return { P, geo, N, i:0, pos, size, alpha, col, vel:new Float32Array(N*3), age:new Float32Array(N).fill(1e9), life:new Float32Array(N), s0:new Float32Array(N), s1:new Float32Array(N), a0:new Float32Array(N), drag:new Float32Array(N), rise:new Float32Array(N), live:0 };
 }
 function samFxInit(){ if(!SAM_FX.smoke){ SAM_FX.smoke=samFxSystem(5000,false); SAM_FX.fire=samFxSystem(1000,true); } }
@@ -186,10 +191,9 @@ function samFxStep(S, dt){
     S.size[i]=S.s0[i]+(S.s1[i]-S.s0[i])*Math.sqrt(Math.min(1,k));
     S.alpha[i]=k>=1? 0 : S.a0[i]*Math.min(1,a/.08)*(1-k)*(1-k*.3); }
   S.live=live; const at=S.geo.attributes;
-  if(live || S.was){ at.position.needsUpdate=at.aSize.needsUpdate=at.aAlpha.needsUpdate=at.aCol.needsUpdate=true; }
+  if(live || S.was){ at.iPos.needsUpdate=at.aSize.needsUpdate=at.aAlpha.needsUpdate=at.aCol.needsUpdate=true; }
   S.was=live>0; S.P.visible=live>0;
-  const u=S.P.material.uniforms, pr=renderer.getPixelRatio();
-  u.uScale.value=innerHeight*pr/(2*Math.tan(camera.fov*Math.PI/360)); u.uMax.value=SAM_FX.maxPt||(SAM_FX.maxPt=Math.min(512,renderer.getContext().getParameter(renderer.getContext().ALIASED_POINT_SIZE_RANGE)[1]||256));
+  const u=S.P.material.uniforms;
   u.uLight.value=typeof DN!=='undefined'? .22+.78*(DN.L??1) : 1;
   if(scene.fog){ u.fogColor.value.copy(scene.fog.color); u.fogNear.value=scene.fog.near; u.fogFar.value=scene.fog.far; }
 }
