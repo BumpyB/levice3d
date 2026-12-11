@@ -17,7 +17,7 @@ const RACE_TRACKS=[
 ];
 const RACE={ T:null, G:null, phase:'off', t:0, cd:0, pi:0, prog:0, offT:0, rivals:[], kits:{}, gates:[], finish:null,
              place:0, lastBeep:-1, used:false, cpNext:0, splitMsg:0, lobby:null, lobbyIn:false };
-const RACE_STEP=4, RACE_FIN=40, RACE_GRID=[[34,-1],[34,1],[26,-1],[26,1]];   // rošt: [s, strana] – hráč posledný vpravo
+const RACE_STEP=4, RACE_FIN=40, RACE_GRID=[[34,-1],[34,1],[23,-1],[23,1]];   // rošt: [s, strana] – hráč posledný vpravo
 const RACE_RIVAL_PICK=['m5','m5camo','e46','nula','p307','felicia'];        // od najrýchlejšieho; hráčov model sa preskočí
 const RACE_SKILL=[.98,.955,.93];
 
@@ -209,6 +209,8 @@ function raceRivalStep(C, dt, live){
   if(!live) return;
   if(C.kn){ raceRivalKnock(C,dt); return; }
   const run=RACE.phase==='run' || RACE.phase==='done';
+  if(!run){ const F=racePointAt(T,C.s,C.o); C.x=F.x; C.z=F.z; C.y=F.y; C.h=T.pts[F.i].h; C.v=0; C.steerA=0; C.brake=true;   // na rošte stojí presne na svojom mieste
+    if(C.flame) C.flame.visible=false; return; }
   const p0=racePointAt(T,C.s,0), Pi=T.pts[p0.i];
   // cieľová rýchlosť: zákruty vpredu, maximálka modelu, gumový pás (ďaleko pred hráčom spomalí, vzadu pridá)
   let vT=Math.min(Pi.vmax*(.9+.1*C.skill), Math.min(C.maxV,RACE.vTop||55)*C.skill);

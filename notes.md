@@ -1159,3 +1159,7 @@
 - `buildBridges`: na moste do 45 m od placu sa vynechá zábradlie (`openSide`) na strane placu (bod 2 m za okrajom mostovky do 9 m od stredu placu) a na strane druhého jazdného pásu (deliaci pás medzi mostami Tureckého radu). Ostatné mosty bez zmeny.
 - physics.js: neviditeľné „zábradlie“ mosta (`bridgeNearestSeg`) auto nezastaví, keď je na placi; voda (potok pod placom) sa na placi nerieši (`!sb.pad`).
 - Overené v headless Chromiu (GPU): pohľad zhora a z cesty (zábradlie pri placi a v strede preč, vonkajšie ostáva), jazda z pravého pruhu na plac a ďalej bez zastavenia, výška auta na placi 9,7–9,8 m, bez chýb.
+
+### 2026-12-11 – Claude Code (oprava roštu na štarte)
+- Na rošte sa súperi z ľavého pruhu počas odpočtu presúvali do „vlastnej stopy“ vpravo a pri prekryve sa zadný posúval dozadu (až na hráča). `raceRivalStep` teraz pred štartom (`!run`) súpera len položí presne na jeho miesto (bez logiky pruhov a zrážok). Rady roštu 11 m od seba (`RACE_GRID` s 34 / 23 namiesto 34 / 26 – M5 je dlhé ~4,9 m).
+- Overené v headless Chromiu (GPU): počas odpočtu aj 2,4 s po štarte žiadny prekryv hráča a súperov, snímka roštu.
