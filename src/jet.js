@@ -885,7 +885,7 @@ function jetWarnTone(freqs, dur, vol){
 }
 function jetWarnings(dt){
   if(!JET_WARN.el) jetWarnBuild();
-  const air=JET.on && state==='drive' && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on), live=air && !JET.arcade && !JET.ground;
+  const air=JET.on && state==='drive' && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on), live=air && !(JET.arcade && JET.type!=='l39') && !JET.ground;   // L-39 arkádu nemá – nastavenie MiGu mu výstrahy nevypína
   const W={};
   if(air) samWarn(W);   // raketa PVO, zakázaný priestor, radar – aj v arkáde a na zemi
   if(live){

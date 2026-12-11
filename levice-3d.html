@@ -660,37 +660,6 @@
       top: 14px;
     }
 
-    /* tlmiče L-39 (src/l39.js) – vpravo pod minimapou, len pri lete v L-39 */
-    #sasBtn {
-      display: none;
-      position: absolute;
-      right: 16px;
-      top: 214px;
-      pointer-events: auto;
-      cursor: pointer;
-      font: 800 12px "Segoe UI", Arial, sans-serif;
-      letter-spacing: .04em;
-      padding: 6px 10px;
-      border-radius: 9px;
-      border: 2px solid #4fd17a;
-      background: rgba(10, 14, 20, .78);
-      color: #8ff0ae;
-    }
-
-    #sasBtn.off {
-      border-color: #ff8a3d;
-      color: #ffb27a;
-    }
-
-    body.jet.l39fly #sasBtn {
-      display: block;
-    }
-
-    body.touch #sasBtn {
-      right: calc(10px + env(safe-area-inset-right));
-      top: 10px;
-    }
-
     #miniWrap .cap {
       font-size: 10px;
       color: #8fa0b3;
@@ -2833,7 +2802,6 @@
     <div id="miniWrap"><canvas id="mini" width="216" height="170"></canvas>
       <div class="cap">Minimapa – reálna sieť ulíc · <b>S</b> = sever</div>
     </div>
-    <button id="sasBtn" type="button" title="Tlmiče zatáčania a sklonu (Y)">TLMIČE: ZAP</button>
     <div id="hint">
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
