@@ -62,7 +62,7 @@ const L39={ on:false, built:false, group:null, type:'l39',
   M:0, vs:0, alphaDeg:0, wheelA:0, wheels:3, blink:0, steerN:0, noseSteer:null, pb:null,
   flap:0, flapT:0, brake:0, trim:0, aMax:.30, gearH:L39_GEARH, sig:1, aS:340, rho:1.225,
   surf:[], noz:[], lights:[], gearParts:[], mainGear:[], noseGear:null, doors:[], boom:null,
-  snd:null, cs:{ p:0, r:0, y:0 }, offT:0, stallT:0, buffet:0, aPrev:0, hudOn:false };
+  snd:null, cs:{ p:0, r:0, y:0 }, sas:true, rLp:0, offT:0, stallT:0, buffet:0, aPrev:0, hudOn:false };
 
 /* ============ A. LETOVÝ MODEL (predloha: l39.py, L39-aero-model, licencia MIT) ============ */
 const L39_D2R=Math.PI/180;
@@ -84,6 +84,9 @@ const L39M={
   muRoll:.028,          // valivý odpor kolies na asfalte – doplnok hry
   rudRoll:.1,           // úprava hry: klopivý moment od smerovky (mx4) ×0,1 – v l39.py dáva plný pedál 3× viac ako plné krídelká
                         // (pri skutočných lietadlách ~10 %), lietadlo sa po kopnutí do pedálu okamžite prevrátilo; pravdepodobne iné jednotky (ako mx5)
+  // TLMIČE (SAS) – doplnok hry, l39.py ich nemá: holandský krok má ζ ≈ 0,07, smerovka po kopnutí dlho kýva
+  Kr:.8, KrWo:1.5, KrMax:6*L39_D2R,   // tlmič zatáčania: výchylka smerovky na r [s], vyplavenie [s] (ustálenú zákrutu nebrzdí), medza
+  Kq:.1, KqMax:5*L39_D2R,             // tlmič sklonu: výchylka výškovky na q [s], medza
   muBrake:.42,          // brzdný súčiniteľ kolies na asfalte – doplnok hry
   muSide:1.15,          // bočný záber pneumatiky na asfalte (v násobku normálovej sily) – doplnok hry
   grassRoll:2.6, grassSide:.55,   // tráva: väčší valivý odpor a výrazne slabší bočný záber – odhad
@@ -169,8 +172,10 @@ function l39Aero(S){
   // indukovaný odpor 0,09·cy² (l39.py) z celkového vztlaku – aj vztlak klapiek indukuje odpor
   AC.CD=F.cx1+0.09*AC.CL*AC.CL+L39M.flapCD*L39.flap/L39_D2R+(JET.gear? L39M.cdGear : 0)+L39M.cdStore+L39.brake*L39M.cdBrake;
   AC.CY=-0.96*b-dr*(1.4e-3+0.3e-3*M);
-  // mx = da·mx1 − dr·mx4 + β·mx5 + b/2V·(−0,20·ωx + ωy·mx10), ωx = p, ωy = −r
-  AC.Cl=da*F.mx1-dr*F.mx4*L39M.rudRoll+b*mx5+hb*(-0.20*S.p-S.r*mx10);
+  // mx = da·mx1 − dr·mx4 + β·mx5 + b/2V·(−0,20·ωx − ωy·mx10), ωx = p, ωy = −r
+  // OPRAVA hry: l39.py má +ωy·mx10, teda Cl_r = −mx10 < 0 – fyzikálne zle (zatáčanie doprava zrýchli ľavé
+  // krídlo → náklon doprava, Cl_r > 0 ≈ CL/4); Stevens & Lewis, F-16 tab. DAMP: Clr = +0,113 pri α 5° (mx10 ≈ 0,11)
+  AC.Cl=da*F.mx1-dr*F.mx4*L39M.rudRoll+b*mx5+hb*(-0.20*S.p+S.r*mx10);
   // mz = mz1 + cy·(0,048 − mz5) − 0,0154·δe − c/V·(mz11·ωz + mz12·α̇) − 0,1·fak, ωz = q
   AC.Cm=F.mz1+cy*(0.048-F.mz5)-0.0154*de-hc*(F.mz11*S.q+F.mz12*S.aDot)-0.1*C.fak;
   // N = −my, my = −0,0015·dr − β·my3 + b/2V·(my5·ωx − 0,27·ωy)
@@ -463,9 +468,18 @@ function l39Control(h,I,S){
   if(I.pitch>0) aq=Math.max(0,Math.min(1,(qLim-S.q)/qLim));
   else if(I.pitch<0) aq=Math.max(0,Math.min(1,(qLim+S.q)/qLim));
   // vyváženie posúva neutrál výškovky; T (kladné vyváženie) musí ťahať nos hore rovnako ako S
-  const deC=Math.max(-L39M.deMax,Math.min(L39M.deMax, -I.pitch*aq*L39M.deMax - I.trim));
+  let deC=Math.max(-L39M.deMax,Math.min(L39M.deMax, -I.pitch*aq*L39M.deMax - I.trim));
   const daC=Math.max(-L39M.daMax,Math.min(L39M.daMax, I.roll*L39M.daMax));
-  const drC=Math.max(-L39M.drMax,Math.min(L39M.drMax, I.yaw*L39M.drMax));
+  let drC=Math.max(-L39M.drMax,Math.min(L39M.drMax, I.yaw*L39M.drMax));
+  // tlmiče (doplnok hry) – len vo vzduchu. Smerovka dostáva r cez vyplavenie (horná priepusť), takže
+  // proti ustálenej zákrute nepracuje, len proti kývaniu; výškovka priamo q. Zosilnenie klesá s rýchlosťou
+  // (účinnosť kormidla rastie s V², aerodynamické tlmenie s V) – vztiahnuté na 100 m/s.
+  if(!JET.ground && L39.sas){
+    const ks=Math.max(.5,Math.min(2,100/Vc));
+    L39.rLp+=(S.r-L39.rLp)*Math.min(1,h/L39M.KrWo);
+    deC=Math.max(-L39M.deMax,Math.min(L39M.deMax, deC+Math.max(-L39M.KqMax,Math.min(L39M.KqMax, L39M.Kq*ks*S.q))));   // q > 0 (nos hore) → výškovka nadol (+)
+    drC=Math.max(-L39M.drMax,Math.min(L39M.drMax, drC-Math.max(-L39M.KrMax,Math.min(L39M.KrMax, L39M.Kr*ks*(S.r-L39.rLp)))));   // r > 0 (nos doprava) → smerovka doľava
+  } else L39.rLp=S.r;   // vypnutý alebo na zemi: filter sleduje r, aby zapnutie necuklo smerovkou
   const kk=1-Math.exp(-h/L39M.TAct);
   S.de+=(deC-S.de)*kk; S.da+=(daC-S.da)*kk; S.dr+=(drC-S.dr)*kk;
   // plyn hry 0…1 → páka l39.py 0,55 (voľnobeh) … 1. Odstavený stroj má motor vypnutý (S.engOn false):
@@ -481,6 +495,16 @@ function l39Control(h,I,S){
 
 // náklon, sklon a kurz z quaternionu (kvôli HUD a kontrolám pri pristátí)
 // kurz v hracej sústave (dopredu = (cos h, sin h)) – pozor, nie kompasový azimut!
+// prepínač tlmičov (tlačidlo vpravo pod minimapou a kláves Y) – predvolene zapnuté
+function l39SasToggle(on){
+  L39.sas= on===undefined? !L39.sas : !!on;
+  const b=document.getElementById('sasBtn');
+  if(b){ b.textContent='TLMIČE: '+(L39.sas? 'ZAP' : 'VYP'); b.classList.toggle('off',!L39.sas); }
+  if(typeof showMsg==='function' && on===undefined) showMsg(L39.sas? 'Tlmiče zatáčania a sklonu zapnuté' : 'Tlmiče vypnuté – smerovka kýva',1400);
+}
+{ const b=document.getElementById('sasBtn');
+  if(b) b.addEventListener('click', e=>{ e.stopPropagation(); l39SasToggle(); b.blur(); }); }   // blur: medzerník (kanón) nesmie znova stlačiť tlačidlo
+
 function l39Heading(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.atan2(_l39F.z,_l39F.x); }
 function l39Pitch(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.asin(Math.max(-1,Math.min(1,_l39F.y))); }
 function l39Bank(){ _l39R.set(-1,0,0).applyQuaternion(JET.q); _l39U.set(0,1,0).applyQuaternion(JET.q);
@@ -1185,7 +1209,7 @@ function l39Exit(){
 }
 function l39Hint(){
   const hint=document.getElementById('hint'); if(!hint) return;
-  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
+  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Y</b> – tlmiče · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
 }
 // jemná pozvánka vedľa odstaveného stroja (volá sa z hlavnej slučky, kedykoľvek ide auto)
 const L39_SIGN={ el:null };

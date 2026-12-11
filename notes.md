@@ -1163,3 +1163,15 @@
 ### 2026-12-11 – Claude Code (oprava roštu na štarte)
 - Na rošte sa súperi z ľavého pruhu počas odpočtu presúvali do „vlastnej stopy“ vpravo a pri prekryve sa zadný posúval dozadu (až na hráča). `raceRivalStep` teraz pred štartom (`!run`) súpera len položí presne na jeho miesto (bez logiky pruhov a zrážok). Rady roštu 11 m od seba (`RACE_GRID` s 34 / 23 namiesto 34 / 26 – M5 je dlhé ~4,9 m).
 - Overené v headless Chromiu (GPU): počas odpočtu aj 2,4 s po štarte žiadny prekryv hráča a súperov, snímka roštu.
+
+### 2026-12-11 – Claude Code (L-39: znamienko Cl_r)
+- **Podnet:** v SRL našli chyby v matlabovskom modeli (znamienko r·u vo v̇, zapojenie ẋN). V hre nie sú – `l39Step` má `dv = Fy/m + p·w − r·u + g_y`, tiaž aj poloha idú cez rotačnú maticu/quaternion (žiadne Eulerove uhly v navigácii), momentové rovnice sedia so Stevens & Lewis.
+- **Nájdená chyba v MIT predlohe `l39.py` (r. 121):** `+wy*mx10` → v štandardných osiach Cl_r = −mx10 < 0. Fyzikálne má byť kladné (≈ CL/4); Stevens & Lewis, F-16 tab. DAMP (s. 588, kód s. 126 `D(5)=Clr`): +0,113 pri α 5°, mx10 pri cy 0,37 ≈ 0,11 → veľkosť sedí, znamienko nie. Či je chyba už u Pateva, neoverené.
+- **`src/l39.js` `l39Aero`:** `-S.r*mx10` → `+S.r*mx10` (komentár s odôvodnením pri riadku).
+- **Overenie** (`/tmp/levice/clr.js`, GPU, deterministický `l39Update(1/60)`, staré vs. nové znamienko cez `eval` upraveného `l39Aero`): holandský krok po kopnutí do pedálu – vrcholy šmyku 7,5→2,7° (staré) vs. 6,4→1,4° (nové) za 8 polkmitov; špirála z náklonu 30° pustená: staré sa samo vyrovnáva (30→11° za 25 s), nové mierne diverguje (30→35° za 25 s, ako skutočné lietadlá); koordinovaná zákruta 45° max. šmyk 0,62° → 0,32°; vzlet s klapkami 45° bez havárie. 0 chýb stránky.
+- **Zostáva:** slabé tlmenie holandského kroku (z testu ζ ≈ 0,05 staré → 0,07 nové) – prípadne tlmič zatáčania; nahlásiť autorovi `l39.py`.
+
+### 2026-12-11 – Claude Code (L-39: tlmiče zatáčania a sklonu, tlačidlo)
+- **`src/l39.js`:** tlmiče (SAS, doplnok hry) v `l39Control`, len vo vzduchu a pri `L39.sas`: smerovka `−Kr·ks·(r − r_lp)` s vyplavením `KrWo` 1,5 s (proti ustálenej zákrute ani držanému pedálu nepracuje), výškovka `+Kq·ks·q`; `ks = 100/V` v medziach 0,5–2, autorita ±6° / ±5°. `L39M.Kr` 0,8, `Kq` 0,1 (merané: krátkoperiodický pohyb kmitá málo aj bez tlmiča, preto je tlmič sklonu len slabý). `l39SasToggle(on)` prepína `L39.sas` (predvolene zapnuté), popis tlačidla a hlášku.
+- **`levice-3d.html`:** `#sasBtn` „TLMIČE: ZAP/VYP“ vpravo pod minimapou (pri dotyku vpravo hore), viditeľné len pri `body.jet.l39fly`; vypnuté = oranžové. **`src/jet.js`:** kláves **Y** pri L-39. Nápoveda kláves doplnená.
+- **Overenie** (`/tmp/levice/sasui.js`, `sas.js`, GPU): tlačidlo skryté v aute a po vystúpení z L-39, viditeľné v L-39; klik → VYP, Y → ZAP, medzerník neprepína; kopnutie do pedálu pri 100 m/s: šmyk 6,4 → −5,0 → 4,2 … (vyp) vs. 1,7 → 0,15 (zap); držaný pedál 5 s 5,9° vs. 5,8° šmyku; zákruta 60° r 3,0 °/s v oboch; vzlet s klapkami 45° bez havárie; snímky `sas-btn*.png`; 0 chýb stránky. Dotykové rozloženie nie je vyskúšané na skutočnom zariadení.

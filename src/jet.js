@@ -381,6 +381,7 @@ window.addEventListener('keydown',e=>{
   if(JET.type==='l39'){                        // L-39: X a knipl číta l39Input spojitý stav, sem patria len prepínače
     if(e.code==='KeyG') l39GearToggle();
     else if(e.code==='KeyF') l39FlapCycle();
+    else if(e.code==='KeyY') l39SasToggle();      // tlmiče zap/vyp (aj tlačidlo vpravo)
     jetGearHud(); return; }
   if(e.code==='KeyX'){ jetSetArcade(!JET.arcade); return; }
   if(e.code==='KeyG' && !JET.ground){ JET.gear=!JET.gear; for(const p of JET.gearParts) p.visible=JET.gear; showMsg(JET.gear? 'Podvozok vysunutý' : 'Podvozok zasunutý',1000); }
