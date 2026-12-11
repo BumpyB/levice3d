@@ -429,7 +429,7 @@ function busSpawn(B, nearCar){
 }
 function initBuses(){
   busNet=buildBusLines(); if(!busNet || !busNet.lines.length){ busNet=null; return; }
-  busGeo=buildBusGeometry();
+  if(!busGeo) busGeo=buildBusGeometry();   // mohol ho už postaviť hrateľný autobus (busCarKit)
   buildBusStops();
   regionStopShelters();
   regionVillageShelters();
@@ -637,6 +637,6 @@ function busCollide(){
     else { nx/=d; ny/=d; }
     const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx;           // normála do sveta
     car.x+=wx*push; car.z+=wz*push;
-    const vn=car.vx*wx+car.vz*wz; if(vn<0){ car.vx-=vn*1.4*wx; car.vz-=vn*1.4*wz; if(-vn>4) thud(Math.min(1,-vn/15)); }
+    const vn=car.vx*wx+car.vz*wz; if(vn<0){ const bk=physBounce(1.4); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz; if(-vn>4) thud(Math.min(1,-vn/15)); }
   }
 }

@@ -61,11 +61,7 @@ window.addEventListener('keydown', e=>{
   if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyK|KeyG|KeyB|KeyM|KeyV|KeyF|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();   // Tab = veľká mapa (nie presun fokusu)
   keys[e.code]=true;
-  if(e.code==='Space' && state==='menu') startDrive();
-  if(state==='menu' && !e.repeat && /^(ArrowLeft|ArrowRight|KeyA|KeyD)$/.test(e.code)){   // výber auta v menu
-    const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc), d=/Right|KeyD/.test(e.code)? 1 : -1;
-    // pri voľbe lietadla sa auto nevyberá (štartuje sa v stroji, Šipky/Obrátia slúžia len na auto)
-    if(ks.length>1 && !JET.on && !START_OVL[startPlace]) useCar(ks[(ks.indexOf(carKey)+d+ks.length)%ks.length], true); }
+  if(state==='menu') menuKey(e);   // výber vozidla a miesta (menu.js)
   if(e.code==='KeyM'){
     // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
     audio.musicOff=!audio.musicOff;
@@ -100,15 +96,18 @@ document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='
 document.getElementById('devbtn').addEventListener('click', e=>{ e.stopPropagation(); if(state==='menu') devStart(); });   // režim vývojára (dev.js)
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
-// miesto štartu v menu: Levice (pri hrade), Hronské Kľačany (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), Tekovský Hrádok (letisko); auto sa presunie hneď (menu ukazuje okolie)
+// miesto štartu v menu podľa druhu vozidla (veh: 'car' | 'mig' | 'l39', menu.js): autom Levice (pri hrade), Hronské Kľačany
+// (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), letisko pri lietadlách; lietadlá na prahu
+// dráhy v Tekovskom Hrádku. Vozidlo sa presunie hneď – menu ukazuje náhľad okolia.
 const START_PLACES=[
-  { key:'levice', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
-  { key:'klacany', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
-  { key:'starytekov', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
-  { key:'tlmace', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
-  { key:'mochovce', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
-  { key:'letisko', label:'TEKOVSKÝ HRÁDOK', info:'stíhačka MiG-29', at:()=>letiskoSpawn() },
-  { key:'l39', label:'LETISKO – L-39', info:'Albatros na ploche pred hangárom', at:()=>l39Spawn() } ];
+  { key:'levice', veh:'car', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
+  { key:'klacany', veh:'car', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
+  { key:'starytekov', veh:'car', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
+  { key:'tlmace', veh:'car', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
+  { key:'mochovce', veh:'car', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
+  { key:'letiskoCar', veh:'car', label:'TEKOVSKÝ HRÁDOK', info:'pri lietadlách – N nastúpiš', at:()=>L39.built? l39CarSpawn() : null },
+  { key:'letisko', veh:'mig', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },
+  { key:'l39', veh:'l39', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>l39Spawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -119,15 +118,14 @@ function roadSpawnAt(lat, lon){
   return { x:best.x, z:best.z, h:Math.atan2(best.sg.bz-best.sg.az, best.sg.bx-best.sg.ax) };
 }
 let startPlace='levice';
-function buildPlacePick(){
+function buildPlacePick(kind){
   const box=document.getElementById('placePick'); if(!box) return;
-  const list=START_PLACES.filter(p=>p.at()); if(list.length<2){ box.style.display='none'; return; }
+  const list=START_PLACES.filter(p=>p.veh===(kind||'car') && p.at());
   box.innerHTML='';
   for(const P of list){ const bt=document.createElement('button'); bt.dataset.place=P.key;
     bt.innerHTML='<b>'+P.label+'</b><span>'+P.info+'</span>';
     bt.addEventListener('click', e=>{ e.stopPropagation(); setStartPlace(P.key); });
     if(P.key===startPlace) bt.classList.add('sel'); box.appendChild(bt); }
-  const h=document.createElement('div'); h.className='pickHint'; h.textContent='Kde začneš'; box.after(h);
   startOvlApply();   // a s voľbou miesta aj nápoveda ovládania na úvodnej obrazovke
 }
 function setStartPlace(key){
@@ -144,6 +142,7 @@ function setStartPlace(key){
   spawnAllPeds();
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
   startOvlApply();
+  menuPlaceCaption(); MENU.orbit=0;   // popis a kamera náhľadu (menu.js)
 }
 // --- úvodná obrazovka: po voľbe lietadla ukážeme ovládanie stroja (rovnaké ako nápoveda v hre)
 // a skryme výber auta; popis auta a text o autách si poznamenáme pri prvom prepnutí, aby sa vrátili späť
@@ -155,7 +154,7 @@ const START_OVL={
       '<div><b>Zámok rakety</b> drž <kbd>medzerník</kbd> pri cieli · <b>Arkáda / simulácia</b> <kbd>X</kbd></div>'+
       '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
     touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>🔥</b> forsáž<br><b>🎯</b> zameraj (drž pri cieli) · <b>🚀</b> raketa (drž = paľba) · <b>🛬</b> podvozok<br>Ťahaj prstom po obrazovke – rozhliadanie',
-    spots:'Stroj čaká na <b>prahu dráhy</b> (juhovýchodný koniec), smeruje na severozápad. <b>Plyn</b> na 100 % (podrž <kbd>PgUp</kbd>), po pár stovkách metrov <b>G</b> – podvozok hore, a stúpaj. Pri rýchlosti okolo <b>1 200 km/h</b> (M 1) sa ozve <b>sonický tresk</b>.<br>Nad Mochovcami je <b>zakázaný priestor</b> s radarom a hliadkou PVO – namieria si ťa rakety LZP-1. Protilietadlový kanón dostane aj vrtuľník.' },
+    spots:'Stroj čaká na <b>prahu dráhy</b> (juhovýchodný koniec), smeruje na severozápad. <b>Plyn</b> na 100 % (podrž <kbd>PgUp</kbd>), po pár stovkách metrov <b>G</b> – podvozok hore, a stúpaj. Pri rýchlosti okolo <b>1 200 km/h</b> (M 1) sa ozve <b>sonický tresk</b>.<br>Nad Mochovcami je <b>zakázaný priestor</b> s batériami PVO – namieria si ťa rakety LZP-1. Proti nim máš klamné ciele (<kbd>F</kbd>) a let nízko za terénom.' },
   l39:{ machine:'AERO L-39 ALBATROS',
     keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Vyvažovanie</b> <kbd>T</kbd><kbd>R</kbd></div>'+
       '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
@@ -163,13 +162,12 @@ const START_OVL={
       '<div><b>Vystúpiť / nastúpiť</b> <kbd>N</kbd> (na zemi, do 9 km/h) · <b>Pauza</b> <kbd>P</kbd></div>'+
       '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
     touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br>Ťahaj prstom po obrazovke – rozhliadanie',
-    spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – radar, PVO a hliadková stíhačka.' } };
+    spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – zakázaný priestor s batériami PVO.' } };
 const START_OVL_SAH={};   // pôvodné texty úvodnej obrazovky (auto), odložené pri prvom prepnutí
 function startOvlApply(){
-  const card=document.querySelector('#overlayStart .card'); if(!card) return;
+  const card=document.getElementById('overlayStart'); if(!card) return;
   const k=card.querySelector('.keys'), t=card.querySelector('.tkeys'), c=card.querySelector('.car'),
-        s=card.querySelector('.spots'), p=document.getElementById('carPick'), b=document.getElementById('startbtn');
-  const hp=p? p.nextElementSibling : null;   // nápoveda „Vyber si auto…“ patrí k výberu auta (initCarPick ju vložil za neho)
+        s=card.querySelector('.spots'), b=document.getElementById('startbtn');
   if(START_OVL_SAH.keys===undefined){ START_OVL_SAH.keys=k? k.innerHTML : ''; START_OVL_SAH.tkeys=t? t.innerHTML : '';
     START_OVL_SAH.spots=s? s.innerHTML : '';
     START_OVL_SAH.car=c? c.textContent : ''; START_OVL_SAH.btn=b? b.textContent : ''; }
@@ -177,10 +175,8 @@ function startOvlApply(){
   if(k) k.innerHTML= O? O.keys : START_OVL_SAH.keys;
   if(t) t.innerHTML= O? O.touch : START_OVL_SAH.tkeys;
   if(s) s.innerHTML= (O&&O.spots)? O.spots : START_OVL_SAH.spots;
-  // pri stroji ukážeme namiesto názvu auta jeho označenie a skryjeme výber auta (do auta sa nesadá)
-  if(c){ if(O){ c.textContent=O.machine; c.style.display=''; } else { c.textContent=START_OVL_SAH.car; c.style.display='none'; } }
-  if(p) p.style.display= O? 'none' : '';
-  if(hp && hp.classList.contains('pickHint')) hp.style.display= O? 'none' : '';
+  // názov zvoleného vozidla nad výberom miesta: stroj, alebo auto
+  if(c) c.textContent= O? O.machine : (CAR_MODELS[carKey]? CAR_MODELS[carKey].label : START_OVL_SAH.car);
   if(b) b.textContent= O? 'STLAČ MEDZERNÍK A LIETAJ' : START_OVL_SAH.btn;
 }
 // deň / noc na štarte (potom cyklus beží ďalej; v menu sa hneď prejaví na scéne)
@@ -193,7 +189,6 @@ function buildTimePick(){
     bt.innerHTML='<b>'+P.label+'</b><span>'+P.info+'</span>';
     bt.addEventListener('click', e=>{ e.stopPropagation(); setStartTime(P.key); });
     if(P.key===startTime) bt.classList.add('sel'); box.appendChild(bt); }
-  const h=document.createElement('div'); h.className='pickHint'; h.textContent='Denná doba'; box.after(h);
 }
 function setStartTime(key){
   const P=START_TIMES.find(p=>p.key===key); if(!P) return;
@@ -206,7 +201,8 @@ function startDrive(){
   menuMusicStop();
   Music.start();
   document.getElementById('overlayStart').style.display='none';
-  keys['Space']=false;
+  document.body.classList.remove('inMenu');
+  keys['Space']=false; keys['Enter']=false;
   if(IS_TOUCH){
     document.getElementById('touch').classList.add('on');
     const de=document.documentElement, fs=de.requestFullscreen||de.webkitRequestFullscreen;   // celá obrazovka + na šírku (kde sa dá)
@@ -252,7 +248,7 @@ const look={ yaw:0, pitch:0, zoom:1, drag:false, idle:9 };
 function updateCamera(dt){
   const sp=Math.hypot(car.vx,car.vz);
   const dx=Math.cos(car.h), dz=Math.sin(car.h);
-  const sc=Math.min(sp,40), dist=12.5+sc*.12, hgt=6.2+sc*.04;
+  const cs=CAR.cam||1, sc=Math.min(sp,40), dist=(12.5+sc*.12)*cs, hgt=(6.2+sc*.04)*(.5+cs*.5);   // cs: väčšie vozidlo = kamera ďalej
   const cy=carGroup.position.y;
   if(!look.drag){ look.idle+=dt;
     if(look.idle>1.1){ look.yaw=((look.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;   // najkratšou cestou späť
@@ -266,7 +262,7 @@ function updateCamera(dt){
   camera.position.copy(camPos);
   if(look.shake>0){ const s=look.shake*.35; camera.position.x+=(Math.random()-.5)*s; camera.position.y+=(Math.random()-.5)*s; camera.position.z+=(Math.random()-.5)*s; look.shake=Math.max(0,look.shake-dt*1.8); }   // otras po náraze (knock.js)
   const f=Math.max(0,Math.cos(look.yaw));            // pri pohľade spredu/zboku mierime na auto
-  lookPos.set(car.x+dx*5*f,cy+1.2,car.z+dz*5*f);
+  lookPos.set(car.x+dx*5*f*cs,cy+1.2*cs,car.z+dz*5*f*cs);
   camera.lookAt(lookPos);
   // FOV podľa rýchlosti
   const targetFov=58+Math.min(14,sp*.27)+(NITRO.active?7:0);
@@ -301,6 +297,7 @@ function updateCarMesh(dt){
   updateBackfire(dt, sp);
   if(CAR.modelFlame) CAR.modelFlame.visible=NITRO.active;
   if(CAR.smoke) CAR.smoke(dt);   // čierny dym Zetora pod plynom
+  if(CAR.tick) CAR.tick(dt);     // náves kamióna, prihrabovač kombajnu (cars.js)
   if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
   // výška a náklon podľa terénu pod štyrmi kolesami
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
@@ -336,7 +333,7 @@ function updateCarMesh(dt){
   bodyGroup.rotation.z=carTilt.br; bodyGroup.rotation.x=carTilt.bp;
   const fwd=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h), dSpin=fwd/CAR.wr*dt;
   wheels.forEach((w,i)=>{ if(!(car.hb && i>=2)) w.rotation.x+=dSpin*(w.userData.spinK||1); });   // kolesá sa točia podľa rýchlosti; ručná brzda blokuje zadné
-  for(const s of steerWheels) s.rotation.y=-(car.steer||0);                // predné kolesá podľa natočenia volantu
+  for(const s of steerWheels) s.rotation.y=-(car.steer||0)*(s.userData.steerK||1);   // kombajn riadi zadnou nápravou (opačne)                // predné kolesá podľa natočenia volantu
   if(carLights) carLights(!!car.braking && sp>.3 && state==='drive');      // brzdové svetlá
 }
 
@@ -349,8 +346,8 @@ function lookBackCamera(){
     camera.position.set(P.x+F.x*24+U.x*5, P.y+F.y*24+U.y*5, P.z+F.z*24+U.z*5); camera.up.copy(U);
     camera.lookAt(P.x-F.x*40, P.y-F.y*40, P.z-F.z*40); return; }
   const dx=Math.cos(car.h), dz=Math.sin(car.h), cy=carGroup? carGroup.position.y : car.y;
-  const x=car.x+dx*7, z=car.z+dz*7; camera.up.set(0,1,0);
-  camera.position.set(x, Math.max(cy+2.6, groundH(x,z)+1.5), z); camera.lookAt(car.x-dx*25, cy+1, car.z-dz*25);
+  const fo=CAR_HL+4.8, x=car.x+dx*fo, z=car.z+dz*fo; camera.up.set(0,1,0);
+  camera.position.set(x, Math.max(cy+2.6*(CAR.cam||1), groundH(x,z)+1.5), z); camera.lookAt(car.x-dx*25, cy+1, car.z-dz*25);
 }
 function updateHUD(){
   const sp=JET.on? JET.V : Math.hypot(car.vx,car.vz);
@@ -415,8 +412,10 @@ function loop(tms){
   updateKnock(dt);   // padajúce zrazené lampy, tabule a stromy (knock.js)
   if((++FOG_CULL.frame||(FOG_CULL.frame=1))%10===0) fogCullUpdate();
 
-  if(JET.on){ if(carGroup) carGroup.visible=false; jetCamera(dt); }
+  if(JET.on){ if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; jetCamera(dt); }
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
+  const menuVeh= state==='menu' && MENU.phase==='veh' && MENU.cards.length>0;   // výber vozidla: kreslí sa len showroom
+  if(state==='menu' && MENU.phase==='place') menuOrbitCam(dt);                 // výber miesta: kamera krúži okolo vozidla
   lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
   satUpdate(dt);   // stíhačka nad 1 km: satelitný pohľad (ortofoto na teréne)
   if(JET.on && JET.type!=='l39') jetLockUpdate(dt);   // zámok navádzanej rakety (medzerník) – po kamere; L-39 rakety nemá
@@ -426,7 +425,8 @@ function loop(tms){
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
   updateSkids();
-  if(!satRender()) renderer.render(scene,camera);   // stíhačka nad 1 km: satelit / prelínanie (satellite.js)
+  if(menuVeh) menuShowRender(dt);
+  else if(!satRender()) renderer.render(scene,camera);   // stíhačka nad 1 km: satelit / prelínanie (satellite.js)
   renderMini();
   updateHUD();
   requestAnimationFrame(loop);
@@ -604,11 +604,13 @@ async function boot(){
     buildPlacePick();
     jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     buildTimePick();
+    menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
     ldSoundStop();
     document.getElementById('overlayLoad').style.display='none';
     document.body.classList.remove('loading');
+    document.body.classList.add('inMenu');
     state='menu';
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)

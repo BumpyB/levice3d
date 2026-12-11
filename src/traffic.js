@@ -228,16 +228,17 @@ function trafficCollide(){
     if(d>=R) continue;
     if(d<1e-6){ const px=hx-Math.abs(lx), py=hy-Math.abs(ly); if(px<py){ nx=Math.sign(lx)||1; ny=0; d=-px; } else { nx=0; ny=Math.sign(ly)||1; d=-py; } }
     else { nx/=d; ny/=d; }
-    const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx;
-    car.x+=wx*push; car.z+=wz*push;
+    const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx, PM=physPlayerMass(), pk=PM>1.5? (C.mass||1)/(PM+(C.mass||1)) : 1;
+    car.x+=wx*push*pk; car.z+=wz*push*pk;                          // ťažké vozidlo (autobus, kamión, kombajn) odtlačí NPC auto, samo sa skoro nepohne
+    if(pk<1){ C.x-=wx*push*(1-pk); C.z-=wz*push*(1-pk); }
     // rýchlosť NPC auta (pri odhodení vlastný vektor), náraz = ráz dvoch rovnako ťažkých áut
     const nvx=C.kn? C.kn.vx : fx*C.v, nvz=C.kn? C.kn.vz : fz*C.v;
     const vn=(car.vx-nvx)*wx+(car.vz-nvz)*wz;
     if(vn>=0) continue;
     if(C.phantom && -vn>1) phantomHit();   // Rolls-Royce Phantom: naháňačka s 5 hliadkami a vrtuľníkom
-    if(-vn<2.5 && !C.kn){ car.vx-=vn*1.3*wx; car.vz-=vn*1.3*wz; C.v*=.6; C.shockT=Math.max(C.shockT,1.5); continue; }   // len dotyk – NPC stojí pevne
-    const m=C.mass||1, j=-(1+.35)*vn/(1+1/m);                     // hráč = 1, Felicia .8, Hummer 2
-    car.vx+=j*wx; car.vz+=j*wz;
+    if(-vn<2.5 && !C.kn && PM<=1.5){ car.vx-=vn*1.3*wx; car.vz-=vn*1.3*wz; C.v*=.6; C.shockT=Math.max(C.shockT,1.5); continue; }   // len dotyk – NPC stojí pevne
+    const m=C.mass||1, j=-(1+.35)*vn/(1/PM+1/m);                  // hráč = 1 (kamión 10, autobus 8, kombajn 6), Felicia .8, Hummer 2
+    car.vx+=j/PM*wx; car.vz+=j/PM*wz;
     const Jx=-j*wx/m, Jz=-j*wz/m, rX=fx*cxl-fz*cyl, rZ=fz*cxl+fx*cyl;   // ráz na NPC v mieste dotyku (r od stredu auta)
     const K=C.kn||(C.kn={ vx:nvx, vz:nvz, w:0, t:0 });
     K.vx+=Jx; K.vz+=Jz; K.w=Math.max(-2.5,Math.min(2.5,K.w+(rX*Jz-rZ*Jx)/(1.6*C.hl*C.hl/4)*.45)); K.t=0;

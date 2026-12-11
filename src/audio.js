@@ -105,6 +105,8 @@ const ENGINE_PROFILES={
   felicia:{ cyl:4, idle:1690, max:4500, sample:'fel', wOut:1, roar:.035, pops:0, noiseT:.01, noiseLp:1500, res:[], vol:.15 },
   zetor:{ cyl:4, idle:1276, max:2300, sample:'zet', wOut:1.7, roar:.02, pops:0, noiseT:.01, noiseLp:1200, res:[], vol:.2, minLoad:.5, bassDb:-11 },   // traktor: nahrávka je skoro celá basy – tie sa stlmia (bassDb), stredy (klepot) hlasnejšie ako pri autách; minLoad – voľnobeh sa netlmí
 };
+// kamión a autobus: diesel Peugeotu v nízkych otáčkach (veľký pomalobežný motor), hlasnejší
+ENGINE_PROFILES.truck=Object.assign({}, ENGINE_PROFILES.diesel, { idle:600, max:2300, sIdle:520, vol:.19 });
 const ENGINE_BANKS=()=>[['m5',window.LEVICE_ENGINE_M5],['p307',window.LEVICE_ENGINE_P307],['fel',window.LEVICE_ENGINE_FEL],['zet',window.LEVICE_ENGINE_ZETOR]];
 async function initEngineSound(){
   const c=audio.ctx;

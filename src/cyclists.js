@@ -152,7 +152,13 @@ function updateCyclists(dt, live){
         if(Math.abs(lx)<tc.L/2+.5 && Math.abs(ly)<1.9){ cycKnock(c, Math.max(6,T.v), { vx:hx*T.v, vz:hz*T.v, x:tc.cx, z:tc.cz }); break; } }
       if(c.fall) break; }
     if(c.fall) continue;
-    if(live && state==='drive' && csp>2 && Math.hypot(car.x-c.x,car.z-c.z)<1.8 && (c.y===undefined || Math.abs(car.y-c.y+ROAD_Y)<1.6)){   // nie pri prelete ponad cyklistu
+    // zrážka s obdĺžnikom vozidla (aj dlhý autobus, kamión, kombajn – CAR_HL/HW), nie pri prelete ponad cyklistu
+    const clx=(c.x-car.x)*Math.cos(car.h)+(c.z-car.z)*Math.sin(car.h), cly=-(c.x-car.x)*Math.sin(car.h)+(c.z-car.z)*Math.cos(car.h);
+    const cIn= live && state==='drive' && Math.abs(clx)<CAR_HL+.5 && Math.abs(cly)<CAR_HW+.6 && (c.y===undefined || Math.abs(car.y-c.y+ROAD_Y)<1.6);
+    // kombajn: cyklista pred lištou zmizne v stroji aj s bicyklom (cars.js, combineBlood)
+    if(cIn && CAR.grind && clx>CAR_HL-2.8 && (car.fwd||0)>.3){ CAR.grind(); c.r=null; c.mesh.visible=false; hidePed(c.P.k);
+      NITRO.tank=1; NITRO.locked=false; showMsg('🚴 Cyklista v kombajne! 🔥 Nitro naplno', 2000); continue; }
+    if(cIn && csp>2){
       NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
       thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
       cycKnock(c,csp); }

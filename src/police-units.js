@@ -25,7 +25,7 @@ function updateParkedPolice(dt, K){
   const d=Math.hypot(car.x-P.x,car.z-P.z);
   if(P.parkT<=0 || d>250){ P.parkT=0; K.group.visible=false; return; }
   if(state==='drive' && d<3.3 && d>1e-3){ const nx=(car.x-P.x)/d, nz=(car.z-P.z)/d; car.x=P.x+nx*3.3; car.z=P.z+nz*3.3;
-    const vn=car.vx*nx+car.vz*nz; if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; if(-vn>3) thud(Math.min(1,-vn/15)); } }
+    const vn=car.vx*nx+car.vz*nz; if(vn<0){ const bk=physBounce(1.5); car.vx-=vn*bk*nx; car.vz-=vn*bk*nz; if(-vn>3) thud(Math.min(1,-vn/15)); } }
   policeBeacons(K);
 }
 function policeKit(){ const M=CAR_MODELS.police; return M&&M.kit; }
@@ -197,9 +197,9 @@ function driveUnit(P, dt, dist, psp){
   // zrážka s hráčom (dva kruhy)
   const d2=Math.hypot(car.x-P.x,car.z-P.z), R=3.3;
   if(d2<R && d2>1e-3){
-    const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, push=(R-d2)/2;
-    car.x+=nx*push; car.z+=nz*push; P.x-=nx*push; P.z-=nz*push;
+    const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, PM=physPlayerMass(), pk=1/(PM+1);   // ťažké vozidlo hráča policajta odtlačí
+    car.x+=nx*(R-d2)*pk; car.z+=nz*(R-d2)*pk; P.x-=nx*(R-d2)*(1-pk); P.z-=nz*(R-d2)*(1-pk);
     const rv=(car.vx-Math.cos(P.h)*P.v)*nx+(car.vz-Math.sin(P.h)*P.v)*nz;
-    if(rv<0){ car.vx-=rv*.5*nx; car.vz-=rv*.5*nz; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); }
+    if(rv<0){ car.vx-=rv*nx/PM; car.vz-=rv*nz/PM; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); }
   }
 }

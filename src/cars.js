@@ -306,8 +306,15 @@ const CAR_MODELS={
   // civilná Felicia (kópia modelu policajnej bez majáka a polepu) a traktor Zetor 7245 (model z farm.js)
   felicia:{ name:'Škoda Felicia', label:'ŠKODA FELICIA', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
          rpmMax:4500, engine:'felicia', paintEnv:.55, info:'1.3 MPI · 50 kW · max. 155 km/h' },
-  zetor:{ name:'Zetor 7245', label:'ZETOR 7245', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
-         rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' }
+  zetor:{ name:'Zetor 7245', label:'ZETOR 7245', tag:'TRAKTOR', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
+         rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' },
+  // veľké stroje z NPC premávky (farm.js, trucks.js, buses.js) – rýchlosti a výkony sú herné odhady, nie údaje výrobcu
+  combine:{ name:'Kombajn CLAAS Medion 310', label:'KOMBAJN CLAAS', tag:'KOMBAJN', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
+         rpmMax:2300, engine:'zetor', info:'Medion 310 · lišta C 390 · max. 25 km/h' },
+  truck:{ name:'Kamión s návesom', label:'KAMIÓN', tag:'KAMIÓN', kitFn:()=>truckCarKit(), maxSpeed:25, power:2.3, mass:10, nitro:2.5,
+         rpmMax:2200, engine:'truck', info:'ťahač s plachtovým návesom · max. 90 km/h' },
+  bus:{ name:'Autobus Arriva', label:'AUTOBUS ARRIVA', tag:'AUTOBUS', kitFn:()=>busCarKit(), maxSpeed:23, power:2.4, mass:8, nitro:2.5,
+         rpmMax:2300, engine:'truck', info:'prímestský autobus · 12,1 m · max. 80 km/h' }
 };
 let carKey='p307';
 async function gunzipB64(b64){
@@ -426,6 +433,126 @@ function zetorCarKit(){
   return { group, body:bodyP, wheels, steer:Z.steer, mats:{}, flame, modelFlame:null, pops:null, lights, smoke:zetorSmoke(Z.g), wheelie:true,
            wr:.74, wx:.82, wz:[2.2-cz, -cz], hl:2.15, hw:1.08 };
 }
+// spoločné svetlá veľkých strojov: 0…1 podľa tmy
+function bigNightOn(){ return typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0; }
+// hrateľný kombajn CLAAS: model z farm.js (počiatok = predná náprava), stred súpravy v strede dĺžky (lišta vpredu, drvič vzadu).
+// Riadi zadná náprava (otáča sa opačne – steerK −1), prihrabovač sa točí, keď stroj ide.
+function combineCarKit(){
+  if(!FARM.glowTex) throw new Error('farm.js ešte nie je pripravený');
+  const C=buildCombineModel(), group=new THREE.Group(), bodyP=new THREE.Group(), sh=-.25;
+  group.name='combine'; bodyP.position.y=1.2; C.g.position.set(0,-1.2,sh); bodyP.add(C.g); group.add(bodyP);
+  C.g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  C.wheels[2].userData.spinK=C.wheels[3].userData.spinK=.82/.56;
+  for(const s of C.steer) s.userData.steerK=-1;
+  const flame=carNitroFlame(C.g, [[.6,3.45,-3.7,1]], 0);
+  const lights=brake=>{
+    const on=bigNightOn(), fl=(performance.now()/450|0)%2, key=brake+on*2+fl*10; if(lights.last===key) return; lights.last=key;
+    for(const sp of C.lights) sp.material.opacity= sp.userData.tail? (brake? 1 : on*.8) : on;
+    C.beacon.material.emissive.setRGB(fl*.9,fl*.4,0); C.bGlow.material.opacity=fl*(.35+.65*on);   // maják bliká
+  };
+  const blood=combineBlood(C);
+  const tick=dt=>{ C.reel.rotation.x-=(Math.max(0,car.fwd||0)*.9+blood.spin())*dt; blood.update(dt); };
+  group.visible=false; scene.add(group);
+  return { group, body:bodyP, wheels:C.wheels.slice(), steer:C.steer, mats:{}, flame, modelFlame:null, pops:null, lights, tick, grind:blood.grind,
+           wr:.82, wx:1.42, wz:[sh, sh-3.6], hl:5.3, hw:2.1, cam:1.55, colR:1.6, colOffs:[-3.6,-1.2,1.2,3.6] };
+}
+// kombajn a chodec pred lištou (peds.js → CAR.grind): chodca to vtiahne do lišty, prihrabovač sa roztočí
+// a z konca vyprázdňovacieho šneka strieka krv (častice s gravitáciou, ~2,5 s na každého)
+function combineBlood(C){
+  const cv=document.createElement('canvas'); cv.width=cv.height=32; const g=cv.getContext('2d'), gr=g.createRadialGradient(16,16,0,16,16,16);
+  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.6,'rgba(255,255,255,.8)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32);
+  const tex=new THREE.CanvasTexture(cv), pool=[];
+  for(let i=0;i<140;i++){ const m=new THREE.SpriteMaterial({ map:tex, color:i%3? 0x8c0606 : 0xb3120e, transparent:true, depthWrite:false, opacity:0 });
+    const sp=new THREE.Sprite(m); sp.visible=false; sp.userData={ t:9, life:1, vx:0, vy:0, vz:0, s:.2 }; scene.add(sp); pool.push(sp); }
+  const tip=new THREE.Vector3(), aim=new THREE.Vector3(), hdr=new THREE.Vector3();
+  let left=0, burst=0, acc=0, k=0, reelK=0, augA=0;
+  const emit=(p,dir,spd,spread,life,size)=>{ const s=pool[k++%pool.length], u=s.userData;
+    s.position.copy(p); s.visible=true; s.material.opacity=.92;
+    Object.assign(u,{ t:0, life, s:size, vx:dir.x*spd+(Math.random()-.5)*spread+car.vx, vy:dir.y*spd+(Math.random()-.5)*spread, vz:dir.z*spd+(Math.random()-.5)*spread+car.vz }); };
+  return {
+    grind(){ left=Math.min(7,left+3); burst=.35; reelK=6; thud(.7); },
+    spin(){ return reelK; },
+    update(dt){
+      reelK=Math.max(0,reelK-dt*3);
+      // šnek pri mletí vykývne doľava ako pri vyprázdňovaní (farm.js), potom sa zloží späť
+      const aT= left>.6? 1 : 0; augA+=Math.max(-dt/1.6, Math.min(dt/1.2, aT-augA));
+      C.auger.rotation.y=-Math.PI/2*(1-Math.cos(Math.PI*augA))/2;
+      if(left>0 || burst>0){ C.g.updateMatrixWorld(true);
+        // ústie šneka (zložený dozadu, koniec skosený nadol) a smer prúdu
+        C.auger.localToWorld(tip.set(0,-.05,-FARM_AUGER_L-.1)); C.auger.localToWorld(aim.set(0,-.9,-FARM_AUGER_L-1)); aim.sub(tip).normalize();
+        acc+=dt*(left>0 && augA>.45? 70 : 0);
+        while(acc>=1){ acc-=1; emit(tip, aim, 4+Math.random()*2.5, 1.2, 1.1+Math.random()*.5, .18+Math.random()*.22); }
+        if(burst>0){ C.g.localToWorld(hdr.set((Math.random()-.5)*3,.8,4.2));   // krátky výstrek pri lište
+          for(let i=0;i<4;i++) emit(hdr, aim.set(0,1,0), 2.5, 3, .7, .2+Math.random()*.2); }
+        left=Math.max(0,left-dt); burst=Math.max(0,burst-dt); }
+      for(const s of pool){ const u=s.userData; if(u.t>=u.life){ if(s.visible){ s.visible=false; s.material.opacity=0; } continue; }
+        u.t+=dt; u.vy-=9.81*dt;
+        s.position.x+=u.vx*dt; s.position.y+=u.vy*dt; s.position.z+=u.vz*dt;
+        const gy=groundH(s.position.x,s.position.z); if(s.position.y<gy+.05){ s.position.y=gy+.05; u.vx*=.2; u.vz*=.2; u.vy=0; }   // kvapky ostanú chvíľu ležať
+        s.scale.set(u.s,u.s,1); s.material.opacity=.92*Math.min(1,(u.life-u.t)/.35); }
+    } };
+}
+// hrateľný kamión: ťahač z trucks.js (počiatok = stred zadného tandemu… predná náprava +3,7 m) a kĺbový náves.
+// Náves sa ťahá za točňou rovnako ako v NPC premávke (truckStep): nápravy idú za točňou, lom najviac TRUCK_ART.
+const TRUCK_KIT_SH=-1.55;   // posun modelu k stredu medzi nápravami
+function truckKitKing(){ return TRUCK_KIT_SH-TRC.KING; }   // točňa v súradniciach súpravy (TRC je v trucks.js – načíta sa neskôr)
+function truckCarKit(){
+  if(!FARM.glowTex) throw new Error('farm.js ešte nie je pripravený');
+  const T=truckMakeModel('nano'), M=T.M, group=new THREE.Group(), bodyP=new THREE.Group();
+  M.paint.color.setHex(0x1d4f9c); M.paintD.color.copy(truckShade(0x1d4f9c,.78));   // pevné farby (NPC sú náhodné)
+  M.curtain.color.setHex(0xdedbd4); M.curtainD.color.copy(truckShade(0xdedbd4,.82)); M.curtainL.color.copy(truckShade(0xdedbd4,1.35)); M.frame.color.copy(truckShade(0xdedbd4,.55));
+  scene.remove(T.g); T.g.visible=true; T.g.position.set(0,-.9,TRUCK_KIT_SH); bodyP.position.y=.9; bodyP.add(T.g); group.add(bodyP);
+  group.name='truck'; T.tg.name='truckTrailer';
+  for(const g of [T.g,T.tg]) g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  const flame=carNitroFlame(T.g, [[1.12,.55,.6]], 0);
+  const smoke=zetorSmoke(T.g, new THREE.Vector3(.95,3.3,1.5), 'truck', 1.7);   // kúdoly čierneho dymu z komína za kabínou pod plynom
+  const lights=brake=>{
+    const on=bigNightOn(), key=brake+on*2; if(lights.last===key) return; lights.last=key;
+    M.head.emissiveIntensity=on*2.4; M.tail.emissiveIntensity=.15+on*1.1; M.brake.emissiveIntensity=brake? 2.6 : on*.25;
+    for(const s of T.hGlow) s.material.opacity=on*.8;
+    for(const s of T.tGlow) s.material.opacity=on*.5+(brake? .4 : 0);
+  };
+  // náves: A = stred náprav návesu; po teleporte (placeCar, R) sa postaví rovno za ťahač
+  const A={ x:0, z:0, h:0, y:undefined, px:NaN, pz:NaN };
+  const tick=dt=>{
+    const fx=Math.cos(car.h), fz=Math.sin(car.h), kx=car.x+fx*truckKitKing(), kz=car.z+fz*truckKitKing();
+    // teleport = ťahač poskočil o viac, ako stihne prejsť za snímku (prvé zobrazenie, placeCar, R); pri jazde sa náves nesmie resetovať
+    const jump=Math.hypot(car.x-A.px,car.z-A.pz), lim=4+Math.hypot(car.vx,car.vz)*Math.max(dt,.05)*2;
+    if(!(jump<=lim)){ A.x=kx-fx*TRV.AXLE; A.z=kz-fz*TRV.AXLE; A.y=undefined; }
+    A.px=car.x; A.pz=car.z;
+    let hT=Math.atan2(kz-A.z,kx-A.x);
+    const ja=Math.atan2(Math.sin(hT-car.h),Math.cos(hT-car.h));
+    if(Math.abs(ja)>TRUCK_ART) hT=car.h+(ja>0? TRUCK_ART : -TRUCK_ART);
+    const ox=A.x, oz=A.z; A.x=kx-Math.cos(hT)*TRV.AXLE; A.z=kz-Math.sin(hT)*TRV.AXLE;
+    const ux=Math.cos(hT), uz=Math.sin(hT), mx=kx-ux*TRV.KING, mz=kz-uz*TRV.KING;
+    const yF=surfaceH(mx+ux*TRV.L*.45,mz+uz*TRV.L*.45,car.y).h, yR=surfaceH(mx-ux*TRV.L*.45,mz-uz*TRV.L*.45,car.y).h;
+    A.y= A.y===undefined? (yF+yR)*.5 : A.y+((yF+yR)*.5-A.y)*Math.min(1,dt*9);
+    T.tg.position.set(mx,A.y+ROAD_Y,mz); T.tg.rotation.order='YXZ'; T.tg.rotation.set(-Math.atan2(yF-yR,TRV.L*.9), Math.PI/2-hT, 0);
+    const ds=(A.x-ox)*ux+(A.z-oz)*uz; for(const w of T.tWheels) w.rotation.x+=ds/TRV.WR;
+  };
+  // náhľad v menu: ťahač a náves rovno za sebou
+  const showObj=()=>{ const g=new THREE.Group(), a=menuCloneObj(group), b=menuCloneObj(T.tg);
+    a.position.set(0,0,0); a.rotation.set(0,0,0); b.position.set(0,0,truckKitKing()-TRV.KING); b.rotation.set(0,0,0); a.visible=b.visible=true; g.add(a,b); return g; };
+  group.visible=false; scene.add(group); T.tg.visible=false;
+  return { group, body:bodyP, wheels:T.wheels, steer:T.steer, mats:{}, flame, modelFlame:null, pops:null, lights, tick, showObj, extra:[T.tg], smoke,
+           wr:TRC.WR, wx:1.08, wz:[3.7+TRUCK_KIT_SH, -.6+TRUCK_KIT_SH], hl:3.4, hw:1.3, cam:1.85, colR:1.35, colOffs:[-1.9,0,1.9] };
+}
+// hrateľný autobus: model z buses.js (prímestská schéma Arriva), predné kolesá dostanú otočné čapy
+function busCarKit(){
+  if(!busGeo) busGeo=buildBusGeometry();
+  const grp=makeBusMesh(); busScheme(grp,'region'); grp.name='bus';
+  const body=grp.children[0], wheels=[], steer=[];
+  const W=grp.children.filter(o=>o.isMesh && o.geometry===busGeo.wheel), H=grp.children.filter(o=>o.isMesh && o.geometry===busGeo.hub);
+  W.forEach((w,i)=>{ const h=H[i];
+    if(w.position.z>0){ const kn=new THREE.Group(); kn.position.copy(w.position); grp.add(kn);
+      h.position.sub(w.position); w.position.set(0,0,0); kn.add(w,h); steer.push(kn); }
+    wheels.push(w); w.castShadow=true; });
+  wheels.sort((a,b)=>(b.parent!==grp)-(a.parent!==grp));   // predné (v čapoch) prvé – ručná brzda blokuje zadné
+  const flame=carNitroFlame(body, [[-.8,.38,-BUS_L/2-.05]], 0);
+  grp.visible=false;
+  return { group:grp, body, wheels, steer, mats:{}, flame, modelFlame:null, pops:null, lights:()=>{},
+           wr:.5, wx:BUS_W/2-.2, wz:[BUS_AXF, BUS_AXR], hl:BUS_L/2, hw:BUS_W/2, cam:1.9, colR:1.35, colOffs:[-4.6,-1.55,1.55,4.6] };
+}
 // Zetor na zadných kolesách: nitro s plynom zdvihne predok (uhol a, rýchlosť v, čas nitra t)
 const CAR_WHEELIE={ a:0, v:0, t:0 };
 function updateWheelie(dt){
@@ -437,16 +564,18 @@ function updateWheelie(dt){
     if(imp>.6){ look.shake=Math.min(.7,imp*.25); if(typeof thud==='function') thud(Math.min(.8,imp*.3)); } }
   W.a=Math.min(W.a,.6);
 }
-// čierny dym z výfuku Zetora pod plynom (oblaky v svete, stúpajú a rozplývajú sa); pri voľnobehu len slabý obláčik
-function zetorSmoke(model){
+// čierny dym z výfuku Zetora pod plynom (oblaky v svete, stúpajú a rozplývajú sa); pri voľnobehu len slabý obláčik.
+// To isté pre komín ťahača (truckCarKit): pipe = ústie v súradniciach modelu, key = carKey vozidla, big = veľkosť oblakov
+function zetorSmoke(model, pipeP, key, big){
+  key=key||'zetor'; big=big||1;
   const cv=document.createElement('canvas'); cv.width=cv.height=64; const g=cv.getContext('2d'), gr=g.createRadialGradient(32,32,0,32,32,32);
   gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.5,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64);
-  const tex=new THREE.CanvasTexture(cv), pool=[], pipe=new THREE.Vector3(), P=new THREE.Vector3(-.42,3.0,.85);
+  const tex=new THREE.CanvasTexture(cv), pool=[], pipe=new THREE.Vector3(), P=pipeP? pipeP.clone() : new THREE.Vector3(-.42,3.0,.85);
   for(let i=0;i<60;i++){ const m=new THREE.SpriteMaterial({ map:tex, color:0x141414, transparent:true, depthWrite:false, opacity:0 });
     const sp=new THREE.Sprite(m); sp.visible=false; sp.userData={ t:9, life:1, vx:0, vy:0, vz:0, a:0, s0:.3, s1:2 }; scene.add(sp); pool.push(sp); }
   let acc=0, k=0;
   return dt=>{
-    const drive=state==='drive' && carKey==='zetor';
+    const drive=state==='drive' && carKey===key;
     const thr=drive && (keys['ArrowUp']||keys['KeyW']||TOUCH.up), sp=Math.hypot(car.vx,car.vz);
     // pod plynom hustý čierny (najviac pri rozbiehaní), inak občas sivý obláčik
     const rate= !drive? 0 : thr? 26-10*Math.min(1,sp/11) : 2.5, dark= thr? .62 : .18;
@@ -454,7 +583,7 @@ function zetorSmoke(model){
     if(acc>=1){ model.updateMatrixWorld(); pipe.copy(P); model.localToWorld(pipe); }
     while(acc>=1){ acc-=1; const s=pool[k++%pool.length], u=s.userData;
       s.position.copy(pipe); s.visible=true;
-      Object.assign(u, { t:0, life: thr? 1.6+Math.random()*.8 : 1.1, a:dark*(.75+Math.random()*.25), s0:.35, s1: thr? 2.2+Math.random()*1.2 : 1.2,
+      Object.assign(u, { t:0, life:(thr? 1.6+Math.random()*.8 : 1.1)*(.6+.4*big), a:dark*(.75+Math.random()*.25), s0:.35*big, s1:(thr? 2.2+Math.random()*1.2 : 1.2)*big,
         vx:car.vx*.6+(Math.random()-.5)*.5, vy:1.6+Math.random()*.8, vz:car.vz*.6+(Math.random()-.5)*.5 }); }
     for(const s of pool){ const u=s.userData; if(u.t>=u.life){ if(s.visible){ s.visible=false; s.material.opacity=0; } continue; }
       u.t+=dt; const q=Math.min(1,u.t/u.life), dr=Math.exp(-dt*1.6);
@@ -581,39 +710,26 @@ async function buildCarModel(){
   }
   const first=Object.keys(CAR_MODELS).find(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc);
   if(!first) throw new Error('žiadny model auta');
-  useCar(first, true);
-  initCarPick();
+  useCar(first, true);   // výber vozidla v menu stavia menu.js (menuInit)
   console.log('Autá: '+Object.values(CAR_MODELS).filter(m=>m.kit&&!m.npc).map(m=>m.name).join(', ')+' (glTF)');
-}
-// výber auta v úvodnom menu (tlačidlá, ← → alebo A D); štítok s názvom auta sa vtedy skryje
-function initCarPick(){
-  const box=document.getElementById('carPick'); if(!box) return;
-  const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc); if(ks.length<2) return;
-  box.innerHTML='';
-  for(const k of ks){ const M=CAR_MODELS[k], bt=document.createElement('button');
-    bt.dataset.car=k; bt.innerHTML='<b>'+M.label+'</b><span>'+M.info+'</span>';
-    bt.addEventListener('click', e=>{ e.stopPropagation(); useCar(k, true); });
-    if(k===carKey) bt.classList.add('sel'); box.appendChild(bt); }
-  const h=document.createElement('div'); h.className='pickHint'; h.textContent= IS_TOUCH? 'Vyber si auto – ťukni naň' : 'Vyber si auto – klikni alebo ← →';
-  box.after(h);
-  const cl=document.querySelector('.card .car'); if(cl) cl.style.display='none';
 }
 // prepne auto (model, rozmery aj jazdné vlastnosti); poloha a rýchlosť ostávajú
 function useCar(key, quiet){
   const M=CAR_MODELS[key]; if(!M || !M.kit) return false;
   if(carGroup) carGroup.visible=false;
+  if(CAR.extra) for(const o of CAR.extra) o.visible=false;   // náves kamióna
   if(nitroFlame) nitroFlame.visible=false;
   const k=M.kit; carKey=key;
   carGroup=k.group; bodyGroup=k.body; wheels=k.wheels; steerWheels=k.steer; nitroFlame=k.flame; carLights=k.lights; k.lights.last=undefined;
   if(CAR.modelFlame) CAR.modelFlame.visible=false;
   if(CAR.pops) CAR.pops.visible=false;
   CAR_WHEELIE.a=CAR_WHEELIE.v=0;
-  Object.assign(CAR, { smoke:k.smoke||null, wheelie:!!k.wheelie, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
+  Object.assign(CAR, { tick:k.tick||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;
   carGroup.visible=true;
+  if(CAR.extra) for(const o of CAR.extra) o.visible=true;
   const cl=document.querySelector('.card .car'); if(cl) cl.textContent=M.label;
-  for(const bt of document.querySelectorAll('#carPick button')) bt.classList.toggle('sel', bt.dataset.car===key);
   if(!quiet) showMsg('🚗 '+M.name+' – '+M.info, 2200);
   return true;
 }

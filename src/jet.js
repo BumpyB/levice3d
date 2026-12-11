@@ -257,7 +257,7 @@ function jetSetArcade(on){
 }
 function jetEnable(on){
   if(!JET.built) return;
-  JET.on=on; JET.group.visible=on; if(carGroup) carGroup.visible=!on;
+  JET.on=on; JET.group.visible=on; if(carGroup) carGroup.visible=!on; if(CAR.extra) for(const o of CAR.extra) o.visible=!on;   // aj náves kamióna
   // stojan MiGu zostáva platný, aj keď sa lieta s L-39 – na ploche stojí a je to prekážka.
   // Pri štarte stíhačky sa naopak uvoľní (vzlieta priamo z neho, resp. z dráhy).
   if(on && JET.type!=='l39'){ JET.parkedMig=false;

@@ -724,7 +724,7 @@ function farmCollide(){
     car.x+=wx*push; car.z+=wz*push;
     const V=b.V, vx=Math.cos(V.h)*V.v, vz=Math.sin(V.h)*V.v, vn=(car.vx-vx)*wx+(car.vz-vz)*wz;
     if(vn>=0) continue;
-    car.vx-=vn*1.4*wx; car.vz-=vn*1.4*wz;
+    const bk=physBounce(1.4); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz;   // ťažké vozidlo hráča sa neodrazí
     if(-vn>3) thud(Math.min(1,-vn/14));
     if(-vn>2 && V.v!==undefined){ V.v*=.3; if(V.isCombine) V.waitT=2; }
   }

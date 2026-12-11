@@ -56,7 +56,7 @@ function physics(dt) {
   f -= 9.81 * slope * dt;
 
   // jazdný model z testovacej plochy (arkádový bicyklový model): výkon klesá s rýchlosťou až po maximálku
-  const CP = CAR.phys || CAR_MODELS.p307, grass = onR ? 1 : .75;
+  const CP = CAR.phys || CAR_MODELS.p307, gK = onR ? 0 : (CP.grassK ?? 1), grass = 1 - .25 * gK;   // gK: ako veľmi brzdí tráva (kombajn takmer vôbec – cars.js)
   let acc = 0, braking = false;
   if (up) acc += f >= -.5 ? (CP.power * (1 - Math.max(0, f) / CP.maxSpeed) + .4) * grass : 9;          // z cúvania najprv zabrzdí
   if (down) { if (f > .5) { acc -= 9.5; braking = true; } else if (f > -9) acc -= 3; }                   // brzda, potom cúvanie
@@ -74,7 +74,7 @@ function physics(dt) {
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
   // odpor vzduchu podľa auta: rovnováha s výkonom pri ~97 % maximálky (BMW ~297 km/h, Peugeot ~182 km/h)
   const drag = CP.drag || (CP.drag = (CP.power * .03 + .4) / ((CP.maxSpeed * .97) ** 2));
-  acc -= drag * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + (onR ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, 1.2 + .03 * Math.abs(f)));   // tráva: ~70 km/h
+  acc -= drag * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + Math.sign(f) * Math.min(Math.abs(f) / dt, (1.2 + .03 * Math.abs(f)) * gK);   // tráva: ~70 km/h
   f += acc * dt;
   // volant: plynulé natáčanie, v rýchlosti menší uhol; zatáčanie podľa rázvoru (v·tan δ / L)
   const steerIn = (left || right) ? (right ? 1 : 0) - (left ? 1 : 0) : TOUCH.steer;   // joystick: plynulé riadenie
@@ -85,7 +85,7 @@ function physics(dt) {
   if (sv > 1) steerMax = Math.min(steerMax, Math.atan(CAR_STEER_ALAT * (hb ? 1.8 : 1) * wbL / (sv * sv)));
   car.steer += (steerIn * steerMax - car.steer) * Math.min(1, dt * (steerIn ? 5 / (1 + sv / 60) : 7));
   // bočný šmyk tlmí priľnavosť pneumatík (ručná brzda = drift, na tráve menej)
-  l *= Math.exp(-(hb ? 1.6 : onR ? 9 : 4) * dt);
+  l *= Math.exp(-(hb ? 1.6 : 9 - 5 * gK) * dt);   // na tráve menšia priľnavosť (kombajn ju má skoro ako na ceste)
   const yaw = f * Math.tan(car.steer) / (CAR.wb || 2.7) * (hb ? 1.25 : 1);
   car.h += yaw * dt;
   // rýchlosť ostáva v pôvodnom smere – auto sa za natočením „dotiahne" priľnavosťou (prirodzený šmyk)
@@ -119,7 +119,44 @@ function physics(dt) {
       const vn = car.vx * nx + car.vz * nz; if (vn > 0) { car.vx -= vn * 1.4 * nx; car.vz -= vn * 1.4 * nz; }
     }
   }
-  // zrážky s budovami (kruh vs polygón)
+  // zrážky s budovami: dlhé vozidlá (autobus, kamión, kombajn) sa skúšajú vo viacerých kruhoch pozdĺž osi (CAR.colOffs, cars.js)
+  physStaticCollide(physBldCollide);
+  physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
+  physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
+  // rieka / voda
+  if (!onR && !car.bridge && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
+    const c = segClosest(car.x, car.z, s.ax, s.az, s.bx, s.bz);
+    if (c.d < s.hw + 1.2) {
+      let nx = car.x - c.x, nz = car.z - c.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
+      car.x = c.x + nx * (s.hw + 1.2); car.z = c.z + nz * (s.hw + 1.2);
+      const vn = car.vx * nx + car.vz * nz;
+      if (vn < 0) { car.vx -= vn * 1.3 * nx; car.vz -= vn * 1.3 * nz; }
+    }
+  }
+  // hranica mapy (polygón): mäkko späť dovnútra
+  const BP = WORLD.bounds;
+  if (BP && !pointInPoly(car.x, car.z, BP)) {
+    let best = null; for (let i = 0; i < BP.length; i++) { const a = BP[i], b = BP[(i + 1) % BP.length], q = segClosest(car.x, car.z, a.x, a.z, b.x, b.z); if (!best || q.d < best.d) best = q; }
+    const nx = best.x - car.x, nz = best.z - car.z, L = Math.hypot(nx, nz) || 1;
+    car.x += nx / L * Math.min(L + .3, .4 + L * .2); car.z += nz / L * Math.min(L + .3, .4 + L * .2);
+    const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.3; car.vz += nz / L * vn * 1.3; }
+    if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá', 2200); }
+  }
+  // hranice sveta
+  const M = 20;
+  if (car.x < WORLD.minX + M) { car.x = WORLD.minX + M; car.vx = Math.abs(car.vx) * .4; }
+  if (car.x > WORLD.maxX - M) { car.x = WORLD.maxX - M; car.vx = -Math.abs(car.vx) * .4; }
+  if (car.z < WORLD.minZ + M) { car.z = WORLD.minZ + M; car.vz = Math.abs(car.vz) * .4; }
+  if (car.z > WORLD.maxZ - M) { car.z = WORLD.maxZ - M; car.vz = -Math.abs(car.vz) * .4; }
+}
+
+// statické prekážky pre každý kruh vozidla: poloha auta sa dočasne posunie do stredu kruhu, odtlačenie platí pre celé vozidlo
+function physStaticCollide(fn){
+  const offs = CAR.colOffs || [0], R = CAR.colR || 1.35, dx = Math.cos(car.h), dz = Math.sin(car.h);
+  for (const o of offs) { car.x += dx * o; car.z += dz * o; fn(R); car.x -= dx * o; car.z -= dz * o; }
+}
+// zrážky s budovami (kruh s polomerom R vs polygón)
+function physBldCollide(R) {
   const out = []; WORLD.bldGrid.query(car.x, car.z, out);
   for (const b of out) {
     if (Math.hypot(b.cx - car.x, b.cz - car.z) > b.rad + 2) continue;
@@ -154,57 +191,39 @@ function physics(dt) {
       if (q.d < md) { md = q.d; mx = q.x; mz = q.z; }
     }
     const inside = pointInPoly(car.x, car.z, b.pts);
-    if ((inside || md < 1.35) && b.knock && b.knock._kn && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
-    if (inside || md < 1.35) {
+    if ((inside || md < R) && b.knock && b.knock._kn && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
+    if (inside || md < R) {
       let nx = car.x - mx, nz = car.z - mz; const L = Math.hypot(nx, nz);
       if (L > 1e-6) { nx /= L; nz /= L; } else { nx = 0; nz = 1; }
-      if (inside) { nx = -nx; nz = -nz; car.x = mx + nx * 1.35; car.z = mz + nz * 1.35; }
-      else { const push = 1.35 - md; car.x += nx * push; car.z += nz * push; }
+      if (inside) { nx = -nx; nz = -nz; car.x = mx + nx * R; car.z = mz + nz * R; }
+      else { const push = R - md; car.x += nx * push; car.z += nz * push; }
       const vn = car.vx * nx + car.vz * nz;
       if (vn < 0) { car.vx -= vn * 1.5 * nx; car.vz -= vn * 1.5 * nz; }
     }
   }
-  trafficCollide();                                          // NPC autá
-  farmCollide();                                             // kombajn, traktory a vlečky
-  truckCollide();                                            // kamióny s návesom (trucks.js)
-  busCollide();                                              // autobusy Arriva
-  // stromy (kmeň = kruh)
+}
+function physTreeCollide(cR) {
   if (WORLD.treeGrid) {
     const tr = []; WORLD.treeGrid.query(car.x, car.z, tr);
     for (const t of tr) {
       if (t.fallen || t._fallDir) continue;                     // zrazený strom leží
       if (car.y - groundH(t.x, t.z) > 2.5) continue;             // auto na moste (alebo vo vzduchu) nad kmeňom – strom pod nadjazdom
-      let nx = car.x - t.x, nz = car.z - t.z; const d = Math.hypot(nx, nz), R = 1.35 + t.r;
-      if (d < R && d > 1e-6 && t._kn && knockHit(t, 'tree', t.x, t.z)) continue;   // strom spadne (knock.js)
-      if (d < R && d > 1e-6) {
-        nx /= d; nz /= d; car.x = t.x + nx * R; car.z = t.z + nz * R;
+      let nx = car.x - t.x, nz = car.z - t.z; const d = Math.hypot(nx, nz), Rt = cR + t.r;
+      if (d < Rt && d > 1e-6 && t._kn && knockHit(t, 'tree', t.x, t.z)) continue;   // strom spadne (knock.js)
+      if (d < Rt && d > 1e-6) {
+        nx /= d; nz /= d; car.x = t.x + nx * Rt; car.z = t.z + nz * Rt;
         const vn = car.vx * nx + car.vz * nz; if (vn < 0) { car.vx -= vn * 1.5 * nx; car.vz -= vn * 1.5 * nz; }
       }
     }
   }
-  // rieka / voda
-  if (!onR && !car.bridge && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
-    const c = segClosest(car.x, car.z, s.ax, s.az, s.bx, s.bz);
-    if (c.d < s.hw + 1.2) {
-      let nx = car.x - c.x, nz = car.z - c.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
-      car.x = c.x + nx * (s.hw + 1.2); car.z = c.z + nz * (s.hw + 1.2);
-      const vn = car.vx * nx + car.vz * nz;
-      if (vn < 0) { car.vx -= vn * 1.3 * nx; car.vz -= vn * 1.3 * nz; }
-    }
-  }
-  // hranica mapy (polygón): mäkko späť dovnútra
-  const BP = WORLD.bounds;
-  if (BP && !pointInPoly(car.x, car.z, BP)) {
-    let best = null; for (let i = 0; i < BP.length; i++) { const a = BP[i], b = BP[(i + 1) % BP.length], q = segClosest(car.x, car.z, a.x, a.z, b.x, b.z); if (!best || q.d < best.d) best = q; }
-    const nx = best.x - car.x, nz = best.z - car.z, L = Math.hypot(nx, nz) || 1;
-    car.x += nx / L * Math.min(L + .3, .4 + L * .2); car.z += nz / L * Math.min(L + .3, .4 + L * .2);
-    const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.3; car.vz += nz / L * vn * 1.3; }
-    if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá', 2200); }
-  }
-  // hranice sveta
-  const M = 20;
-  if (car.x < WORLD.minX + M) { car.x = WORLD.minX + M; car.vx = Math.abs(car.vx) * .4; }
-  if (car.x > WORLD.maxX - M) { car.x = WORLD.maxX - M; car.vx = -Math.abs(car.vx) * .4; }
-  if (car.z < WORLD.minZ + M) { car.z = WORLD.minZ + M; car.vz = Math.abs(car.vz) * .4; }
-  if (car.z > WORLD.maxZ - M) { car.z = WORLD.maxZ - M; car.vz = -Math.abs(car.vz) * .4; }
 }
+function physNpcCollide() {
+  trafficCollide();                                          // NPC autá
+  farmCollide();                                             // kombajn, traktory a vlečky
+  truckCollide();                                            // kamióny s návesom (trucks.js)
+  busCollide();                                              // autobusy Arriva
+}
+// hmotnosť hráčovho vozidla (auto = 1; kombajn, kamión, autobus ťažšie – cars.js mass) a odraz od NPC strojov,
+// ktoré idú po pevnej trase: ťažké vozidlo sa neodrazí, stratí len zložku rýchlosti smerom do prekážky
+function physPlayerMass() { const CP = CAR.phys; return (CP && CP.mass) || 1; }
+function physBounce(k) { return physPlayerMass() > 1.5 ? 1 : k; }

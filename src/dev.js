@@ -27,12 +27,12 @@ window.DEV=DEV;
 function devStart(){
   if(DEV.on || (state!=='menu' && state!=='drive' && state!=='paused')) return;
   DEV.on=true;
-  document.getElementById('overlayStart').style.display='none';
+  document.getElementById('overlayStart').style.display='none'; document.body.classList.remove('inMenu');
   if(typeof Music!=='undefined' && Music.playing) Music.stop();
   if(typeof menuMusicStop==='function') menuMusicStop();
   if(typeof JET!=='undefined' && JET.on) jetEnable(false);
   if(typeof POLICE!=='undefined' && POLICE.on) stopPolice();
-  if(carGroup) carGroup.visible=false;
+  if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false;
   if(typeof hornOff==='function') hornOff();
   // kamera začne tam, kde bola v menu
   const p=camera.position, d=new THREE.Vector3(); camera.getWorldDirection(d);

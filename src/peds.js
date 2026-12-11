@@ -327,6 +327,8 @@ function updatePeds(dt, live){
         const ex=CAR_HL+PED_RAD-Math.abs(lx), ey=CAR_HW+PED_RAD-Math.abs(ly);
         const dyC=car.y-((p.gy===undefined? groundH(p.x,p.z) : p.gy)+p.y);   // auto vo vzduchu nad chodcom (skok) alebo na moste nad ním ho nezrazí
         if(ex>0 && ey>0 && p.y<1.2 && dyC<1.5 && dyC>-2.5){
+          // kombajn: chodec pred lištou zmizne v stroji (aj pri pomalej jazde), krv ide zo šneka (cars.js, combineBlood)
+          if(CAR.grind && lx>CAR_HL-2.8 && (car.fwd||0)>.3){ CAR.grind(p); p.active=false; hidePed(p.k); addHit(); continue; }
           if(sp>3.2) knock(p, sp, ly);
           else if(ex<ey){ const s=Math.sign(lx)||1; p.x+=fx*s*ex; p.z+=fz*s*ex; }
           else { const s=Math.sign(ly)||1; p.x+=-fz*s*ey; p.z+=fx*s*ey; }

@@ -602,49 +602,326 @@
       color: #dbe6f5;
     }
 
-    /* menu na šírku: vľavo výber a štart, vpravo popis a ovládanie */
-    #overlayStart .card {
-      max-width: 1320px;
-      width: 96%;
-      display: grid;
-      grid-template-columns: 1.75fr 1fr;
-      gap: 0 30px;
+    /* menu v dvoch krokoch (src/menu.js) – pozadie kreslí hra do plátna (showroom / náhľad miesta) */
+    #overlayStart {
+      display: block;
+      background: none;
+    }
+
+    #overlayStart.veh #placePage,
+    #overlayStart.place #vehPage {
+      display: none;
+    }
+
+    /* 1. výber vozidla */
+    #vehPage {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
       align-items: center;
-      padding: 24px 32px;
+      padding: 2.5vh 2.5vw 2vh;
+      color: #fff;
+      text-align: center;
     }
 
-    #overlayStart .menuR {
-      border-left: 1px solid rgba(255, 255, 255, .12);
-      padding-left: 26px;
+    .vehHead h1 {
+      font-size: 34px;
+      letter-spacing: 2px;
+      color: #ffd23f;
     }
 
-    #overlayStart .menuR .spots {
+    .vehHead .sub {
+      color: #c8d2de;
+      font-size: 15px;
+      margin-top: 4px;
+    }
+
+    #vehGrid {
+      width: min(1280px, 100%);
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-auto-rows: max-content;  /* karta s overflow:hidden by sa inak pri nízkej obrazovke stlačila a orezala názov */
+      align-content: safe center;
+      gap: 14px;
+      padding: 12px 6px;
+      margin-top: 6px;
+    }
+
+    .vcard {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      padding: 0;
+      overflow: hidden;
+      border: 2px solid rgba(255, 255, 255, .16);
+      border-radius: 16px;
+      background: transparent;
+      color: #fff;
+      font: inherit;
+      text-align: center;
+      cursor: pointer;
+      outline: none;
+      transition: border-color .15s, box-shadow .15s, transform .15s;
+    }
+
+    .vcard .win {
+      flex: none;
+      width: 100%;
+      aspect-ratio: 16 / 10;
+    }
+
+    .vcard .txt {
+      background: rgba(12, 17, 24, .9);
+      padding: 8px 10px 9px;
+    }
+
+    .vcard b {
+      display: block;
+      font-size: 16px;
+      letter-spacing: 1.3px;
+    }
+
+    .vcard span {
+      display: block;
+      font-size: 11.5px;
+      color: #9fb0c4;
+      margin-top: 3px;
+    }
+
+    .vcard .tag {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      font: 700 10.5px sans-serif;
+      font-style: normal;
+      letter-spacing: 1.5px;
+      color: #ffd23f;
+      background: rgba(0, 0, 0, .45);
+      padding: 2px 7px;
+      border-radius: 8px;
+    }
+
+    .vcard.sel {
+      border-color: #ffd23f;
+      box-shadow: 0 0 0 3px rgba(255, 210, 63, .22), 0 10px 30px rgba(0, 0, 0, .45);
+      transform: translateY(-2px);
+    }
+
+    .vcard.sel .txt {
+      background: #1b4f9c;
+    }
+
+    .vcard.sel span {
+      color: #dbe6f5;
+    }
+
+    #vehHint {
+      margin-top: 2px;
+    }
+
+    #devbtn {
+      display: block;
+      margin: 8px auto 0;
+      padding: 4px 12px;
+      background: transparent;
+      border: 1px solid rgba(255, 255, 255, .35);
+      border-radius: 6px;
+      color: #fff;
+      opacity: .7;
+      cursor: pointer;
+      font: 12px sans-serif;
+    }
+
+    body.touch .kbOnly {
+      display: none;
+    }
+
+    /* 2. výber miesta: panely po stranách, v strede náhľad */
+    #placePage {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: minmax(290px, 340px) 1fr minmax(300px, 380px);
+      align-items: center;
+      gap: 0 16px;
+      padding: 2vh 1.6vw;
+      pointer-events: none;
+    }
+
+    #placePage .side {
+      pointer-events: auto;
+      max-width: none;
+      width: auto;
+      max-height: 96vh;
+      overflow-y: auto;
+      padding: 16px 20px;
+      background: rgba(12, 17, 24, .86);
+    }
+
+    #placePage .menuL {
+      grid-column: 1;
+    }
+
+    #placePage .menuR {
+      grid-column: 3;
+    }
+
+    #placePage .menuR .spots {
       margin-top: 0;
     }
 
-    #overlayStart .pick button {
-      min-width: 130px;
-      padding: 8px 10px;
-    }
-
-    #overlayStart .keys b {
+    #placePage .keys b {
       min-width: 100px;
     }
 
-    @media (max-width: 860px) {
-      #overlayStart .card {
-        display: block;
-        max-width: 580px;
+    #placePage .car {
+      display: block;
+      margin-top: 12px;
+    }
+
+    #backbtn {
+      display: block;
+      width: 100%;
+      padding: 6px 10px;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 10px;
+      color: #dbe6f5;
+      font: 13px sans-serif;
+      cursor: pointer;
+    }
+
+    #backbtn:hover {
+      border-color: #ffd23f;
+    }
+
+    #placePick {
+      flex-direction: column;
+      gap: 6px;
+      margin-top: 6px;
+    }
+
+    #placePick button {
+      flex: none;
+      width: 100%;
+      max-width: none;
+      min-width: 0;
+      padding: 6px 10px;
+      outline: none;
+    }
+
+    #placePick button b {
+      font-size: 14.5px;
+    }
+
+    #timePick {
+      margin-top: 6px;
+    }
+
+    #timePick button {
+      min-width: 0;
+      padding: 6px 8px;
+    }
+
+    #placePage .pickHint {
+      margin-top: 12px;
+    }
+
+    #placePage #startbtn {
+      margin-top: 16px;
+      font-size: 16px;
+      padding: 12px 22px;
+    }
+
+    #placeCap {
+      grid-column: 2;
+      grid-row: 1;
+      align-self: end;
+      justify-self: center;
+      margin-bottom: 2vh;
+      background: rgba(8, 12, 18, .72);
+      border: 1px solid rgba(255, 255, 255, .16);
+      border-radius: 22px;
+      padding: 8px 20px;
+      color: #fff;
+      font-weight: 800;
+      letter-spacing: 1.5px;
+      text-align: center;
+    }
+
+    #placeCap:empty {
+      display: none;
+    }
+
+    #placeCap span {
+      font-weight: 400;
+      letter-spacing: .3px;
+      color: #c8d2de;
+      margin-left: 6px;
+    }
+
+    /* úzka obrazovka (mobil na šírku): oba panely vľavo pod sebou, náhľad vpravo */
+    @media (max-width: 1000px) {
+      #placePage {
+        grid-template-columns: minmax(270px, 46vw) 1fr;
+        align-items: start;
+        overflow-y: auto;
+        pointer-events: auto;
       }
 
-      #overlayStart .pick button {
-        min-width: 160px;
+      #placePage .side {
+        max-height: none;
+        overflow: visible;
       }
 
-      #overlayStart .menuR {
-        border-left: none;
-        padding-left: 0;
+      #placePage .menuR {
+        grid-column: 1;
+        margin-top: 10px;
       }
+
+      #placeCap {
+        position: fixed;
+        right: 2vw;
+        bottom: 2vh;
+        max-width: 48vw;
+      }
+
+      .vehHead h1 {
+        font-size: 24px;
+      }
+
+      #vehGrid {
+        grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
+        gap: 10px;
+      }
+    }
+
+    @media (max-height: 520px) {
+      .vehHead .sub {
+        display: none;
+      }
+
+      .vcard .txt {
+        padding: 5px 8px 6px;
+      }
+
+      .vcard .win {
+        aspect-ratio: 16 / 8;
+      }
+
+      .vcard span,
+      #vehHint {
+        display: none;
+      }
+    }
+
+    /* v menu je HUD skrytý (náhľad miesta je cez celú obrazovku) */
+    body.inMenu #hud {
+      display: none;
     }
 
     .card .pickHint {
@@ -2360,7 +2637,7 @@
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-      <b>V</b> – iné auto (Peugeot / BMW / Felicia / Zetor) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
+      <b>V</b> – iné vozidlo (autá / Zetor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -2400,21 +2677,30 @@
     </div>
   </div>
 
-  <div id="overlayStart" class="overlay">
-    <div class="card">
-      <div class="menuL">
-      <h1>🦁 LEVICE 3D</h1>
-      <div class="sub">Voľná jazda po reálnych uliciach Levíc – so skutočným terénom z laserového skenovania</div>
+  <!-- menu v dvoch krokoch (src/menu.js): 1. výber vozidla – modely na točni kreslí hra do plátna pod kartami,
+       2. výber miesta – v strede živý náhľad (kamera krúži okolo vozidla na zvolenom mieste) -->
+  <div id="overlayStart" class="overlay veh">
+    <div id="vehPage">
+      <div class="vehHead">
+        <h1>🦁 LEVICE 3D</h1>
+        <div class="sub">Voľná jazda po reálnych uliciach Levíc a okolia – vyber si vozidlo</div>
+      </div>
+      <div id="vehGrid"></div>
+      <div class="pickHint" id="vehHint"><span class="kbOnly">← → ↑ ↓ a Enter, alebo </span>klikni na vozidlo</div>
+      <button id="devbtn">🛠 Režim vývojára (voľná kamera)</button>
+    </div>
+    <div id="placePage">
+      <div class="card side menuL">
+      <button id="backbtn" type="button">← Iné vozidlo<span class="kbOnly"> (Esc)</span></button>
       <div class="car">PEUGEOT 307</div>
-      <div class="pick" id="carPick"></div>
+      <div class="pickHint">Kde začneš<span class="kbOnly"> · ↑ ↓</span></div>
       <div class="pick" id="placePick"></div>
+      <div class="pickHint">Denná doba<span class="kbOnly"> · ← →</span></div>
       <div class="pick" id="timePick"></div>
       <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
-      <button id="devbtn"
-        style="display:block;margin:6px auto 0;padding:4px 12px;background:transparent;border:1px solid rgba(255,255,255,.35);border-radius:6px;color:inherit;opacity:.7;cursor:pointer;font:12px sans-serif">🛠
-        Režim vývojára (voľná kamera)</button>
       </div>
-      <div class="menuR">
+      <div id="placeCap"></div>
+      <div class="card side menuR">
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
@@ -2425,7 +2711,7 @@
         <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
         <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
-        <div><b>Auto</b> <kbd>V</kbd> prepína Peugeot 307, BMW M5, Škoda Felicia a Zetor 7245</div>
+        <div><b>Vozidlo</b> <kbd>V</kbd> prepína autá, Zetor, kombajn, kamión a autobus</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
         <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
@@ -4436,6 +4722,7 @@
   <script src="src/dev.js"></script>
   <script src="src/load-sound.js"></script>
   <script src="src/menu-music.js"></script>
+  <script src="src/menu.js"></script>
   <script src="src/main.js"></script>
 </body>
 

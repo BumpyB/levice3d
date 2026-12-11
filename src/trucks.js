@@ -162,8 +162,8 @@ function truckTrailerParts(P,M,style){
   P.box(M.plate,.5,.14,.06, 0,1.08,-6.84);
 }
 // postaví súpravu; vráti { g – ťahač, tg – náves, … }. Oba groupy sú pridane do scény a skryté.
-function truckMakeModel(){
-  const style=TRUCK_STYLE[(Math.random()*TRUCK_STYLE.length)|0], M=truckMats();
+function truckMakeModel(style0){
+  const style=style0||TRUCK_STYLE[(Math.random()*TRUCK_STYLE.length)|0], M=truckMats();   // style0: pevný typ návesu (hrateľný kamión, cars.js)
   const wGeo=new THREE.CylinderGeometry(TRC.WR,TRC.WR,.34,16); wGeo.rotateZ(Math.PI/2);
   const tGeo=new THREE.CylinderGeometry(TRV.WR,TRV.WR,.32,16); tGeo.rotateZ(Math.PI/2);
   const hGeo=new THREE.CylinderGeometry(.32,.32,.4,12); hGeo.rotateZ(Math.PI/2);      // disk (svetlejší a užší ako plášť s r 0,55 – aby bol čitateľný)
@@ -570,7 +570,7 @@ function truckCollide(){
     car.x+=wx*push; car.z+=wz*push;
     const vx=Math.cos(b.V.h)*b.V.v, vz=Math.sin(b.V.h)*b.V.v, vn=(car.vx-vx)*wx+(car.vz-vz)*wz;
     if(vn>=0) continue;
-    car.vx-=vn*1.5*wx; car.vz-=vn*1.5*wz;                                        // kamión je ťažký, auto sa odrazí
+    const bk=physBounce(1.5); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz;                // kamión je ťažký, auto sa odrazí (ťažké vozidlo hráča nie)
     if(-vn>3) thud(Math.min(1,-vn/16));
     if(-vn>4) b.V.v*=.5;
   }
