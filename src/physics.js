@@ -119,7 +119,7 @@ function physics(dt) {
     const lim = bc.s.hw + 1.35 - .95;
     const atEnd = bc.s.ramp || bc.s.B.ends.some(e => Math.hypot(car.x - e.x, car.z - e.z) <= 4);
     const drop = () => { const k = (bc.s.hw + 1.8) / bc.d; return sb.h - groundH(car.x - bc.ox + bc.ox * k, car.z - bc.oz + bc.oz * k) > 1; };
-    if (bc.d > lim && (!atEnd || drop())) {
+    if (bc.d > lim && (!atEnd || drop()) && !surfPadAt(car.x, car.z)) {   // na plac pri moste (SURF_PADS) sa dá zísť – zábradlie tam nie je
       const nx = bc.ox / bc.d, nz = bc.oz / bc.d, push = bc.d - lim; car.x -= nx * push; car.z -= nz * push;
       const vn = car.vx * nx + car.vz * nz; if (vn > 0) { car.vx -= vn * 1.4 * nx; car.vz -= vn * 1.4 * nz; }
     }
@@ -129,7 +129,7 @@ function physics(dt) {
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
   // rieka / voda
-  if (!onR && !car.bridge && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
+  if (!onR && !car.bridge && !sb.pad && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
     const c = segClosest(car.x, car.z, s.ax, s.az, s.bx, s.bz);
     if (c.d < s.hw + 1.2) {
       let nx = car.x - c.x, nz = car.z - c.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;

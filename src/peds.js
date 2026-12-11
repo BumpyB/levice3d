@@ -278,7 +278,7 @@ function knock(p, sp, ly){
   const hv=Math.hypot(vx,vz), cap=17; if(hv>cap){ vx*=cap/hv; vz*=cap/hv; }
   Object.assign(p,{ st:'fly', vx, vz, vy:2.6+sp*.16, y:Math.max(p.y,.05), spin:rnd(-5,5)*Math.min(1,sp/18),
     h:Math.atan2(-uz,-ux) });
-  car.vx*=.86; car.vz*=.86;
+  car.vx*=.99; car.vz*=.99;   // náraz do chodca uberie len 1 % rýchlosti (na želanie používateľa)
   thud(Math.min(1,sp/20));
   say(p, pick(SAY[p.lang].hit));
   addHit();

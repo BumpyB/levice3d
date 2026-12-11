@@ -154,6 +154,174 @@
       opacity: 1;
     }
 
+    /* preteky (race.js): panel vľavo hore, odpočet v strede */
+    #raceHud {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      display: none;
+      min-width: 210px;
+      background: rgba(14, 18, 26, .82);
+      border-left: 4px solid #ffd23f;
+      border-radius: 10px;
+      padding: 8px 14px 9px;
+      color: #e6edf5;
+      font-size: 13px;
+      pointer-events: auto;
+    }
+
+    #raceHud.on {
+      display: block;
+    }
+
+    #raceHud .rh-t {
+      font-weight: 800;
+      font-size: 12px;
+      letter-spacing: .6px;
+      color: #ffd23f;
+    }
+
+    #raceHud .rh-big {
+      font-weight: 900;
+      font-size: 30px;
+      line-height: 1.15;
+    }
+
+    #raceHud .rh-big span {
+      font-size: 18px;
+      font-weight: 700;
+      margin-left: 8px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    #raceHud .rh-r {
+      font-size: 12px;
+      color: #b8c4d2;
+      margin-top: 2px;
+    }
+
+    #raceHud .rh-off {
+      margin-top: 4px;
+      font-weight: 800;
+      color: #ff6a5a;
+    }
+
+    #raceHud kbd {
+      background: #2a3444;
+      border-radius: 4px;
+      padding: 0 5px;
+      font-size: 11px;
+    }
+
+    #raceCount {
+      position: absolute;
+      left: 50%;
+      top: 34%;
+      transform: translate(-50%, -50%);
+      display: none;
+      font-weight: 900;
+      font-size: 110px;
+      color: #ffd23f;
+      text-shadow: 0 4px 0 #111, 0 0 30px rgba(0, 0, 0, .6);
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #raceCount.on {
+      display: block;
+    }
+
+    #raceCount.pop {
+      animation: racePop .45s ease-out;
+    }
+
+    @keyframes racePop {
+      from { transform: translate(-50%, -50%) scale(1.8); opacity: .2; }
+      to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    body.touch #raceHud {
+      top: auto;
+      bottom: 200px;
+    }
+
+    /* otázka áno/nie (main.js gameAsk): brána pretekov, návrat do menu */
+    #askBox {
+      position: fixed;
+      left: 50%;
+      top: 42%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      display: none;
+      min-width: 320px;
+      max-width: 90vw;
+      background: rgba(14, 18, 26, .94);
+      border: 2px solid #ffd23f;
+      border-radius: 14px;
+      padding: 18px 22px 16px;
+      color: #e6edf5;
+      font-size: 15px;
+      line-height: 1.45;
+      text-align: center;
+      box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+    }
+
+    #askBox.on {
+      display: block;
+    }
+
+    #askBox .b {
+      margin-top: 14px;
+      display: flex;
+      gap: 12px;
+      justify-content: center;
+    }
+
+    #askBox button {
+      font: inherit;
+      font-weight: 800;
+      padding: 8px 18px;
+      border-radius: 10px;
+      border: 0;
+      cursor: pointer;
+      background: #2a3444;
+      color: #e6edf5;
+    }
+
+    #askBox button.y {
+      background: #ffd23f;
+      color: #111;
+    }
+
+    #askBox kbd {
+      font-size: 11px;
+      opacity: .7;
+      margin-left: 4px;
+    }
+
+    body.touch #askBox kbd {
+      display: none;
+    }
+
+    /* dotyk: tlačidlo späť do menu (na klávesnici Esc) */
+    #menuBtn {
+      display: none;
+      position: absolute;
+      left: 12px;
+      top: 12px;
+      pointer-events: auto;
+      font: 800 13px Segoe UI, sans-serif;
+      padding: 7px 12px;
+      border-radius: 10px;
+      border: 1px solid rgba(255, 255, 255, .25);
+      background: rgba(14, 18, 26, .8);
+      color: #e6edf5;
+    }
+
+    body.touch #menuBtn {
+      display: block;
+    }
+
     #pauseBanner {
       display: none;
       position: fixed;
@@ -2625,6 +2793,7 @@
         </div><em id="nitroTxt">L-Shift</em>
       </div>
     </div>
+    <button id="menuBtn" type="button">☰ MENU</button>
     <div id="topmsg"></div>
     <div id="villageBanner"><b></b><span></span></div>
     <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie · H nápoveda</span></div>
@@ -2637,7 +2806,7 @@
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-      <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
+      <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -4689,6 +4858,7 @@
   <script src="src/moch-boom.js"></script>
   <script src="src/satellite.js"></script>
   <script src="src/cars.js"></script>
+  <script src="src/car-nula.js"></script>
   <script src="src/physics.js"></script>
   <script src="src/peds.js"></script>
   <script src="src/buses.js"></script>
@@ -4725,6 +4895,7 @@
   <script src="src/load-sound.js"></script>
   <script src="src/menu-music.js"></script>
   <script src="src/menu.js"></script>
+  <script src="src/race.js"></script>
   <script src="src/main.js"></script>
 </body>
 

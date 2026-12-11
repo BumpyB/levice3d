@@ -109,6 +109,7 @@ function renderMini(){
   if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,true,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
   if(jet && typeof samMapDraw==='function') samMapDraw(mctx, s, rot);   // zakázaný priestor LZP1, rakety PVO
   if(jet) miniFarMarks(mctx, s, rot, 170);
+  if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -207,6 +208,7 @@ function renderBigMap(){
     B.forEach((p,i)=> i? g.lineTo((p.x-car.x)*s,(p.z-car.z)*s) : g.moveTo((p.x-car.x)*s,(p.z-car.z)*s)); g.closePath(); g.stroke(); g.setLineDash([]); }
   if(jet && typeof samMapDraw==='function') samMapDraw(g, s, 0);
   miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
+  raceMapDraw(g, s, true);   // trasa pretekov a súperi (race.js)
   // bezpečné domy (počas naháňačky) a hliadky
   if(POLICE.on){
     g.fillStyle='#ffd400'; g.strokeStyle='#5a4a00'; g.lineWidth=1.5;

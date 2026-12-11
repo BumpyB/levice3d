@@ -118,12 +118,13 @@ function trafficCap(){
 function updateTraffic(dt, live){
   if(!TRAFFIC.ok){ if(WORLD && WORLD.roadGrid && CAR_MODELS.police && CAR_MODELS.police.kit) trafficInit(); if(!TRAFFIC.ok) return; }
   const cap=trafficCap(), on=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.25)/.4)) : 0;
-  let nAct=0; for(const C of TRAFFIC.cars) if(C.active && !C.park) nAct++;
+  let nAct=0; for(const C of TRAFFIC.cars) if(C.active && !C.park && !C.rival) nAct++;
   if(live){ TRAFFIC.spawnT-=dt;
     if(nAct<cap && TRAFFIC.spawnT<=0){ TRAFFIC.spawnT=.8; const C=trafficPickFree(); if(C && trafficSpawn(C)) nAct++; } }
   for(const C of TRAFFIC.cars){
     if(!C.active) continue;
     if(C.park){ C.g.visible=Math.hypot(C.x-car.x,C.z-car.z)<1500; if(live && C.kn) trafficKnockStep(C, dt, true); continue; }   // zaparkovaný Hummer – pohne sa len po náraze
+    if(C.rival){ raceRivalStep(C, dt, live); continue; }   // súper v pretekoch (race.js) – vlastná trasa, nemizne
     const dP=Math.hypot(C.x-car.x,C.z-car.z);
     const seen=dP<60 || (dP<260 && ((C.x-car.x)*Math.cos(car.h)+(C.z-car.z)*Math.sin(car.h))/dP>.3);   // ďalej je v hmle
     const jetOn=typeof JET!=='undefined' && JET.on, ffar=scene.fog? scene.fog.far : 950;
@@ -273,7 +274,7 @@ function trafficKnockStep(C, dt, seen){
 }
 // voľné auto na vypustenie: Phantom výnimočne (~1 zo 40), Hummer zriedka (~1 z 6), inak Felicia
 function trafficPickFree(){
-  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer && !c.phantom);
+  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park && !c.rival), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer && !c.phantom);
   const ph=free.find(c=>c.phantom); if(ph && Math.random()<.025) return ph;
   if(hum.length && Math.random()<.16) return hum[(Math.random()*hum.length)|0];
   return fel[0]||null;

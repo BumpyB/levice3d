@@ -317,7 +317,11 @@ const CAR_MODELS={
          rpmMax:8000, engine:'v10', paintEnv:1, backfire:true, plate:'LV090DA', plateTies:6, e46Extras:true,   // pásky: pri L a medzi D a A
          gears:[17.5,29.3,44.3,60.2,74,96],   // SMG II, 6 st. (m/s pri 8000 ot.); 6. predĺžený ako pri M5
          plates:[[0,-.15,2.142, 0,0,1],[0,.22,-2.253, 0,.18,-.98]],   // ŠPZ: stred a normála v pivote karosérie (y − 0,55); zadná na veku kufra medzi svetlami
-         exhausts:[[.22,.30,-2.30],[.345,.30,-2.30],[-.22,.30,-2.30],[-.345,.30,-2.30]], info:'R6 3.2 · 252 kW · max. 250 km/h' },
+         exhausts:[[.2825,.30,-2.30],[-.2825,.30,-2.30]], flameS:1.35, info:'R6 3.2 · 252 kW · max. 250 km/h' },   // plamene: len 2 veľké (jeden na dvojicu koncoviek), podľa želania používateľa
+  // 4nuly A3 (procedurálny model podľa fotiek od používateľa, car-nula.js), čierne, ŠPZ z fotky; motor 1.8 turbo je odhad, zvuk zo 4-valca Felicie
+  nula:{ name:'4nuly A3', label:'4NULY A3', kitFn:()=>nulaCarKit(), maxSpeed:60, power:5.2, nitro:5,
+         rpmMax:6500, engine:'felicia', info:'1.8 20V turbo · 110 kW · max. 216 km/h',
+         gears:[15.3,26.4,38.9,51.4,70] },   // 5 st. (m/s pri 6500 ot.); 5. predĺžený ako pri BMW
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
   police:{ name:'Smola Patrícia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
@@ -570,10 +574,10 @@ function splitCarChrome(group, refl){
   }
 }
 // modré plamene nitra pri koncovkách výfuku [x, y, z, (smer hore)]; pri 4 koncovkách užšie
-function carNitroFlame(parent, exhausts, dy){
+function carNitroFlame(parent, exhausts, dy, sc){
   const flame=new THREE.Group(); flame.visible=false; parent.add(flame); flame.userData.jets=[];
   for(const e of exhausts){
-    const jet=new THREE.Group(); jet.position.set(e[0], e[1]+dy, e[2]); jet.userData.s=exhausts.length>2? .7 : 1; flame.add(jet); flame.userData.jets.push(jet);
+    const jet=new THREE.Group(); jet.position.set(e[0], e[1]+dy, e[2]); jet.userData.s=sc||(exhausts.length>2? .7 : 1); flame.add(jet); flame.userData.jets.push(jet);
     if(e[3]) jet.rotation.x=Math.PI/2;   // zvislý výfuk (traktor)
     for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
       const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
@@ -910,13 +914,13 @@ async function loadCarKit(key, env){
     modelFlame.visible=false;
     modelFlame.traverse(o=>{ if(o.isMesh){ o.castShadow=false; Object.assign(o.material,{ blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, side:THREE.DoubleSide }); } });
   }
-  const flame=carNitroFlame(bodyP, M.exhausts||[[.45,.3,-2.1]], -.55);
+  const flame=carNitroFlame(bodyP, M.exhausts||[[.45,.3,-2.1]], -.55, M.flameS);
   // plamene pri podraďovaní (backfire): oranžové šľahnutia z koncoviek
   let pops=null;
   if(M.backfire){
     pops=new THREE.Group(); pops.visible=false; bodyP.add(pops); pops.userData.jets=[];
     for(const e of M.exhausts){
-      const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.exhausts.length>2? .7 : 1; pops.add(jet); pops.userData.jets.push(jet);
+      const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.flameS||(M.exhausts.length>2? .7 : 1); pops.add(jet); pops.userData.jets.push(jet);
       for(const [r,l,c,o] of [[.2,1.1,0xff4a0a,.5],[.13,.75,0xff9a20,.75],[.065,.42,0xfff2b0,.95]]){
         const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
         jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
@@ -948,6 +952,7 @@ async function buildCarModel(){
   if(!THREE.GLTFLoader || typeof DecompressionStream==='undefined') throw new Error('prehliadač nevie načítať model');
   CAR.env=carEnvMap();
   const pm=new THREE.PMREMGenerator(renderer), env=pm.fromCubemap(CAR.env).texture; pm.dispose();
+  CAR.pmrem=env;   // odrazy pre procedurálne autá (car-nula.js)
   for(const key of Object.keys(CAR_MODELS)){
     try{ CAR_MODELS[key].kit=CAR_MODELS[key].kitFn? CAR_MODELS[key].kitFn() : await loadCarKit(key, env); }
     catch(e){ console.log('Model '+CAR_MODELS[key].name+' sa nenačítal: '+e.message); }

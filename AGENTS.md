@@ -31,7 +31,7 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
 | Vozidlá a postavy | `cars.js` (modely áut, `CAR_MODELS`), `physics.js`, `peds.js`, `buses.js`, `trains.js`, `rail-extras.js` (závory, trakcia), `traffic.js` (NPC autá), `hummer.js`, `phantom.js`, `farm.js` (kombajn, Zetor), `trucks.js` (ťahač s kĺbovým návesom), `cyclists.js` |
 | Polícia | `police.js` (graf ciest, A*, zatknutie), `police-units.js`, `helicopter.js` (Mi-8, heliport), `safehouses.js` |
 | Stíhačka | `jet.js` (MiG-29, letový model, HUD), `jet-lock.js` (zámok, navádzané rakety), `sam.js` (LZP1, PVO, svetlice), `satellite.js` (pohľad nad 1 km), `moch-boom.js` (cutscéna) |
-| UI, zvuk, ostatné | `hud.js` (minimapa, veľká mapa), `audio.js` (motory, hudba), `load-sound.js`, `menu-music.js`, `menu.js` (menu: výber vozidla s točiacimi sa modelmi, výber miesta s náhľadom), `retro.js` (retro filter), `dev.js` (režim vývojára), `main.js` (stav hry, ovládanie, `loop()`, `boot()`) |
+| UI, zvuk, ostatné | `hud.js` (minimapa, veľká mapa), `audio.js` (motory, hudba), `load-sound.js`, `menu-music.js`, `menu.js` (menu: výber vozidla s točiacimi sa modelmi, výber miesta s náhľadom), `retro.js` (retro filter), `dev.js` (režim vývojára), `race.js` (preteky A → B so súpermi), `main.js` (stav hry, ovládanie, `loop()`, `boot()`) |
 
 ## Spustenie, build a testy
 

@@ -59,7 +59,7 @@ function cycKnock(c, sp, src){   // src: kto zrazil (predvolene hráčovo auto; 
   say(P, pick(SAY[P.lang].hit));
   const o=c.mesh.userData.bike, rot=c.mesh.rotation.y; c.mesh.rotation.set(0,0,0); o.rotation.y=rot;
   c.st='down'; c.fall={ x:0, y:0, z:0, vx:vx*.6, vz:vz*.6, vy:1+sp*.05, spin:(Math.random()-.5)*6, roll:0, up:0 };
-  if(!src){ car.vx*=.9; car.vz*=.9; }
+  if(!src){ car.vx*=.97; car.vz*=.97; }   // hráč: náraz ubere len 3 % rýchlosti (10 % pôsobilo ako múr)
 }
 function cycBike(c, dt){   // bicykel: odskočí, prevráti sa na bok a odkĺže; pri zdvíhaní sa postaví
   const F=c.fall, o=c.mesh.userData.bike;
