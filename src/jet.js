@@ -616,7 +616,7 @@ function jetMesh(dt){
 // havária: výbuch (záblesk + dym), po 3,5 s nová stíhačka na dráhe
 // výbuch: ohnivé gule (aditívne) a dym zo spritov; jeden pre haváriu stíhačky, ďalšie z bazéna pre rakety
 let JET_PUFF_TEX=null;
-function jetPuffTex(){ return JET_PUFF_TEX||(JET_PUFF_TEX=new THREE.CanvasTexture(texCanvas(64,64,g=>{ const gr=g.createRadialGradient(32,32,2,32,32,31); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); }))); }
+function jetPuffTex(){ return JET_PUFF_TEX||(JET_PUFF_TEX=fxRadialTex(64,2,31,[[0,255,255,255,1],[1,255,255,255,0]])); }   // bez canvasu – v Safari šum (util.js fxPixelTex)
 function jetMakeBoom(){
   const B={ g:new THREE.Group(), parts:[], t:9, k:1 }; B.g.userData.sat=true; scene.add(B.g); B.g.visible=false;
   for(let i=0;i<14;i++){ const fire=i<5, m=new THREE.SpriteMaterial({ map:jetPuffTex(), color:fire? 0xffa040 : 0x3a3633, transparent:true, depthWrite:false, blending:fire? THREE.AdditiveBlending : THREE.NormalBlending, fog:false });

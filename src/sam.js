@@ -294,8 +294,7 @@ function samMissileStep(M,dt){
 /* ---------- klamné ciele: dávka = 2 svetlice + 2 chaff z chvosta. Svetlice horia ~4 s a padajú, chaff je oblak kovových pásikov,
    ktorý v prúde vzduchu hneď zastane a pomaly klesá (~5 s). Pravdepodobnosť odlákania rakety sa ráta raz za dávku. ---------- */
 let SAM_FLARE_TEX=null;
-function samFlareTex(){ return SAM_FLARE_TEX||(SAM_FLARE_TEX=new THREE.CanvasTexture(texCanvas(64,64,g=>{ const gr=g.createRadialGradient(32,32,1,32,32,31);
-  gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.25,'rgba(255,240,200,.9)'); gr.addColorStop(.6,'rgba(255,170,60,.35)'); gr.addColorStop(1,'rgba(255,120,20,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64); }))); }
+function samFlareTex(){ return SAM_FLARE_TEX||(SAM_FLARE_TEX=fxRadialTex(64,1,31,[[0,255,255,255,1],[.25,255,240,200,.9],[.6,255,170,60,.35],[1,255,120,20,0]])); }   // bez canvasu – v Safari šum
 function samFlareObj(){
   const g=new THREE.Group(); g.userData.sat=true;
   const m1=new THREE.SpriteMaterial({ map:samFlareTex(), transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); m1.userData.glow=true;

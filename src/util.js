@@ -63,6 +63,25 @@ function pointInPoly(x,z,pts){
   }
   return inside;
 }
+// textúra vypočítaná po pixeloch (bez canvasu): Safari pri prenose canvasu s prechodom do WebGL pridá farebný šum
+// (dym a výbuchy vyzerali ako pestrofarebný sneh) – DataTexture ide do GPU priamo. fn(x,y,o) zapíše o=[r,g,b,a] v 0..1
+function fxPixelTex(S, fn){
+  const d=new Uint8Array(S*S*4), o=[0,0,0,0];
+  for(let y=0;y<S;y++) for(let x=0;x<S;x++){ o[0]=o[1]=o[2]=1; o[3]=0; fn(x+.5,y+.5,o); const i=(y*S+x)*4;
+    for(let c=0;c<4;c++) d[i+c]=Math.round(255*Math.max(0,Math.min(1,o[c]))); }
+  const t=new THREE.DataTexture(d,S,S,THREE.RGBAFormat);
+  t.magFilter=THREE.LinearFilter; t.minFilter=THREE.LinearMipmapLinearFilter; t.generateMipmaps=true; t.needsUpdate=true;
+  return t;
+}
+// sústredný radiálny prechod ako canvas createRadialGradient(c,c,r0,c,c,r1); stops=[[t, r,g,b (0..255), a (0..1)], …], miešanie s predvynásobenou alfou
+function fxRadialTex(S, r0, r1, stops){
+  const c=S/2;
+  return fxPixelTex(S,(x,y,o)=>{ const t=Math.max(0,Math.min(1,(Math.hypot(x-c,y-c)-r0)/(r1-r0)));
+    let k=1; while(k<stops.length-1 && stops[k][0]<t) k++;
+    const A=stops[k-1], B=stops[k], f=B[0]>A[0]? Math.max(0,Math.min(1,(t-A[0])/(B[0]-A[0]))) : 1, a=A[4]+(B[4]-A[4])*f;
+    for(let ch=0;ch<3;ch++){ const pm=A[ch+1]*A[4]+(B[ch+1]*B[4]-A[ch+1]*A[4])*f; o[ch]= a>0? pm/a/255 : B[ch+1]/255; }
+    o[3]=a; });
+}
 function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
 
 /* ---------------- 2. mapové dáta (vložené v tomto súbore, nič sa nesťahuje) ---------------- */

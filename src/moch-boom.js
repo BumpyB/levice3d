@@ -29,8 +29,9 @@ function mochBoomStart(hit){
 // sprity hríbu (dym + oranžová žiara) a prekrytia obrazovky (pruhy, záblesk, titulok)
 function mochBoomBuild(){
   if(BOOM.grp) return;
-  const tex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ for(let i=0;i<26;i++){ const x=40+Math.random()*48, y=40+Math.random()*48, r=18+Math.random()*26, gr=g.createRadialGradient(x,y,1,x,y,r);
-    gr.addColorStop(0,'rgba(255,255,255,.55)'); gr.addColorStop(1,'rgba(255,255,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); } }));
+  // 26 prekrývajúcich sa mäkkých kruhov (alfa .55 → 0), skladané ako source-over; po pixeloch bez canvasu – v Safari bol hríb pestrofarebný šum
+  const blobs=[]; for(let i=0;i<26;i++) blobs.push([40+Math.random()*48, 40+Math.random()*48, 18+Math.random()*26]);
+  const tex=fxPixelTex(128,(x,y,o)=>{ let tr=1; for(const [bx,by,r] of blobs){ const t=Math.min(1,Math.max(0,(Math.hypot(x-bx,y-by)-1)/(r-1))); tr*=1-.55*(1-t); } o[3]=1-tr; });
   const G=new THREE.Group(); G.visible=false; scene.add(G); BOOM.grp=G;   // skrytý až do cutscény (165 spritov)
   const mk=(add,color)=>{ const m=new THREE.SpriteMaterial({ map:tex, color, transparent:true, depthWrite:false, fog:false, blending:add? THREE.AdditiveBlending : THREE.NormalBlending });
     if(add) m.userData.glow=true; const s=new THREE.Sprite(m); s.frustumCulled=false; s.renderOrder=add? 3 : 2; G.add(s); return s; };   // renderOrder: nad obláčikmi oblohy (−2)

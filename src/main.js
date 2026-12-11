@@ -73,7 +73,8 @@ window.addEventListener('keydown', e=>{
     if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
     else gameResume();
   }
-  // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H alebo P pokračuje
+  // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H, P alebo Esc pokračuje
+  if(e.code==='Escape' && !e.repeat && state==='paused' && HELP_OPEN){ gameResume(); return; }   // return: ten istý Esc by v stave drive hneď otvoril otázku „Späť do menu“
   if(e.code==='KeyH' && !e.repeat && (state==='drive'||state==='paused')){
     if(state==='drive'){ state='paused'; HELP_OPEN=true; hornOff(); }
     else gameResume();
