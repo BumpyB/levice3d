@@ -216,7 +216,7 @@ function startDrive(){
 function placeCar(x,z,h){
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
   cycTarget.at=0; pedTarget.at=0;                  // počet cyklistov a chodcov podľa nového okolia
-  car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0;
+  car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0; car.flat=[0,0,0,0];   // nové miesto (prepustenie, nemocnica…) = celé pneumatiky
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
 // R: späť na najbližšiu cestu, v smere čo najbližšom k doterajšiemu
@@ -303,7 +303,8 @@ function updateCarMesh(dt){
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
   const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y, 3.6).h;   // terén alebo mostovka; širší pás – šikmo pri zábradlí sú rohy auta nad parapetom a inak by kolesá „videli“ zem pod mostom a auto sa prepadlo
   const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
-  const fl=gh(wx,wf), fr=gh(-wx,wf), rl=gh(wx,wr), rr=gh(-wx,wr);
+  const F=car.flat||PHYS_NO_FLAT, fd=.11;   // prestrelená pneumatika: roh auta klesne na disk
+  const fl=gh(wx,wf)-F[0]*fd, fr=gh(-wx,wf)-F[1]*fd, rl=gh(wx,wr)-F[2]*fd, rr=gh(-wx,wr)-F[3]*fd;
   const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4;
   // výskok: na ostrove kruhového objazdu (roundabouts.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
   // padalo, letí po balistickej dráhe a pri dopade otrasie kamerou. Inde sa výška prilepí na terén ako doteraz
@@ -406,6 +407,7 @@ function loop(tms){
   updatePolice(dt, state==='drive');
   if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
   updateHelicopter(dt, state==='drive');
+  flatSparksUpdate(dt);   // iskry z diskov prestrelených kolies (helicopter.js)
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
   updateMochovce(dt);

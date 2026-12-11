@@ -2637,7 +2637,7 @@
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-      <b>V</b> – iné vozidlo (autá / Zetor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
+      <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -2692,7 +2692,7 @@
     <div id="placePage">
       <div class="card side menuL">
       <button id="backbtn" type="button">← Iné vozidlo<span class="kbOnly"> (Esc)</span></button>
-      <div class="car">PEUGEOT 307</div>
+      <div class="car">LEVICA 307</div>
       <div class="pickHint">Kde začneš<span class="kbOnly"> · ↑ ↓</span></div>
       <div class="pick" id="placePick"></div>
       <div class="pickHint">Denná doba<span class="kbOnly"> · ← →</span></div>
@@ -2711,7 +2711,7 @@
         <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
         <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
-        <div><b>Vozidlo</b> <kbd>V</kbd> prepína autá, Zetor, kombajn, kamión a autobus</div>
+        <div><b>Vozidlo</b> <kbd>V</kbd> prepína autá, traktor, kombajn, kamión a autobus</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
         <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
@@ -3181,7 +3181,7 @@
               <path d="M40,150 L40,72 L150,72 L172,96 L204,100 L204,150 Z" fill="#4c9a2a" />
               <path d="M48,72 L58,40 L148,40 L148,72 Z" fill="#efebe0" />
               <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17"
-                fill="#4c9a2a">CLAAS</text>
+                fill="#4c9a2a">KLAS</text>
               <path d="M60,60 L148,52" stroke="#3c7a22" stroke-width="6" />
               <rect x="150" y="40" width="48" height="58" fill="#b9d4dc" stroke="#2c3a2c" stroke-width="3" />
               <rect x="144" y="32" width="60" height="9" fill="#f2f0ea" />
@@ -3791,7 +3791,7 @@
                 <rect x="132" y="12" width="7" height="58" fill="#2a2a2a" />
                 <path d="M120,70 L220,74 L228,118 L120,118 Z" fill="#c8322a" />
                 <rect x="120" y="86" width="108" height="10" fill="#1d1d1d" />
-                <text x="138" y="94" font-family="Arial,sans-serif" font-weight="900" font-size="8" fill="#fff">ZETOR 7245</text>
+                <text x="138" y="94" font-family="Arial,sans-serif" font-weight="900" font-size="8" fill="#fff">TRAKTOR 7245</text>
                 <rect x="224" y="84" width="10" height="22" fill="#222" />
                 <circle cx="229" cy="90" r="4" fill="#fff4b0" />
                 <rect x="40" y="16" width="78" height="86" fill="#a8c6d2" stroke="#2a2a2a" stroke-width="5" />
@@ -4366,7 +4366,7 @@
           <g transform="translate(330,500)">
             <path d="M40,150 L40,72 L150,72 L172,96 L204,100 L204,150 Z" fill="#4c9a2a" />
             <path d="M48,72 L58,40 L148,40 L148,72 Z" fill="#efebe0" />
-            <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17" fill="#4c9a2a">CLAAS</text>
+            <text x="66" y="62" font-family="Arial,sans-serif" font-weight="900" font-size="17" fill="#4c9a2a">KLAS</text>
             <rect x="150" y="40" width="48" height="58" fill="#b9d4dc" stroke="#2c3a2c" stroke-width="3" />
             <rect x="144" y="32" width="60" height="9" fill="#f2f0ea" />
             <rect x="170" y="24" width="8" height="8" fill="#ff9a1a" />
@@ -4613,6 +4613,8 @@
   <script src="lib/GLTFLoader.js"></script>
   <!-- model BMW M5 (bmw_m5.glb, gzip + base64) -->
   <script src="data/car-m5.js"></script>
+  <!-- model BMW M3 E46 (SketchUp model.dae → GLB, tools/e46_dae.py; gzip + base64) -->
+  <script src="data/car-e46.js"></script>
   <!-- model Peugeot 307 (peugeot307.glb, gzip + base64) -->
   <script src="data/car-p307.js"></script>
   <!-- model Škoda Felicia – polícia (z skoda+felicia+1998.zip, SketchUp DAE → GLB, tools/felicia_convert.js; gzip + base64) -->

@@ -149,6 +149,7 @@ function updateTraffic(dt, live){
     for(const o of farmBodies()){ if(Math.abs(o.x-C.x)>40 || Math.abs(o.z-C.z)>40) continue; const a=ahead(o.x,o.z,2.2,-1,35); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2); }
     // kamión s návesom na ceste – autá spomalia za ním
     if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-C.x)>45 || Math.abs(o.z-C.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,40); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2.5); }
+    { const g=npcProbe(C,C.npcK||'car',C.x,C.z,C.h,C.hl,C.hw||TRAFFIC_HW,Math.max(2.5,Math.min(13,C.v*.9+2))); if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel (križujúce, zatáčajúce)
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
     C.brake=vT<C.v-.5;
@@ -276,4 +277,46 @@ function trafficPickFree(){
   const ph=free.find(c=>c.phantom); if(ph && Math.random()<.025) return ph;
   if(hum.length && Math.random()<.16) return hum[(Math.random()*hum.length)|0];
   return fel[0]||null;
+}
+// --- poistka proti prekrývaniu NPC vozidiel (autá, autobusy, kamióny) ---
+// pravidlá „vozidlo v mojom pruhu pred sebou“ v každom module nevidia vozidlo, ktoré križuje cestu alebo sa
+// do pruhu zatáča zadkom (dlhý autobus, náves) – vozidlá sa potom prekryli. Tu sa krátka sonda pred predkom
+// (otočený obdĺžnik, dĺžka podľa rýchlosti) testuje proti skutočným obrysom všetkých vozidiel.
+const NPC_BOX={ t:-1, list:[] };
+function npcBoxes(){
+  const now=performance.now(); if(now-NPC_BOX.t<30) return NPC_BOX.list;   // raz za snímku
+  NPC_BOX.t=now; const L=NPC_BOX.list; L.length=0;
+  const add=(x,z,h,hl,hw,o,k,v)=>L.push({ x, z, h, hl, hw, o, k, v });
+  if(TRAFFIC.ok) TRAFFIC.cars.forEach((C,i)=>{ C.npcK=C.npcK||'car'+i; if(C.active) add(C.x,C.z,C.h,C.hl,C.hw||TRAFFIC_HW,C,C.npcK,C.v); });   // Hummer a Phantom nemajú id
+  for(const B of BUSES) if(B.active && B.cx!==undefined) add(B.cx,B.cz,B.h,BUS_L/2,BUS_W/2,B,'bus'+B.id,B.v);
+  if(typeof truckBodies==='function') for(const b of truckBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'trk'+TRUCKS.list.indexOf(b.V),b.V.v);
+  if(typeof farmBodies==='function') for(const b of farmBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'farm',0);
+  if(POLICE.on) for(const U of POLICE.units) add(U.x,U.z,U.h,TRAFFIC_HL,TRAFFIC_HW,U,'pol',1);
+  if(!(typeof JET!=='undefined' && JET.on)) add(car.x,car.z,car.h,CAR_HL,CAR_HW,car,'player',1);
+  return L;
+}
+// prienik dvoch otočných obdĺžnikov (SAT, 4 osi)
+function npcObbHit(a,b){
+  const ax=Math.cos(a.h), az=Math.sin(a.h), bx=Math.cos(b.h), bz=Math.sin(b.h), dx=b.x-a.x, dz=b.z-a.z;
+  for(const [ux,uz] of [[ax,az],[-az,ax],[bx,bz],[-bz,bx]]){
+    const ra=a.hl*Math.abs(ax*ux+az*uz)+a.hw*Math.abs(-az*ux+ax*uz), rb=b.hl*Math.abs(bx*ux+bz*uz)+b.hw*Math.abs(-bz*ux+bx*uz);
+    if(Math.abs(dx*ux+dz*uz)>ra+rb) return false; }
+  return true;
+}
+const _npcPr={ x:0, z:0, h:0, hl:0, hw:0 }, NPC_PROBE_STEPS=[1.2,2.5,4,6,9,13];
+// voľná dráha (m) pred predkom vozidla so stredom x,z, smerom h a polrozmermi hl/hw; o = vlastník (vlastné diely sa preskočia),
+// k = poradie pri vzájomnom blokovaní; vráti 1e9, ak je voľno do look
+function npcProbe(o,k,x,z,h,hl,hw,look){
+  const L=npcBoxes(), fx=Math.cos(h), fz=Math.sin(h), P=_npcPr; let prev=0;
+  for(const s of NPC_PROBE_STEPS){ if(s>look+.01 && prev>0) break; const len=Math.min(s,look);
+    P.h=h; P.hl=len/2; P.hw=hw+.15; P.x=x+fx*(hl+len/2); P.z=z+fz*(hl+len/2);
+    for(const b of L){ if(b.o===o || Math.abs(b.x-P.x)>b.hl+P.hl+4 || Math.abs(b.z-P.z)>b.hl+P.hl+4 || !npcObbHit(P,b)) continue;
+      // vzájomné blokovanie (obaja majú toho druhého pred predkom, napr. protiidúce v oblúku): ide to s menším k, druhé čaká –
+      // inak by obaja stáli navždy; tesne pred druhým (prvý krok sondy) zastaví aj to s prednosťou
+      if(prev>0 && b.k!=='player' && b.k!=='farm' && b.k!=='pol' && k<b.k){ const bf=Math.cos(b.h), bs=Math.sin(b.h);
+        const Q={ h:b.h, hl:2, hw:b.hw+.15, x:b.x+bf*(b.hl+2), z:b.z+bs*(b.hl+2) };
+        if(npcObbHit(Q,{ x, z, h, hl, hw })) continue; }
+      return prev; }
+    prev=len; if(len>=look) break; }
+  return 1e9;
 }

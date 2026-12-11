@@ -124,10 +124,10 @@ function buildCombineModel(){
   G.add(P.build());
   // nápisy CLAAS / MEDION 310 na zásobníku, MEDION na lište pod kabínou, CLAAS a C 390 na štítoch lišty
   const claas=farmTextTex(512,128,(g,w,h)=>{ g.fillStyle='#d9301e'; g.font='900 104px Arial Black, Arial'; g.textAlign='center'; g.textBaseline='middle';
-    g.save(); g.scale(1.18,1); g.fillText('CLAAS',w/2/1.18,h/2+6); g.restore(); });
+    g.save(); g.scale(1.18,1); g.fillText('KLAS',w/2/1.18,h/2+6); g.restore(); });
   const medion=farmTextTex(512,96,(g,w,h)=>{ g.fillStyle='#3f4347'; g.font='bold 78px Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('MEDION 310',w/2,h/2+4); });
   const med2=farmTextTex(256,64,(g,w,h)=>{ g.fillStyle='#55595d'; g.font='bold 44px Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('MEDION',w/2,h/2+3); });
-  const hdr=farmTextTex(256,128,(g,w,h)=>{ g.fillStyle='#d9301e'; g.font='900 50px Arial Black, Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('CLAAS',w/2,40);
+  const hdr=farmTextTex(256,128,(g,w,h)=>{ g.fillStyle='#d9301e'; g.font='900 50px Arial Black, Arial'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('KLAS',w/2,40);
     g.fillStyle='#333'; g.font='bold 40px Arial'; g.fillText('C 390',w/2,96); });
   const vents=farmTextTex(128,128,(g,w,h)=>{ g.fillStyle='#2a2c2e'; for(let i=0;i<9;i++) g.fillRect(8,6+i*13,w-16,7); });
   for(const sd of [-1,1]){
@@ -233,7 +233,7 @@ function buildZetorModel(){
   for(const sd of [-1,1]){ const l=new THREE.Mesh(new THREE.BoxGeometry(.14,.1,.06), lamp); l.position.set(sd*.38,y1+.11,.76); lampG.add(l); }
   G.add(lampG);
   // nápis ZETOR 7245 na čiernom páse kapoty, mriežka masky
-  const zt=farmTextTex(512,64,(g,w,h)=>{ g.fillStyle='#f2f2f2'; g.font='bold 46px Arial'; g.textBaseline='middle'; g.fillText('ZETOR',40,h/2+3); g.fillText('7245',300,h/2+3); });
+  const zt=farmTextTex(512,64,(g,w,h)=>{ g.fillStyle='#f2f2f2'; g.font='bold 46px Arial'; g.textBaseline='middle'; g.fillText('TRAKTOR',40,h/2+3); g.fillText('7245',300,h/2+3); });
   const grille=farmTextTex(128,128,(g,w,h)=>{ g.fillStyle='#202020'; g.fillRect(0,0,w,h); g.fillStyle='#000'; for(let i=0;i<16;i++) g.fillRect(4,40+i*5.5,w-8,3); });
   for(const sd of [-1,1]) G.add(farmDecal(zt, 1.3, .14, sd*.457, 1.45, 1.85, sd));
   for(const sd of [-1,1]) G.add(farmDecal(grille, .38, .3, sd*.456, 1.18, 2.05, sd));

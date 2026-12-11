@@ -1990,7 +1990,7 @@ function artBuildBmwStlp(){
     const t=new THREE.Mesh(new THREE.CylinderGeometry(wr,wr,.19,16),tyre); t.rotation.z=Math.PI/2; t.position.set(sx*.70,wr,z); t.castShadow=true; A.add(t);
     const h=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.02,14),hub); h.rotation.z=Math.PI/2; h.position.set(sx*.80,wr,z); A.add(h); }
   artBarrier(c.x,c.z,.6,.6,0,'bmw-stlp',P.gy+carY+1.5);
-  console.log('Vrak BMW na stĺpe (nadjazd Kalnická): '+Math.round(c.x)+','+Math.round(c.z)+' výška '+carY.toFixed(1)+' m');
+  console.log('Vrak EBND na stĺpe (nadjazd Kalnická): '+Math.round(c.x)+','+Math.round(c.z)+' výška '+carY.toFixed(1)+' m');
 }
 
 

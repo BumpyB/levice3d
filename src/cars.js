@@ -212,7 +212,7 @@ function drawPlateText(g, cx, cy, h, maxW, text){
   const wid=t=>{ let w=0; for(const c of t) w+=g.measureText(c).width+sp; return w-sp; };
   const wa=wid(a), wb=wid(b), tot=wa+wb+sw+2*gap, k=Math.min(.82,maxW/tot);   // písmo stlačené do šírky ako na tabuľke
   const base=fs*.36;   // účiaria tak, aby veľké písmená boli v strede
-  const run=(t,x)=>{ for(const c of t){ g.fillText(c,x,base); x+=g.measureText(c).width+sp; } return x-sp; };
+  const pos=[], run=(t,x)=>{ for(const c of t){ const w=g.measureText(c).width; g.fillText(c,x,base); pos.push([cx+x*k, cx+(x+w)*k]); x+=w+sp; } return x-sp; };
   g.save(); g.translate(cx,cy); g.scale(k,1); let x=-tot/2;
   g.fillStyle='#161616'; x=run(a,x)+gap;
   // štátny znak: biely lem, červený štít, biely dvojkríž na modrom trojvrší (znak sa nestláča)
@@ -240,8 +240,9 @@ function drawPlateText(g, cx, cy, h, maxW, text){
   g.restore();
   x+=sw+gap; g.fillStyle='#161616'; run(b,x);
   g.restore();
+  return pos;   // [x0,x1] každého znaku na plátne
 }
-function plateTexture(text){
+function plateTexture(text, ties){
   const Wc=1040, Hc=224, cv=document.createElement('canvas'); cv.width=Wc; cv.height=Hc; const g=cv.getContext('2d');
   const rr=(x,y,w,h,r)=>{ g.beginPath(); g.moveTo(x+r,y); g.arcTo(x+w,y,x+w,y+h,r); g.arcTo(x+w,y+h,x,y+h,r); g.arcTo(x,y+h,x,y,r); g.arcTo(x,y,x+w,y,r); g.closePath(); };
   g.fillStyle='#8d8f8c'; g.fillRect(0,0,Wc,Hc);   // hliníkový okraj
@@ -253,8 +254,16 @@ function plateTexture(text){
   for(let k=0;k<12;k++){ const a=k/12*Math.PI*2, px=64+Math.cos(a)*31, py=76+Math.sin(a)*31;
     g.beginPath(); for(let j=0;j<10;j++){ const r=j%2? 2.6 : 6.4, b=-Math.PI/2+j*Math.PI/5; g.lineTo(px+Math.cos(b)*r, py+Math.sin(b)*r); } g.closePath(); g.fill(); }
   g.fillStyle='#fff'; g.font='600 44px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='alphabetic'; g.fillText('SK',64,182);
-  drawPlateText(g, 578, 112, Hc, 880, text);
-  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=8; return tex;
+  const pos=drawPlateText(g, 578, 112, Hc, 880, text);
+  const tex=new THREE.CanvasTexture(cv); tex.anisotropy=8;
+  if(ties){   // biele sťahovacie pásky: medzi modrým pásom a 1. znakom, medzi znakmi ties-1 a ties (poradie s medzerou bez znaku)
+    const tx=[(116+pos[0][0])/2, (pos[ties-1][1]+pos[ties][0])/2];
+    for(const x of tx){ const gr=g.createLinearGradient(x-9,0,x+9,0); gr.addColorStop(0,'#cfd2d0'); gr.addColorStop(.5,'#fbfcfa'); gr.addColorStop(1,'#c4c7c5');
+      g.fillStyle=gr; g.fillRect(x-9,0,18,Hc);
+      g.fillStyle='rgba(0,0,0,.18)'; for(let y=6;y<Hc;y+=7) g.fillRect(x-8,y,16,2); }   // rebrovanie pásky
+    tex.plateTies=tx.map(x=>(x/Wc-.5));   // poloha na tabuľke (podiel šírky)
+  }
+  return tex;
 }
 function buildWheel(side, front){
   const steer=new THREE.Group(), spin=new THREE.Group(); steer.add(spin);
@@ -286,30 +295,40 @@ function buildWheel(side, front){
    Jazdné parametre podľa testovacej plochy: výkon (m/s² pri štarte) a maximálka (m/s).
    Ak sa model nedá načítať (starý prehliadač bez DecompressionStream), použije sa procedurálne auto. */
 const CAR_MODELS={
-  p307:{ name:'Peugeot 307', label:'PEUGEOT 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
-         rpmMax:4600, engine:'diesel', paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 HDi diesel · 80 kW · max. 187 km/h' },
-  m5:  { name:'BMW M5', label:'BMW M5', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
+  p307:{ name:'Levica 307', label:'LEVICA 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
+         rpmMax:4600, engine:'diesel', paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 HDi diesel · 80 kW · max. 187 km/h',
+         // znaky Peugeot (chróm): lev vpredu, lev a nápis vzadu [x0,x1,y0,y1,z0,z1, náhrada]; levy na stredoch kolies (polomer)
+         debadge:{ body:[[-.2,.2,0,9,1.6,9,'emblem'],[-.2,.2,.8,9,-9,-1.6,'emblem'],[.25,.65,.8,9,-9,-1.6,'text']], capR:.042 } },
+  m5:  { name:'EBND M5', label:'EBND M5', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
          rpmMax:8250, engine:'v10', paintEnv:1, backfire:true, plate:'LV826EM',
          gears:[19.5,29.4,43,56,67,80,115],   // SMG7 (m/s pri 8250 ot.); 7. predĺžený, nech na maximálke netočí cez ~6100
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],   // ŠPZ: stred a normála (model má len 3D text)
-         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h' },
+         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h',
+         debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },   // logo na stredoch kolies → kríž (carDebadge)
   // to isté BMW s maskáčovou fóliou (podľa fotky: khaki, piesková, tmavoolivová), ŠPZ z fotky
-  m5camo:{ name:'BMW M5 Camo', label:'BMW M5 CAMO', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
+  m5camo:{ name:'EBND M5 Camo', label:'EBND M5 CAMO', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
          rpmMax:8250, engine:'v10', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
          gears:[19.5,29.4,43,56,67,80,115],
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],
-         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'maskáčová fólia · V10 5.0 · 373 kW' },
+         exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'maskáčová fólia · V10 5.0 · 373 kW',
+         debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },
+  // BMW M3 E46 (tuning model zo SketchUpu, tools/e46_dae.py), červená, ŠPZ od používateľa; zvuk motora z nahrávky M5 (vlastnú S54 nemáme)
+  e46:{ name:'EBND M3 E46', label:'EBND M3 E46', b64:()=>window.LEVICE_CAR_GLB_E46, maxSpeed:72, power:6.4, nitro:5.5,
+         rpmMax:8000, engine:'v10', paintEnv:1, backfire:true, plate:'LV090DA', plateTies:6, e46Extras:true,   // pásky: pri L a medzi D a A
+         gears:[17.5,29.3,44.3,60.2,74,96],   // SMG II, 6 st. (m/s pri 8000 ot.); 6. predĺžený ako pri M5
+         plates:[[0,-.15,2.142, 0,0,1],[0,.22,-2.253, 0,.18,-.98]],   // ŠPZ: stred a normála v pivote karosérie (y − 0,55); zadná na veku kufra medzi svetlami
+         exhausts:[[.22,.30,-2.30],[.345,.30,-2.30],[-.22,.30,-2.30],[-.345,.30,-2.30]], info:'R6 3.2 · 252 kW · max. 250 km/h' },
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
-  police:{ name:'Škoda Felicia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
+  police:{ name:'Smola Patrícia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
          exhausts:[[-.45,.3,-1.95]], info:'' },
   // civilná Felicia (kópia modelu policajnej bez majáka a polepu) a traktor Zetor 7245 (model z farm.js)
-  felicia:{ name:'Škoda Felicia', label:'ŠKODA FELICIA', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
+  felicia:{ name:'Smola Patrícia', label:'SMOLA PATRÍCIA', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
          rpmMax:4500, engine:'felicia', paintEnv:.55, info:'1.3 MPI · 50 kW · max. 155 km/h' },
-  zetor:{ name:'Zetor 7245', label:'ZETOR 7245', tag:'TRAKTOR', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
+  zetor:{ name:'Traktor 7245', label:'TRAKTOR 7245', tag:'TRAKTOR', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
          rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' },
   // veľké stroje z NPC premávky (farm.js, trucks.js, buses.js) – rýchlosti a výkony sú herné odhady, nie údaje výrobcu
-  combine:{ name:'Kombajn CLAAS Medion 310', label:'KOMBAJN CLAAS', tag:'KOMBAJN', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
+  combine:{ name:'Kombajn Klas Medion 310', label:'KOMBAJN KLAS', tag:'KOMBAJN', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
          rpmMax:2300, engine:'zetor', info:'Medion 310 · lišta C 390 · max. 25 km/h' },
   truck:{ name:'Kamión s návesom', label:'KAMIÓN', tag:'KAMIÓN', kitFn:()=>truckCarKit(), maxSpeed:25, power:2.3, mass:10, nitro:2.5,
          rpmMax:2200, engine:'truck', info:'ťahač s plachtovým návesom · max. 90 km/h' },
@@ -344,14 +363,191 @@ function setCarPlates(M, body, bodyP, mats){
   }
   if(M.plates){
     if(mats.plateWhite) body.traverse(o=>{ if(o.isMesh && o.material===mats.plateWhite) o.visible=false; });
-    const mat=new THREE.MeshLambertMaterial({ map:plateTexture(M.plate) }), up=new THREE.Vector3(0,1,0);
+    const tex=plateTexture(M.plate, M.plateTies), mat=new THREE.MeshLambertMaterial({ map:tex }), up=new THREE.Vector3(0,1,0);
+    const tieMat=tex.plateTies && new THREE.MeshLambertMaterial({ color:0xffffff, emissive:0x262626 });
     for(const q of M.plates){
       const z=new THREE.Vector3(q[3],q[4],q[5]).normalize(), x=new THREE.Vector3().crossVectors(up,z).normalize(), y=new THREE.Vector3().crossVectors(z,x);
       const m=new THREE.Mesh(new THREE.PlaneGeometry(.52,.112), mat);
       m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z));
       m.position.set(q[0],q[1],q[2]).addScaledVector(z,.004); bodyP.add(m);
+      if(tieMat) for(const u of tex.plateTies){   // páska obopína tabuľku, hore zámok
+        const t=new THREE.Mesh(new THREE.BoxGeometry(.011,.124,.008), tieMat); t.position.set(u*.52,0,0); m.add(t);
+        const h=new THREE.Mesh(new THREE.BoxGeometry(.016,.015,.012), tieMat); h.position.set(u*.52,.066,.002); m.add(h);
+      }
     }
   }
+}
+// erb mesta Levice (zjednodušený podľa obrázka od používateľa): štít so žltým (vľavo) a zeleným (vpravo) lemom,
+// modré pole, žltý korunovaný lev s červenou ružou v labe, vľavo dole zelené plamene; súradnice v pixeloch predlohy 1280×1507
+function carLeviceErb(g, W, H){
+  const s=Math.min(W,H)/1507, ox=(W-1280*s)/2, oy=(H-1507*s)/2;
+  g.save(); g.translate(ox,oy); g.scale(s,s); g.lineJoin='round'; g.lineCap='round';
+  const shieldPath=(x0,x1,y0,ys,yb)=>{ const c=(x0+x1)/2; g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y0); g.lineTo(x1,ys);
+    g.bezierCurveTo(x1,ys+(yb-ys)*.55,c+(x1-c)*.45,yb,c,yb); g.bezierCurveTo(c-(c-x0)*.45,yb,x0,ys+(yb-ys)*.55,x0,ys); g.closePath(); };
+  const poly=(pts,fill)=>{ g.beginPath(); for(let k=0;k<pts.length;k+=2) g.lineTo(pts[k],pts[k+1]); g.closePath(); g.fillStyle=fill; g.fill(); g.stroke(); };
+  g.strokeStyle='#26261e'; g.lineWidth=18;
+  shieldPath(10,1270,10,950,1500); g.save(); g.clip();
+  g.fillStyle='#e5e43c'; g.fillRect(0,0,640,1507); g.fillStyle='#4caf3f'; g.fillRect(640,0,640,1507); g.restore(); g.stroke();
+  shieldPath(155,1125,155,880,1340); g.fillStyle='#146aa8'; g.fill(); g.stroke(); g.save(); g.clip();
+  g.lineWidth=14;
+  for(const [x,y,h] of [[225,720,520],[315,850,440],[405,985,330]])   // plamene
+    poly([x-55,y+h*.35, x,y, x+20,y+h*.25, x+60,y+h*.6, x+50,y+h, x-20,y+h*1.05, x-70,y+h*.75],'#4caf3f');
+  g.lineWidth=40; g.strokeStyle='#26261e'; g.beginPath(); g.moveTo(840,830); g.bezierCurveTo(1060,760,980,560,850,540); g.bezierCurveTo(1080,470,1030,330,960,240); g.stroke();   // chvost
+  g.lineWidth=22; g.strokeStyle='#e5e840'; g.stroke(); g.strokeStyle='#26261e'; g.lineWidth=14;
+  poly([565,320, 640,280, 760,290, 800,380, 810,480, 790,560, 760,650, 790,760, 840,900, 900,960, 940,1100, 940,1180, 780,1230, 760,1130, 830,1110,
+        800,1000, 740,960, 700,900, 650,940, 680,1010, 620,1110, 620,1200, 450,1190, 450,1100, 540,1080, 560,980, 470,850, 520,820, 640,800,
+        560,700, 470,740, 380,820, 320,790, 330,740, 420,720, 500,640, 480,590, 350,590, 300,620, 260,570, 270,510, 340,520, 480,490,
+        540,450, 590,420, 560,380],'#e5e840');   // lev
+  poly([580,215, 620,250, 665,185, 715,250, 765,210, 745,275, 600,280],'#e5e840');   // koruna
+  g.lineWidth=16; g.strokeStyle='#efe4d0'; g.beginPath(); g.moveTo(640,375); g.quadraticCurveTo(520,395,500,355); g.stroke(); g.strokeStyle='#26261e'; g.lineWidth=14;   // jazyk
+  g.lineWidth=26; g.strokeStyle='#3d9a3a'; g.beginPath(); g.moveTo(310,400); g.lineTo(312,540); g.stroke(); g.strokeStyle='#26261e'; g.lineWidth=14;   // stonka
+  poly([305,470, 200,410, 250,470],'#4caf3f'); poly([318,470, 430,410, 380,470],'#4caf3f');   // listy
+  g.beginPath(); g.arc(305,310,85,0,Math.PI*2); g.fillStyle='#d4322c'; g.fill(); g.stroke();   // ruža
+  g.beginPath(); g.arc(305,312,16,0,Math.PI*2); g.fillStyle='#e5e840'; g.fill();
+  g.restore(); g.restore();
+}
+// vymyslená značka Levica: erb Levíc a nápis LEVICA (plátno, priehľadné pozadie)
+function carLevicaTex(kind){
+  const W=kind==='text'? 512 : 256, H=kind==='text'? 64 : 256, cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const g=cv.getContext('2d'), gr=g.createLinearGradient(0,0,0,H);
+  gr.addColorStop(0,'#f4f6f8'); gr.addColorStop(.45,'#aab1b8'); gr.addColorStop(.55,'#8d949b'); gr.addColorStop(1,'#e2e6ea');
+  g.fillStyle=gr; g.strokeStyle=gr;
+  if(kind==='text'){
+    g.fillStyle='#fff'; g.font='900 60px "Arial Black", Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle';   // biela – odtieň a lesk dá chróm
+    if('letterSpacing' in g) g.letterSpacing='4px';
+    g.fillText('LEVICA',W/2,H/2+2);
+  }else{
+    carLeviceErb(g, W, H);
+  }
+  if(kind==='cross'){   // okrúhly odznak s krížom Luftwaffe (Balkenkreuz: čierny kríž s bielym lemom) namiesto loga BMW
+    g.clearRect(0,0,W,H); const c=W/2;
+    g.beginPath(); g.arc(c,c,c*.98,0,Math.PI*2); g.fillStyle='#1b1c1e'; g.fill();   // tmavý okraj
+    g.beginPath(); g.arc(c,c,c*.86,0,Math.PI*2); g.fillStyle=gr; g.fill();          // strieborné pole
+    const bar=(a,b)=>{ g.fillRect(c-a,c-b,2*a,2*b); g.fillRect(c-b,c-a,2*b,2*a); };
+    g.fillStyle='#fff'; bar(c*.66,c*.23);
+    g.fillStyle='#111'; bar(c*.6,c*.13);
+  }
+  const t=new THREE.CanvasTexture(cv); t.anisotropy=4; return t;
+}
+// odstráni trojuholníky materiálu mat s ťažiskom vyhovujúcim test(c) a vráti ich vrcholy (stred, normála, rozmer)
+function carCutTris(mesh, test){
+  const g=mesh.geometry, P=g.attributes.position, idx=g.index? g.index.array : null, n=idx? idx.length : P.count;
+  const keep=[], a=new THREE.Vector3(), b=new THREE.Vector3(), c=new THREE.Vector3(), m=new THREE.Vector3(), nrm=new THREE.Vector3(), box=new THREE.Box3();
+  for(let i=0;i<n;i+=3){
+    const ia=idx?idx[i]:i, ib=idx?idx[i+1]:i+1, ic=idx?idx[i+2]:i+2;
+    a.fromBufferAttribute(P,ia); b.fromBufferAttribute(P,ib); c.fromBufferAttribute(P,ic); m.copy(a).add(b).add(c).divideScalar(3);
+    if(test(m)){ box.expandByPoint(a); box.expandByPoint(b); box.expandByPoint(c);
+      nrm.add(new THREE.Vector3().subVectors(b,a).cross(new THREE.Vector3().subVectors(c,a))); }
+    else keep.push(ia,ib,ic);
+  }
+  if(box.isEmpty()) return null;
+  g.setIndex(keep);
+  return { box, n:nrm };
+}
+// plocha so znakom: stred, smer von (out), šírka a výška; leží tesne pred vyrezanou plochou
+function carBadgePlane(parent, mat, center, out, w, h){
+  const z=out.clone().normalize(), up=Math.abs(z.y)>.9? new THREE.Vector3(0,0,1) : new THREE.Vector3(0,1,0);
+  const x=new THREE.Vector3().crossVectors(up,z).normalize(), y=new THREE.Vector3().crossVectors(z,x);
+  const m=new THREE.Mesh(new THREE.PlaneGeometry(w,h), mat);
+  m.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(x,y,z)); m.position.copy(center); parent.add(m); return m;
+}
+// logo BMW na stredoch kolies (materiály D.wheelHide) → skryť a na jeho miesto okrúhly odznak s krížom
+function carWheelCross(D, wheels, chrome){
+  const m=chrome.clone(); m.map=carLevicaTex('cross'); m.alphaTest=.35; m.metalness=.6; m.name='crossBadge'; m.needsUpdate=true;
+  for(const sp of wheels){
+    const box=new THREE.Box3(), hid=[];
+    sp.traverse(o=>{ if(o.isMesh && D.wheelHide.includes(o.material.name)){ o.geometry.computeBoundingBox(); box.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrix)); hid.push(o); } });
+    if(box.isEmpty()) continue;
+    for(const o of hid) o.visible=false;
+    const sgn=Math.sign(box.max.x+box.min.x)||1, r=Math.max(box.max.y-box.min.y, box.max.z-box.min.z)/2;
+    carBadgePlane(sp, m, new THREE.Vector3(sgn>0? box.max.x+.002 : box.min.x-.002, (box.max.y+box.min.y)/2, (box.max.z+box.min.z)/2), new THREE.Vector3(sgn,0,0), r*2.05, r*2.05);
+  }
+}
+// výmena znakov značky za Levicu (M.debadge): chróm karosérie podľa kvádrov, stredy kolies podľa polomeru od osi
+function carDebadge(M, body, wheels, mats){
+  const D=M.debadge, chrome=mats.chrome; if(!D || !chrome) return;
+  if(D.wheelHide) carWheelCross(D, wheels, chrome);
+  if(!D.body && !D.capR) return;
+  const meshes=[]; body.traverse(o=>{ if(o.isMesh && o.material===chrome) meshes.push(o); });
+  // chróm modelu s textúrou znaku (lesk a odrazy ako pôvodné znaky), priehľadné okolie cez alphaTest
+  const bm=t=>{ const m=chrome.clone(); m.map=t; m.alphaTest=.35; m.name='levicaBadge'; m.needsUpdate=true; return m; };
+  const texE=bm(carLevicaTex('emblem')), texT=bm(carLevicaTex('text'));
+  texE.metalness=.15; texE.roughness=.35; if(texE.color) texE.color.setRGB(1,1,1);   // erb vo farbách, nie tónovaný chrómom
+  for(const [x0,x1,y0,y1,z0,z1,kind] of D.body||[]){
+    for(const o of meshes){
+      const r=carCutTris(o, c=>c.x>x0 && c.x<x1 && c.y>y0 && c.y<y1 && c.z>z0 && c.z<z1); if(!r) continue;
+      const out=new THREE.Vector3(0,0,Math.sign(r.box.max.z+r.box.min.z)), sz=r.box.getSize(new THREE.Vector3()), cen=r.box.getCenter(new THREE.Vector3());
+      cen.z= out.z>0? r.box.max.z+.003 : r.box.min.z-.003;   // pred najvyšším bodom pôvodného reliéfu
+      if(kind==='text') carBadgePlane(o.parent, texT, cen, out, sz.x*1.08, sz.x*1.08/8);
+      else carBadgePlane(o.parent, texE, cen, out, Math.max(sz.x,sz.y*.8)*1.05, Math.max(sz.x,sz.y*.8)*1.05);
+    }
+  }
+  if(D.capR) for(const sp of wheels) sp.traverse(o=>{
+    if(!o.isMesh || o.material!==chrome) return;
+    const r=carCutTris(o, c=>Math.hypot(c.y,c.z)<D.capR); if(!r) return;
+    const sgn=Math.sign(r.box.max.x+r.box.min.x)||1, cen=new THREE.Vector3(sgn>0? r.box.max.x+.002 : r.box.min.x-.002, 0, 0);
+    const cap=new THREE.Mesh(new THREE.CircleGeometry(D.capR*.95,28), chrome); cap.position.copy(cen).x-=sgn*.004; cap.rotation.y=sgn*Math.PI/2; o.parent.add(cap);   // hladká krytka
+    carBadgePlane(o.parent, texE, cen, new THREE.Vector3(sgn,0,0), D.capR*1.1, D.capR*1.1);
+  });
+}
+// zlúčenie geometrií (každá s maticou) do jednej siete – menej kreslení pre disky a rebrá
+function carMergeGeos(list){
+  const pos=[], nrm=[];
+  for(const [geo, mtx] of list){
+    const g=(geo.index? geo.toNonIndexed() : geo).applyMatrix4(mtx);
+    pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array);
+  }
+  const out=new THREE.BufferGeometry();
+  out.setAttribute('position', new THREE.Float32BufferAttribute(pos,3)); out.setAttribute('normal', new THREE.Float32BufferAttribute(nrm,3));
+  return out;
+}
+// tyč (kváder) z bodu a do bodu b: šírka w v rovine kolesa (kolmo na os x), hrúbka t
+function carBarMtx(a, b, w, t){
+  const u=new THREE.Vector3().subVectors(b,a), L=u.length(); u.normalize();
+  const X=new THREE.Vector3().crossVectors(new THREE.Vector3(1,0,0),u).normalize(), Z=new THREE.Vector3().crossVectors(X,u);
+  const m=new THREE.Matrix4().makeBasis(X,u,Z).setPosition(a.clone().add(b).multiplyScalar(.5));
+  return [new THREE.BoxGeometry(w,L,t), m];
+}
+// E46 (M.e46Extras): 5 delených lúčov namiesto plného disku modelu (podľa fotky od používateľa) a zvislé rebrá v ladvinkách
+function carE46Extras(M, body, wheels, W, mats){
+  const rimMat=mats.rimSilver, black=mats.plastic;
+  const spokeMat=rimMat && rimMat.clone(); if(spokeMat){ spokeMat.color.multiplyScalar(.72); spokeMat.roughness=.35; spokeMat.name='rimSpokes'; }   // tmavšie strieborné ako na fotke
+  if(rimMat) wheels.forEach((sp,i)=>{
+    const sg=Math.sign(W[['frontLeft','frontRight','rearLeft','rearRight'][i]].position.x)||1;   // vonkajšia strana kolesa
+    sp.traverse(o=>{ if(o.isMesh && o.material===rimMat) o.visible=false; });
+    const L=[], I=new THREE.Matrix4(), P=(x,r,a)=>new THREE.Vector3(sg*x, Math.cos(a)*r, Math.sin(a)*r);
+    const barrel=new THREE.CylinderGeometry(.286,.286,.25,36,1,true); barrel.rotateZ(Math.PI/2); L.push([barrel,I]);   // vnútro ráfika
+    const lip=new THREE.TorusGeometry(.287,.013,6,40); lip.rotateY(Math.PI/2); L.push([lip,new THREE.Matrix4().makeTranslation(sg*.128,0,0)]);
+    const hub=new THREE.CylinderGeometry(.068,.075,.034,20); hub.rotateZ(Math.PI/2); L.push([hub,new THREE.Matrix4().makeTranslation(sg*.096,0,0)]);
+    for(let k=0;k<5;k++){
+      const a=k/5*Math.PI*2, root=P(.098,.06,a), fork=P(.106,.115,a);
+      L.push(carBarMtx(root, fork, .052, .03));                                               // spoločný koreň lúča
+      for(const d of [-1,1]) L.push(carBarMtx(P(.104,.1,a+d*.04), P(.12,.284,a+d*.13), .03, .026));   // dve ramená k ráfiku (rozchod ~15°)
+      const nut=new THREE.CylinderGeometry(.011,.011,.022,6); nut.rotateZ(Math.PI/2);
+      L.push([nut,new THREE.Matrix4().makeTranslation(sg*.114, Math.cos(a+Math.PI/5)*.045, Math.sin(a+Math.PI/5)*.045)]);   // skrutky medzi lúčmi
+    }
+    const cap=new THREE.CylinderGeometry(.03,.032,.02,18); cap.rotateZ(Math.PI/2); L.push([cap,new THREE.Matrix4().makeTranslation(sg*.116,0,0)]);
+    const m=new THREE.Mesh(carMergeGeos(L), spokeMat); m.castShadow=true; sp.add(m);
+  });
+  if(!black) return;
+  // ladvinky: vnútorný obrys rámu (zmerané z modelu), predná plocha sa smerom von stáča dozadu
+  const L=[], zF=xa=>2.072-.11*Math.max(0,xa-.06), y0=.537, y1=.659, x0=.03, x1=.272;
+  const yr=xa=>{ let lo=y0, hi=y1;
+    const c=(cx,R)=>{ const d=Math.abs(xa-cx); if(d>0){ const e=R-Math.sqrt(Math.max(0,R*R-d*d)); lo+=e; hi-=e; } };
+    if(xa>x1-.045) c(x1-.045,.045); if(xa<x0+.015) c(x0+.015,.015); return [lo,hi]; };
+  for(const s of [1,-1]){
+    for(let xa=.044; xa<x1-.004; xa+=.02){
+      const [lo,hi]=yr(xa), b=new THREE.BoxGeometry(.006,hi-lo,.03);
+      L.push([b,new THREE.Matrix4().makeTranslation(s*xa,(lo+hi)/2,zF(xa)-.02)]);
+    }
+    // tmavé pozadie za rebrami (zakryje červený nárazník v otvore)
+    const sh=new THREE.Shape(), r=.04, a0=x0-.004, a1=x1+.004, b0=y0-.006, b1=y1+.006;
+    sh.moveTo(a0+.012,b0); sh.lineTo(a1-r,b0); sh.quadraticCurveTo(a1,b0,a1,b0+r); sh.lineTo(a1,b1-r); sh.quadraticCurveTo(a1,b1,a1-r,b1);
+    sh.lineTo(a0+.012,b1); sh.quadraticCurveTo(a0,b1,a0,b1-.012); sh.lineTo(a0,b0+.012); sh.quadraticCurveTo(a0,b0,a0+.012,b0);
+    const bg=new THREE.ShapeGeometry(sh); if(s<0) bg.scale(-1,1,1);
+    L.push([bg,new THREE.Matrix4().makeTranslation(0,0,2.035)]);
+  }
+  const m=new THREE.Mesh(carMergeGeos(L), black); body.add(m);
 }
 // BMW má materiál reflektora aj na kľučkách, lište strechy a kufra → v noci svietili; trojuholníky mimo
 // prednej časti dostanú vlastný nesvietiaci chróm (samostatná sieť, rovnaká poloha)
@@ -386,10 +582,33 @@ function carNitroFlame(parent, exhausts, dy){
   }
   return flame;
 }
+// brzdové svetlá: cez deň je zadné svetlo osvetlené slnkom a samotné emissive takmer nevidno → pri brzdení červená žiara
+// (sprity pri každom zadnom svetle, v strede zadnej plochy materiálu tail) a nezabrzdené svetlo cez deň trochu tmavšie
+let CAR_BRAKE_TEX=null;
+function carBrakeGlow(bodyP, tail){
+  if(!tail) return ()=>{};
+  if(!CAR_BRAKE_TEX){ const cv=document.createElement('canvas'); cv.width=cv.height=64; const g=cv.getContext('2d'), gr=g.createRadialGradient(32,32,0,32,32,32);
+    gr.addColorStop(0,'rgba(255,90,70,1)'); gr.addColorStop(.25,'rgba(255,30,20,.55)'); gr.addColorStop(1,'rgba(255,0,0,0)'); g.fillStyle=gr; g.fillRect(0,0,64,64);
+    CAR_BRAKE_TEX=new THREE.CanvasTexture(cv); }
+  bodyP.updateMatrixWorld(true);
+  const inv=new THREE.Matrix4().copy(bodyP.matrixWorld).invert(), v=new THREE.Vector3(), side={ '-1':new THREE.Box3(), '1':new THREE.Box3() };
+  bodyP.traverse(o=>{ if(!o.isMesh || o.material!==tail) return;
+    const P=o.geometry.attributes.position, m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld);
+    for(let i=0;i<P.count;i++){ v.fromBufferAttribute(P,i).applyMatrix4(m); side[v.x<0? -1 : 1].expandByPoint(v); } });
+  const sm=new THREE.SpriteMaterial({ map:CAR_BRAKE_TEX, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, opacity:0 }); sm.userData.glow=true;
+  const spr=[];
+  for(const k of ['-1','1']){ const b=side[k]; if(b.isEmpty()) continue;
+    const c=b.getCenter(new THREE.Vector3()); c.z=b.min.z-.04;
+    const sz=Math.max(.35, Math.min(.7, (b.max.x-b.min.x)*1.6));
+    const sp=new THREE.Sprite(sm); sp.scale.set(sz,sz*.75,1); sp.position.copy(c); sp.visible=false; bodyP.add(sp); spr.push(sp); }
+  const base=tail.color.clone();
+  return (brake,on)=>{ sm.opacity=brake? .9 : 0; for(const sp of spr) sp.visible=!!brake;
+    tail.color.copy(base).multiplyScalar(brake||on>.5? 1 : .62); };
+}
 // hrateľná civilná Felicia: kópia súpravy policajnej Felicie (spoločné geometrie), vlastný lak, svetlá, bez majáka
 const FELICIA_COLOR=0x2f6b4f;
 function feliciaCarKit(){
-  const K=CAR_MODELS.police.kit; if(!K) throw new Error('chýba model policajnej Felicie');
+  const K=CAR_MODELS.police.kit; if(!K) throw new Error('chýba model policajnej Patrície');
   const g=K.group.clone(true), A=[], B=[]; K.group.traverse(o=>A.push(o)); g.traverse(o=>B.push(o));
   const map=new Map(A.map((o,k)=>[o,B[k]]));
   for(const o of B.filter(o=>o.isSprite)) o.parent.remove(o);
@@ -402,12 +621,14 @@ function feliciaCarKit(){
   g.name='felicia'; g.visible=false; scene.add(g);
   const flame=map.get(K.flame);
   flame.userData.jets=(K.flame.userData.jets||[]).map(j=>map.get(j));   // clone() kopíruje userData cez JSON – odkazy na plamene treba premapovať
+  const glow=carBrakeGlow(map.get(K.body), mats.tail);
   const lights=brake=>{
     const on=typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0;
     if(lights.last===brake+on) return; lights.last=brake+on;
     if(mats.headReflector) mats.headReflector.emissiveIntensity=on*2.6;
     if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12+on*.8;
     if(mats.brake3) mats.brake3.emissiveIntensity=brake? 3 : .05;
+    glow(brake,on);
   };
   return { group:g, body:map.get(K.body), wheels:K.wheels.map(w=>map.get(w)), steer:K.steer.map(w=>map.get(w)), mats, flame, modelFlame:null, pops:null, lights,
            wr:K.wr, wx:K.wx, wz:K.wz.slice(), hl:K.hl, hw:K.hw };
@@ -549,8 +770,26 @@ function busCarKit(){
     wheels.push(w); w.castShadow=true; });
   wheels.sort((a,b)=>(b.parent!==grp)-(a.parent!==grp));   // predné (v čapoch) prvé – ručná brzda blokuje zadné
   const flame=carNitroFlame(body, [[-.8,.38,-BUS_L/2-.05]], 0);
+  // svetlá: na namaľované svetlomety a zadné svetlá (buses.js busTextures) svietiace plochy; nočné sprity (dnBusGlow) sú
+  // spoločné pre všetky autobusy → hrateľný dostane vlastné kópie, aby zadné žiarili pri brzdení
+  const px=BUS_W/256, hw=BUS_W/2, hl=BUS_L/2;
+  const head=new THREE.MeshLambertMaterial({ color:0xf2f4f0, emissive:0xfff4dc, emissiveIntensity:0 }), tail=new THREE.MeshLambertMaterial({ color:0xc81e22, emissive:0xff2418, emissiveIntensity:.12 });
+  head.userData.glow=tail.userData.glow=true;
+  const glowF=[], glowR=[];
+  body.traverse(o=>{ if(!o.isSprite) return;
+    const rear=o.material===DN.busGlow.rear; o.material=o.material.clone(); (rear? glowR : glowF).push(o); });
+  for(const sx of [-1,1]){
+    const hp=new THREE.Mesh(new THREE.PlaneGeometry(46*px,.23), head); hp.position.set(sx*(hw-39*px),.565,hl+.006); body.add(hp);
+    const tp=new THREE.Mesh(new THREE.PlaneGeometry(20*px,1.0), tail); tp.position.set(sx*(hw-18*px),1.1,-hl-.006); tp.rotation.y=Math.PI; body.add(tp);
+  }
+  const lights=brake=>{
+    const on=bigNightOn(), key=brake+on*2; if(lights.last===key) return; lights.last=key;
+    head.emissiveIntensity=on*1.4; tail.emissiveIntensity=brake? 2.2 : .12+on*.8;
+    for(const g of glowF) g.material.opacity=on; for(const g of glowR) g.material.opacity=brake? 1 : on*.6;
+  };
+  lights(false);
   grp.visible=false;
-  return { group:grp, body, wheels, steer, mats:{}, flame, modelFlame:null, pops:null, lights:()=>{},
+  return { group:grp, body, wheels, steer, mats:{}, flame, modelFlame:null, pops:null, lights,
            wr:.5, wx:BUS_W/2-.2, wz:[BUS_AXF, BUS_AXR], hl:BUS_L/2, hw:BUS_W/2, cam:1.9, colR:1.35, colOffs:[-4.6,-1.55,1.55,4.6] };
 }
 // Zetor na zadných kolesách: nitro s plynom zdvihne predok (uhol a, rýchlosť v, čas nitra t)
@@ -657,7 +896,10 @@ async function loadCarKit(key, env){
     if(!m.isMeshBasicMaterial){ m.envMap=env; m.envMapIntensity=m.name==='paint'? M.paintEnv : 1; }
     m.needsUpdate=true;
   });
+  if(mats.tail && mats.tail.emissive && mats.tail.emissive.getHex()===0) mats.tail.emissive.setRGB(1,.07,.07);   // Felicia má v modeli čierne emissive → brzdové svetlá by nesvietili
   if(M.plate) setCarPlates(M, body, bodyP, mats);
+  if(M.debadge) carDebadge(M, body, wheelsK, mats);
+  if(M.e46Extras) carE46Extras(M, body, wheelsK, W, mats);
   if(M.camo && mats.paint) carCamoPaint(mats.paint);
   if(mats.headReflector) splitCarChrome(group, mats.headReflector);
   if(mats.headLens) mats.headLens.depthWrite=false;
@@ -687,6 +929,7 @@ async function loadCarKit(key, env){
   group.traverse(o=>{ if(o.isMesh && o.material.name==='paint') bb.expandByObject(o); });
   const size=bb.isEmpty()? new THREE.Vector3(1.8,1.5,4.3) : bb.getSize(new THREE.Vector3());
   // svetlá: brzdové pri brzdení, koncové slabo
+  const glow=M.npc? ()=>{} : carBrakeGlow(bodyP, mats.tail);   // policajná (NPC) súprava sa len klonuje pre Felíciu – tá si spraví vlastnú
   const lights=brake=>{
     const on=typeof DN!=='undefined'? Math.round(Math.max(0,Math.min(1,(DN.N-.25)/.4))*20)/20 : 0;   // v noci zapnuté svetlá
     if(lights.last===brake+on) return; lights.last=brake+on;
@@ -694,6 +937,7 @@ async function loadCarKit(key, env){
     if(mats.amber) mats.amber.emissiveIntensity=.05;
     if(mats.tail) mats.tail.emissiveIntensity=brake? 2.2 : .12+on*.8;
     if(mats.brake3) mats.brake3.emissiveIntensity=brake? 3 : .05;
+    glow(brake,on);
   };
   lights(false);
   group.visible=false; scene.add(group);
@@ -724,6 +968,7 @@ function useCar(key, quiet){
   if(CAR.modelFlame) CAR.modelFlame.visible=false;
   if(CAR.pops) CAR.pops.visible=false;
   CAR_WHEELIE.a=CAR_WHEELIE.v=0;
+  car.flat=[0,0,0,0];   // iné vozidlo = celé pneumatiky
   Object.assign(CAR, { tick:k.tick||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;

@@ -432,7 +432,10 @@ function truckStep(t,dt){
   const soft=t.softT>0;
   // brzdenie podľa voľnej dráhy: odmocninový zákon (v² = 2·a·s) – pri lineárnom by kamión pri
   // vyššej rýchlosti nedokázal spomaliť a dotiahol by sa na prekážku príliš blízko
-  const blk=truckBlock(t, soft); if(blk<1e8) vT=Math.min(vT, Math.sqrt(Math.max(0,blk*6)));
+  let blk=truckBlock(t, soft);
+  { const fx=Math.cos(t.h), fz=Math.sin(t.h), g=npcProbe(t,'trk'+TRUCKS.list.indexOf(t),t.x+fx*1.2,t.z+fz*1.2,t.h,TRC.HL,TRC.HW,Math.max(3,Math.min(13,t.v*1.1+2.5)));
+    if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel aj počas obchádzania (traffic.js)
+  if(blk<1e8) vT=Math.min(vT, Math.sqrt(Math.max(0,blk*6)));
   const atEnd=t.s>=end;                                             // koniec trate: postaviť sa na kraj a čakať, kým zmizne z dohľadu
   if(atEnd) vT=0;
   const F=truckPointAt(P,t.s,t.k), k=1-Math.exp(-dt*7);

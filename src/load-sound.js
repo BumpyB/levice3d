@@ -356,8 +356,8 @@ function ldSoundStop(){
 }
 
 // režim vývojára: prehrá všetky scény načítavacej obrazovky za sebou (so zvukom), Esc / tlačidlo ukončí
-const LD_SCENE_NAMES=['Mochovce – stíhačka nad vežami','Levice – premávka pod hradom','Žatva – kombajn a Zetor','Hronské Kľačany – vlak','Naháňačka v noci – Mi-8',
-  'Šiklóš na Vápniku','Letisko Tekovský Hrádok','SES Tlmače','Výbuch Mochoviec','Zetor na zadných','Skok cez kruhový objazd','MiG-29 a raketa',
+const LD_SCENE_NAMES=['Mochovce – stíhačka nad vežami','Levice – premávka pod hradom','Žatva – kombajn a traktor','Hronské Kľačany – vlak','Naháňačka v noci – Mi-8',
+  'Šiklóš na Vápniku','Letisko Tekovský Hrádok','SES Tlmače','Výbuch Mochoviec','Traktor na zadných','Skok cez kruhový objazd','MiG-29 a raketa',
   'Hronský Beňadik','Námestie hrdinov – protest','Mochovce v noci','Deska bar','Phantom a facky','Kombajn v Kľačanoch','Chlapci zo sídliska'];
 const LD_SHOW={ on:false, ctx:null, timer:0, bar:null, t0:0, key:null };
 function ldShowcaseStart(){

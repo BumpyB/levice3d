@@ -57,8 +57,11 @@ function physics(dt) {
 
   // jazdný model z testovacej plochy (arkádový bicyklový model): výkon klesá s rýchlosťou až po maximálku
   const CP = CAR.phys || CAR_MODELS.p307, gK = onR ? 0 : (CP.grassK ?? 1), grass = 1 - .25 * gK;   // gK: ako veľmi brzdí tráva (kombajn takmer vôbec – cars.js)
+  // prestrelené pneumatiky (guľomet vrtuľníka, helicopter.js): nižšia maximálka, ťahá na stranu defektu, menšia priľnavosť
+  const FL = car.flat || PHYS_NO_FLAT, nFlat = FL[0] + FL[1] + FL[2] + FL[3], vK = PHYS_FLAT_VK[nFlat];   // všetky 4 na diskoch: ~10 km/h (znehybnené)
+  physFlatRepair(dt, nFlat);
   let acc = 0, braking = false;
-  if (up) acc += f >= -.5 ? (CP.power * (1 - Math.max(0, f) / CP.maxSpeed) + .4) * grass : 9;          // z cúvania najprv zabrzdí
+  if (up) acc += f >= -.5 ? (CP.power * vK * (1 - Math.max(0, f) / (CP.maxSpeed * vK)) + .4) * grass : 9;          // z cúvania najprv zabrzdí
   if (down) { if (f > .5) { acc -= 9.5; braking = true; } else if (f > -9) acc -= 3; }                   // brzda, potom cúvanie
   // nitro (ľavý Shift): nádrž vydrží 2 s, z prázdnej sa 10 s dobíja (počas toho sa nedá použiť)
   NITRO.active = !!keys['ShiftLeft'] && !NITRO.locked && NITRO.tank > 0 && f > -.5;
@@ -74,7 +77,7 @@ function physics(dt) {
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
   // odpor vzduchu podľa auta: rovnováha s výkonom pri ~97 % maximálky (BMW ~297 km/h, Peugeot ~182 km/h)
   const drag = CP.drag || (CP.drag = (CP.power * .03 + .4) / ((CP.maxSpeed * .97) ** 2));
-  acc -= drag * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + Math.sign(f) * Math.min(Math.abs(f) / dt, (1.2 + .03 * Math.abs(f)) * gK);   // tráva: ~70 km/h
+  acc -= drag / (vK * vK) * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + Math.sign(f) * Math.min(Math.abs(f) / dt, (1.2 + .03 * Math.abs(f)) * gK);   // tráva: ~70 km/h
   f += acc * dt;
   // volant: plynulé natáčanie, v rýchlosti menší uhol; zatáčanie podľa rázvoru (v·tan δ / L)
   const steerIn = (left || right) ? (right ? 1 : 0) - (left ? 1 : 0) : TOUCH.steer;   // joystick: plynulé riadenie
@@ -85,8 +88,10 @@ function physics(dt) {
   if (sv > 1) steerMax = Math.min(steerMax, Math.atan(CAR_STEER_ALAT * (hb ? 1.8 : 1) * wbL / (sv * sv)));
   car.steer += (steerIn * steerMax - car.steer) * Math.min(1, dt * (steerIn ? 5 / (1 + sv / 60) : 7));
   // bočný šmyk tlmí priľnavosť pneumatík (ručná brzda = drift, na tráve menej)
-  l *= Math.exp(-(hb ? 1.6 : 9 - 5 * gK) * dt);   // na tráve menšia priľnavosť (kombajn ju má skoro ako na ceste)
-  const yaw = f * Math.tan(car.steer) / (CAR.wb || 2.7) * (hb ? 1.25 : 1);
+  l *= Math.exp(-(hb ? 1.6 : (9 - 5 * gK) * (1 - .13 * nFlat)) * dt);   // na tráve menšia priľnavosť (kombajn ju má skoro ako na ceste)
+  // defekt ťahá auto na svoju stranu (predné viac) a kolíše; ľavá strana = záporný uhol
+  const pull = nFlat ? ((FL[1] - FL[0]) + .55 * (FL[3] - FL[2])) * .09 * Math.min(1, Math.abs(f) / 12) * Math.sign(f) + Math.sin(performance.now() * .011) * .025 * nFlat * Math.min(1, Math.abs(f) / 15) : 0;
+  const yaw = f * Math.tan(car.steer) / (CAR.wb || 2.7) * (hb ? 1.25 : 1) + pull;
   car.h += yaw * dt;
   // rýchlosť ostáva v pôvodnom smere – auto sa za natočením „dotiahne" priľnavosťou (prirodzený šmyk)
   car.vx = dx * f + rx * l; car.vz = dz * f + ry * l;
@@ -225,5 +230,11 @@ function physNpcCollide() {
 }
 // hmotnosť hráčovho vozidla (auto = 1; kombajn, kamión, autobus ťažšie – cars.js mass) a odraz od NPC strojov,
 // ktoré idú po pevnej trase: ťažké vozidlo sa neodrazí, stratí len zložku rýchlosti smerom do prekážky
+const PHYS_NO_FLAT = [0, 0, 0, 0], PHYS_FLAT_VK = [1, .8, .6, .4, .055];
+// výmena prestrelených pneumatík: mimo naháňačky stačí 4 s stáť
+function physFlatRepair(dt, n) {
+  if (!n || (typeof POLICE !== 'undefined' && POLICE.on) || (typeof HELI !== 'undefined' && HELI.on) || Math.hypot(car.vx, car.vz) > .5) { physFlatRepair.t = 0; return; }
+  if ((physFlatRepair.t = (physFlatRepair.t || 0) + dt) > 4) { car.flat = [0, 0, 0, 0]; physFlatRepair.t = 0; showMsg('🔧 Pneumatiky vymenené', 1500); }
+}
 function physPlayerMass() { const CP = CAR.phys; return (CP && CP.mass) || 1; }
 function physBounce(k) { return physPlayerMass() > 1.5 ? 1 : k; }
