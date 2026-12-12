@@ -9,7 +9,7 @@ function initThree(){
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, IS_TOUCH? 1.5 : 2));
   renderer.setSize(innerWidth,innerHeight);
   renderer.shadowMap.enabled=true;
-  renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+  renderer.shadowMap.type=IS_TOUCH? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;   // mobil: PCF – mäkké tiene vzorkujú textúru tieňov oveľa viackrát na každý pixel
   scene=new THREE.Scene();
   const sky=0xbfd9e8; scene.background=new THREE.Color(sky); scene.fog=new THREE.Fog(sky,260,950);
   camera=new THREE.PerspectiveCamera(60, innerWidth/innerHeight, .5, 2000);
@@ -17,7 +17,7 @@ function initThree(){
   hemi=new THREE.HemisphereLight(0xdfeaf5, 0x9a9080, .62); scene.add(hemi);
   sun=new THREE.DirectionalLight(0xfff2d8, .75);
   sun.position.set(60,90,40); sun.castShadow=true;
-  sun.shadow.mapSize.set(2048,2048); sun.shadow.bias=-0.0006;
+  sun.shadow.mapSize.setScalar(IS_TOUCH? 1024 : 2048); sun.shadow.bias=-0.0006;
   const sc=sun.shadow.camera; sc.left=-90; sc.right=90; sc.top=90; sc.bottom=-90; sc.near=10; sc.far=400;
   scene.add(sun); scene.add(sun.target);
   window.addEventListener('resize', ()=>{

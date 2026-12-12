@@ -146,7 +146,7 @@ function satRender(){
     SAT.quadS=new THREE.Scene(); SAT.quadS.add(q); SAT.quadC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
   }
   if(SAT.rt.width!==sz.x || SAT.rt.height!==sz.y) SAT.rt.setSize(sz.x,sz.y);
-  satView(true); renderer.setRenderTarget(SAT.rt); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(null);
+  satView(true); renderer.setRenderTarget(SAT.rt); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(retroTarget());   // späť do cieľa retra (mobil) alebo na plátno
   satView(false); renderer.render(scene,camera);
   SAT.quadM.uniforms.op.value=SAT.mix;
   const ac=renderer.autoClear; renderer.autoClear=false; renderer.render(SAT.quadS,SAT.quadC); renderer.autoClear=ac;

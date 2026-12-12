@@ -424,11 +424,24 @@ function dynResUpdate(ms){
   if(D.t<2) return;
   const avg=D.acc/D.n; D.acc=D.n=D.t=0;
   let to=D.cur;
-  if(avg>20 && D.cur>Math.max(.75,D.max*.6)) { to=Math.max(Math.max(.75,D.max*.6),D.cur-.125); D.cool=8; }
+  const lo=IS_TOUCH? Math.min(D.max,.75) : Math.max(.75,D.max*.6);   // mobil smie ísť až na 0,75 (pri pomere 1,5 by inak skončil na 0,9)
+  if(avg>20 && D.cur>lo) { to=Math.max(lo,D.cur-.125); D.cool=8; }
   else if(avg<17.4 && D.cur<D.max && D.cool<=0){ to=Math.min(D.max,D.cur+.125); D.cool=10; }
   if(to!==D.cur){ D.cur=to; renderer.setPixelRatio(to); renderer.setSize(innerWidth,innerHeight,false); }
 }
+// ?fps: počítadlo snímok a pomer pixelov hore v strede (meranie na mobile bez nástrojov vývojára)
+const FPSMETER={ el:null, n:0, t:0 };
+function fpsMeterUpdate(ms){
+  const F=FPSMETER; if(F.el===null){ F.el=/[?&]fps/.test(location.search)? document.createElement('div') : false;
+    if(F.el){ F.el.style.cssText='position:fixed;top:2px;left:50%;transform:translateX(-50%);z-index:300;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px;pointer-events:none'; document.body.appendChild(F.el); renderer.info.autoReset=false; } }   // počty za celý snímok (tiene, retro…)
+  if(!F.el || ms>1000) return;
+  F.n++; F.t+=ms; if(F.t<500) return fpsMeterFrame();
+  const ri=renderer.info.render; F.el.textContent=Math.round(F.n*1000/F.t)+' fps · '+renderer.getPixelRatio().toFixed(2)+'× · '+ri.calls+' calls · '+Math.round(ri.triangles/1000)+'k tri'+(RETRO.on && RETRO.gl && !RETRO.css? ' · gl retro' : '');
+  F.n=F.t=0; fpsMeterFrame();
+}
+function fpsMeterFrame(){ if(FPSMETER.el) renderer.info.reset(); }
 function loop(tms){
+  fpsMeterUpdate(tms-last);
   if(state==='dev'){ const dt=Math.min((tms-last)/1000,.033); last=tms; devLoop(dt); requestAnimationFrame(loop); return; }   // režim vývojára (dev.js)
   dynResUpdate(tms-last);
   let dt=Math.min((tms-last)/1000,.033); last=tms;
@@ -479,8 +492,8 @@ function loop(tms){
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
   updateSkids();
-  if(menuVeh) menuShowRender(dt);
-  else if(!satRender()) renderer.render(scene,camera);   // stíhačka nad 1 km: satelit / prelínanie (satellite.js)
+  if(menuVeh){ retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
+  else { retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   renderMini();
   updateHUD();
   requestAnimationFrame(loop);

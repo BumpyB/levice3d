@@ -1201,3 +1201,11 @@
 - Ostatné žiary/svetlá (daynight, mochovce, cars, farm, sky…) stále cez canvas – ak budú v Safari zrnité, prepnúť na `fxRadialTex`.
 - **`src/main.js` keydown:** Esc počas pauzy s nápovedou (H) pokračuje v hre (`return`, inak by ten istý Esc v stave `drive` otvoril otázku „Späť do menu“); text v nápovede `H, P alebo Esc – pokračovať`.
 - **Overenie:** `/tmp/levice/fx2.js` (dym + oheň PVO + sprity hríbu, snímka `/tmp/levice/fx2.png`), `/tmp/levice/helpesc.js` (H → pauza, Esc → jazda bez otázky, ďalší Esc → otázka); 0 chýb. V Safari zatiaľ neoverené.
+
+### 2026-12-12 – Claude Code: výkon na mobile (Moto Razr 50, Chrome)
+- **Retro filter na mobile cez WebGL (`src/retro.js`: `retroBegin`, `retroEnd`, `retroTarget`, `retroGlBuild`, `retroCssSync`):** CSS filter na `#game` + 4 prelínacie vrstvy skladal prehliadač v natívnom rozlíšení displeja (2640×1080) každý snímok. Na dotykových zariadeniach (`RETRO.gl`) sa scéna kreslí do `RETRO.rt` (MSAA 4 pri WebGL2) a jeden priechod shadera spraví to isté (matice CSS filtrov podľa Filter Effects, screen/multiply/vineta/overlay zrno) v rozlíšení plátna. Výber vozidla (`menuShowRender`, viac výrezov) a načítavanie ostávajú na CSS – trieda `body.retro` sa prepína len pri zmene. `satRender` sa po vlastnom cieli vracia do `retroTarget()`. `?retrogl` / `?retrocss` vynúti spôsob. Na počítači bez zmeny.
+- **Tiene na mobile (`initThree`, scene.js):** `PCFShadowMap` namiesto `PCFSoftShadowMap`, mapa 1024 (počítač 2048, PCFSoft).
+- **Prispôsobivé rozlíšenie (`dynResUpdate`):** mobil smie klesnúť až na pomer 0,75 (predtým najmenej 0,9 = 0,6 × 1,5).
+- **`?fps` (`fpsMeterUpdate`, main.js):** hore v strede fps, pomer pixelov, volania a trojuholníky za celý snímok (`renderer.info.autoReset=false`).
+- **Overenie:** `/tmp/levice/retrocmp.js` (CSS vs. WebGL retro v dev režime – farby sa líšia o 1–4/255, `fotky/retro-both.png`), `/tmp/levice/mobtest.js` (emulácia mobilu 844×390, dotyk: menu, jazda, stíhačka), 0 chýb. Na skutočnom telefóne neoverené.
+- **Zostáva:** pri jazde na mobile ~1 110 volaní / 2,05 mil. trojuholníkov na snímok, z toho tiene ~360 volaní / 0,83 mil. (`/tmp/levice/mobcalls.js`). Ďalšie možnosti podľa merania na telefóne: kratší dohľad (`TILES.R_LOAD` 900 → ~700 a hmla), tieňová mapa obnovovaná každý 2. snímok, menší rozsah tieňovej kamery.
