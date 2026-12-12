@@ -446,8 +446,7 @@ function buildBridges(){
         quad([a.x,a.top,a.z],[b.x,b.top,b.z],[b.x,b.g,b.z],[a.x,a.g,a.z]); }
     }
   }
-  const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); geo.computeVertexNormals();
-  const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ color:0xbcb8af, side:THREE.DoubleSide }));
-  m.castShadow=true; m.receiveShadow=true; scene.add(m);
+  const mat=new THREE.MeshLambertMaterial({ color:0xbcb8af, side:THREE.DoubleSide });
+  for(const m of cellSplitMeshes(pos,mat,500)){ m.castShadow=true; m.receiveShadow=true; scene.add(m); }   // po bunkách – celá mapa naraz sa kreslila vždy (aj do tieňov)
   console.log('Mosty: '+piers+' pilierov');
 }

@@ -307,7 +307,7 @@ function buildMochSite(){
   // stĺpiky plotu
   const postM=new THREE.MeshLambertMaterial({ color:0x7d817f }), pg=new THREE.BoxGeometry(.09,FH+.35,.09); pg.translate(0,(FH+.35)/2-.2,0);
   const PI=new THREE.InstancedMesh(pg,postM,Math.max(1,posts.length/3)), m4=new THREE.Matrix4();
-  for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } site.add(PI);
+  for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } PI.userData.cullBS=detailCullIMSphere(PI); site.add(PI);   // za hmlou sa nekreslí (7 tis. stĺpikov aj z Levíc)
   // brány na plote: dva stĺpy a posuvné krídlo odsunuté vedľa otvoru; závory: stĺpik a červeno-biele rameno zdvihnuté (otvorené)
   const gateM=new THREE.MeshLambertMaterial({ color:0x5f6764 }), gTex=new THREE.CanvasTexture(texCanvas(64,8,(g,w,h)=>{ for(let i=0;i<8;i++){ g.fillStyle=i%2?'#f4f4f0':'#d21f26'; g.fillRect(i*w/8,0,w/8,h); } }));
   const armM=new THREE.MeshLambertMaterial({ map:gTex }), boxM=new THREE.MeshLambertMaterial({ color:0xe9e9e4 });
@@ -374,7 +374,7 @@ function buildMochLamps(site, roads, roadDist){
       halo.push(hx,gy+PH-.4,hz);
       const pb={ pts:[0,1,2,3].map(j=>({ x:l.x+Math.cos(j*Math.PI/2)*.25, z:l.z+Math.sin(j*Math.PI/2)*.25 })), cx:l.x, cz:l.z, area:.2, levels:0, type:'barrier', noRender:true, id:'mlamp'+Math.round(l.x)+'_'+Math.round(l.z), rad:1.5 };
       WORLD.bldGrid.add(l.x,l.z,pb); });
-    for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; IM.frustumCulled=false; site.add(IM); } P.castShadow=true; });
+    for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; IM.frustumCulled=false; IM.userData.cullBS=detailCullIMSphere(IM); site.add(IM); } P.castShadow=true; });   // za hmlou sa nekreslia (cullBS)
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.Float32BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,haloM); pts.frustumCulled=false; site.add(pts);
 }

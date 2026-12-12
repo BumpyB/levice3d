@@ -430,18 +430,18 @@ function dynResUpdate(ms){
   if(to!==D.cur){ D.cur=to; renderer.setPixelRatio(to); renderer.setSize(innerWidth,innerHeight,false); }
 }
 // ?fps: počítadlo snímok a pomer pixelov hore v strede (meranie na mobile bez nástrojov vývojára)
-const FPSMETER={ el:null, n:0, t:0 };
+const FPSMETER={ el:null, n:0, t:0, cpu:0, t0:0 };   // cpu = čas JS v slučke (≈ snímok → brzdí procesor, menej → grafika)
 function fpsMeterUpdate(ms){
   const F=FPSMETER; if(F.el===null){ F.el=/[?&]fps/.test(location.search)? document.createElement('div') : false;
     if(F.el){ F.el.style.cssText='position:fixed;top:2px;left:50%;transform:translateX(-50%);z-index:300;font:12px monospace;color:#fff;background:rgba(0,0,0,.55);padding:1px 6px;border-radius:4px;pointer-events:none'; document.body.appendChild(F.el); renderer.info.autoReset=false; } }   // počty za celý snímok (tiene, retro…)
   if(!F.el || ms>1000) return;
   F.n++; F.t+=ms; if(F.t<500) return fpsMeterFrame();
-  const ri=renderer.info.render; F.el.textContent=Math.round(F.n*1000/F.t)+' fps · '+renderer.getPixelRatio().toFixed(2)+'× · '+ri.calls+' calls · '+Math.round(ri.triangles/1000)+'k tri'+(RETRO.on && RETRO.gl && !RETRO.css? ' · gl retro' : '');
-  F.n=F.t=0; fpsMeterFrame();
+  const ri=renderer.info.render; F.el.textContent=Math.round(F.n*1000/F.t)+' fps · cpu '+(F.cpu/F.n).toFixed(1)+' ms · '+renderer.getPixelRatio().toFixed(2)+'× · '+ri.calls+' calls · '+Math.round(ri.triangles/1000)+'k tri'+(RETRO.on && RETRO.gl && !RETRO.css? ' · gl retro' : '');
+  F.n=F.t=F.cpu=0; fpsMeterFrame();
 }
 function fpsMeterFrame(){ if(FPSMETER.el) renderer.info.reset(); }
 function loop(tms){
-  fpsMeterUpdate(tms-last);
+  fpsMeterUpdate(tms-last); FPSMETER.t0=performance.now();
   if(state==='dev'){ const dt=Math.min((tms-last)/1000,.033); last=tms; devLoop(dt); requestAnimationFrame(loop); return; }   // režim vývojára (dev.js)
   dynResUpdate(tms-last);
   let dt=Math.min((tms-last)/1000,.033); last=tms;
@@ -496,6 +496,7 @@ function loop(tms){
   else { retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   renderMini();
   updateHUD();
+  FPSMETER.cpu+=performance.now()-FPSMETER.t0;
   requestAnimationFrame(loop);
 }
 // stopy pneumatík – InstancedMesh malých kruhov

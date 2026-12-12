@@ -161,7 +161,7 @@ const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c], SHIRTS_VILLAGE=SHIRTS.
 let pedIM=null;
 function initPeds(){
   const mat=()=>new THREE.MeshLambertMaterial({ color:0xffffff });
-  const mk=(geo,n)=>{ const m=new THREE.InstancedMesh(geo,mat(),n); m.frustumCulled=false; m.castShadow=true;
+  const mk=(geo,n)=>{ const m=new THREE.InstancedMesh(geo,mat(),n); m.frustumCulled=false; m.castShadow=!IS_TOUCH;   // mobil: chodci bez tieňa (~70 tis. trojuholníkov v tieňovom priechode)
     m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
   const leg=new THREE.BoxGeometry(.15,.84,.17); leg.translate(0,-.42,0);
   const arm=new THREE.BoxGeometry(.11,.6,.12); arm.translate(0,-.3,0);

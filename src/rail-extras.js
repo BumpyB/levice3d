@@ -155,10 +155,16 @@ function buildRailCatenary(){
     [new THREE.BoxGeometry(.28,.1,.1), ins, (h)=>new THREE.Matrix4().makeTranslation(.25,h+6.95,0)],                                         // izolátory
     [new THREE.BoxGeometry(.28,.1,.1), ins, (h)=>new THREE.Matrix4().makeTranslation(.25,h+5.75,0).multiply(new THREE.Matrix4().makeRotationZ(.3))] ];
   const base=new THREE.Matrix4(), q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1), m=new THREE.Matrix4();
-  for(const [geo,mat,locF] of parts){
-    const IM=new THREE.InstancedMesh(geo,mat,masts.length); IM.castShadow=true;
-    masts.forEach((M,i)=>{ q.setFromAxisAngle(up,Math.atan2(-M.tz,M.tx)); base.compose(new THREE.Vector3(M.x,M.y,M.z),q,one); m.multiplyMatrices(base,locF(M.ry-M.y)); IM.setMatrixAt(i,m); });
-    IM.instanceMatrix.needsUpdate=true; IM.frustumCulled=false; scene.add(IM); }
+  // po bunkách 600 m: každá bunka má vlastnú geometriu s guľou celej bunky, takže ju Three oreže mimo záberu a tieňov (detailCull za hmlou);
+  // jedna kópia na celú trať sa kreslila vždy, aj do tieňov
+  const CELL=600, cells=new Map();
+  for(const M of masts){ const k=Math.floor(M.x/CELL)+','+Math.floor(M.z/CELL); let a=cells.get(k); if(!a) cells.set(k,a=[]); a.push(M); }
+  for(const [geo,mat,locF] of parts) for(const list of cells.values()){
+    const B=new THREE.Box3(); for(const M of list) B.expandByPoint(new THREE.Vector3(M.x,M.y+5,M.z));
+    const g=geo.clone(); g.boundingSphere=B.getBoundingSphere(new THREE.Sphere()); g.boundingSphere.radius+=6;   // Three oreže InstancedMesh podľa gule geometrie
+    const IM=new THREE.InstancedMesh(g,mat,list.length); IM.castShadow=true; IM.frustumCulled=true; IM.userData.cullBS=g.boundingSphere;   // guľa už vo svete: orezanie záberom aj tieňmi (Three r128 ho InstancedMesh vypína) a za hmlou (detailCull)
+    list.forEach((M,i)=>{ q.setFromAxisAngle(up,Math.atan2(-M.tz,M.tx)); base.compose(new THREE.Vector3(M.x,M.y,M.z),q,one); m.multiplyMatrices(base,locF(M.ry-M.y)); IM.setMatrixAt(i,m); });
+    IM.instanceMatrix.needsUpdate=true; scene.add(IM); }
   for(const M of masts){ const pb={ pts:[0,1,2,3].map(k=>({ x:M.x+Math.cos(k*Math.PI/2)*.25, z:M.z+Math.sin(k*Math.PI/2)*.25 })), cx:M.x, cz:M.z, area:.2, levels:0, type:'mast', noRender:true, id:'tr'+Math.round(M.x)+'_'+Math.round(M.z), rad:2 };
     W.buildings.push(pb); W.bldGrid.add(M.x,M.z,pb); }
   console.log('Trakčné vedenie: '+masts.length+' stožiarov, '+Math.round(wires.length/18*8/1000)+' km drôtov');

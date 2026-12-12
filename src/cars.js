@@ -892,7 +892,8 @@ async function loadCarKit(key, env){
   const mats={}, seen=new Set();
   group.traverse(o=>{
     if(!o.isMesh) return;
-    o.castShadow=true; o.receiveShadow=false;
+    let wp=o; while(wp && wp!==group && !(wp.name||'').startsWith('wheel_')) wp=wp.parent;
+    o.castShadow=!(IS_TOUCH && wp && wp!==group); o.receiveShadow=false;   // mobil: kolesá bez tieňa (pneumatiky a disky ~80 tis. trojuholníkov, tieň je aj tak pod karosériou)
     const m=o.material; if(seen.has(m)) return; seen.add(m); mats[m.name]=m;
     if(m.color) m.color.convertLinearToSRGB();
     if(m.emissive) m.emissive.convertLinearToSRGB();

@@ -14,27 +14,53 @@ function fogCullUpdate(){
 // drobné objekty mimo dlaždíc (stroje, postavy, autá, diely pamätihodností), ktoré by na obrazovke mali menej ako DETAIL_CULL.px:
 // nekreslia sa. Nemení sa im visible (to riadia ich vlastné systémy) – vypnú sa im vrstvy kamery a potom sa vrátia (OR, satelitná vrstva
 // sa medzitým mohla pridať). Hlavne stíhačka s dohľadom 4 km: kombajny, traktory, protestujúci… kreslili stovky dielov aj na kilometre.
-const DETAIL_CULL={ list:[], t:0, px:1.4, rMax:30, n:0 };
+// Navyše za hmlou: objekt celý za koncom hmly (materiál s hmlou) by mal farbu oblohy – nekreslí sa ani do tieňov (napr. rozvodňa
+// SEPS 182 tis. trojuholníkov z 1,3 km, plot Mochoviec z Levíc). Pri satelitnom pohľade nie (iná hmla, satelitná vrstva).
+const DETAIL_CULL={ list:[], t:0, px:1.4, rMax:30, fogRMax:1500, n:0 };
 const _dcV=new THREE.Vector3();
 function detailCullCollect(){
   const L=[], seen=new Set();
   for(const r of scene.children){ if(r.isLight || (r.name && r.name.startsWith('tile '))) continue;   // dlaždice majú vlastné LOD
-    r.traverse(o=>{ if(!(o.isMesh||o.isLine||o.isPoints) || o.isInstancedMesh || o.frustumCulled===false) return;   // sprity nie: svetlá v noci, dym a žiara rakiet, obloha
-      const g=o.geometry; if(!g || !g.attributes || !g.attributes.position) return; if(!g.boundingSphere) g.computeBoundingSphere();
-      if(g.boundingSphere && g.boundingSphere.radius<DETAIL_CULL.rMax*4){ L.push(o); seen.add(o); } }); }
+    r.traverse(o=>{ if(o.isInstancedMesh){ if(o.userData.cullBS){ L.push(o); seen.add(o); } return; }   // len statické s guľou od stavby (detailCullIMSphere), len za hmlou
+      if(!(o.isMesh||o.isLine||o.isPoints) || o.frustumCulled===false) return;   // sprity nie: svetlá v noci, dym a žiara rakiet, obloha
+      const g=o.geometry; if(!g || !g.attributes || !g.attributes.position) return;
+      if(!g.boundingSphere) g.computeBoundingSphere();
+      if(g.boundingSphere && g.boundingSphere.radius<DETAIL_CULL.fogRMax){ L.push(o); seen.add(o); } }); }
   for(const o of DETAIL_CULL.list) if(o.userData._dc && !seen.has(o)){ o.layers.mask|=o.userData._dc; o.userData._dc=0; }   // vypadol zo scény – vrátiť
   DETAIL_CULL.list=L;
 }
+// guľa okolo všetkých kópií statického InstancedMesh (súradnice objektu) – volá stavba, keď sú matice hotové; potom ho detailCull skryje za hmlou.
+// (Three r128 InstancedMesh vôbec neoreže – frustumCulled=false – a jeho guľa geometrie je len jedna kópia.)
+function detailCullIMSphere(o){
+  const n=o.count; if(!n) return null; const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere();
+  const a=o.instanceMatrix.array, B=new THREE.Box3();
+  for(let i=0;i<n;i++) B.expandByPoint(_dcV.set(a[i*16+12],a[i*16+13],a[i*16+14]));
+  const S=B.getBoundingSphere(new THREE.Sphere()); S.radius+=g.boundingSphere.radius+g.boundingSphere.center.length();
+  return S;
+}
+function detailCullFogOk(o){ const m=o.material; return Array.isArray(m)? m.every(x=>x.fog) : !!(m && m.fog); }   // bez hmly (obzor, obloha, veže) sa vidí aj ďalej
 function detailCullUpdate(){
   const D=DETAIL_CULL, now=performance.now();
   if(now-D.t>2000){ D.t=now; detailCullCollect(); }
   const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360); let n=0;
-  for(const o of D.list){ const g=o.geometry, bs=g.boundingSphere;
+  const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+50 : Infinity;
+  for(const o of D.list){ const bs=o.userData.cullBS||o.geometry.boundingSphere;
     _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
-    const cull=r<D.rMax && d>150 && r/d*K<D.px;
+    const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o));
     if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } if(o.userData._dc) n++; }
     else if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; } }
   D.n=n;
+}
+// celomapovú sieť (nezaindexované trojuholníky) rozdelí na bunky CELL m podľa ťažiska trojuholníka – každá bunka má vlastnú guľu,
+// takže sa oreže mimo záberu, mimo tieňovej kamery aj za hmlou (inak sa kreslí celá vrátane tieňov)
+function cellSplitMeshes(pos, mat, CELL){
+  const cells=new Map();
+  for(let i=0;i<pos.length;i+=9){ const k=Math.floor((pos[i]+pos[i+3]+pos[i+6])/3/CELL)+','+Math.floor((pos[i+2]+pos[i+5]+pos[i+8])/3/CELL);
+    let a=cells.get(k); if(!a) cells.set(k,a=[]); for(let j=0;j<9;j++) a.push(pos[i+j]); }
+  const out=[];
+  for(const a of cells.values()){ const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(a,3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
+    out.push(new THREE.Mesh(geo,mat)); }
+  return out;
 }
 // zavolá stavebnú funkciu a zapamätá si, čo pridala do scény
 function staticBuild(fn){

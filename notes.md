@@ -1209,3 +1209,12 @@
 - **`?fps` (`fpsMeterUpdate`, main.js):** hore v strede fps, pomer pixelov, volania a trojuholníky za celý snímok (`renderer.info.autoReset=false`).
 - **Overenie:** `/tmp/levice/retrocmp.js` (CSS vs. WebGL retro v dev režime – farby sa líšia o 1–4/255, `fotky/retro-both.png`), `/tmp/levice/mobtest.js` (emulácia mobilu 844×390, dotyk: menu, jazda, stíhačka), 0 chýb. Na skutočnom telefóne neoverené.
 - **Zostáva:** pri jazde na mobile ~1 110 volaní / 2,05 mil. trojuholníkov na snímok, z toho tiene ~360 volaní / 0,83 mil. (`/tmp/levice/mobcalls.js`). Ďalšie možnosti podľa merania na telefóne: kratší dohľad (`TILES.R_LOAD` 900 → ~700 a hmla), tieňová mapa obnovovaná každý 2. snímok, menší rozsah tieňovej kamery.
+
+### 2026-12-12 – Claude Code: mobil 2 – menej geometrie (Razr 50 po 1. kroku: 26 fps pri 0,75×, 1 226 volaní, 2,47 mil. trojuholníkov)
+- Pri 0,75× stále pomalé → brzdí geometria/volania, nie pixely. Rozbor (`/tmp/levice/mobwho*.js`, `calls.js`): veľké objekty mimo dlaždíc sa kreslili aj za hmlou a celomapové siete vždy celé aj do tieňov.
+- **`detailCull` (batch.js) aj za hmlou:** objekt (polomer < `DETAIL_CULL.fogRMax` 1 500 m) celý za `fog.far+50` s materiálom s hmlou sa nekreslí (vrstvy, ako pri drobných objektoch; pri satelite nie). Napr. rozvodňa SEPS (182 tis. trojuholníkov z 1,3 km). InstancedMesh len s guľou od stavby `userData.cullBS` (`detailCullIMSphere`) – plot a lampy Mochoviec. **Pozor:** Three r128 dáva každému `InstancedMesh` `frustumCulled=false` a guľa geometrie je len jedna kópia.
+- **Celomapové siete po bunkách:** oporné múry a piliere mostov (bridges.js, 62 tis. trojuholníkov, tiene) cez `cellSplitMeshes(pos,mat,500)`; trakčné stožiare (rail-extras.js) po bunkách 600 m s guľou bunky v geometrii a `frustumCulled=true`.
+- **Mobil:** kolesá GLTF áut bez tieňa (cars.js, ~80 tis. trojuholníkov), chodci bez tieňa (peds.js).
+- **`?fps`:** pribudol `cpu … ms` – čas JS v slučke (blízko dĺžke snímku → brzdí procesor; malý → grafika).
+- **Výsledok (emulácia mobilu, štart):** 2,05 → 1,42 mil. trojuholníkov, volania ~1 085 → ~1 040. Vizuálne overené (stožiare pri trati, `fotky/rail-dev.png`), 0 chýb.
+- **Zostáva:** volania – ~200 skupín pamätihodností/NPC, ~180 InstancedMesh dlaždíc (stromy, lampy), 60 volaní auto hráča (GLTF, 56 sietí – zlúčiť podľa materiálu), tiene stromov dlaždíc (~200 tis. trojuholníkov). Podľa `cpu` na telefóne rozhodnúť: procesor → menej volaní/objektov; grafika → tiene, stromy.
