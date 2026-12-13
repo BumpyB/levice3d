@@ -1232,7 +1232,7 @@ function l39ParkBoxMove(p){
 }
 // odstráni záznam z bunky mriežky budov, kde bol naposledy pridaný (makeGrid nemá remove)
 function l39GridDrop(e){
-  const G=WORLD.bldGrid, k=Math.floor(e.cx/G.cell)+','+Math.floor(e.cz/G.cell), a=G.m.get(k);
+  const G=WORLD.bldGrid, a=G.m.get(G.key(e.cx,e.cz));
   if(!a) return; const i=a.indexOf(e); if(i>=0) a.splice(i,1);
 }
 // postaviť stroj na zem – motor vypnutý, podvozok dole, brzdy zabraté (mení len polohu a stav)

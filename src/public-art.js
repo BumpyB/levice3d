@@ -378,7 +378,7 @@ function artBuildMozaiky(){
 // čistina okolo umeleckého diela – stromy z DMP by inokedy stáli priamo v podstavci
 function artClear(x,z,r){
   FOREST_CLEAR.push({ x:x, z:z, r:r });
-  if(WORLD.treeGrid) for(const a of WORLD.treeGrid.m.values()) for(let i=a.length-1;i>=0;i--) if(Math.hypot(a[i].x-x,a[i].z-z)<=r) a.splice(i,1);
+  if(WORLD.treeGrid) WORLD.treeGrid.removeNear(x,z,r);   // len bunky okolia (prechádzať všetky stromy pri každom diele trvalo ~0,9 s)
   if(typeof TILES!=='undefined' && TILES.list) tilesInRect(x-r,x+r,z-r,z+r,T=>{ if(T.trees) T.trees=T.trees.filter(t=>Math.hypot(t.x-x,t.z-z)>r); });
 }
 

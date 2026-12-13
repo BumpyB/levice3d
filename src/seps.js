@@ -491,7 +491,7 @@ function sepsPrepare(){
   FOREST_CLEAR.push({ x:C.x, z:C.z, r:260 });                       // poistka: v areáli nebýva les, kôli korúnam
   const inside=p=>pointInPoly(p.x,p.z,pts);
   if(WORLD.treeSpots) WORLD.treeSpots=WORLD.treeSpots.filter(t=>!inside(t));
-  if(WORLD.treeGrid) for(const a of WORLD.treeGrid.m.values()) for(let i=a.length-1;i>=0;i--) if(inside(a[i])) a.splice(i,1);
+  if(WORLD.treeGrid){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } WORLD.treeGrid.removeIn(x0,x1,z0,z1,inside); }
   if(typeof TILES!=='undefined' && TILES.list) for(const t of TILES.list) if(t.trees && t.trees.length) t.trees=t.trees.filter(x=>!inside(x)); }
 
 function buildSeps(){

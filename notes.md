@@ -1218,3 +1218,12 @@
 - **`?fps`:** pribudol `cpu … ms` – čas JS v slučke (blízko dĺžke snímku → brzdí procesor; malý → grafika).
 - **Výsledok (emulácia mobilu, štart):** 2,05 → 1,42 mil. trojuholníkov, volania ~1 085 → ~1 040. Vizuálne overené (stožiare pri trati, `fotky/rail-dev.png`), 0 chýb.
 - **Zostáva:** volania – ~200 skupín pamätihodností/NPC, ~180 InstancedMesh dlaždíc (stromy, lampy), 60 volaní auto hráča (GLTF, 56 sietí – zlúčiť podľa materiálu), tiene stromov dlaždíc (~200 tis. trojuholníkov). Podľa `cpu` na telefóne rozhodnúť: procesor → menej volaní/objektov; grafika → tiene, stromy.
+
+### 2026-12-13 – Claude Code: rýchlejšie načítanie (14,9 s → 9,1 s na počítači, headless GPU)
+- Profil procesora od otvorenia po menu (`/tmp/levice/bootprof.js`, CDP Profiler): najviac `buildTrees` (3,8 s – `makeGrid.query`, `zoneAt`, `pointInPoly`), `artClearAll` 0,9 s, `railGraph` 0,5 s.
+- **`makeGrid` (util.js):** číselný kľúč bunky `key(x,z)` = `(i+8192)*16384+j+8192` namiesto reťazca „i,j“ (< 2^28 – malé celé číslo V8, rýchly hash; bunky ±8 192, pri 20 m ±164 km). Nové `removeIn(x0,x1,z0,z1,test)` a `removeNear(x,z,r)` – prejdú len bunky okolia. Kto potrebuje bunku zvonka, volá `G.key()` (l39.js `l39GridDrop`). **Kľúče `grid.m` už nie sú reťazce.**
+- **Čistiny stromov** (`artClear`, `removeTreesNear`, `siklosClearTrees`, `sepsPrepare`) cez `removeNear` / `removeIn` – predtým každé dielo prechádzalo všetky stromy mapy.
+- **`polyBands(pts,H)` / `pointInPolyBands(x,z,P)` (util.js):** pointInPoly pre veľké polygóny – hrany v pásoch po H m, test len hrán pásu (rovnaký výsledok). `zoneAt` v `buildTrees` (lesy, cintoríny, záhradky; `zn.pb`), aj s číselným kľúčom mriežky zón.
+- **`railGraph` (trains.js):** konce koľají sa hľadajú v mriežke úsekov (20 m) namiesto všetkých úsekov všetkých tratí – 486 → 27 ms, graf zhodný.
+- **Overenie:** `pipcheck.js` (427 tis. bodov, pointInPoly = pointInPolyBands), `railcmp.js` (pôvodný a nový graf zhodné), `treecmp.js` (porovnanie s commitom 7fd89cc vo worktree `/tmp/levice/head`: rovnaké počty a kontrolné súčty stromov v mriežke a dlaždiciach, chodníky, budovy), 0 chýb.
+- **Zostáva (~9 s):** načítanie skriptov a dát 1,4 s (29 MB), `staticBuild` 1,0 s, `renderer.compile` v `jetPrecompile` + kompilácia shaderov ~1,2 s, `buildWalkways` 0,7 s, `buildMochovce` 0,55 s (`roadDist` prechádza všetky úseky ciest okolia), `buildWorld` 0,6 s, ortofoto 0,37 s.

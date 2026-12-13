@@ -1374,7 +1374,7 @@ function updateProtesters(dt, live){
 // odstráni stromy (z lidaru) v kruhu – pred stavbou dlaždíc (dlaždica aj kolízie)
 function removeTreesNear(x,z,r){
   tilesInRect(x-r,x+r,z-r,z+r,T=>{ T.trees=T.trees.filter(t=>Math.hypot(t.x-x,t.z-z)>r); });
-  if(WORLD.treeGrid) for(const a of WORLD.treeGrid.m.values()) for(let i=a.length-1;i>=0;i--) if(Math.hypot(a[i].x-x,a[i].z-z)<=r) a.splice(i,1);
+  if(WORLD.treeGrid) WORLD.treeGrid.removeNear(x,z,r);
 }
 function buildSquare(){
   const C=WORLD.squareC; if(!C) return;

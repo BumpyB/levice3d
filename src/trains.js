@@ -126,8 +126,12 @@ function railGraph(){
     lines.push({ r, pts, ids });
   }
   // konce koľají do 3 m od inej koľaje = výhybka (malá prirážka, aby vlak zbytočne nekľučkoval medzi koľajami)
+  // úseky v mriežke 20 m (konce aj stred – úsek má najviac ~8 m), konce sa porovnajú len s úsekmi okolia (predtým so všetkými ~0,4 s)
+  const segG=makeGrid(20), _sq=[];
+  for(const M of lines) for(let j=0;j<M.pts.length-1;j++){ const A=M.pts[j], B=M.pts[j+1], S={ M, j };
+    segG.add(A.x,A.z,S); segG.add(B.x,B.z,S); segG.add((A.x+B.x)/2,(A.z+B.z)/2,S); }
   for(const L of lines) for(const k of [0,L.pts.length-1]){ const p=L.pts[k]; let best=null, bd=3;
-    for(const M of lines){ if(M===L) continue; for(let j=0;j<M.pts.length-1;j++){ const A=M.pts[j], B=M.pts[j+1], d=pointSegDist(p.x,p.z,A.x,A.z,B.x,B.z); if(d<bd){ bd=d; best=[M,j]; } } }
+    for(const S of segG.query(p.x,p.z,_sq)){ const M=S.M, j=S.j; if(M===L) continue; const A=M.pts[j], B=M.pts[j+1], d=pointSegDist(p.x,p.z,A.x,A.z,B.x,B.z); if(d<bd || (d===bd && best && (lines.indexOf(M)<lines.indexOf(best[0]) || (M===best[0] && j<best[1])))){ bd=d; best=[M,j]; } }
     if(best){ const [M,j]=best, A=M.pts[j], B=M.pts[j+1], c=segClosest(p.x,p.z,A.x,A.z,B.x,B.z);
       const q=id({x:c.x,z:c.z}, (L.r.deckH? deckAtRoad(L.r,c.x,c.z) : groundH(c.x,c.z))+ROAD_Y+.08);
       link(L.ids[k],q,8); link(q,M.ids[j]); link(q,M.ids[j+1]); } }

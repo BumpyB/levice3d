@@ -505,8 +505,9 @@ async function buildTrees(){
     // zóny v mriežke 250 m – stromov okolia sú státisíce, prechádzať pri každom všetky lesy by trvalo dlho
     const ZC=250, zg=new Map();
     for(const zn of zones){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of zn.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } zn.bb=[x0,x1,z0,z1];
-      for(let i=Math.floor(x0/ZC);i<=Math.floor(x1/ZC);i++) for(let j=Math.floor(z0/ZC);j<=Math.floor(z1/ZC);j++){ const k=i+','+j; let a=zg.get(k); if(!a) zg.set(k,a=[]); a.push(zn); } }
-    const zoneAt=(x,z)=>{ const a=zg.get(Math.floor(x/ZC)+','+Math.floor(z/ZC)); if(a) for(const zn of a){ const b=zn.bb; if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&pointInPoly(x,z,zn.pts)) return zn.kind; } return null; };
+      for(let i=Math.floor(x0/ZC);i<=Math.floor(x1/ZC);i++) for(let j=Math.floor(z0/ZC);j<=Math.floor(z1/ZC);j++){ const k=(i+8192)*16384+j+8192; let a=zg.get(k); if(!a) zg.set(k,a=[]); a.push(zn); } }
+    // číselný kľúč – zoneAt sa volá pre každý z 1,36 mil. stromov
+    const zoneAt=(x,z)=>{ const a=zg.get((Math.floor(x/ZC)+8192)*16384+Math.floor(z/ZC)+8192); if(a) for(const zn of a){ const b=zn.bb; if(x>=b[0]&&x<=b[1]&&z>=b[2]&&z<=b[3]&&pointInPolyBands(x,z,zn.pb||(zn.pb=polyBands(zn.pts,20)))) return zn.kind; } return null; };
     let nT=0;
     for(const t of lid){
       if(++nT%60000===0 && typeof bootYield==='function') await bootYield();   // počas načítania nech prehliadač spracuje kliky

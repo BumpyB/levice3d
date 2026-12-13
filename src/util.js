@@ -42,19 +42,44 @@ function segClosest(px,pz,ax,az,bx,bz){
   let t=L2? ((px-ax)*dx+(pz-az)*dz)/L2 : 0; t=t<0?0:(t>1?1:t);
   return { x:ax+t*dx, z:az+t*dz, t, d:Math.hypot(px-(ax+t*dx), pz-(az+t*dz)) };
 }
-// priestorový hash (mriežka) pre segmenty/polygóny
+// priestorový hash (mriežka) pre segmenty/polygóny. Kľúč bunky je číslo (nie reťazec „x,z“) – query sa volá miliónkrát pri štarte
+// (1,36 mil. stromov × cesty a budovy) a skladanie 9 reťazcov na dotaz stálo ~2,4 s načítania.
 function makeGrid(cell){
   return { cell, m:new Map(),
-    add(x,z,v){ const k=Math.floor(x/cell)+','+Math.floor(z/cell);
+    key(x,z){ return (Math.floor(x/cell)+8192)*16384+Math.floor(z/cell)+8192; },   // bunky ±8 192 (pri 20 m ±164 km); kľúč < 2^28 – malé celé číslo V8 (rýchly hash)
+    add(x,z,v){ const k=this.key(x,z);
       let a=this.m.get(k); if(!a){a=[];this.m.set(k,a);} if(!a.includes(v)) a.push(v); },
     query(x,z,out){
       out.length=0;
-      const cx=Math.floor(x/cell), cz=Math.floor(z/cell);
-      for(let i=-1;i<=1;i++) for(let j=-1;j<=1;j++){
-        const a=this.m.get((cx+i)+','+(cz+j)); if(a) for(const v of a) out.push(v);
+      const k0=this.key(x,z), m=this.m;
+      for(let i=-16384;i<=16384;i+=16384) for(let j=-1;j<=1;j++){
+        const a=m.get(k0+i+j); if(a) for(const v of a) out.push(v);
       }
       return out;
-    }};
+    },
+    // vyhodí záznamy s polohou (v.x, v.z) v obdĺžniku, pre ktoré test(v) platí – prejde len bunky obdĺžnika (čistiny okolo pamiatok)
+    removeIn(x0,x1,z0,z1,test){
+      const i0=Math.floor(x0/cell), i1=Math.floor(x1/cell), j0=Math.floor(z0/cell), j1=Math.floor(z1/cell);
+      for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const a=this.m.get((i+8192)*16384+j+8192); if(!a) continue;
+        for(let n=a.length-1;n>=0;n--) if(test(a[n])) a.splice(n,1); }
+    },
+    removeNear(x,z,r){ this.removeIn(x-r,x+r,z-r,z+r,v=>Math.hypot(v.x-x,v.z-z)<=r); }};
+}
+// pointInPoly pre veľké polygóny (lesy s tisícmi vrcholov) volaný mnohokrát: hrany roztriedené do vodorovných pásov výšky H,
+// test prejde len hrany pásu bodu – výsledok rovnaký ako pointInPoly (krížiť môže len hrana, ktorej rozsah z obsahuje z)
+function polyBands(pts, H){
+  let z0=1e9, z1=-1e9; for(const p of pts){ if(p.z<z0) z0=p.z; if(p.z>z1) z1=p.z; }
+  const n=Math.max(1,Math.ceil((z1-z0)/H)+1), b=Array.from({length:n},()=>[]);
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){ const a=Math.min(pts[i].z,pts[j].z), c=Math.max(pts[i].z,pts[j].z);
+    for(let k=Math.floor((a-z0)/H);k<=Math.floor((c-z0)/H);k++) b[k].push(i,j); }
+  return { pts, z0, H, b };
+}
+function pointInPolyBands(x,z,P){
+  const k=Math.floor((z-P.z0)/P.H); if(k<0 || k>=P.b.length) return false;
+  const pts=P.pts, e=P.b[k]; let inside=false;
+  for(let n=0;n<e.length;n+=2){ const pi=pts[e[n]], pj=pts[e[n+1]];
+    if(((pi.z>z)!==(pj.z>z)) && (x < (pj.x-pi.x)*(z-pi.z)/(pj.z-pi.z)+pi.x)) inside=!inside; }
+  return inside;
 }
 function pointInPoly(x,z,pts){
   let inside=false;
