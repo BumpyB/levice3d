@@ -132,7 +132,7 @@ function buildPowerTile(t, lite){
   const byKind={}; for(const n of t.powerNodes||[]){ if(lite && n.kind==='pole') continue; (byKind[n.kind]||(byKind[n.kind]=[])).push(n); }
   for(const k in byKind){ const L=byKind[k], IM=new THREE.InstancedMesh(lite && K.geoLite[k]? K.geoLite[k] : K.geo[k],K.mat[k],L.length);
     L.forEach((n,i)=>{ _pwQ.setFromAxisAngle(_pwY,Math.atan2(n.dx,n.dz)); _pwM.compose(_pwP.set(n.x,n.gy-.3,n.z),_pwQ,_pwS.set(n.sc,n.sc,n.sc)); IM.setMatrixAt(i,_pwM); });
-    IM.castShadow=k!=='pole'; IM.computeBoundingSphere && IM.computeBoundingSphere();
+    IM.castShadow=k!=='pole'; imCullOn(IM);
     if(satL>=0 && k!=='pole') IM.layers.enable(satL);   // vysoké stožiare vidno aj v satelitnom pohľade zo stíhačky
     sceneAdd(IM); }
   if(lite) return;

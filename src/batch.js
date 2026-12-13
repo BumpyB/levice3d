@@ -33,11 +33,44 @@ function detailCullCollect(){
 // (Three r128 InstancedMesh vôbec neoreže – frustumCulled=false – a jeho guľa geometrie je len jedna kópia.)
 function detailCullIMSphere(o){
   const n=o.count; if(!n) return null; const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere();
-  const a=o.instanceMatrix.array, B=new THREE.Box3();
-  for(let i=0;i<n;i++) B.expandByPoint(_dcV.set(a[i*16+12],a[i*16+13],a[i*16+14]));
-  const S=B.getBoundingSphere(new THREE.Sphere()); S.radius+=g.boundingSphere.radius+g.boundingSphere.center.length();
+  const a=o.instanceMatrix.array, B=new THREE.Box3(); let s2=0;
+  for(let i=0;i<n;i++){ const j=i*16; B.expandByPoint(_dcV.set(a[j+12],a[j+13],a[j+14]));
+    s2=Math.max(s2, a[j]*a[j]+a[j+1]*a[j+1]+a[j+2]*a[j+2], a[j+4]*a[j+4]+a[j+5]*a[j+5]+a[j+6]*a[j+6], a[j+8]*a[j+8]+a[j+9]*a[j+9]+a[j+10]*a[j+10]); }
+  // najväčšia mierka kópie (stromy, stožiare majú rôznu veľkosť)
+  const S=B.getBoundingSphere(new THREE.Sphere()); S.radius+=(g.boundingSphere.radius+g.boundingSphere.center.length())*Math.sqrt(s2);
   return S;
 }
+// statický InstancedMesh: guľa všetkých kópií + orezanie záberom aj tieňovou kamerou (volať, keď sú matice hotové)
+function imCullOn(o){ o.userData.cullBS=detailCullIMSphere(o); o.frustumCulled=!!o.userData.cullBS; return o; }
+// Three r128 orezáva InstancedMesh podľa gule jednej kópie (preto mu vypína frustumCulled) – s userData.cullBS podľa gule všetkých kópií
+const _cullS=new THREE.Sphere(), _frustIO=THREE.Frustum.prototype.intersectsObject;
+THREE.Frustum.prototype.intersectsObject=function(o){ const bs=o.userData.cullBS; return bs? this.intersectsSphere(_cullS.copy(bs).applyMatrix4(o.matrixWorld)) : _frustIO.call(this,o); };
+// priehľadný materiál s nulovou nepriehľadnosťou bez zápisu hĺbky (žiary lámp a svetiel áut cez deň) je neviditeľný – Three r128 ho
+// inak kreslí (desiatky zbytočných volaní); vlastné visible=false platí ďalej
+Object.defineProperty(THREE.Material.prototype,'visible',{ configurable:true,
+  get(){ return this._vis!==false && !(this.transparent && this.opacity<.004 && !this.depthWrite); },
+  set(v){ this._vis=!!v; } });
+{ const cp=THREE.Material.prototype.copy; THREE.Material.prototype.copy=function(src){ cp.call(this,src); this._vis=src._vis; return this; }; }
+// Three r128 každý snímok prepočíta matice všetkých ~8 500 objektov (scéna má matrixAutoUpdate → vynúti prepočet celého stromu),
+// hoci sa hýbu len stovky – na mobile ~20 % času procesora. Prepočet len pri zmene polohy, natočenia, mierky, vlastnej matice
+// (matrixAutoUpdate=false, napr. vagóny), rodiča alebo pri matrixWorldNeedsUpdate; inak sa matrixWorld nechá tak. Skryté vetvy sa
+// preskočia (kód, ktorý číta polohu skrytého objektu, si ju prepočíta sám – updateWorldMatrix, getWorldPosition).
+THREE.Object3D.prototype.updateMatrixWorld=function(force){
+  if(this.visible===false){ this._mwSkip=true; return; }   // skrytú vetvu (~30 % uzlov) netreba – po zobrazení sa prepočíta celá
+  if(this._mwSkip===true){ this._mwSkip=false; force=true; }
+  let c=this._mwc, dirty=false;
+  if(c===undefined){ c=this._mwc=new Float64Array(16); dirty=true; }
+  if(this.matrixAutoUpdate){ const p=this.position, q=this.quaternion, s=this.scale;
+    if(dirty || c[0]!==p.x || c[1]!==p.y || c[2]!==p.z || c[3]!==q._x || c[4]!==q._y || c[5]!==q._z || c[6]!==q._w || c[7]!==s.x || c[8]!==s.y || c[9]!==s.z){
+      c[0]=p.x; c[1]=p.y; c[2]=p.z; c[3]=q._x; c[4]=q._y; c[5]=q._z; c[6]=q._w; c[7]=s.x; c[8]=s.y; c[9]=s.z; c[10]=NaN;
+      this.updateMatrix(); } }
+  else { const e=this.matrix.elements; for(let i=0;i<16;i++) if(c[i]!==e[i]){ c.set(e); this.matrixWorldNeedsUpdate=true; break; } }
+  if(this._mwp!==this.parent){ this._mwp=this.parent; this.matrixWorldNeedsUpdate=true; }   // presunutý k inému rodičovi
+  if(this.matrixWorldNeedsUpdate || force){
+    if(this.parent===null) this.matrixWorld.copy(this.matrix); else this.matrixWorld.multiplyMatrices(this.parent.matrixWorld,this.matrix);
+    this.matrixWorldNeedsUpdate=false; force=true; }
+  const ch=this.children; for(let i=0,n=ch.length;i<n;i++) ch[i].updateMatrixWorld(force);
+};
 function detailCullFogOk(o){ const m=o.material; return Array.isArray(m)? m.every(x=>x.fog) : !!(m && m.fog); }   // bez hmly (obzor, obloha, veže) sa vidí aj ďalej
 function detailCullUpdate(){
   const D=DETAIL_CULL, now=performance.now();

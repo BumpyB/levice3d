@@ -18,7 +18,7 @@ function initThree(){
   sun=new THREE.DirectionalLight(0xfff2d8, .75);
   sun.position.set(60,90,40); sun.castShadow=true;
   sun.shadow.mapSize.setScalar(IS_TOUCH? 1024 : 2048); sun.shadow.bias=-0.0006;
-  const sc=sun.shadow.camera; sc.left=-90; sc.right=90; sc.top=90; sc.bottom=-90; sc.near=10; sc.far=400;
+  const sc=sun.shadow.camera, SR=IS_TOUCH? 60 : 90; sc.left=-SR; sc.right=SR; sc.top=SR; sc.bottom=-SR; sc.near=10; sc.far=400;   // mobil: menší výrez (menej vrhačov tieňa, ostrejšie) posunutý pred auto (updateCamera)
   scene.add(sun); scene.add(sun.target);
   window.addEventListener('resize', ()=>{
     camera.aspect=innerWidth/innerHeight; camera.updateProjectionMatrix();

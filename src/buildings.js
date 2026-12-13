@@ -613,7 +613,7 @@ function buildTreesTile(t){
     if(t.r) reg.push([t,parts,p.clone()]);   // stromy s kmeňom (kolízia) sa dajú zraziť
   }
   if(typeof knockRegister==='function') for(const [t,ps,pv] of reg) knockRegister(t,'tree',ps,pv);
-  for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; }
+  for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; imCullOn(im); }   // za kamerou sa nekreslia
   t.group.add(grp); (t.lod||(t.lod=[])).push(grp);   // ďaleko sa skryje (tilesLod)
 }
 

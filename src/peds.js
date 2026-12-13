@@ -227,7 +227,7 @@ function pedTarget(){
     let k=0; for(const p of w.pts){ const dx=p.x-car.x, dz=p.z-car.z; if(dx*dx+dz*dz<R2) k++; }
     len+=k*WALK_STEP*(w.rural? .1 : 1);
   }
-  return pedTarget.n=Math.min(PED_N, Math.round(len/PED_PER_M));
+  return pedTarget.n=Math.min(IS_TOUCH? 180 : PED_N, Math.round(len/PED_PER_M));   // mobil: menej chodcov (procesor)
 }
 function spawnAllPeds(){   // len toľko, koľko patrí k okoliu auta (pedTarget), ostatní sa skryjú
   pedTarget.at=0; const nT=pedTarget();
@@ -408,12 +408,15 @@ function updatePeds(dt, live){
   for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
   updateBubble(dt);
 }
+const PED_HID=[];   // chodec už skrytý (nulové matice) – netreba ich zapisovať znova každý snímok (neaktívnych sú stovky)
 function hidePed(k){
+  if(PED_HID[k]) return; PED_HID[k]=1;
   pedIM.torso.setMatrixAt(k,_ZERO); pedIM.head.setMatrixAt(k,_ZERO); pedIM.hair.setMatrixAt(k,_ZERO);
   for(const m of [pedIM.leg,pedIM.arm]){ m.setMatrixAt(2*k,_ZERO); m.setMatrixAt(2*k+1,_ZERO); }
 }
 function part(mesh, idx, ox,oy,oz, rx,rz){
-  _L.makeRotationFromEuler(_e2.set(rx,0,rz)); _L.setPosition(ox,oy,oz);
+  if(mesh===pedIM.torso) PED_HID[idx]=0;   // nakreslený – hidePed ho znova skryje
+  if(rx===0 && rz===0) _L.makeTranslation(ox,oy,oz); else { _L.makeRotationFromEuler(_e2.set(rx,0,rz)); _L.setPosition(ox,oy,oz); }
   _Mx.multiplyMatrices(_B,_L); mesh.setMatrixAt(idx,_Mx);
 }
 function drawPed(p){

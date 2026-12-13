@@ -37,9 +37,10 @@ function buildHorizon(){
     for(const [az,d,base,gi] of H.tw){
       const x=Math.sin(az*deg)*d, z=-Math.cos(az*deg)*d;   // skutočná poloha veže (od stredu Levíc)
       const T=add(x,z,gi||0,[new THREE.Mesh(geo,mat), new THREE.Mesh(geo,shade)]); T.hh=125;   // + vnútro (tmavšie)
-      if(typeof mochSteams!=='function' || mochSteams(x,z)) for(let k=0;k<7;k++){   // para: obláčiky stúpajú a rozplývajú sa
+      const nP=IS_TOUCH? 3 : 7;   // mobil: menej obláčikov (každý = volanie kreslenia)
+      if(typeof mochSteams!=='function' || mochSteams(x,z)) for(let k=0;k<nP;k++){   // para: obláčiky stúpajú a rozplývajú sa
         const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:ptex, fog:false, transparent:true, depthWrite:false }));
-        sp.userData={ ph:k/7+Math.random()*.05, w:.8+Math.random()*.4 }; sp.frustumCulled=false; grp.add(sp); T.puffs.push(sp);
+        sp.userData={ ph:k/nP+Math.random()*.05, w:.8+Math.random()*.4 }; sp.frustumCulled=false; grp.add(sp); T.puffs.push(sp);
       }
     }
     // hlavné výrobné bloky elektrárne (reaktorové budovy) – kvádre pri vežiach

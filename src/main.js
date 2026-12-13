@@ -318,7 +318,9 @@ function updateCamera(dt){
   const targetFov=58+Math.min(14,sp*.27)+(NITRO.active?7:0);
   camera.fov+=(targetFov-camera.fov)*.05; camera.updateProjectionMatrix();
   // slnko sleduje auto
-  sun.position.set(car.x+DN.off.x,cy+DN.off.y,car.z+DN.off.z); sun.target.position.set(car.x,cy,car.z);
+  let shx=car.x, shz=car.z;
+  if(IS_TOUCH){ const vx=lookPos.x-camera.position.x, vz=lookPos.z-camera.position.z, vl=Math.hypot(vx,vz)||1; shx+=vx/vl*35; shz+=vz/vl*35; }   // mobil: tiene hlavne pred kamerou
+  sun.position.set(shx+DN.off.x,cy+DN.off.y,shz+DN.off.z); sun.target.position.set(shx,cy,shz);
 }
 
 const carTilt={ p:0, r:0, br:0, bp:0, rv:0, pv:0, lon:0 };

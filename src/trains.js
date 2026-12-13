@@ -357,16 +357,26 @@ function trainHorn(x,z){
   for(const fr of [311,370]){ const o=c.createOscillator(); o.type='sawtooth'; o.frequency.value=fr; o.connect(f); o.start(t); o.stop(t+1.35); }
   f.connect(g); g.connect(audio.master);
 }
+// otočené trasy (vlak z druhého konca) sa stavajú po kúskoch počas jazdy – naraz (22 tis. bodov) to bola ~70 ms špička na mobile
+function trainsRevStep(){
+  for(const R0 of TRAINS.routes){ if(R0.rev) continue;
+    const n=R0.C.length, B=R0.revB||(R0.revB={ C:new Array(n), i:0 }), end=Math.min(n,B.i+1500);
+    for(let i=B.i;i<end;i++){ const p=R0.C[n-1-i]; B.C[i]={...p, s:R0.len-p.s}; }
+    B.i=end;
+    if(end===n){ R0.rev={ C:B.C, len:R0.len, stopS:R0.len-R0.stopS, stops:R0.stops.map(q=>R0.len-q).sort((a,b)=>a-b) }; R0.revB=null; }
+    return false; }
+  return true;
+}
 function updateTrains(dt, live){
   if(!TRAINS.routes.length) return;
   if(live){
     // nový vlak každých ~40–70 s: väčšinou osobný, sem-tam nákladný. Druhý naraz len vtedy, keď prvý už prešiel
     // stanicou, a to z rovnakého konca (ide za ním – nikdy proti nemu) a nie rýchlejší než on
     TRAINS.spawnT-=dt;
-    const M=TRAINS.moving;
-    if(TRAINS.spawnT<=0 && M.length<2){
+    const M=TRAINS.moving, revOk=trainsRevStep();
+    if(revOk && TRAINS.spawnT<=0 && M.length<2){
       const r=Math.random(); let kind= r<.4? '861' : r<.66? '813' : r<.84? '362' : 'freight';
-      const rev=R0=>R0.rev || (R0.rev={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS, stops:R0.stops.map(q=>R0.len-q).sort((a,b)=>a-b) });
+      const rev=R0=>R0.rev;
       const all=[]; for(const R0 of TRAINS.routes){ all.push(R0); all.push(rev(R0)); }
       let ok=all;
       if(kind==='362'){ const W0=TRAINS.westEnd; ok= W0? ok.filter(R=>Math.hypot(R.C[0].x-W0.x,R.C[0].z-W0.z)<30) : []; if(!ok.length) kind='861', ok=all; }
