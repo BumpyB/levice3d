@@ -66,6 +66,7 @@ window.addEventListener('keydown', e=>{
   if(e.code==='KeyM'){
     // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
     audio.musicOff=!audio.musicOff;
+    menuMusicMute(audio.musicOff);                              // hudba úvodu (načítanie, menu)
     bgMusic();                                                  // hlavná / naháňačka / zatknutie podľa situácie
     showMsg(audio.musicOff?'Hudba vypnutá 🔇':'Hudba zapnutá 🎵',1200);
   }

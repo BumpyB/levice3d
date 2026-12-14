@@ -11,11 +11,14 @@ function menuMusicStart(){
     for(let i=0;i<bin.length;i++) u8[i]=bin.charCodeAt(i);
     MENU_MUSIC.url=URL.createObjectURL(new Blob([u8],{ type:M.mime }));
     const a=new Audio(MENU_MUSIC.url); a.loop=true; a.volume=.35;   // tichšie – popod ňu hrajú zvuky scén načítania (load-sound.js)
+    a.muted=!!(typeof audio!=='undefined' && audio.musicOff);   // M vypnutá hudba platí aj pre úvod
     MENU_MUSIC.el=a;
     a.play().catch(e=>console.debug('hudba úvodu:', e));
     return true;
   }catch(e){ console.debug('hudba úvodu:', e); return false; }
 }
+// M počas načítania a v menu: stlmiť / pustiť hudbu úvodu (prehrávanie beží ďalej, aby po zapnutí pokračovala)
+function menuMusicMute(off){ if(MENU_MUSIC.el) MENU_MUSIC.el.muted=!!off; }
 function menuMusicPlaying(){ return !!MENU_MUSIC.el; }
 // štart jazdy / režim vývojára: plynulo stíšiť (0,8 s) a uvoľniť
 function menuMusicStop(){
