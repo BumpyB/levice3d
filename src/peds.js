@@ -202,7 +202,7 @@ function spawnPed(p, rMin, rMax){
     Object.assign(p,{ active:true, x:q.x, z:q.z, y:0, vy:0, vx:0, vz:0, w, i, dir:Math.random()<.5?1:-1,
       gy:w.deck&&w.deck.deckH? deckAtRoad(w.deck,q.x,q.z) : groundH(q.x,q.z),
       h:Math.random()*7, spd:rnd(1.05,1.55), st:'walk', t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0,
-      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, village:!inCity(q.x,q.z) });
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, village:!inCity(q.x,q.z), shot:false });   // shot: zasiahnutý pištoľou (onfoot.js)
     p.lang= p.village? 'sk' : pick(SAY_LANGS);
     colorPed(p);
     return true;
@@ -372,7 +372,7 @@ function updatePeds(dt, live){
           if(inBuilding(nx,nz)){ p.vx*=-.3; p.vz*=-.3; } else { p.x=nx; p.z=nz; }
           p.h+=p.spin*dt;
           p.tilt+=(-Math.PI/2-p.tilt)*Math.min(1,dt*7);
-          if(p.y<=0 && p.vy<=0){ p.st='down'; p.t=rnd(2,3.2); p.vx*=.4; p.vz*=.4; }
+          if(p.y<=0 && p.vy<=0){ p.st='down'; p.t=p.shot? 1e9 : rnd(2,3.2); p.vx*=.4; p.vz*=.4; }   // postrelený ostane ležať, kým nezmizne z okolia
           break;
         }
         case 'down': {

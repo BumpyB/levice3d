@@ -251,12 +251,14 @@ function heliGunImpact(p,kind){
   const G=HELI_GUN, E=G.fx[G.fi]; G.fi=(G.fi+1)%G.fx.length;
   E.t=0; E.F.position.copy(p); E.D.position.copy(p); E.F.visible=E.D.visible=true;
   E.D.material.color.setHex(kind==='car'? 0x3d3a38 : kind==='ground'? 0x8d806c : 0x9a9690);
+  if(kind==='foot'){ E.D.material.color.setHex(0x7a1010); footHeliHit(); return; }   // zásah hráča pešo (onfoot.js)
+  if(FOOT.on) return;                                                                  // pešo nestrieľa pneumatiky zaparkovaného auta
   if(kind==='car' || kind==='ground') heliTirePuncture(p, kind==='car');
 }
 function heliGunShot(age, muz){
   const G=HELI_GUN, R=G.rounds[G.ri]; G.ri=(G.ri+1)%G.rounds.length;
-  const ay=car.y+.5, r=Math.hypot(car.x-muz.x,ay-muz.y,car.z-muz.z), tf=r/G.v0;
-  const sig=2.2+r*.022, gs=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.4;   // veľký rozptyl: ~6 m na 180 m (dávka z kývajúceho sa vrtuľníka)
+  const ay=car.y+(FOOT.on? 1.1 : .5), r=Math.hypot(car.x-muz.x,ay-muz.y,car.z-muz.z), tf=r/G.v0;
+  const sig=(2.2+r*.022)*(FOOT.on? .6 : 1), gs=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.4;   // veľký rozptyl: ~6 m na 180 m (dávka z kývajúceho sa vrtuľníka)
   _hgA.set(car.x+car.vx*tf+gs()*sig, ay+gs()*sig*.25, car.z+car.vz*tf+gs()*sig);       // predsun podľa rýchlosti auta
   R.vel.subVectors(_hgA,muz).normalize().multiplyScalar(G.v0); R.vel.y+=9.81*tf*.5;
   R.pos.copy(muz).addScaledVector(R.vel,age); R.t=age; R.on=true; R.tracer=(G.ri%3)===0;   // každá tretia stopovka (odhad)
@@ -269,12 +271,12 @@ function heliGunUpdate(dt, chasing){
   const can=chasing && state==='drive' && !JET.on && G.gun && HELI.group.visible;
   let r=1e9;
   if(can){ G.gun.getWorldPosition(_hgM); r=Math.hypot(car.x-_hgM.x,car.y-_hgM.y,car.z-_hgM.z);
-    _hgA.set(car.x,car.y+.5,car.z); G.gun.lookAt(_hgA); }
+    _hgA.set(car.x,car.y+(FOOT.on? 1.1 : .5),car.z); G.gun.lookAt(_hgA); }
   else if(G.gun) G.gun.rotation.set(.35,0,0);
-  const ok=can && r>20 && r<330 && !(car.flat && car.flat.every(f=>f));   // cieľ splnený – všetky 4 prestrelené
+  const ok=can && r>20 && r<330 && (FOOT.on? !FOOT.dead : !(car.flat && car.flat.every(f=>f)));   // cieľ splnený – všetky 4 prestrelené / hráč pešo zastrelený
   G.inRange= ok? G.inRange+dt : 0;
   if(ok && G.inRange>2){
-    if(!G.warned){ G.warned=true; showMsg('🚁 Vrtuľník po tebe strieľa z guľometu! Mieri na pneumatiky',2600); }
+    if(!G.warned){ G.warned=true; showMsg(FOOT.on? '🚁 Vrtuľník po tebe strieľa z guľometu! Schovaj sa' : '🚁 Vrtuľník po tebe strieľa z guľometu! Mieri na pneumatiky',2600); }
     G.t-=dt; if(G.t<=0){ G.fire=!G.fire; G.t= G.fire? G.burst : 2+Math.random()*1.5; }
   } else { G.fire=false; G.t=.3; }
   if(!chasing) G.warned=false;
@@ -289,7 +291,9 @@ function heliGunUpdate(dt, chasing){
     for(let i=0;i<n && !hit;i++){ R.pos.addScaledVector(R.vel,h); R.vel.y-=9.81*h;
       if(R.pos.y<groundH(R.pos.x,R.pos.z)+.15) hit='ground'; else if(typeof l39GunHitAt==='function'){ const H=l39GunHitAt(R.pos.x,R.pos.y,R.pos.z); if(H) hit=H.kind==='ground'? 'ground' : 'bld'; } }
     if(Math.abs(car.x-R.pos.x)<40 && Math.abs(car.z-R.pos.z)<40){
-      const t=l39GunSegBox(_hgB,R.pos,car.x,car.z,car.h,(CAR_HL||2.2)+.1,(CAR_HW||.9)+.1,car.y,1.5); if(t>=0){ hit='car'; R.pos.lerpVectors(_hgB,R.pos,t); } }
+      const t= FOOT.on? l39GunSegBox(_hgB,R.pos,car.x,car.z,car.h,.32,.32,car.y,1.8)   // pešo: postava hráča
+                     : l39GunSegBox(_hgB,R.pos,car.x,car.z,car.h,(CAR_HL||2.2)+.1,(CAR_HW||.9)+.1,car.y,1.5);
+      if(t>=0){ hit= FOOT.on? 'foot' : 'car'; R.pos.lerpVectors(_hgB,R.pos,t); } }
     if(hit){ R.on=false; if(hit==='ground') R.pos.y=Math.max(R.pos.y,groundH(R.pos.x,R.pos.z)+.2); heliGunImpact(R.pos,hit); continue; }
     if(R.t>G.life){ R.on=false; continue; }
     if(R.tracer && R.t>.02){ const k=.018, o=nTr*6; P[o]=R.pos.x; P[o+1]=R.pos.y; P[o+2]=R.pos.z; P[o+3]=R.pos.x-R.vel.x*k; P[o+4]=R.pos.y-R.vel.y*k; P[o+5]=R.pos.z-R.vel.z*k; nTr++; } }

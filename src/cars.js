@@ -966,6 +966,7 @@ async function buildCarModel(){
 // prepne auto (model, rozmery aj jazdné vlastnosti); poloha a rýchlosť ostávajú
 function useCar(key, quiet){
   const M=CAR_MODELS[key]; if(!M || !M.kit) return false;
+  if(typeof footUseCarHook==='function') footUseCarHook(key);   // ukradnuté auto späť do premávky (onfoot.js)
   if(carGroup) carGroup.visible=false;
   if(CAR.extra) for(const o of CAR.extra) o.visible=false;   // náves kamióna
   if(nitroFlame) nitroFlame.visible=false;

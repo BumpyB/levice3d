@@ -1355,7 +1355,8 @@ function updateProtesters(dt, live){
     if(p.st==='gone'){ p.t-=dt; if(p.t<=0 && Math.hypot(p.x0-car.x,p.z0-car.z)>60){ Object.assign(p,{ st:'stand', x:p.x0, z:p.z0, y:0, tilt:0 }); p.g.rotation.y=p.h0; p.g.visible=true; } continue; }
     if(p.st==='fly'){ p.x+=p.vx*dt; p.z+=p.vz*dt; p.vy-=9.8*dt; p.y+=p.vy*dt; p.g.rotation.y+=p.spin*dt; p.tilt=Math.min(Math.PI/2,p.tilt+dt*5);
       if(p.y<=0 && p.vy<0){ p.y=0; p.st='down'; p.t=3+Math.random()*2; p.vx=p.vz=0; } }
-    else if(p.st==='down'){ p.t-=dt; if(p.t<=0){ p.st='getup'; p.t=1.2; } }
+    else if(p.st==='down'){ if(p.shot){ if(Math.hypot(p.x0-car.x,p.z0-car.z)>80){ p.shot=false; Object.assign(p,{ st:'stand', x:p.x0, z:p.z0, y:0, tilt:0 }); p.g.rotation.y=p.h0; } }   // zastrelený leží, kým hráč neodíde
+      else { p.t-=dt; if(p.t<=0){ p.st='getup'; p.t=1.2; } } }
     else if(p.st==='getup'){ p.t-=dt; p.tilt=Math.max(0,p.tilt-dt*Math.PI/2/1.2);
       if(p.t<=0){ p.tilt=0; p.st='walk'; } }
     else if(p.st==='walk'){ const dx=p.x0-p.x, dz=p.z0-p.z, d=Math.hypot(dx,dz);      // späť do davu
@@ -1363,6 +1364,7 @@ function updateProtesters(dt, live){
       else{ const v=Math.min(d,1.3*dt); p.x+=dx/d*v; p.z+=dz/d*v; p.g.rotation.y=Math.atan2(dx,dz); } }
     else if(p.st==='stand' && Math.hypot(p.x-p.x0,p.z-p.z0)>.4) p.st='walk';
     p.gy=groundH(p.x,p.z); p.g.position.set(p.x,p.gy+p.y+(p.tilt>.3? .15 : 0),p.z); p.g.rotation.x=-p.tilt;
+    if(p.hideDown) for(const o of p.hideDown) o.visible=p.st==='stand';   // napr. prúd čúrajúceho v Kľačanoch
   }
 }
 

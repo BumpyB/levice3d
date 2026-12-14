@@ -52,7 +52,8 @@ function policeGlow(K){   // žiara majáka (aditívne sprity nad svetlami)
 // nová jednotka na ceste 250–450 m (prvá 150–300 m) od hráča z ľubovoľného smeru (aj spredu a zboku), len kde ju hráč nevidí
 // (za budovou, inak ďaleko v hmle); najradšej zo smeru, odkiaľ ešte žiadna hliadka nejde, a ďalej od ostatných
 function spawnPoliceUnit(){
-  const P=POLICE, i=P.units.length, K=policeUnitKit(i); if(!K) return null;
+  const P=POLICE; let i=0; while(P.units.some(U=>U.K===policeUnitKit(i))) i++;   // voľný model (hliadku zo stredu zoznamu mohol hráč zničiť – onfoot.js)
+  const K=policeUnitKit(i); if(!K) return null;
   const G=ROADG, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
   const dirs=P.units.map(U=>Math.atan2(U.z-car.z,U.x-car.x)), r0= i? 250 : 150, r1= i? 450 : 300, rFog= i? 380 : 260;   // prvá bližšie (nech naháňačka hneď neskončí útekom)
   for(let n=0;n<G.X.length;n+=2){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<r0||d>r1||!G.adj[n].length) continue;

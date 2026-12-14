@@ -109,7 +109,7 @@ function trafficSpawn(C){
   if(!C.fixed) C.paint.color.setHex(TRAFFIC_COLORS[(Math.random()*TRAFFIC_COLORS.length)|0]);
   C.active=true; C.g.visible=true; return true;
 }
-function trafficDespawn(C){ C.active=false; C.g.visible=false; C.pts=null; }
+function trafficDespawn(C){ C.flat=null; C.active=false; C.g.visible=false; C.pts=null; }
 // počet áut podľa dennej doby (v noci menej) – ako autobusy
 function trafficCap(){
   const L=typeof DN!=='undefined' && DN.L!==undefined? DN.L : 1;
@@ -152,6 +152,7 @@ function updateTraffic(dt, live){
     if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-C.x)>45 || Math.abs(o.z-C.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,40); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2.5); }
     { const g=npcProbe(C,C.npcK||'car',C.x,C.z,C.h,C.hl,C.hw||TRAFFIC_HW,Math.max(2.5,Math.min(13,C.v*.9+2))); if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel (križujúce, zatáčajúce)
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
+    if(C.flat){ const n=C.flat[0]+C.flat[1]+C.flat[2]+C.flat[3]; if(n) vT=Math.min(vT, n>=2? 3 : 7); }   // prestrelené pneumatiky (onfoot.js): ide pomaly
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
     C.brake=vT<C.v-.5;
     C.v+=Math.max(-6*dt, Math.min(2.2*dt, vT-C.v));
@@ -178,6 +179,9 @@ function updateTraffic(dt, live){
   // model
   for(const C of TRAFFIC.cars){ if(!C.active) continue;
     C.g.position.set(C.x,C.y,C.z); C.g.rotation.set(0,Math.PI/2-C.h,0);
+    if(C.flat){ const w=footNpcWheels(C), d=C.flat.map(f=>-f*.11);   // prestrelené pneumatiky: roh klesne na disk (ako auto hráča)
+      C.g.position.y+=(d[0]+d[1]+d[2]+d[3])/4;
+      C.g.rotation.set(-Math.atan2((d[0]+d[1]-d[2]-d[3])/2, w.wz[0]-w.wz[1]), Math.PI/2-C.h, Math.atan2((d[0]+d[2]-d[1]-d[3])/2, 2*w.wx), 'YXZ'); }
     if(live){ const spin=C.v/C.wr*dt; for(const w of C.wheels) w.rotation.x+=spin; }
     for(const s of C.steer) s.rotation.y=-(C.steerA||0);
     if(C.tail) C.tail.emissiveIntensity=C.brake? 2.2 : .12+on*.8;
@@ -274,7 +278,7 @@ function trafficKnockStep(C, dt, seen){
 }
 // voľné auto na vypustenie: Phantom výnimočne (~1 zo 40), Hummer zriedka (~1 z 6), inak Felicia
 function trafficPickFree(){
-  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park && !c.rival), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer && !c.phantom);
+  const free=TRAFFIC.cars.filter(c=>!c.active && !c.park && !c.rival && !c.jacked), hum=free.filter(c=>c.hummer), fel=free.filter(c=>!c.hummer && !c.phantom);
   const ph=free.find(c=>c.phantom); if(ph && Math.random()<.025) return ph;
   if(hum.length && Math.random()<.16) return hum[(Math.random()*hum.length)|0];
   return fel[0]||null;
@@ -294,6 +298,7 @@ function npcBoxes(){
   if(typeof farmBodies==='function') for(const b of farmBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'farm',0);
   if(POLICE.on) for(const U of POLICE.units) add(U.x,U.z,U.h,TRAFFIC_HL,TRAFFIC_HW,U,'pol',1);
   if(!(typeof JET!=='undefined' && JET.on)) add(car.x,car.z,car.h,CAR_HL,CAR_HW,car,'player',1);
+  if(typeof FOOT!=='undefined'){ for(const B of [FOOT.on? FOOT.park : null, FOOT.left]) if(B) add(B.x,B.z,B.h,B.hl,B.hw,B,'parked',0); }   // zaparkované / opustené auto hráča (onfoot.js)
   return L;
 }
 // prienik dvoch otočných obdĺžnikov (SAT, 4 osi)

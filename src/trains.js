@@ -475,7 +475,7 @@ function setupPax(){
 }
 function paxFree(){ return PAX.list.find(p=>!p.active && !p.pending); }
 function paxInit(p, x, z){
-  Object.assign(p,{ active:true, x, z, y:0, vy:0, gy:groundH(x,z), h:Math.random()*7, spd:rnd(1.1,1.5), t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0,
+  Object.assign(p,{ active:true, x, z, y:0, vy:0, vx:0, vz:0, shot:false, gy:groundH(x,z), h:Math.random()*7, spd:rnd(1.1,1.5), t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0,
     sc:rnd(.9,1.08), wd:rnd(.9,1.18), T:null, tx:x, tz:z });
   colorPed(p);
 }
@@ -521,6 +521,8 @@ function updatePax(dt, live){
     if(p.st==='alight' && p.pending){ p.t-=dt; if(p.t<=0){ const d=trainDoor(p.T, PAX.exit.x+rnd(-20,20), PAX.exit.z+rnd(-20,20)); p.pending=false;
         if(!d){ p.st=null; continue; } paxInit(p, d.ix, d.iz); p.st='go'; p.T=null; p.tx=d.x; p.tz=d.z; p.then='toexit'; p.spd=rnd(1.2,1.6); } continue; }
     if(!p.active) continue;
+    if(p.st==='fly' || p.st==='down'){   // zasiahnutý pištoľou (onfoot.js): leží, kým hráč neodíde
+      footRagStep(p,dt); if(far || Math.hypot(p.x-car.x,p.z-car.z)>250){ p.active=false; p.st=null; p.shot=false; p.tilt=0; hidePed(p.k); } else drawPed(p); continue; }
     let moved=0, mx=0, mz=0;
     if(p.st==='wait'){ p.t-=dt; if(p.t<=0){ p.t=rnd(3,9); if(Math.random()<.35){ const sp=pick(PAX.spots); p.st='go'; p.tx=sp.x+rnd(-.5,.5); p.tz=sp.z+rnd(-.5,.5); p.then='wait'; } else p.h+=rnd(-1.2,1.2); } }
     else if(p.st==='board'){

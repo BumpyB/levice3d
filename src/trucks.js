@@ -221,7 +221,7 @@ function truckEnsureRoutes(x,z){
   for(let i=0; i<2 && TRUCKS.routes.length<TRUCKS.want; i++){
     const p=truckBuildRouteNear(x,z);
     if(!p) break;
-    TRUCKS.routes.push(p[0],p[1]);                         // trať tam aj späť
+    TRUCKS.routes.push(...p);                              // trať tam aj späť (každá po svojich pásoch)
   }
 }
 // vedie trať dohľadna od bodu (kontrola po každom 7. bode – stačí na ~100 m)
@@ -252,8 +252,9 @@ function truckBuildRouteNear(x,z){
   }
   if(best<0) return null;
   const p=roadPath(s,best,G,90000); if(!p || p.length<6) return null;
-  const A=truckRoute(p), B=truckRoute(p.slice().reverse());
-  return A && B? [A,B] : null;
+  const pb=roadPath(best,s,G,90000);                       // späť zvlášť: obrátená trasa by na delenej ceste išla v protismere
+  const A=truckRoute(p), B=pb && pb.length>=6? truckRoute(pb) : null;
+  const out=[A,B].filter(Boolean); return out.length? out : null;
 }
 /* Trasa: uzly grafu → husté body prilepené na os cesty → posun do pravého pruhu → zaoblené rohy.
    Dlhé úseky vidieckych ciest (aj 1,5 km) sa musia rozbiť a prilepiť na cestu, inak lomená

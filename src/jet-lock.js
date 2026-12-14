@@ -117,4 +117,4 @@ function jetWreckNear(x,y,z){
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
   return what;
 }
-const JET_WRECK_MSG={ traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };
+const JET_WRECK_MSG={ police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

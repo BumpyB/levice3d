@@ -75,7 +75,7 @@ function cycRider(c, dt, live){   // jazdec po páde: letí → leží → vstá
   if(live) switch(P.st){
     case 'fly': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(inBuilding(nx,nz)){ P.vx*=-.3; P.vz*=-.3; } else { P.x=nx; P.z=nz; }
       P.h+=P.spin*dt; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*7);
-      if(P.y<=0 && P.vy<=0){ P.st='down'; P.t=rnd(2,3.2); P.vx*=.4; P.vz*=.4; } break; }
+      if(P.y<=0 && P.vy<=0){ P.st='down'; P.t=P.shot? 1e9 : rnd(2,3.2); P.vx*=.4; P.vz*=.4; } break; }   // zastrelený (onfoot.js) ostane ležať
     case 'down': { const nx=P.x+P.vx*dt, nz=P.z+P.vz*dt; if(!inBuilding(nx,nz)){ P.x=nx; P.z=nz; }
       const fr=Math.max(0,1-5*dt); P.vx*=fr; P.vz*=fr; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*10);
       P.t-=dt; if(P.t<=0){ P.st='getup'; P.t=.8; } break; }
@@ -115,6 +115,7 @@ function updateCyclists(dt, live){
   if(!cycRoads) return;
   const csp=Math.hypot(car.vx,car.vz), nT=cycTarget();
   for(let ci=0;ci<CYCLISTS.length;ci++){ const c=CYCLISTS[ci];
+    if(c.fall && c.P.shot && Math.hypot(c.x-car.x,c.z-car.z)>CYC_FAR){ c.P.shot=false; c.P.tilt=0; c.P.y=0; c.P.vy=0; cycPlace(c); continue; }   // zastrelený: keď hráč odíde, nový cyklista inde
     if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
     const cd=c.r? Math.hypot(c.x-car.x,c.z-car.z) : 1e9;
     if(ci>=nT){   // nadbytočný (málo ciest okolo): zmizne, keď je ďaleko alebo za autom mimo záberu

@@ -708,9 +708,14 @@ function klcPeeGuy(x, z, rot){
   const head=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),skin); head.position.set(0,1.62,0); head.castShadow=true; grp.add(head);
   bx(.11,.08,.1,0,1.5,0,skin);
   const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.9,.25), new THREE.Vector3(0,1.0,.45), new THREE.Vector3(0,.3,.53));   // zlatý prúd od pása k stene
-  grp.add(new THREE.Mesh(new THREE.TubeGeometry(curve,16,.018,6,false), new THREE.MeshBasicMaterial({ color:0xf2c218, transparent:true, opacity:.85 })));
-  const wet=new THREE.Mesh(new THREE.CircleGeometry(.22,14), new THREE.MeshBasicMaterial({ color:0x6b6146, transparent:true, opacity:.45 })); wet.rotation.x=-Math.PI/2; wet.position.set(0,.03,.45); grp.add(wet);
+  const stream=new THREE.Mesh(new THREE.TubeGeometry(curve,16,.018,6,false), new THREE.MeshBasicMaterial({ color:0xf2c218, transparent:true, opacity:.85 })); grp.add(stream);
+  const wet=new THREE.Mesh(new THREE.CircleGeometry(.22,14), new THREE.MeshBasicMaterial({ color:0x6b6146, transparent:true, opacity:.45 })); wet.rotation.x=-Math.PI/2; wet.position.set(0,.03,.45);
   scene.add(grp);
+  // mláka ostane na zemi; postavička sa dá zastreliť / zraziť ako protestujúci (landmarks.js updateProtesters)
+  const wg=new THREE.Group(); wg.position.copy(grp.position); wg.rotation.y=rot; wg.add(wet); scene.add(wg);
+  grp.rotation.order='YXZ'; grp.traverse(o=>{ if(o.isMesh) o.userData.noBatch=true; });   // staticBuild by ju zlial do statickej siete – musí sa hýbať
+  PROTEST.push({ g:grp, x, z, x0:x, z0:z, h0:rot, gy:g0, y:0, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk', hideDown:[stream],
+    sayList:['Au! Veď len čúram!','Nevidíš, že som zaneprázdnený?!','Toto si zapamätám!'] });
   const pb={ pts:[[-.3,-.25],[.3,-.25],[.3,.25],[-.3,.25]].map(([u,v])=>({ x:x+u*Math.cos(rot)+v*Math.sin(rot), z:z-u*Math.sin(rot)+v*Math.cos(rot) })), cx:x, cz:z, area:.3, levels:0, type:'npc', noRender:true, id:'cikac', rad:2 };
   if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb);
 }

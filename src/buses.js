@@ -336,18 +336,19 @@ function regionBusLines(){
   for(const R of REGION_BUS_ROUTES){
     const wp=[{ x:AS.x, z:AS.z }].concat(R.stops.map(q=>Array.isArray(q)? project(q[0],q[1]) : q));   // { x, z, via:true } = len prejazdový bod (nie zastávka)
     let pts=route(wp), backRaw=route(wp.slice().reverse());
-    if(!pts) continue; if(!backRaw) backRaw=pts.slice().reverse();
+    if(!pts) continue;
+    if(!backRaw) console.log('Prímestská linka '+R.to+': trasa späť sa nenašla – len smer tam');   // otočená trasa tam by na delenej ceste išla v protismere
     // úsek trasy medzi koncami vynútenej čiary (v poradí jazdy) ňou nahradí (záliv)
     const force=(P,FF)=>{ if(!FF) return P; const F=FF.map(([x,z])=>({ x, z })), near=f=>{ let bi=-1, bd=20; P.forEach((p,i)=>{ const d=Math.hypot(p.x-f.x,p.z-f.z); if(d<bd){ bd=d; bi=i; } }); return bi; };
       const ia=near(F[0]), ib=near(F[F.length-1]); return ia>=0 && ib>ia? P.slice(0,ia).concat(F, P.slice(ib+1)) : P; };
-    const back=force(backRaw, R.forceBack); pts=force(pts, R.force);
+    const back=backRaw? force(backRaw, R.forceBack) : null; pts=force(pts, R.force);
     const stops=wp.slice(1).filter(q=>!q.via), tOut=project(...REGION_TR_OUT), tIn=project(...REGION_TR_IN);
     const sTo=stops.filter(q=>q.dir!=='back'), sBack=stops.filter(q=>q.dir!=='to');   // zastávky len pre jeden smer (dir)
     // zastávka Turecký rad len pre linky, ktoré idú okolo nej (inak by sa premietla na najbližšie miesto trasy – napr. križovatku)
     const near=(P,t)=>{ for(let i=1;i<P.length;i++) if(segClosest(t.x,t.z,P[i-1].x,P[i-1].z,P[i].x,P[i].z).d<40) return true; return false; };   // protismerný pás je ~22 m od bodu
-    const tO=near(pts,tOut)? [tOut] : [], tI=near(back,tIn)? [tIn] : [];
-    out.push({ ref:'', to:R.to, pts, stops:sTo.concat(tO), region:true, shelter:tO },
-             { ref:'', to:R.from, pts:back, stops:sBack.concat(tI), region:true, shelter:tI });
+    const tO=near(pts,tOut)? [tOut] : [], tI=back && near(back,tIn)? [tIn] : [];
+    out.push({ ref:'', to:R.to, pts, stops:sTo.concat(tO), region:true, shelter:tO });
+    if(back) out.push({ ref:'', to:R.from, pts:back, stops:sBack.concat(tI), region:true, shelter:tI });
   }
   return out;
 }

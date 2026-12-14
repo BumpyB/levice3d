@@ -361,13 +361,14 @@ function dnUpdate(dt, run){
     if(lo>0){ const F=new THREE.Vector3(0,0,1).applyQuaternion(JET.q), U=new THREE.Vector3(0,1,0).applyQuaternion(JET.q), P=JET.pos;
       DN.head.position.set(P.x+F.x*.6-U.x*1.1, P.y+F.y*.6-U.y*1.1, P.z+F.z*.6-U.z*1.1);   // medzi krytmi hlavného podvozku
       DN.head.target.position.set(P.x+F.x*90-U.x*9, P.y+F.y*90-U.y*9, P.z+F.z*90-U.z*9); DN.head.target.updateMatrixWorld(); } }
+  else if(DN.head && typeof FOOT!=='undefined' && FOOT.on){ DN.head.intensity=on*2.5; if(on>0) footLamp(DN.head); }   // pešo: reflektor ako baterka v ruke (onfoot.js)
   else if(DN.head){ DN.head.intensity=on*5;
     if(on>0){ const fx=Math.cos(car.h), fz=Math.sin(car.h), hl=CAR_HL||2.2, y=car.y;
       DN.head.position.set(car.x+fx*hl,y+1.3,car.z+fz*hl); DN.head.target.position.set(car.x+fx*(hl+70),y-.9,car.z+fz*(hl+70)); DN.head.target.updateMatrixWorld(); } }   // vyššie a plochejšie → dosvieti ďalej
   if(DN.beams && typeof carGroup!=='undefined' && carGroup){
     if(DN.beams.parent!==carGroup){ carGroup.add(DN.beams);
       for(const c of DN.beams.children) c.position.set(c.userData.side*Math.max(.45,(CAR_HW||.93)-.28), .68, (CAR_HL||2.2)-.12); }
-    DN.beams.visible=on>.01; DN.beamM.uniforms.uI.value=on*.4; }
+    DN.beams.visible=on>.01 && !(typeof FOOT!=='undefined' && FOOT.on); DN.beamM.uniforms.uI.value=on*.4; }
   // svetlá všetkých modelov áut (hráč + polícia): reflektory a koncové svetlá
   const kn=Math.round(on*20); if(kn!==DN.lastKitN){ DN.lastKitN=kn;
     for(const k in CAR_MODELS){ const K=CAR_MODELS[k].kit; if(!K || !K.mats) continue; if(K.lights) K.lights.last=undefined;

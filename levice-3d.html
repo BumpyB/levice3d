@@ -559,6 +559,11 @@
       background: radial-gradient(ellipse at center, rgba(14, 24, 40, .88), rgba(5, 9, 16, .96));
     }
 
+    /* smrť pešo (onfoot.js – footDie): tmavočervená, bez policajného blikania */
+    #arrest.dead {
+      background: radial-gradient(ellipse at center, rgba(90, 6, 10, .9), rgba(18, 0, 2, .97));
+    }
+
     body.touch #arrest .big {
       font-size: 42px;
     }
@@ -1323,6 +1328,102 @@
       width: 84px;
       height: 84px;
       border-color: #5aa8ff;
+    }
+
+    /* hráč pešo (src/onfoot.js): zameriavač v strede obrazovky, náboje pod ním, na mobile tlačidlo streľby */
+    #footAim,
+    #footAmmo {
+      display: none;
+      position: fixed;
+      left: 50%;
+      pointer-events: none;
+      z-index: 5;
+    }
+
+    body.foot.footAimOn #footAim,
+    body.foot #footAmmo {
+      display: block;
+    }
+
+    body.foot.paused #footAim,
+    body.foot.paused #footAmmo {
+      display: none;
+    }
+
+    #footAim {
+      top: 50%;
+      width: 26px;
+      height: 26px;
+      margin: -13px 0 0 -13px;
+    }
+
+    #footAim::before,
+    #footAim::after {
+      content: '';
+      position: absolute;
+      filter: drop-shadow(0 0 1.5px #000);
+    }
+
+    #footAim::before {
+      left: 12px;
+      top: 0;
+      width: 2px;
+      height: 26px;
+      background: linear-gradient(#fff 0 9px, transparent 9px 17px, #fff 17px);
+    }
+
+    #footAim::after {
+      top: 12px;
+      left: 0;
+      width: 26px;
+      height: 2px;
+      background: linear-gradient(90deg, #fff 0 9px, transparent 9px 17px, #fff 17px);
+    }
+
+    #footAim.hit::before {
+      background: linear-gradient(#ff4b3a 0 9px, transparent 9px 17px, #ff4b3a 17px);
+    }
+
+    #footAim.hit::after {
+      background: linear-gradient(90deg, #ff4b3a 0 9px, transparent 9px 17px, #ff4b3a 17px);
+    }
+
+    /* náboje dole v strede obrazovky (vždy, keď ide hráč pešo) */
+    #footAmmo {
+      bottom: calc(18px + env(safe-area-inset-bottom));
+      transform: translateX(-50%);
+      padding: 6px 14px;
+      border-radius: 14px;
+      background: rgba(10, 14, 20, .55);
+      font: 800 18px/1 system-ui, sans-serif;
+      color: #fff;
+      text-shadow: 0 0 3px #000;
+    }
+
+    #tShoot {
+      display: none !important;
+      right: calc(118px + env(safe-area-inset-right));
+      bottom: calc(118px + env(safe-area-inset-bottom));
+      width: 92px;
+      height: 92px;
+      border-color: #ff5a4a;
+    }
+
+    body.touch.foot #tShoot {
+      display: flex !important;
+    }
+
+    .tsmall .footWpn {
+      display: none;
+    }
+
+    body.foot .tsmall .footWpn {
+      display: flex;
+    }
+
+    body.foot .tsmall .carOnly,
+    body.jet .tsmall .footOnly {
+      display: none;
     }
 
     #tHand {
@@ -2805,9 +2906,13 @@
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
       <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
+      <b>E</b> – vystúpiť a ísť pešo (s pištoľou)<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
+
+  <div id="footAim"></div>
+  <div id="footAmmo"></div>
 
   <div id="touch">
     <div id="joy">
@@ -2815,6 +2920,7 @@
     </div>
     <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
     <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
+    <div class="tbtn" id="tShoot" data-key="KeyJ"><span>🔫</span>STREĽBA</div>
     <div class="tbtn jetBtn" id="tLock" data-key="Space"><span>🎯</span>ZAMERAŤ</div>
     <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
     <div class="tbtn jetBtn" id="tGun" data-key="KeyV"><span>🔫</span>KANÓN</div>
@@ -2829,6 +2935,8 @@
       <div class="tbtn" data-key="KeyK" title="klaksón">📯</div>
       <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
+      <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
+      <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / pištoľ / samopal">🔁</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
       <div class="tbtn l39Only" data-key="KeyN" title="nastúpiť / vystúpiť – L-39, MiG-29">🛩️</div>
       <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
@@ -2879,6 +2987,7 @@
         <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
         <div><b>Vozidlo</b> <kbd>V</kbd> prepína autá, traktor, kombajn, kamión a autobus</div>
+        <div><b>Pešo</b> <kbd>E</kbd> vystúpiš z auta – chôdza <kbd>WASD</kbd>, mierenie myšou, streľba ľavým tlačidlom, <b>koliesko</b> zbraň</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
         <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
@@ -4895,6 +5004,7 @@
   <script src="src/menu-music.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/race.js"></script>
+  <script src="src/onfoot.js"></script>
   <script src="src/main.js"></script>
 </body>
 

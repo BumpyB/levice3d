@@ -80,15 +80,19 @@ window.addEventListener('keydown', e=>{
     if(state==='drive'){ state='paused'; HELP_OPEN=true; hornOff(); }
     else gameResume();
   }
-  if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
-  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev'){ if(RACE.phase==='count'||RACE.phase==='run') showMsg('Počas pretekov sa vozidlo nemení',1400); else nextCar(); }                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
+  if(e.code==='KeyE' && !e.repeat && state==='drive' && !JET.on) footToggle();   // vystúpiť z auta / nastúpiť (src/onfoot.js)
+  if(e.code==='KeyR' && state==='drive' && FOOT.on){ if(!e.repeat) footReload(); }   // pešo: prebiť pištoľ
+  if(state==='drive' && FOOT.on && !e.repeat){ if(e.code==='KeyQ') footWeapon(1); else if(/^Digit[123]$/.test(e.code)) footWeapon(FOOT_WPN_ORDER[+e.code[5]-1]); }   // pešo: Q / 1–3 = zbraň
+  else if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
+  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev'){ if(FOOT.on) showMsg('Najprv nastúp do auta (E)',1400); else if(RACE.phase==='count'||RACE.phase==='run') showMsg('Počas pretekov sa vozidlo nemení',1400); else nextCar(); }                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
   if(e.code==='KeyN' && !e.repeat && state==='drive'){                     // L-39 / MiG-29: nastúpiť z auta pri stojane / vystúpiť na zemi (src/l39.js, src/jet.js)
     if(JET.on){ if(JET.type==='l39') l39Exit(); else jetExit(); }
+    else if(FOOT.on && (l39Near() || jetNear())){ footEnter(true,false); if(l39Near()) l39Enter(); else jetEnter(); }   // pešo k lietadlu: auto sa presunie k stroju pri vystúpení
     else if(l39Near()) l39Enter();
     else if(jetNear()) jetEnter();
     else showMsg('L-39 a MiG-29 stoja na odbavovacej ploche v Tekovskom Hrádku',2600); }
   if(e.code==='Escape' && !e.repeat && state==='drive') gameAsk('Späť do menu – výber vozidla a miesta?', gameToMenu);   // aj počas pretekov a naháňačky
-  if(e.code==='KeyK' && state==='drive' && !e.repeat){ hornOn(); hornScare(); hornT=.6; }   // klaksón (H je nápoveda)
+  if(e.code==='KeyK' && state==='drive' && !e.repeat && !FOOT.on){ hornOn(); hornScare(); hornT=.6; }   // klaksón (H je nápoveda)
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyK') hornOff(); });
 let HELP_OPEN=false;   // pauza vyvolaná klávesom H – zobrazí nápovedu kláves (#hint)
@@ -121,6 +125,7 @@ function askKey(e){
 // Esc: späť do menu (výber vozidla, potom miesta) – ukončí preteky, naháňačku aj hudbu jazdy
 function gameToMenu(){
   if(state!=='drive' && state!=='paused') return;
+  footEnter(true,true); footMenuReset();   // pešo: späť do auta, ukradnuté auto do premávky (src/onfoot.js)
   raceStop();
   if(POLICE.on){ sirenStop(); POLICE.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on'); chaseMusic(false); }
   hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';   // nová hra = nový počet
@@ -265,6 +270,7 @@ function startDrive(){
   else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
+  footEnter(true,false); footLeftClear();          // presun (štart, prepustenie…) ukončí chôdzu pešo, opustené auto zmizne
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
   cycTarget.at=0; pedTarget.at=0;                  // počet cyklistov a chodcov podľa nového okolia
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0; car.flat=[0,0,0,0];   // nové miesto (prepustenie, nemocnica…) = celé pneumatiky
@@ -288,12 +294,14 @@ let camPos=new THREE.Vector3(0,10,-18), lookPos=new THREE.Vector3();
 const look={ yaw:0, pitch:0, zoom:1, drag:false, idle:9 };
 (()=>{
   const cv=document.getElementById('game');
-  cv.addEventListener('mousedown',e=>{ if(state!=='drive'&&state!=='paused') return; look.drag=true; look.idle=0; e.preventDefault(); });
+  cv.addEventListener('mousedown',e=>{ if(state!=='drive'&&state!=='paused') return; if(FOOT.on) return;   // pešo mieri myš so zamknutým kurzorom (onfoot.js)
+    look.drag=true; look.idle=0; e.preventDefault(); });
   window.addEventListener('mouseup',()=>{ if(look.drag){ look.drag=false; look.idle=0; } });
   window.addEventListener('mousemove',e=>{ if(!look.drag) return;
     look.yaw+=e.movementX*.006; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+e.movementY*.004)); });
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   cv.addEventListener('wheel',e=>{ if(state!=='drive'&&state!=='paused') return; e.preventDefault();
+    if(FOOT.on){ if(state==='drive') footWheel(e.deltaY); return; }   // pešo koliesko prepína zbrane (onfoot.js)
     look.zoom=Math.max(.55,Math.min(2.2,look.zoom*Math.exp(e.deltaY*.001))); },{ passive:false });
 })();
 function updateCamera(dt){
@@ -394,7 +402,7 @@ function updateCarMesh(dt){
 // pohľad dozadu: kým je stlačený Ctrl, kamera stojí pred vozidlom a pozerá späť (na vozidlo a čo ide za ním, napr. polícia);
 // po pustení sa hneď vráti za vozidlo (camPos / JET.cam sa nemenia)
 function lookBackCamera(){
-  if(!(JET.on? keys['KeyC'] : (keys['ControlLeft']||keys['ControlRight'])) || state!=='drive') return;   // stíhačka: C (Ctrl = brzdy)
+  if(!(JET.on? keys['KeyC'] : (keys['ControlLeft']||keys['ControlRight'])) || state!=='drive' || FOOT.on) return;   // stíhačka: C (Ctrl = brzdy)
   if(JET.on){ if(JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on)) return;
     const F=new THREE.Vector3(0,0,1).applyQuaternion(JET.q), U=new THREE.Vector3(0,1,0).applyQuaternion(JET.q), P=JET.pos;
     camera.position.set(P.x+F.x*24+U.x*5, P.y+F.y*24+U.y*5, P.z+F.z*24+U.z*5); camera.up.copy(U);
@@ -404,7 +412,7 @@ function lookBackCamera(){
   camera.position.set(x, Math.max(cy+2.6*(CAR.cam||1), groundH(x,z)+1.5), z); camera.lookAt(car.x-dx*25, cy+1, car.z-dz*25);
 }
 function updateHUD(){
-  const sp=JET.on? JET.V : Math.hypot(car.vx,car.vz);
+  const sp=JET.on? JET.V : FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz);
   elKm.textContent=Math.round(sp*3.6);
   elOdo.textContent=(odo/1000).toFixed(2).replace('.',',')+' km';
   const t=Math.floor(driveT);
@@ -451,8 +459,9 @@ function loop(tms){
 
   if(state==='drive'){
     if(JET.on){ (JET.type==='l39'? l39Update : jetUpdate)(dt); }   // stíhačka MiG-29 / L-39 Albatros (Tekovský Hrádok)
-    else { physics(dt/2); physics(dt/2); l39BoardHint(); }  // dva kroky fyziky na snímku (stabilnejší šmyk); pri stojane ponúkne nastúpenie
-    driveT+=dt; odo+=Math.hypot(car.vx,car.vz)*dt;
+    else if(FOOT.on){ footUpdate(dt); l39BoardHint(); }   // hráč pešo (src/onfoot.js)
+    else { physics(dt/2); physics(dt/2); if(FOOT.left) physStaticCollide(footLeftCollide); l39BoardHint(); }   // opustené auto je prekážka  // dva kroky fyziky na snímku (stabilnejší šmyk); pri stojane ponúkne nastúpenie
+    driveT+=dt; odo+=(FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz))*dt;
     if(horn.nodes){ hornT-=dt; if(hornT<=0){ hornScare(); hornT=.6; } }
     updatePlace(dt);
     // stopy
@@ -483,7 +492,9 @@ function loop(tms){
   if((++FOG_CULL.frame||(FOG_CULL.frame=1))%10===0) fogCullUpdate();
 
   if(JET.on){ if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; jetCamera(dt); }
+  else if(FOOT.on){ footMesh(dt); footCamera(dt); }   // auto stojí zaparkované, motor nebeží
   else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
+  footFx(dt);   // stopovka, dopady a výbuchy pištole dohasnú aj po nastúpení
   const menuVeh= state==='menu' && MENU.phase==='veh' && MENU.cards.length>0;   // výber vozidla: kreslí sa len showroom
   if(state==='menu' && MENU.phase==='place') menuOrbitCam(dt);                 // výber miesta: kamera krúži okolo vozidla
   lookBackCamera();   // Ctrl: pohľad dozadu spred vozidla
