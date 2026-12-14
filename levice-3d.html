@@ -1758,8 +1758,10 @@
       inset: 0;
       opacity: 0;
       visibility: hidden;   /* skrytá scéna bez vrstvy v pamäti – Safari pri 19 vrstvách na celú obrazovku (Retina) prekročil limit a načítavanie zčernelo */
-      animation: ldShow var(--ldT) linear infinite;
-      animation-delay: calc(var(--i) * var(--ldT) / 19);
+      /* ldShow len opacity → beží na kompozitore aj keď boot() blokuje hlavné vlákno; visibility (len hlavné vlákno) je zvlášť
+         a zapína scénu už jednu scénu vopred a vypína jednu po – zablokované vlákno inak zmrazilo prelínanie a scény presvitali */
+      animation: ldShow var(--ldT) linear infinite, ldVis var(--ldT) linear infinite;
+      animation-delay: calc(var(--i) * var(--ldT) / 19), calc((var(--i) - 1) * var(--ldT) / 19);
       overflow: hidden;
     }
 
@@ -1770,7 +1772,6 @@
     @keyframes ldShow {
       0% {
         opacity: 0;
-        visibility: visible;
       }
 
       0.6579% {
@@ -1781,20 +1782,22 @@
         opacity: 1;
       }
 
-      5.9211% {
-        opacity: 0;
-        visibility: visible;
-      }
-
-      5.95%,
-      99.9% {
-        opacity: 0;
-        visibility: hidden;
-      }
-
+      5.9211%,
       100% {
         opacity: 0;
+      }
+    }
+
+    /* viditeľná 3 sloty: predchádzajúci (rezerva), vlastný (+ prelínanie), nasledujúci (rezerva) */
+    @keyframes ldVis {
+      0%,
+      15.8% {
         visibility: visible;
+      }
+
+      15.81%,
+      100% {
+        visibility: hidden;
       }
     }
 
