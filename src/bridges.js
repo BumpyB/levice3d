@@ -296,7 +296,7 @@ function reindexRoads(){
 function shapeTerrain(chains){
   if(!DEM.ok || !chains.length) return;
   const n=DEM.n, st=DEM.step, H=DEM.H, W=WORLD, cand=new Map();
-  const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) wat.push({ a:w.pts[i-1], b:w.pts[i], r:(WATER_HW[w.kind]||4)+1.5 });
+  const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) wat.push({ a:w.pts[i-1], b:w.pts[i], r:waterHW(w)+1.5 });
   for(const ch of chains){
     const { X, Z, S, T, BR, HW, N }=ch;
     const cx0=Math.min(...X)-40, cx1=Math.max(...X)+40, cz0=Math.min(...Z)-40, cz1=Math.max(...Z)+40;
@@ -374,7 +374,8 @@ const _qbr=[];
 const SURF_PADS=[];
 function surfPadAt(x,z){ for(const p of SURF_PADS) if(x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
-  const g=groundH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // zvýšené ostrovy kruhových objazdov (roundabouts.js)
+  let g=groundH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // zvýšené ostrovy kruhových objazdov (roundabouts.js)
+  if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z); if(wc && wc.h<g){ g=wc.h; } }   // koryto potoka (water.js) – mimo ciest
   if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
   WORLD.bridgeGrid.query(x,z,_qbr);
   let best=null;

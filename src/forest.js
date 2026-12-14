@@ -20,6 +20,7 @@ function* buildForestTile(t){
       for(const wd of ws){ const b=wd._bb; if(x<b[0]||x>b[1]||z<b[2]||z>b[3]) continue; if(pointInPoly(x,z,wd.pts)){ k=wd.kind; break; } }
       if(k){ const nr=nearestRoad(x,z); if(nr && nr.d<nr.seg.hw+3.5) k=null; }      // nad cestou les nie je
       if(k) for(const q of FOREST_CLEAR) if(Math.hypot(x-q.x,z-q.z)<q.r){ k=null; break; }
+      if(k && typeof WATER!=='undefined' && WATER.inArea && WATER.inArea(x,z)) k=null;   // na vode les nie je (OSM plochy lesa prekrývajú nádrže aj Hron); ostrovy (a.holes) ostávajú zalesnené
       kind[j*M+i]=k;
     }
     if(j%8===7) yield;
@@ -63,6 +64,7 @@ function* buildForestTile(t){
       for(let q=0;q<n;q++){
         const x=t.x0+(i+rnd())*C, z=t.z0+(j+rnd())*C;
         const nr=nearestRoad(x,z); if(nr && nr.d<nr.seg.hw+2) continue;
+        if(typeof waterInStream==='function' && waterInStream(x,z)) continue;   // v koryte potoka by strom visel
         const type= k==='scrub'||k==='heath'? (rnd()<.75?'bush':'leaf') : k==='orchard'? 'fruit' : (rnd()<.2?'conifer':'leaf');
         const s= type==='bush'? .8+rnd()*.6 : type==='fruit'? .9+rnd()*.3 : 1.05+rnd()*.45;
         const r= type==='bush'? 0 : .3;

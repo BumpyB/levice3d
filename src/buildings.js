@@ -593,7 +593,7 @@ function roadPoplars(spots){
 }
 // stromy jednej dlaždice: InstancedMesh-e v skupine so stredom v strede dlaždice
 function buildTreesTile(t){
-  const list=t.trees; if(!list || !list.length || !TREE_KIT) return;
+  const list=t.trees && t.trees.filter(s=>!waterInStream(s.x,s.z)); if(!list || !list.length || !TREE_KIT) return;   // v koryte potoka by strom visel
   const K=TREE_KIT, cx=t.x0+TILE_SIZE/2, cz=t.z0+TILE_SIZE/2, cy=groundH(cx,cz);
   const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
   const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };

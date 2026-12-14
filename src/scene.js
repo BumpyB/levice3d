@@ -211,15 +211,17 @@ function* groundTileTexture(t){
   yield;
   // voda: plochy (Hron, jazerá) a toky
   for(const wa of G.waterAreas){ if(!hit(wa,6)) continue;
-    g.fillStyle='#6b9a6a'; g.strokeStyle='#6b9a6a'; g.lineWidth=5*ppm; path(wa.pts,true); g.fill(); g.stroke();
-    g.fillStyle='#5f9fc6'; path(wa.pts,true); g.fill(); }
+    const wpath=()=>{ path(wa.pts,true); for(const h of wa.holes||[]) h.forEach((pt,i)=> i? g.lineTo(X(pt.x),Z(pt.z)) : (g.closePath(), g.moveTo(X(pt.x),Z(pt.z)))); g.closePath(); };   // ostrovy = diery (evenodd)
+    g.fillStyle='#6b9a6a'; g.strokeStyle='#6b9a6a'; g.lineWidth=5*ppm; wpath(); g.fill('evenodd'); g.stroke();
+    g.fillStyle=wa.wmesh? '#6f7352' : '#5f9fc6'; wpath(); g.fill('evenodd'); }   // pod 3D hladinou (water.js) breh – voda je sieť
   g.lineCap='round'; g.lineJoin='round';
   for(const wtr of G.waters){
-    const hw=(WATER_HW[wtr.kind]||4)+4; if(!hit(wtr,hw)) continue;
-    const wd=(WATER_HW[wtr.kind]||4)*2*ppm;
+    const hw=waterHW(wtr)+4; if(!hit(wtr,hw)) continue;
+    const wd=waterHW(wtr)*2*ppm;
     g.strokeStyle='#6b9a6a'; g.lineWidth=wd+5*ppm; path(wtr.pts); g.stroke();
-    g.strokeStyle='#5f9fc6'; g.lineWidth=wd; path(wtr.pts); g.stroke();
+    g.strokeStyle=wtr.wmesh && !t.lite? '#6f7352' : '#5f9fc6'; g.lineWidth=wd; path(wtr.pts); g.stroke();   // pod hladinou (water.js) breh
   }
+  if(!t.lite && typeof waterGroundCut==='function') waterGroundCut(g,t,X,Z,ppm);   // koryto potokov: otvor v teréne (alphaTest)
   // štrkové lôžko železnice
   for(const r of G.rails){ if(!hit(r,4)) continue; g.strokeStyle='#8d8780'; g.lineWidth=Math.max(2,3.6*ppm); path(r.pts); g.stroke(); }
   if(t.lite){ yield; groundLiteRoads(g,t,path,ppm); }   // zjednodušená (vzdialená) dlaždica: cesty nakreslené do textúry namiesto 3D pásov
@@ -231,7 +233,7 @@ function* groundTileTexture(t){
 
 function* buildGroundTile(t){
   // Phong bez lesku = Lambert, ale svetlo po pixeloch (reflektory auta by na riedkych vrcholoch terénu blikali)
-  const T=TILE_SIZE, mat=new THREE.MeshPhongMaterial({ map:yield* groundTileTexture(t), specular:0x000000, shininess:1 });
+  const T=TILE_SIZE, mat=new THREE.MeshPhongMaterial({ map:yield* groundTileTexture(t), specular:0x000000, shininess:1, alphaTest:.5 });   // alphaTest = otvory korýt potokov (water.js)
   yield;
   const city=t.x0>=-WORLD_HALF && t.x0+T<=WORLD_HALF && t.z0>=-WORLD_HALF && t.z0+T<=WORLD_HALF;
   if(!(DEM.ok && city) && RDEM.ok){   // okolie: vrcholy v mriežke 25 m (tie isté trojuholníky ako regionH)

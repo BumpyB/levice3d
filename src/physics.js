@@ -128,8 +128,10 @@ function physics(dt) {
   physStaticCollide(physBldCollide);
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
+  if (typeof waterCarTick === 'function') waterCarTick(dt);   // voda: odpor podľa hĺbky, špliechanie (water.js)
   // rieka / voda
-  if (!onR && !car.bridge && !sb.pad && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
+  const waterSys = typeof WATER !== 'undefined' && WATER.recs.length > 0;   // hladiny z water.js: do rieky sa dá vojsť (hlboká voda auto utopí), múr len bez nich
+  if (!waterSys && !onR && !car.bridge && !sb.pad && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
     const c = segClosest(car.x, car.z, s.ax, s.az, s.bx, s.bz);
     if (c.d < s.hw + 1.2) {
       let nx = car.x - c.x, nz = car.z - c.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;

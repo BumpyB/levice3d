@@ -10,6 +10,7 @@ const FOG_CULL=[];
 function fogCullUpdate(){
   const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
   for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }  detailCullUpdate();
+  if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
 }
 // drobné objekty mimo dlaždíc (stroje, postavy, autá, diely pamätihodností), ktoré by na obrazovke mali menej ako DETAIL_CULL.px:
 // nekreslia sa. Nemení sa im visible (to riadia ich vlastné systémy) – vypnú sa im vrstvy kamery a potom sa vrátia (OR, satelitná vrstva

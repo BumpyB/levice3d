@@ -2,6 +2,8 @@
 // Levice 3D – spracovanie OSM do sveta, záložný svet, terén DMR
 /* ---------------- 3. spracovanie dát do sveta ---------------- */
 const WATER_HW = { river:14, canal:5, moat:6, stream:3 };   // polovičná šírka v metroch
+const WATER_HW_NAME = { Sikenica:4 };   // užšie rieky (OSM waterway=river) – Sikenica má ~8 m, nie 28 m ako Hron
+const waterHW = w => WATER_HW_NAME[w.name] || WATER_HW[w.kind] || 4;
 const HW_CLASS = { motorway:7, trunk:6, primary:5, secondary:4.5, tertiary:4,
                    residential:3.2, unclassified:3, living_street:2.8, service:2,
                    motorway_link:4.5, trunk_link:4.5, primary_link:4, secondary_link:3.6, tertiary_link:3.4, busway:3.2, track:2.2 };   // nájazdy križovatiek, zastávkový záliv
@@ -81,7 +83,7 @@ function buildWorld(roadsData, restData, boundsLL){
 
   // --- cesty vo svete ---
   const roads=[], buildings=[], waters=[], rails=[], parks=[], landmarks=[], chimneys=[]; let busStation=null;
-  const trees=[], treeRows=[], woods=[], sports=[], paved=[], pois=[], busStops=[], busLines=[], crossings=[], waterAreas=[];
+  const trees=[], treeRows=[], woods=[], sports=[], paved=[], pois=[], busStops=[], busLines=[], crossings=[], waterAreas=[], waterHoles=[];
   const ring=(all)=>{ const pts=openRing(all); if(pts.length<3 || !pts.some(p=>inBox(p,0))) return null; if(polyArea(pts)<0) pts.reverse(); return pts; };
   for(const r of allRoads){
     for(const run of clip(r.raw)) for(const piece of splitCity(run)){
@@ -119,6 +121,8 @@ function buildWorld(roadsData, restData, boundsLL){
       const levels=lv||(area>350? 4:2);
       buildings.push({ pts, cx:c.x, cz:c.z, area, levels, lv, kind:t.building, name:t.name||null, historic:t.historic||null,
         type:t.building==='apartments'?'apt':'house', id:w.id, man:t.man_made||null, tower:t['tower:type']||null, hgt:parseFloat(t.height)||0 });
+    } else if(t.hole==='water'){   // ostrov – vnútorný obrys vodného multipolygónu (tools/region_osm.py)
+      const pts=ring(all); if(pts) waterHoles.push({ pts });
     } else if(t.natural==='water' || t.waterway==='riverbank' || /^(reservoir|basin)$/.test(t.landuse||'')){
       const pts=ring(all); if(pts) waterAreas.push({ pts, kind:t.water||t.landuse||'water', name:t.name||null });
     } else if(t.waterway){
@@ -315,19 +319,24 @@ function buildWorld(roadsData, restData, boundsLL){
     if(host && host.area>350 && (BIG.test(p.kind) || (known && host.area>600)) && (!host.shop || PRI(p.kind)>PRI(host.shop.kind))) host.shop=p;
   }
 
-  // --- vodné toky (kolízie; mimo mesta len rieka a kanál – potoky sa dajú prebrodiť) ---
+  // --- vodné toky (kolízie len pri riekach – potoky a kanály majú koryto, dajú sa prebrodiť, water.js) ---
   const riverSegs=[], riverGrid=makeGrid(40);
   for(const wtr of waters){
-    const hw = WATER_HW[wtr.kind]||4;
+    const hw = waterHW(wtr);
     for(let i=0;i<wtr.pts.length-1;i++){
       const a=wtr.pts[i], b=wtr.pts[i+1];
-      if(hw<5 && !inCity((a.x+b.x)/2,(a.z+b.z)/2)) continue;
+      if(wtr.kind!=='river') continue;
       const seg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw };
       riverSegs.push(seg);
       const steps=Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
       for(let k=0;k<=steps;k++) riverGrid.add(a.x+(b.x-a.x)*k/steps, a.z+(b.z-a.z)*k/steps, seg);
     }
   }
+
+  // --- ostrovy: každý k vodnej ploche, v ktorej leží (a.holes) – water.js ich vynechá z hladiny aj z vyhĺbenia ---
+  for(const h of waterHoles){ const p=h.pts[0], ha=Math.abs(polyArea(h.pts)); let best=null, bA=1e18;
+    for(const a of waterAreas){ const A=Math.abs(polyArea(a.pts)); if(A>ha && A<bA && pointInPoly(p.x,p.z,a.pts) && pointInPoly(h.pts[h.pts.length>>1].x,h.pts[h.pts.length>>1].z,a.pts)){ best=a; bA=A; } }
+    if(best) (best.holes||(best.holes=[])).push(h.pts); }
 
   // --- štart: cesta pri Levickom hrade (inak pri Námestí hrdinov / v centre) ---
   const anchor=castle? {x:castle.cx, z:castle.cz} : (fountain || {x:0,z:0});

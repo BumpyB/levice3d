@@ -71,8 +71,8 @@ function miniChunk(i,j,LY){
   g.fillStyle='#cfc8b8';
   if(!far) for(const b of w.buildings){ if(b.noRender || !hit(b)) continue; path(b.pts,true); g.fill(); }
   // voda
-  g.fillStyle='#aad3e8'; for(const wa of w.waterAreas||[]){ if(hit(wa)){ path(wa.pts,true); g.fill(); } }
-  for(const wtr of w.waters){ if(!hit(wtr,20)) continue; g.strokeStyle='#aad3e8'; g.lineWidth=Math.max(1.5,(WATER_HW[wtr.kind]||4)*2*s); path(wtr.pts); g.stroke(); }
+  g.fillStyle='#aad3e8'; for(const wa of w.waterAreas||[]){ if(hit(wa)){ path(wa.pts,true); for(const h of wa.holes||[]){ h.forEach((p,i)=> i?g.lineTo(X(p.x),Z(p.z)):g.moveTo(X(p.x),Z(p.z))); g.closePath(); } g.fill('evenodd'); } }   // ostrovy = diery
+  for(const wtr of w.waters){ if(!hit(wtr,20)) continue; g.strokeStyle='#aad3e8'; g.lineWidth=Math.max(1.5,waterHW(wtr)*2*s); path(wtr.pts); g.stroke(); }
   // železnica
   g.strokeStyle='#8d8780'; g.lineWidth=1.2; g.setLineDash([3,2]);
   for(const r of w.rails){ if(hit(r)){ path(r.pts); g.stroke(); } }

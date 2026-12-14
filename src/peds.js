@@ -363,7 +363,7 @@ function updatePeds(dt, live){
           break;
         case 'run': {
           const nx=p.x+p.vx*dt, nz=p.z+p.vz*dt;
-          if(!inBuilding(nx,nz)){ p.x=nx; p.z=nz; moved=Math.hypot(p.vx,p.vz)*dt; mx=p.vx; mz=p.vz; }
+          if(!inBuilding(nx,nz) && !(typeof waterPedBlocked==='function' && waterPedBlocked(nx,nz))){ p.x=nx; p.z=nz; moved=Math.hypot(p.vx,p.vz)*dt; mx=p.vx; mz=p.vz; }   // pri úteku nie do hlbokej vody
           p.t-=dt; if(p.t<=0){ p.st='idle'; p.t=rnd(.4,1.2); p.h=Math.atan2(car.z-p.z,car.x-p.x); p.after='resnap'; }
           break;
         }
@@ -423,6 +423,7 @@ function drawPed(p){
   const k=p.k, s=p.sw, flail=(p.st==='fly')? Math.sin(performance.now()/40+k)*.9 : 0;
   _e.set(p.tilt, Math.PI/2-p.h, 0); _qt.setFromEuler(_e);
   p.gy=surfaceH(p.x,p.z,p.gy===undefined?groundH(p.x,p.z):p.gy,2.8).h;      // na moste po mostovke, pod mostom po zemi
+  if(typeof waterPedY==='function') p.gy=waterPedY(p,p.gy);   // vo vode: hlboko pláva, zrazený leží na hladine
   _v.set(p.x, p.gy+ROAD_Y+p.y+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
   _B.compose(_v,_qt,_sv);
   const legSpread=(p.st==='down'||p.st==='fly')? .25 : 0;
