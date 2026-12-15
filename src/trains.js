@@ -221,6 +221,14 @@ function catenaryWireMat(){
   m.userData.shared=true; m.userData.glow=true;   // farba sa v noci nemení cez dnScanTint (ShaderMaterial nemá .color)
   return CATENARY_WIRE_MAT=m;
 }
+// voľné miesto stožiara: vzdialenosť bodu od okraja najbližšej vozovky (záporná = vo vozovke); CAT_CLEAR = chodník a rezerva
+const CAT_CLEAR=1.8, _catQ=[];
+function catRoadGap(x,z){ let m=1e9; for(const s of WORLD.roadGrid.query(x,z,_catQ)) m=Math.min(m, pointSegDist(x,z,s.ax,s.az,s.bx,s.bz)-s.hw); return m; }
+// stožiar (portál), ktorý by stál v ceste, sa posunie pozdĺž koľaje: at(d) → { gap, … } alebo null pre posun d (m); najbližší voľný posun,
+// inak ten s najväčšou medzerou; ak by aj tak stál vo vozovke, null (stožiar sa vynechá)
+function catPlace(at){ let best=null;
+  for(const d of [0,4,-4,8,-8,12,-12,16,-16,20,-20]){ const c=at(d); if(!c) continue; if(c.gap>=CAT_CLEAR) return c; if(!best || c.gap>best.gap) best=c; }
+  return best && best.gap>.3? best : null; }
 function buildCatenary(G, sx, sz){
   const RAD=430, west=TRAINS.westEnd; if(!west) return;
   const WR=TRAINS.routes.find(R=>Math.hypot(R.C[0].x-west.x,R.C[0].z-west.z)<30 || Math.hypot(R.C[R.C.length-1].x-west.x,R.C[R.C.length-1].z-west.z)<30);
@@ -242,25 +250,32 @@ function buildCatenary(G, sx, sz){
   const mast=(x,z,h)=>{ const g=groundH(x,z); add(x,g+4.3,z,.35,8.8,.35,h,0x8d9296); };
   for(const R of [WR]){
     const C=R.C;
-    for(let s0=10;s0<R.len-10;s0+=55){
+    const at=s0=>{ if(s0<2 || s0>R.len-4) return null;
       const P=curveAt(C,s0), Q=curveAt(C,s0+2), tx=Q.x-P.x, tz=Q.z-P.z, tl=Math.hypot(tx,tz)||1, ux=tx/tl, uz=tz/tl, nx=-uz, nz=ux, h=Math.atan2(uz,ux);
-      if(Math.max(Math.abs(P.x),Math.abs(P.z))>1560) continue;
+      if(Math.max(Math.abs(P.x),Math.abs(P.z))>1560) return null;
       if(Math.hypot(P.x-sx,P.z-sz)<RAD){
         // portál: nájdi všetky elektrifikované koľaje na priečke ±70 m
         const us=[];
         for(const [a,b] of segs){ const dx=b.x-a.x, dz=b.z-a.z, den=dx*nz-dz*nx; if(Math.abs(den)<1e-6) continue;
           const t=((P.x-a.x)*nz-(P.z-a.z)*nx)/den; if(t<0||t>1) continue; const u=((a.x-P.x)*dz-(a.z-P.z)*dx)/(-den);
           if(Math.abs(u)<70) us.push(u); }
-        if(us.length<2) continue;
-        const u0=Math.min(...us)-3.3, u1=Math.max(...us)+3.3, y=P.y+8.0;
+        if(us.length<2) return null;
+        const u0=Math.min(...us)-3.3, u1=Math.max(...us)+3.3;
+        return { P, nx, nz, h, u0, u1, gap:Math.min(...[u0,u1].map(u=>catRoadGap(P.x+nx*u,P.z+nz*u))) };
+      }
+      const g=[3.3,-3.3].map(u=>catRoadGap(P.x+nx*u,P.z+nz*u)), u=g[0]>=CAT_CLEAR || !(g[1]>=CAT_CLEAR) || segs.some(([a,b])=>pointSegDist(P.x-nx*3.3,P.z-nz*3.3,a.x,a.z,b.x,b.z)<2.4)? 3.3 : -3.3;   // druhá strana, len ak tam nie je koľaj
+      return { P, nx, nz, h, u, gap:u>0? g[0] : g[1] }; };
+    for(let s0=10;s0<R.len-10;s0+=55){ const M=catPlace(d=>at(s0+d)); if(!M) continue;
+      const { P, nx, nz, h }=M;
+      if(M.u===undefined){ const { u0, u1 }=M, y=P.y+8.0;
         for(const u of [u0,u1]) mast(P.x+nx*u,P.z+nz*u,h);
         const cu=(u0+u1)/2, L=u1-u0;
         for(const dy of [0,.7]) add(P.x+nx*cu,y+dy,P.z+nz*cu,.22,.22,L,h+Math.PI/2,0x707579);           // priečnik (dva pásy)
         for(let k=0;k<L;k+=1.4) add(P.x+nx*(u0+k),y+.35,P.z+nz*(u0+k),.08,.7,.08,h,0x707579);            // mrežovina
       } else {
-        const u=3.3, mx=P.x+nx*u, mz=P.z+nz*u; mast(mx,mz,h);
-        add(P.x+nx*u/2,P.y+6.3,P.z+nz*u/2,.12,.12,u,h+Math.PI/2,0x707579);                                // rameno
-        add(P.x+nx*u/2,P.y+7.0,P.z+nz*u/2,.1,.1,u,h+Math.PI/2,0x707579);
+        const u=M.u, L=Math.abs(u); mast(P.x+nx*u,P.z+nz*u,h);
+        add(P.x+nx*u/2,P.y+6.3,P.z+nz*u/2,.12,.12,L,h+Math.PI/2,0x707579);                                // rameno
+        add(P.x+nx*u/2,P.y+7.0,P.z+nz*u/2,.1,.1,L,h+Math.PI/2,0x707579);
       }
     }
   }

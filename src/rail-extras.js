@@ -145,10 +145,14 @@ function buildRailCatenary(){
     walkPolyline(r.pts, 8, 0, (x,z,dx,dz)=>{ const x2=x+dx*8, z2=z+dz*8; if(covered({x,z}) && covered({x:x2,z:z2})) return;
       const y1=railY(r,x,z), y2=railY(r,x2,z2); wires.push(x,y1+5.6,z, x2,y2+5.6,z2, x,y1+6.9,z, x2,y2+6.9,z2, x2,y2+5.6,z2, x2,y2+6.9,z2); });
     // stožiare po ~60 m na strane bez susednej koľaje
-    walkPolyline(r.pts, 60, 25, (x,z,dx,dz)=>{ if(covered({x,z})) return;
-      for(const sd of [1,-1]){ const nx=-dz*sd, nz=dx*sd, mx=x+nx*3.3, mz=z+nz*3.3;
-        if(otherRail(r,mx,mz,2.4)) continue;
-        masts.push({ x:mx, z:mz, y:groundH(mx,mz), ry:railY(r,x,z), tx:-nx, tz:-nz }); break; } });
+    // a mimo ciest (catPlace v trains.js – pri priecestí sa stožiar posunie pozdĺž koľaje)
+    const W4=[]; walkPolyline(r.pts, 4, 1, (x,z,dx,dz)=>W4.push([x,z,dx,dz]));
+    for(let k=6;k<W4.length;k+=15){ if(covered({ x:W4[k][0], z:W4[k][1] })) continue;
+      const M=catPlace(d=>{ const w=W4[k+d/4]; if(!w || covered({ x:w[0], z:w[1] })) return null; const [x,z,dx,dz]=w; let b=null;
+        for(const sd of [1,-1]){ const nx=-dz*sd, nz=dx*sd, mx=x+nx*3.3, mz=z+nz*3.3, gap=catRoadGap(mx,mz); if(b && (b.gap>=CAT_CLEAR || gap<=b.gap) || otherRail(r,mx,mz,2.4)) continue;
+          b={ gap, x:mx, z:mz, y:groundH(mx,mz), ry:railY(r,x,z), tx:-nx, tz:-nz }; }
+        return b; });
+      if(M) masts.push(M); }
   }
   if(wires.length){ const wg=new THREE.BufferGeometry(); wg.setAttribute('position',new THREE.Float32BufferAttribute(wires,3));
     scene.add(new THREE.LineSegments(wg,catenaryWireMat())); }

@@ -1412,4 +1412,9 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Výskok:** `updateCarMesh` (main.js), podmienka `hop` – nad 40 km/h, porovnáva zvislú rýchlosť, takže nezávisí od počtu snímok. Skáče len auto hráča, NPC vozidlá rampu prejdú.
 - **`crossingGroups()`** vyňaté z `buildCrossingBarriers` (rail-extras.js), spoločné pre závory aj rampy.
 - **Overenie:** headless Chromium s GPU `/tmp/levice/xc.js`, `xc3.js`, `xc4.js` – 30 km/h bez skoku, 60 km/h ~0,3 s, 90 km/h 0,5–0,7 s, 130 km/h 0,8–1,0 s (rovnako pri 30/60/144 fps); skutočná jazda cez 3 priecestia ~125 km/h: 0,8 s a 0,7–0,95 m; výška trás vlakov sedí s koľajou (2 body z 1 421 nad 10 cm, pri výhybke); 0 chýb stránky.
-- **Zostáva:** vlak priamo na priecestí som okom neskontroloval, len výpočtom; na mobile neskúšané; pri priecestí č. 0 stojí trakčný stožiar vo vozovke (polohu stožiarov táto zmena nemenila).
+- **Zostáva:** vlak priamo na priecestí som okom neskontroloval, len výpočtom; na mobile neskúšané.
+
+### 2026-12-15 – Claude Code: stožiare trakčného vedenia mimo ciest (`src/trains.js`, `src/rail-extras.js`)
+- **Nahlásil používateľ** (snímka priecestia v Leviciach): stožiar stál vo vozovke. Stožiare sa kládli po pevnom kroku bez ohľadu na cesty.
+- **Oprava:** `catPlace(at)` + `catRoadGap` (trains.js) – stožiar alebo portál bližšie ako 1,8 m od okraja vozovky sa posunie pozdĺž koľaje (do ±20 m) alebo na druhú stranu; ak by aj tak stál v ceste, vynechá sa. Používa to `buildCatenary` (mesto) aj `buildRailCatenary` (okolie).
+- **Overenie:** `/tmp/levice/mast.js` (a `mast-old.js` na predošlom commite): vo vozovke predtým 14 (okolie) + 3 (mesto), teraz 0; snímka priecestia; 0 chýb stránky.
