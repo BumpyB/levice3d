@@ -52,7 +52,7 @@ function policeGlow(K){   // žiara majáka (aditívne sprity nad svetlami)
 // nová jednotka na ceste 250–450 m (prvá 150–300 m) od hráča z ľubovoľného smeru (aj spredu a zboku), len kde ju hráč nevidí
 // (za budovou, inak ďaleko v hmle); najradšej zo smeru, odkiaľ ešte žiadna hliadka nejde, a ďalej od ostatných
 function spawnPoliceUnit(){
-  const P=POLICE; let i=0; while(P.units.some(U=>U.K===policeUnitKit(i))) i++;   // voľný model (hliadku zo stredu zoznamu mohol hráč zničiť – onfoot.js)
+  const P=POLICE; let i=0; while(P.units.concat(P.left).some(U=>U.K===policeUnitKit(i))) i++;   // voľný model (hliadku zo stredu zoznamu mohol hráč zničiť – onfoot.js)
   const K=policeUnitKit(i); if(!K) return null;
   const G=ROADG, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
   const dirs=P.units.map(U=>Math.atan2(U.z-car.z,U.x-car.x)), r0= i? 250 : 150, r1= i? 450 : 300, rFog= i? 380 : 260;   // prvá bližšie (nech naháňačka hneď neskončí útekom)
@@ -70,7 +70,7 @@ function spawnPoliceUnit(){
   policeGlow(K); K.group.visible=true; K.group.position.set(U.x,U.y,U.z); K.group.rotation.set(0,Math.PI/2-U.h,0);
   P.units.push(U); return U;
 }
-function hidePoliceUnits(){ for(const U of POLICE.units) U.K.group.visible=false; POLICE.units=[]; }
+function hidePoliceUnits(){ copsClear(); for(const U of POLICE.units) U.K.group.visible=false; POLICE.units=[]; }
 // opt.phantom: náraz do Rolls-Royce Phantom – hneď 5 hliadok (limit 5 namiesto 3) a vrtuľník
 function startPolice(opt){
   const K=policeKit(); if(!K || !WORLD) return;
@@ -103,24 +103,25 @@ function updatePolice(dt, live){
   // každých 20 s ďalšie auto (najviac 3)
   if(live && P.units.length<P.MAX){ P.addT+=dt;
     if(P.addT>=P.EVERY){ P.addT=0; if(spawnPoliceUnit()) showMsg('🚨 Ďalšia policajná hliadka!', 2200); } }
+  updateCops(dt, live);                                   // policajti pešo (police-cops.js)
   let near=null, dist=1e9;
   for(const U of P.units){
     const dx=car.x-U.x, dz=car.z-U.z, d=Math.hypot(dx,dz); if(d<dist){ dist=d; near=U; }
-    if(live) driveUnit(U, dt, d, psp);
+    if(live && !copUnitHold(U, dt, d)) driveUnit(U, dt, d, psp);   // pri hráčovi pešo zastaví a policajti vystúpia
     // model: poloha, natočenie, kolesá, maják
     const K=U.K; U.y=surfaceH(U.x,U.z,U.y).h;
     K.group.position.set(U.x,U.y,U.z); K.group.rotation.set(0,Math.PI/2-U.h,0);
     const spin=U.v/(K.wr||.32)*dt; for(const w of K.wheels) w.rotation.x+=spin; for(const s of K.steer) s.rotation.y=-U.steer;
     policeBeacons(K);
   }
-  if(!near) return;
+  if(!near){ if(P.siren) P.siren.g.gain.setTargetAtTime(0,audio.ctx.currentTime,.1); document.getElementById('chase').textContent='🚨 POLÍCIA – ďalšia hliadka je na ceste'; return; }   // všetky vyradené
   if(live){
     // autá sa navzájom odtláčajú (nezlepia sa do jedného)
     for(let a=0;a<P.units.length;a++) for(let b=a+1;b<P.units.length;b++){ const A=P.units[a], B=P.units[b], d=Math.hypot(B.x-A.x,B.z-A.z);
       if(d<3.6 && d>1e-3){ const nx=(B.x-A.x)/d, nz=(B.z-A.z)/d, push=(3.6-d)/2; A.x-=nx*push; A.z-=nz*push; B.x+=nx*push; B.z+=nz*push; A.v*=.9; B.v*=.9; } }
     // zatknutie / útek (podľa najbližšieho auta)
-    // zatknutie len keď hráč stojí alebo sa plazí (do ~20 km/h) pri hliadke – za jazdy sa nedá (kto ide, môže ujsť)
-    if(dist<=8 && psp<5.5){ P.caughtT+=dt; if(P.caughtT>3){ arrestSequence(); return; } }
+    // pešo sa nezatýka (strieľajú policajti); zatknutie len keď hráč stojí alebo sa plazí (do ~20 km/h) pri hliadke – za jazdy sa nedá (kto ide, môže ujsť)
+    if(dist<=8 && psp<5.5 && !FOOT.on){ P.caughtT+=dt; if(P.caughtT>3){ arrestSequence(); return; } }
     else P.caughtT=Math.max(0,P.caughtT-dt*1.5);
     // útek: autá ďalej ako 350 m počas 5 s; keď letí vrtuľník, musí byť aj on ďalej ako 1 000 m (inak ťa stále vidí)
     const heliSees=HELI.on && (HELI.dist===undefined || HELI.dist<=1000);
@@ -195,7 +196,10 @@ function driveUnit(P, dt, dist, psp){
   if(seen && (inBuilding(P.x+Math.cos(P.h)*2,P.z+Math.sin(P.h)*2) || inBuilding(P.x,P.z))){ P.x=ox; P.z=oz; P.v*=-.2; P.stuckT+=dt*3; }
   if(Math.abs(P.v)<1.5 && !rev) P.stuckT+=dt; else P.stuckT=Math.max(0,P.stuckT-dt);
   if(P.stuckT>1.5 && seen){ P.stuckT=0; P.revT=1.0; P.replanT=0; }
-  // zrážka s hráčom (dva kruhy)
+  policeBump(P);
+}
+// zrážka hliadky s hráčom (dva kruhy)
+function policeBump(P){
   const d2=Math.hypot(car.x-P.x,car.z-P.z), R=3.3;
   if(d2<R && d2>1e-3){
     const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, PM=physPlayerMass(), pk=1/(PM+1);   // ťažké vozidlo hráča policajta odtlačí

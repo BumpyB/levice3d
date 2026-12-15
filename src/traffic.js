@@ -143,7 +143,7 @@ function updateTraffic(dt, live){
       if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.2) continue;            // protiidúce sa minú
       const a=ahead(o.x,o.z,1.8,0,28); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2); }
     for(const B of BUSES){ if(!B.active || Math.abs(B.x-C.x)>35 || Math.abs(B.z-C.z)>35) continue; const a=ahead(B.x,B.z,2.2,-2,32); if(a!==null) blk=Math.min(blk,a-C.hl-(typeof BUS_L!=='undefined'? BUS_L/2 : 6)-2); }
-    if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-C.x)>25 || Math.abs(U.z-C.z)>25) continue; const a=ahead(U.x,U.z,2,-1,20); if(a!==null) blk=Math.min(blk,a-C.hl-TRAFFIC_HL-2); }
+    if(POLICE.on) for(const U of POLICE.units.concat(POLICE.left)){ if(Math.abs(U.x-C.x)>25 || Math.abs(U.z-C.z)>25) continue; const a=ahead(U.x,U.z,2,-1,20); if(a!==null) blk=Math.min(blk,a-C.hl-TRAFFIC_HL-2); }
     for(const p of PEDS){ if(!p.active || Math.abs(p.x-C.x)>20 || Math.abs(p.z-C.z)>20) continue; const a=ahead(p.x,p.z,1.3,0,14); if(a!==null) blk=Math.min(blk,a-C.hl-1.8); }
     for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-C.x)>20 || Math.abs(c.z-C.z)>20) continue; const a=ahead(c.x,c.z,1.4,0,14); if(a!==null) blk=Math.min(blk,a-C.hl-2); }
     // traktor s vlečkou na ceste – autá idú za ním
@@ -296,7 +296,7 @@ function npcBoxes(){
   for(const B of BUSES) if(B.active && B.cx!==undefined) add(B.cx,B.cz,B.h,BUS_L/2,BUS_W/2,B,'bus'+B.id,B.v);
   if(typeof truckBodies==='function') for(const b of truckBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'trk'+TRUCKS.list.indexOf(b.V),b.V.v);
   if(typeof farmBodies==='function') for(const b of farmBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'farm',0);
-  if(POLICE.on) for(const U of POLICE.units) add(U.x,U.z,U.h,TRAFFIC_HL,TRAFFIC_HW,U,'pol',1);
+  if(POLICE.on) for(const U of POLICE.units.concat(POLICE.left)) add(U.x,U.z,U.h,TRAFFIC_HL,TRAFFIC_HW,U,'pol',1);
   if(!(typeof JET!=='undefined' && JET.on)) add(car.x,car.z,car.h,CAR_HL,CAR_HW,car,'player',1);
   if(typeof FOOT!=='undefined'){ for(const B of [FOOT.on? FOOT.park : null, FOOT.left]) if(B) add(B.x,B.z,B.h,B.hl,B.hw,B,'parked',0); }   // zaparkované / opustené auto hráča (onfoot.js)
   return L;

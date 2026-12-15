@@ -159,35 +159,19 @@ const SAY_LANGS=['rom','sk','hu'];
 // dediny okolia (Hronské Kľačany): domáci Slováci – svetlá pleť, bežné farby oblečenia, hovoria po slovensky
 const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c], SHIRTS_VILLAGE=SHIRTS.slice(0,14);
 let pedIM=null;
+const SHOES=[0x2a2624,0x1c1d20,0x5b3d28,0xe8e8e6,0x6e7278,0x2f3f5c,0x8c2f2f];
 function initPeds(){
-  const mat=()=>new THREE.MeshLambertMaterial({ color:0xffffff });
-  const mk=(geo,n)=>{ const m=new THREE.InstancedMesh(geo,mat(),n); m.frustumCulled=false; m.castShadow=!IS_TOUCH;   // mobil: chodci bez tieňa (~70 tis. trojuholníkov v tieňovom priechode)
-    m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); scene.add(m); return m; };
-  const leg=new THREE.BoxGeometry(.15,.84,.17); leg.translate(0,-.42,0);
-  const arm=new THREE.BoxGeometry(.11,.6,.12); arm.translate(0,-.3,0);
-  const torso=new THREE.BoxGeometry(.42,.6,.25); torso.translate(0,.3,0);
-  const head=new THREE.SphereGeometry(.125,8,6); head.translate(0,.125,0);
-  const hair=new THREE.BoxGeometry(.26,.1,.27); hair.translate(0,.05,-.01);
-  const NT=PED_N+PAX_N+CYC_N;   // za chodcami cestujúci na stanici a jazdci na bicykloch
-  pedIM={ leg:mk(leg,NT*2), arm:mk(arm,NT*2), torso:mk(torso,NT), head:mk(head,NT), hair:mk(hair,NT) };
-  const c=new THREE.Color();
-  for(let k=0;k<NT;k++){        // farby sa nastavia pri rozmiestnení, tu len vytvoriť instanceColor
-    for(const m of [pedIM.torso,pedIM.head,pedIM.hair]) m.setColorAt(k,c.setHex(0xffffff));
-    for(const m of [pedIM.leg,pedIM.arm]){ m.setColorAt(2*k,c); m.setColorAt(2*k+1,c); }
-  }
+  const NT=PED_N+PAX_N+CYC_N+COP_N;   // za chodcami cestujúci na stanici, jazdci na bicykloch a policajti pešo
+  pedIM={ group:prsCrowdInit(NT) };   // model postavy a kreslenie davu: person.js
   for(let k=0;k<PED_N;k++) PEDS.push({ k, active:false });
-  for(let k=PED_N;k<NT;k++) hidePed(k);                                // cestujúcich zatiaľ nevidno
   initBubble();
 }
 function colorPed(p){
-  const c=new THREE.Color(), k=p.k, V=p.village, skin=pick(V? SKIN_VILLAGE : SKIN);
-  c.setHex(pick(V? SHIRTS_VILLAGE : SHIRTS)); pedIM.torso.setColorAt(k,c);
-  const sleeve=Math.random()<.6? c.clone() : new THREE.Color(skin);
-  pedIM.arm.setColorAt(2*k,sleeve); pedIM.arm.setColorAt(2*k+1,sleeve);
-  c.setHex(pick(PANTS)); pedIM.leg.setColorAt(2*k,c); pedIM.leg.setColorAt(2*k+1,c);
-  c.setHex(skin); pedIM.head.setColorAt(k,c);
-  c.setHex(pick(HAIR)); pedIM.hair.setColorAt(k,c);
-  for(const m of Object.values(pedIM)) m.instanceColor.needsUpdate=true;
+  const V=p.village, ride=p.ped!==undefined, r=Math.random, fem=r()<.5, shirt=pick(V? SHIRTS_VILLAGE : SHIRTS);   // cyklista (ped = šliapanie) bez sukne
+  const skirt=fem && !ride && r()<.3, jacket=!skirt && r()<(fem? .25 : .4);
+  PRS.rec[p.k].L=prsLook({ fem, shirt, pants:pick(PANTS), skin:pick(V? SKIN_VILLAGE : SKIN), hair:pick(HAIR), shoe:pick(SHOES), skirt, tights:skirt && r()<.5? 0x2b2a2e : undefined,
+    torso: jacket && !fem? 'torsoJ' : fem? 'torsoF' : 'torsoM', short:!jacket && r()<.45, bare:!skirt && !jacket && r()<.1,      // krátke rukávy, šortky
+    hs: fem? (r()<.65? 'hairL' : 'hairB') : r()<.08? null : 'hairS', cap: r()<(fem? .04 : .18)? pick(SHIRTS_VILLAGE) : undefined });
 }
 
 /* --- rozmiestnenie --- */
@@ -301,9 +285,8 @@ function hornScare(){
 }
 
 /* --- pohyb + animácia --- */
-const _e=new THREE.Euler(0,0,0,'YXZ'), _e2=new THREE.Euler(), _qt=new THREE.Quaternion(),
-      _v=new THREE.Vector3(), _sv=new THREE.Vector3(), _B=new THREE.Matrix4(), _L=new THREE.Matrix4(), _Mx=new THREE.Matrix4(),
-      _ZERO=new THREE.Matrix4().makeScale(0,0,0);
+const _e=new THREE.Euler(0,0,0,'YXZ'), _qt=new THREE.Quaternion(),
+      _v=new THREE.Vector3(), _sv=new THREE.Vector3();
 let spawnBudget=0;
 function updatePeds(dt, live){
   if(!pedIM) return;
@@ -405,35 +388,25 @@ function updatePeds(dt, live){
     }
     drawPed(p);
   }
-  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
   updateBubble(dt);
 }
-const PED_HID=[];   // chodec už skrytý (nulové matice) – netreba ich zapisovať znova každý snímok (neaktívnych sú stovky)
-function hidePed(k){
-  if(PED_HID[k]) return; PED_HID[k]=1;
-  pedIM.torso.setMatrixAt(k,_ZERO); pedIM.head.setMatrixAt(k,_ZERO); pedIM.hair.setMatrixAt(k,_ZERO);
-  for(const m of [pedIM.leg,pedIM.arm]){ m.setMatrixAt(2*k,_ZERO); m.setMatrixAt(2*k+1,_ZERO); }
-}
-function part(mesh, idx, ox,oy,oz, rx,rz){
-  if(mesh===pedIM.torso) PED_HID[idx]=0;   // nakreslený – hidePed ho znova skryje
-  if(rx===0 && rz===0) _L.makeTranslation(ox,oy,oz); else { _L.makeRotationFromEuler(_e2.set(rx,0,rz)); _L.setPosition(ox,oy,oz); }
-  _Mx.multiplyMatrices(_B,_L); mesh.setMatrixAt(idx,_Mx);
-}
+function hidePed(k){ PRS.rec[k].on=false; }
+// obálka švihu nôh: pri kroku drží ohyb kolien, po zastavení doznie
+function pedStride(p){ return p.ke=Math.max(Math.abs(p.sw),(p.ke||0)*.97); }
 function drawPed(p){
-  const k=p.k, s=p.sw, flail=(p.st==='fly')? Math.sin(performance.now()/40+k)*.9 : 0;
-  _e.set(p.tilt, Math.PI/2-p.h, 0); _qt.setFromEuler(_e);
+  const k=p.k, s=p.sw, R=PRS.rec[k], q=R.q, limp=p.st==='fly'||p.st==='down', flail=(p.st==='fly')? Math.sin(performance.now()/40+k)*.9 : 0, run=p.st==='run', ke=pedStride(p);
+  _e.set(p.tilt+(run? .1 : 0), Math.PI/2-p.h, 0); _qt.setFromEuler(_e);
   p.gy=surfaceH(p.x,p.z,p.gy===undefined?groundH(p.x,p.z):p.gy,2.8).h;      // na moste po mostovke, pod mostom po zemi
   if(typeof waterPedY==='function') p.gy=waterPedY(p,p.gy);   // vo vode: hlboko pláva, zrazený leží na hladine
-  _v.set(p.x, p.gy+ROAD_Y+p.y+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
-  _B.compose(_v,_qt,_sv);
-  const legSpread=(p.st==='down'||p.st==='fly')? .25 : 0;
-  part(pedIM.leg, 2*k,    .1,.86,0,  s+flail,  legSpread);
-  part(pedIM.leg, 2*k+1, -.1,.86,0, -s-flail, -legSpread);
-  part(pedIM.arm, 2*k,    .27,1.42,0, -s*.8-flail,  p.armS);
-  part(pedIM.arm, 2*k+1, -.27,1.42,0,  s*.8+flail, -p.armS);
-  part(pedIM.torso, k, 0,.86,0, 0,0);
-  part(pedIM.head,  k, 0,1.47,0, 0,0);
-  part(pedIM.hair,  k, 0,1.66,0, 0,0);
+  const drop=Math.min(.09,.8*(1-Math.cos(s)))*p.sc;           // rozkročené nohy siahajú nižšie – telo klesne, chodidlá ostanú na zemi
+  _v.set(p.x, p.gy+ROAD_Y+p.y-drop+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
+  R.B.compose(_v,_qt,_sv); R.on=true;
+  const c=Math.cos(p.ph||0), bend=run? 1.5 : 1.15;            // koleno sa ohýba nohe, ktorá ide dopredu (sin klesá → cos < 0)
+  q.lL=s+flail; q.lR=-s-flail; q.sp=limp? .25 : 0;
+  q.kL=limp? .5 : .05+Math.max(0,-c)*ke*bend; q.kR=limp? .25 : .05+Math.max(0,c)*ke*bend;
+  q.aL=-s*.8-flail; q.aR=s*.8+flail; q.eL=q.eR= limp? -.3 : run? -1.35 : -.16-ke*.4;
+  q.sL=run? .14 : p.armS; q.sR=-q.sL; q.lean=0; q.hx=0;
+  q.hy= limp || run? 0 : Math.sin(performance.now()/1900+k*1.7)*(ke>.15? .12 : .4);   // obzerá sa
 }
 
 /* --- bublina s textom nad chodcom --- */

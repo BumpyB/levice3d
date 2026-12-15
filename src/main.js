@@ -125,7 +125,7 @@ function askKey(e){
 // Esc: späť do menu (výber vozidla, potom miesta) – ukončí preteky, naháňačku aj hudbu jazdy
 function gameToMenu(){
   if(state!=='drive' && state!=='paused') return;
-  footEnter(true,true); footMenuReset();   // pešo: späť do auta, ukradnuté auto do premávky (src/onfoot.js)
+  footEnter(true,true); footMenuReset(); FOOT.hp=100;   // pešo: späť do auta, ukradnuté auto do premávky (src/onfoot.js)
   raceStop();
   if(typeof l39TutEnd==='function') l39TutEnd();   // tutoriál autopilota L-39 (src/l39.js)
   if(POLICE.on){ sirenStop(); POLICE.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on'); chaseMusic(false); }
@@ -369,7 +369,7 @@ function updateCarMesh(dt){
   const F=car.flat||PHYS_NO_FLAT, fd=.11;   // prestrelená pneumatika: roh auta klesne na disk
   const fl=gh(wx,wf)-F[0]*fd, fr=gh(-wx,wf)-F[1]*fd, rl=gh(wx,wr)-F[2]*fd, rr=gh(-wx,wr)-F[3]*fd;
   const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4;
-  // výskok: na ostrove kruhového objazdu (roundabouts.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
+  // výskok: na ostrove kruhového objazdu (roundabouts.js) a na priecestí (rail-humps.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
   // padalo, letí po balistickej dráhe a pri dopade otrasie kamerou. Inde sa výška prilepí na terén ako doteraz
   const dtc=Math.max(dt,1e-3);
   if(car.air){
@@ -377,9 +377,11 @@ function updateCarMesh(dt){
     if(car.y<=yG){ const imp=-car.vy; car.y=yG; car.air=false; car.vy=0; car.vyG=0; if(imp>2.5){ look.shake=Math.min(1,imp*.09); if(typeof rbLandSound==='function') rbLandSound(imp); } }
     else carTilt.p+=(Math.max(-.25,Math.min(.25,-car.vy*.03))-carTilt.p)*Math.min(1,dt*3);   // vo vzduchu nos pomaly klesá
   } else {
-    const vg=car.yG0===undefined? 0 : (yG-car.yG0)/dtc, near=RB.length && rbNear(car.x,car.z,3);
-    if(near && Math.hypot(car.vx,car.vz)>5 && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; }   // terén klesá rýchlejšie, ako by auto padalo
-    else { const vh=Math.hypot(car.vx,car.vz)*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg)); }   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
+    const vg=car.yG0===undefined? 0 : (yG-car.yG0)/dtc, near=RB.length && rbNear(car.x,car.z,3), v=Math.hypot(car.vx,car.vz);
+    // priecestie: rampa je miernejšia ako ostrov, preto sa porovnáva zvislá rýchlosť (nezávisle od počtu snímok); pomaly (do ~40 km/h) auto len prejde
+    const hop=!near && v>11 && (car.vyG||0)>.5 && (car.vyG-vg)>.25+9.81*dt && xcNear(car.x,car.z);
+    if(hop || near && v>5 && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; }   // terén klesá rýchlejšie, ako by auto padalo
+    else { const vh=v*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg)); }   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
     carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
     carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
   }
@@ -509,7 +511,7 @@ function loop(tms){
   updateSky(dt);
   updateSkids();
   if(menuVeh){ retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
-  else { retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
+  else { prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   renderMini();
   updateHUD();
   FPSMETER.cpu+=performance.now()-FPSMETER.t0;
@@ -576,6 +578,7 @@ async function boot(){
     sepsHalls();           // ESt Levice: budovy v areáli sú prevádzkové haly (pred tilesInit, inak ich berie dlaždica ako bežné)
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     klcAddCrossings();     // prechod pre chodcov pri obecnom úrade v Kľačanoch (klacany.js)
+    xcInit();              // vyvýšené železničné priecestia (rail-humps.js)
     rbInit();              // kruhové objazdy: zvýšené ostrovy (roundabouts.js)
     prepCrossings();
     await bootYield();
@@ -639,6 +642,7 @@ async function boot(){
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotely Atóm a Rozkvet (shops.js)
+    staticBuild(buildRailHumps);      // rampy a násypy priecestí (rail-humps.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)

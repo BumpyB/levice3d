@@ -4,7 +4,10 @@
 
 /* ---------------- závory (podľa fotky: sivý mechanizmus, zdvihnuté bielo-červené rameno s odrazkami,
    návestidlo s 2 červenými a 1 bielym svetlom, výstražný kríž, tabuľka POZOR VLAK) ---------------- */
-function buildCrossingBarriers(){
+// priesečníky koľají s cestami zoskupené do priecestí (raz; potrebujú ich závory aj vyvýšenie cesty v rail-humps.js)
+let _crossGroups=null;
+function crossingGroups(){
+  if(_crossGroups) return _crossGroups;
   const W=WORLD, found=[];
   for(const r of W.rails){ if(r.bridge || r.deckH) continue;
     for(let i=1;i<r.pts.length;i++){ const A=r.pts[i-1], B=r.pts[i], L=Math.hypot(B.x-A.x,B.z-A.z); if(L<1e-6) continue;
@@ -14,11 +17,15 @@ function buildCrossingBarriers(){
         const t=((sg.ax-A.x)*(sg.bz-sg.az)-(sg.az-A.z)*(sg.bx-sg.ax))/d, u=((sg.ax-A.x)*(B.z-A.z)-(sg.az-A.z)*(B.x-A.x))/d;
         if(t<0||t>1||u<0||u>1) continue;
         const sl=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, sin=Math.abs(((B.x-A.x)*(sg.bz-sg.az)-(B.z-A.z)*(sg.bx-sg.ax))/(L*sl));
-        found.push({ x:A.x+(B.x-A.x)*t, z:A.z+(B.z-A.z)*t, sg, sin }); } } }
+        found.push({ x:A.x+(B.x-A.x)*t, z:A.z+(B.z-A.z)*t, sg, sin, rail:r, ri:i-1 }); } } }
   // priecestie = zhluk priesečníkov na tej istej ceste (viac koľají vedľa seba)
   const groups=[];
   for(const f of found){ let g=groups.find(G=>G.road===f.sg.road && Math.hypot(G.x-f.x,G.z-f.z)<30);
     if(!g){ g={ road:f.sg.road, sg:f.sg, x:f.x, z:f.z, pts:[], sin:1 }; groups.push(g); } g.pts.push(f); g.sin=Math.min(g.sin,Math.max(.25,f.sin)); }
+  return _crossGroups=groups;
+}
+function buildCrossingBarriers(){
+  const W=WORLD, groups=crossingGroups();
   const items=[];
   groups.forEach((G,gi)=>{ G.ddd=0; const sg=G.sg, L=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az)||1, ux=(sg.bx-sg.ax)/L, uz=(sg.bz-sg.az)/L, rx=-uz, rz=ux;
     const ts=G.pts.map(p=>(p.x-G.x)*ux+(p.z-G.z)*uz), t0=Math.min(...ts), t1=Math.max(...ts), dd=Math.min(9, 2.6+1.5/G.sin), off=sg.hw+1.1;
@@ -45,7 +52,7 @@ function buildCrossingBarriers(){
     [new THREE.BoxGeometry(.5,.55,.18), dark, new THREE.Matrix4().makeTranslation(.95,1.55,-.1)],
     [new THREE.PlaneGeometry(.55,1.1), new THREE.MeshLambertMaterial({ map:panelTex, transparent:true, alphaTest:.1, side:THREE.DoubleSide }), new THREE.Matrix4().makeTranslation(.95,1.6,.0)] ];
   const q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1), m=new THREE.Matrix4();
-  for(const it of items){ q.setFromAxisAngle(up,Math.atan2(it.fx,it.fz)); it.base=new THREE.Matrix4().compose(new THREE.Vector3(it.x,groundH(it.x,it.z),it.z),q,one); }
+  for(const it of items){ q.setFromAxisAngle(up,Math.atan2(it.fx,it.fz)); it.base=new THREE.Matrix4().compose(new THREE.Vector3(it.x,xcH(it.x,it.z),it.z),q,one); }
   const IMs=[];
   for(const [geo,mat,loc] of parts){
     const IM=new THREE.InstancedMesh(geo,mat,items.length); IM.castShadow=true;
@@ -129,7 +136,7 @@ function updateCrossings(dt){
    so šikmou vzperou a vodorovným ramenom, nosné lano a trolejový drôt so závesmi) ---------------- */
 function buildRailCatenary(){
   const W=WORLD, covered=TRAINS.catCovered||(()=>false), masts=[], wires=[];
-  const railY=(r,x,z)=>(r.deckH? deckAtRoad(r,x,z) : groundH(x,z))+ROAD_Y+.08;
+  const railY=(r,x,z)=>(r.deckH? deckAtRoad(r,x,z) : xcH(x,z))+ROAD_Y+.08;
   const otherRail=(r,x,z,d)=>{ for(const o of W.rails){ if(o===r) continue; for(let i=1;i<o.pts.length;i++){ const a=o.pts[i-1], b=o.pts[i];
       if(Math.max(a.x,b.x)<x-d-50 || Math.min(a.x,b.x)>x+d+50 || Math.max(a.z,b.z)<z-d-50 || Math.min(a.z,b.z)>z+d+50) continue;
       if(pointSegDist(x,z,a.x,a.z,b.x,b.z)<d) return true; } } return false; };

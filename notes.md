@@ -1383,3 +1383,33 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Kroky (17):** pribudol „Let k bodu priblíženia“ (rýchlo, do 5 km pred bodom; tip vyskúšať NAV), pristávacia konfigurácia až potom, „K bodu priblíženia“ končí pri bode (< 1,2 km) alebo keď ho tesne minie (`L39TUT.minD`). Pôvodná skratka podľa vzdialenosti pozdĺž osi bola chybná (východne od letiska je záporná → krok sa preskočil hneď; potom zabrala pri prelete severne od letiska, kde ešte nie je signál LOC a APR nejde).
 - **Overenie:** `/tmp/levice/tut.js` – všetkých 17 krokov od štartu východne od Levíc po „Hotovo!“ (zostup nad terénom ≥ 216 m, LZP1 najbližšie ~5 km, LOC + GS zachytené, odpojenie pri 20 m, dosadnutie), 0 chýb stránky; `/tmp/levice/inst.js` – inštruktor, vyrovnanie z náklonu 93° a zo strmého zostupu.
 - **Doplnok:** výška priblíženia v tutoriáli sa zaokrúhľuje nahor na 50 m (`Math.ceil((prah + 200)/50)*50` → 400 m n. m.), lebo okienko ALT ide po 50 m a 380 m sa nedalo nastaviť (hlásil používateľ). Overené len `node --check` (na žiadosť používateľa bez testu v prehliadači).
+
+### 2026-12-15 – Claude Code: krajší model ľudí (`src/person.js`)
+- **Požiadavka:** „šlo by nejak skrášliť model ľudí?“ – postavy boli z kvádrov a gule.
+- **Nový modul `src/person.js`** (za util.js): diely z prierezov `prsLoft` s farbami vo vrcholoch, sady `prsKit(q)` (0 ďaleko, 1 blízko, 2 hráč). Kolená, lakte, dlane, topánky, tvár, uši; trup muž / žena / bunda so zipsom, sukňa, šortky, krátke rukávy, 3 účesy, plešina, šiltovka. Vzhľad `prsLook`, póza `prsPose` + `prsMatrices`, dvojkĺbová kinematika `prsIK`, jedna nehybná postava ako jedna sieť `prsStatic`.
+- **Dav:** `drawPed` / `drawRider` už len zapíšu pózu do `PRS.rec[k]`, inštancie plní **`prsFlush()` tesne pred vykreslením** (main.js, dev.js) – len postavy v zábere, do 38 m (`PRS.NEAR`) podrobné, ďalej jednoduché. `pedIM` je teraz `{ group }`; funkcie `part()` a `_ZERO` zanikli, nová postava sa skrýva cez `hidePed(k)`.
+- **Chôdza:** koleno sa ohýba nohe idúcej dopredu, telo pri rozkročení klesne (chodidlá na zemi), pri behu ohnuté lakte, stojaci sa obzerajú. Cyklista má chodidlá na pedáloch a ruky na riadidlách. Hráč (`footBuild`) má kĺby `kneeL/R`, `elbL/R`, `handL/R`, v garde zovreté päste.
+- **Protestujúci** (námestie, Deska bar, Kľačany) cez `prsStatic` – menej sietí na osobu; `lift` = dlažba námestia 9 cm nad terénom (predtým mali nohy zapadnuté).
+- **Overenie:** `node --check`; headless Chromium s GPU `/tmp/levice/run.js` + `ppl.js`, `foot2.js`, `foot3.js`, `street.js` (chodci, ležiaci, stanica, noc, cyklista, hráč so všetkými zbraňami), 0 chýb stránky; `prsFlush` ~0,3 ms, pri hrade 44 postáv v zábere = ~36 tis. trojuholníkov, 22 volaní kreslenia (bez tieňov).
+- **Zostáva:** na mobile nevyskúšané; pri behu stehno trochu presvitá cez lem trička; cestujúci na stanici majú topánky čiastočne v nástupišti (výška postavy ide z terénu); bicykel nemá kľuky a pedále.
+
+### 2026-12-15 – Claude Code: policajti vystúpia a strieľajú po hráčovi pešo (`src/police-cops.js`)
+- **Požiadavka:** „keď som peši a príde ku mne policajné auto, nech vystúpia 2 policajti a začnú po mne strieľať“.
+- **Nový modul `src/police-cops.js`** (za police-units.js): počas naháňačky hliadka do 26 m s výhľadom na hráča pešo zabrzdí (`copUnitHold` namiesto `driveUnit`; aj keď do 45 m uviazne a ďalej sa nedostane), `copsDeploy` vysadí 2 policajtov. `updateCops`: stavy out → act → back, fly/down/getup. Strieľajú do 30 m s výhľadom (`copRay`: budovy, terén, vozidlá; nad nízkym autom mieria na hlavu), inak dobiehajú (4,7 m/s, obchádzajú steny a autá). Hráč nad 75 m alebo v aute → nasadnú späť a hliadka ide ďalej.
+- **Zranenie:** zásah −10 % (`footHurt`), bežiaceho hráča trafia ťažšie; smrť = doterajšia scéna s nemocnicou (`footDie(why)`). **Pešo sa už nezatýka.**
+- **Hráč proti nim:** sú vo `footHumans` (2 zásahy – prvý zachytí vesta; päsť ich zrazí), autom sa dajú zraziť. Obaja mŕtvi → auto ostane opustené v `POLICE.left` (do 250 m), ďalšia hliadka príde ako obvykle.
+- **Vzhľad (odhad):** tmavomodrá uniforma, žltá reflexná vesta, šiltovka, pištoľ (`prsLook` `vest`, `gun`). Miesta v dave: `COP_N` = 20. `policeBump` vyňaté z `driveUnit`.
+- **Overenie:** headless Chromium s GPU `/tmp/levice/cops.js`, `cops3.js` – vystúpenie, paľba (stojaci hráč mŕtvy ~7 s po prvom zásahu), obídenie auta, útek, nastúpenie, zastrelenie oboch, smrť → nemocnica; 0 chýb stránky.
+- **Zostáva:** policajti nestrieľajú po hráčovi v aute; zvuky dverí nie sú (len tlmený úder); NPC autá policajtov pešo neobchádzajú; na mobile neskúšané.
+
+### 2026-12-15 – Claude Code: zdravie pešo sa neobnovuje (`src/onfoot.js`)
+- Na želanie používateľa zrušené hojenie 4 %/s po 8 s (`footUpdate`). Zdravie ostáva aj po nastúpení do auta; na 100 % ho vráti nemocnica po smrti (`footDie`) a návrat do menu (`gameToMenu`). `hurtT` je už len 0,7 s ochrana medzi zásahmi guľometu.
+
+### 2026-12-15 – Claude Code: vyvýšené železničné priecestia so skokom (`src/rail-humps.js`)
+- **Požiadavka:** „keď prejdem rýchlo cez železničné priecestie, nech mi vyhodí auto ako cez kruhový objazd, t. j. nech sú trochu vyvýšené“.
+- **Nový modul `src/rail-humps.js`** (za rail-extras.js): `xcInit()` (pred `tilesInit`) pre 81 z 89 priecestí pripraví rampu 5 m a plošinu +0,5 m (`XCH.H`, `XCH.RAMP` – odhad, ladí sa tam). `xcLift(x,z)` = zdvih nad terénom, `xcH` = terén + zdvih; používa ho `surfaceH`, pásy ciest, čiar a koľají (`scene.js`, `densify` má na rampe hustejšie body), výška vlakov (`railGraph`), drôty, závory a stopy pneumatík. Koľaj sa k priecestiu dvíha po násype dlhom 30 m. `buildRailHumps` kreslí teleso pod cestou, násyp a panely medzi koľajnicami.
+- **Bez vyvýšenia (8):** koľaj takmer súbežná s cestou (sin < 0,3) alebo cesta končiaca do 2,5 m za plošinou (bol by tam schod).
+- **Výskok:** `updateCarMesh` (main.js), podmienka `hop` – nad 40 km/h, porovnáva zvislú rýchlosť, takže nezávisí od počtu snímok. Skáče len auto hráča, NPC vozidlá rampu prejdú.
+- **`crossingGroups()`** vyňaté z `buildCrossingBarriers` (rail-extras.js), spoločné pre závory aj rampy.
+- **Overenie:** headless Chromium s GPU `/tmp/levice/xc.js`, `xc3.js`, `xc4.js` – 30 km/h bez skoku, 60 km/h ~0,3 s, 90 km/h 0,5–0,7 s, 130 km/h 0,8–1,0 s (rovnako pri 30/60/144 fps); skutočná jazda cez 3 priecestia ~125 km/h: 0,8 s a 0,7–0,95 m; výška trás vlakov sedí s koľajou (2 body z 1 421 nad 10 cm, pri výhybke); 0 chýb stránky.
+- **Zostáva:** vlak priamo na priecestí som okom neskontroloval, len výpočtom; na mobile neskúšané; pri priecestí č. 0 stojí trakčný stožiar vo vozovke (polohu stožiarov táto zmena nemenila).

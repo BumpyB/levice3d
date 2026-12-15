@@ -289,11 +289,12 @@ function densify(pts, hw){
   if(!DEM.ok) return pts;
   const out=[pts[0]];
   const dev=(a,b)=>{ const L=Math.hypot(b.x-a.x,b.z-a.z)||1, nx=-(b.z-a.z)/L*hw, nz=(b.x-a.x)/L*hw; let m=0;
-    for(const o of [-1,0,1]){ const ax=a.x+nx*o, az=a.z+nz*o, bx=b.x+nx*o, bz=b.z+nz*o, ha=groundH(ax,az), hb=groundH(bx,bz);
-      for(const t of [.2,.4,.5,.6,.8]) m=Math.max(m, Math.abs(groundH(ax+(bx-ax)*t, az+(bz-az)*t)-(ha+(hb-ha)*t))); }
+    for(const o of [-1,0,1]){ const ax=a.x+nx*o, az=a.z+nz*o, bx=b.x+nx*o, bz=b.z+nz*o, ha=xcH(ax,az), hb=xcH(bx,bz);
+      for(const t of [.2,.4,.5,.6,.8]) m=Math.max(m, Math.abs(xcH(ax+(bx-ax)*t, az+(bz-az)*t)-(ha+(hb-ha)*t))); }
     return m; };
   const rec=(a,b,d)=>{ const L=Math.hypot(b.x-a.x,b.z-a.z);
-    if(d<10 && L>3 && (L>24 || dev(a,b)>.04)){ const m={ x:(a.x+b.x)/2, z:(a.z+b.z)/2 }; rec(a,m,d+1); rec(m,b,d+1); }
+    const X=L<60 && xcLift((a.x+b.x)/2,(a.z+b.z)/2)>0;   // rampa priecestia: hustejšie body
+    if(d<10 && (L>3 && (L>24 || dev(a,b)>.04) || X && L>.8 && dev(a,b)>.015)){ const m={ x:(a.x+b.x)/2, z:(a.z+b.z)/2 }; rec(a,m,d+1); rec(m,b,d+1); }
     else out.push(b); };
   for(let i=1;i<pts.length;i++) rec(pts[i-1],pts[i],0);
   return out;
@@ -415,7 +416,7 @@ function* buildRoadsTile(t){
     const B= r.hw==='track'? dirt : rank<=4? main : (rank<=6? resid : minor);
     // mimo mesta: namiesto chodníka úzka štrková krajnica, poľná cesta bez nej
     const E= r.hw==='track'? null : r.rural? shoulder : curb, ew= r.rural? .7 : 1.3;
-    const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : groundH;          // most: výška mostovky
+    const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : xcH;          // most: výška mostovky
     const dp=r._dp||(r._dp= r.deckH? r.pts : densify(r.pts, hw+ew));
     for(const run of tileRuns(dp,t)){
       if(E) addRibbon(E, run.pts, hw+ew, ROAD_Y, hf, run.prev, run.next);
@@ -437,7 +438,7 @@ function* buildRoadsTile(t){
   // zebry: biele pásy (0,5 m) rovnobežné so smerom jazdy, cez celú šírku vozovky
   for(const c of w.xings){
     if(!inT(c.x,c.z)) continue;
-    const hf=c.road.deckH? (x,z)=>deckAtRoad(c.road,x,z) : groundH, nx=-c.dz, nz=c.dx;
+    const hf=c.road.deckH? (x,z)=>deckAtRoad(c.road,x,z) : xcH, nx=-c.dz, nz=c.dx;
     const n=Math.max(2, Math.floor(2*c.hw-.2));
     for(let k=0;k<n;k++){ const o=k-(n-1)/2; addQuad(marks, c.x+nx*o, c.z+nz*o, c.dx, c.dz, 1.6, .25, ROAD_Y, hf); }
   }
@@ -457,7 +458,7 @@ function* buildRoadsTile(t){
     if(!r0._sh){ const pts=r0.deckH? r0.pts : densify(r0.pts,1.5);
       r0._sh=[-.75,.75].map(off=>pts.map((p,i)=>{ const a=pts[Math.max(0,i-1)], b=pts[Math.min(pts.length-1,i+1)];
         const L=Math.hypot(b.x-a.x,b.z-a.z)||1; return { x:p.x-(b.z-a.z)/L*off, z:p.z+(b.x-a.x)/L*off }; })); }
-    const hfr=r0.deckH? (x,z)=>deckAtRoad(r0,x,z) : groundH;
+    const hfr=r0.deckH? (x,z)=>deckAtRoad(r0,x,z) : xcH;
     for(const sh of r0._sh) for(const run of tileRuns(sh,t)) addRibbon(rails, run.pts, .07, ROAD_Y, hfr, run.prev, run.next);
   }
   builderMesh(rails, 0x3d3a38, 6);

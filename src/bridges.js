@@ -374,7 +374,7 @@ const _qbr=[];
 const SURF_PADS=[];
 function surfPadAt(x,z){ for(const p of SURF_PADS) if(x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
-  let g=groundH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // zvýšené ostrovy kruhových objazdov (roundabouts.js)
+  let g=xcH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // vyvýšené priecestia (rail-humps.js) a ostrovy kruhových objazdov (roundabouts.js)
   if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z); if(wc && wc.h<g){ g=wc.h; } }   // koryto potoka (water.js) – mimo ciest
   if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
   WORLD.bridgeGrid.query(x,z,_qbr);

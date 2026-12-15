@@ -164,7 +164,7 @@ function devLoop(dt){
   dnUpdate(dt, DEV.cycleOn);
   if(!DEV.fogOn && scene.fog){ if(!DEV.fogSave) DEV.fogSave=[scene.fog.near,scene.fog.far]; scene.fog.near=1e5; scene.fog.far=1e6; }
   updateSky(dt);
-  retroBegin(true); renderer.render(scene,camera); retroEnd();   // mobil / ?retrogl: retro jedným priechodom WebGL
+  prsFlush(); retroBegin(true); renderer.render(scene,camera); retroEnd();   // mobil / ?retrogl: retro jedným priechodom WebGL
   if(DEV.hudOn) renderMini();
   // výkon a panel
   DEV.fpsAcc+=dt; DEV.fpsN++; if(DEV.fpsAcc>=.5){ DEV.fps=DEV.fpsN/DEV.fpsAcc; DEV.fpsAcc=DEV.fpsN=0; }

@@ -119,7 +119,7 @@ function railGraph(){
   const link=(a,b,pen)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b])+(pen||0); adj[a].push(b,d); adj[b].push(a,d); };
   const lines=[];
   for(const r of WORLD.rails){
-    const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : groundH, pts=[];
+    const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : xcH, pts=[];
     for(let i=0;i<r.pts.length;i++){ const a=r.pts[i]; pts.push(a);                       // zhustenie po ~4 m (body na výhybky)
       if(i<r.pts.length-1){ const b=r.pts[i+1], n=Math.floor(Math.hypot(b.x-a.x,b.z-a.z)/4); for(let k=1;k<n;k++) pts.push({ x:a.x+(b.x-a.x)*k/n, z:a.z+(b.z-a.z)*k/n }); } }
     let prev=-1; const ids=pts.map(p=>{ const i=id(p, hf(p.x,p.z)+ROAD_Y+.08); if(prev>=0) link(prev,i); prev=i; return i; });
@@ -133,7 +133,7 @@ function railGraph(){
   for(const L of lines) for(const k of [0,L.pts.length-1]){ const p=L.pts[k]; let best=null, bd=3;
     for(const S of segG.query(p.x,p.z,_sq)){ const M=S.M, j=S.j; if(M===L) continue; const A=M.pts[j], B=M.pts[j+1], d=pointSegDist(p.x,p.z,A.x,A.z,B.x,B.z); if(d<bd || (d===bd && best && (lines.indexOf(M)<lines.indexOf(best[0]) || (M===best[0] && j<best[1])))){ bd=d; best=[M,j]; } }
     if(best){ const [M,j]=best, A=M.pts[j], B=M.pts[j+1], c=segClosest(p.x,p.z,A.x,A.z,B.x,B.z);
-      const q=id({x:c.x,z:c.z}, (L.r.deckH? deckAtRoad(L.r,c.x,c.z) : groundH(c.x,c.z))+ROAD_Y+.08);
+      const q=id({x:c.x,z:c.z}, (L.r.deckH? deckAtRoad(L.r,c.x,c.z) : xcH(c.x,c.z))+ROAD_Y+.08);
       link(L.ids[k],q,8); link(q,M.ids[j]); link(q,M.ids[j+1]); } }
   return { X, Z, Y, adj, lines };
 }
@@ -543,7 +543,6 @@ function updatePax(dt, live){
     p.ph+=moved/1.25*Math.PI; const amp=moved>0? .5 : 0; p.sw+=(Math.sin(p.ph)*amp-p.sw)*Math.min(1,dt*14);
     if(far) hidePed(p.k); else drawPed(p);
   }
-  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
 }
 // auto vs. vozne (obdĺžniky): vytlačí auto von, náraz pribrzdí
 function trainCollide(){

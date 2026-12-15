@@ -25,11 +25,11 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
 
 | Oblasť | Súbory |
 |---|---|
-| Základ | `util.js` (pomocné funkcie, `project`), `world.js` (`buildWorld`, OSM → cesty/budovy, `groundH`), `scene.js` (scéna, zem a cesty dlaždíc), `tiles.js` (dlaždice 400 m, `sceneAdd`), `batch.js` (statické zlučovanie, `FOG_CULL`, `DETAIL_CULL`) |
+| Základ | `util.js` (pomocné funkcie, `project`), `person.js` (model človeka a kreslenie davu `prsFlush`), `world.js` (`buildWorld`, OSM → cesty/budovy, `groundH`), `scene.js` (scéna, zem a cesty dlaždíc), `tiles.js` (dlaždice 400 m, `sceneAdd`), `batch.js` (statické zlučovanie, `FOG_CULL`, `DETAIL_CULL`) |
 | Budovy a krajina | `buildings.js` (fasády, strechy, stromy, obchody), `bridges.js` (mosty, `surfaceH`), `forest.js`, `sky.js` (horizont, obloha), `daynight.js` (cyklus dňa, lampy, svetlá), `water.js` (hladiny Hrona, jazier a potokov s vlnami, koryto v teréne), `power.js` (elektrické vedenia), `city-limits.js` (tabule obcí), `roundabouts.js`, `knock.js` (zraziteľné lampy/stromy/tabule) |
 | Pamätihodnosti | `landmarks.js` (stanica, Družba, poliklinika, námestie, Deska bar…), `castle.js` (hrad), `klacany.js` (Hronské Kľačany), `mochovce.js`, `letisko.js`, `ses.js` (SES Tlmače, Textilka), `seps.js` (ESt Levice – rozvodne 400 kV a 110 kV), `monuments.js`, `barracks.js`, `sports.js`, `namestie.js`, `churches.js` |
-| Vozidlá a postavy | `cars.js` (modely áut, `CAR_MODELS`), `physics.js`, `peds.js`, `buses.js`, `trains.js`, `rail-extras.js` (závory, trakcia), `traffic.js` (NPC autá), `hummer.js`, `phantom.js`, `farm.js` (kombajn, Zetor), `trucks.js` (ťahač s kĺbovým návesom), `cyclists.js` |
-| Polícia | `police.js` (graf ciest, A*, zatknutie), `police-units.js`, `helicopter.js` (Mi-8, heliport), `safehouses.js` |
+| Vozidlá a postavy | `cars.js` (modely áut, `CAR_MODELS`), `physics.js`, `peds.js`, `buses.js`, `trains.js`, `rail-extras.js` (závory, trakcia), `rail-humps.js` (vyvýšené priecestia, `xcH`), `traffic.js` (NPC autá), `hummer.js`, `phantom.js`, `farm.js` (kombajn, Zetor), `trucks.js` (ťahač s kĺbovým návesom), `cyclists.js` |
+| Polícia | `police.js` (graf ciest, A*, zatknutie), `police-units.js`, `police-cops.js` (policajti pešo – strieľajú po hráčovi pešo), `helicopter.js` (Mi-8, heliport), `safehouses.js` |
 | Stíhačka | `jet.js` (MiG-29, letový model, HUD), `jet-lock.js` (zámok, navádzané rakety), `sam.js` (LZP1, PVO, svetlice), `satellite.js` (pohľad nad 1 km), `moch-boom.js` (cutscéna) |
 | UI, zvuk, ostatné | `hud.js` (minimapa, veľká mapa), `audio.js` (motory, hudba), `load-sound.js`, `menu-music.js`, `menu.js` (menu: výber vozidla s točiacimi sa modelmi, výber miesta s náhľadom), `retro.js` (retro filter), `dev.js` (režim vývojára), `race.js` (preteky A → B so súpermi), `onfoot.js` (hráč pešo: vystúpenie z auta, chôdza, pištoľ), `main.js` (stav hry, ovládanie, `loop()`, `boot()`) |
 

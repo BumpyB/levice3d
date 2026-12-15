@@ -41,16 +41,14 @@ function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v o
 function cycReset(c){ const o=c.mesh.userData.bike; o.position.set(0,0,0); o.rotation.set(0,0,0); }
 // jazdec na bicykli: model chodca v sede – nohy šliapu, ruky na riadidlách, mierne predklonený
 function drawRider(c){
-  const P=c.P, k=P.k, ph=P.ped;
-  _e.set(.12, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
-  _v.set(c.x, c.y+.1, c.z); _sv.set(P.sc*P.wd, P.sc, P.sc); _B.compose(_v,_qt,_sv);
-  part(pedIM.leg, 2*k,    .1,.86,-.18, -.55-.4*Math.sin(ph),  0);
-  part(pedIM.leg, 2*k+1, -.1,.86,-.18, -.55+.4*Math.sin(ph),  0);
-  part(pedIM.arm, 2*k,    .27,1.42,-.18, -.78,  .05);
-  part(pedIM.arm, 2*k+1, -.27,1.42,-.18, -.78, -.05);
-  part(pedIM.torso, k, 0,.86,-.18, 0,0);
-  part(pedIM.head,  k, 0,1.47,-.18, 0,0);
-  part(pedIM.hair,  k, 0,1.66,-.18, 0,0);
+  const P=c.P, ph=P.ped, R=PRS.rec[P.k], q=R.q, LEAN=.45, sc=P.sc, HY=.99, HZ=-.2;       // bedrá na sedadle (výška, posun od stredu bicykla)
+  _e.set(0, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
+  _v.set(c.x+Math.cos(c.h)*HZ, c.y+HY-PRS.HIP*sc, c.z+Math.sin(c.h)*HZ); _sv.set(sc*P.wd, sc, sc); R.B.compose(_v,_qt,_sv); R.on=true;
+  const leg=a=>prsIK((.36+.15*Math.cos(a)-HY)/sc, (.06+.15*Math.sin(a)-HZ)/sc, PRS.THIGH, PRS.SHIN, 1);      // chodidlo na pedáli
+  const A=leg(ph), D=leg(ph+Math.PI); q.lL=A.a; q.kL=A.b; q.lR=D.a; q.kR=D.b; q.sp=0;
+  const sh=PRS.SHY-PRS.HIP, cs=Math.cos(LEAN), sn=Math.sin(LEAN), ty=(1.05-HY)/sc-sh*cs, tz=(.4-HZ)/sc-sh*sn;    // od ramena k riadidlám, v sústave predkloneného trupu
+  const H=prsIK(ty*cs+tz*sn, tz*cs-ty*sn, PRS.UPARM, PRS.HANDL, -1); q.aL=q.aR=H.a; q.eL=q.eR=H.b; q.sL=.05; q.sR=-.05;
+  q.lean=LEAN; q.hx=-.38; q.hy=0;
 }
 function cycKnock(c, sp, src){   // src: kto zrazil (predvolene hráčovo auto; autobus: { vx, vz, x, z })
   const S=src||car, ux=S.vx/sp, uz=S.vz/sp, ly=(c.x-S.x)*-uz+(c.z-S.z)*ux, side=Math.sign(ly)||1;
@@ -164,5 +162,4 @@ function updateCyclists(dt, live){
       thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
       cycKnock(c,csp); }
   }
-  for(const m of Object.values(pedIM)) m.instanceMatrix.needsUpdate=true;
 }

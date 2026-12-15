@@ -697,16 +697,12 @@ function buildKlcZstStop(){
       if(vx*-.41+vz*-.91<0){ vx=-vx; vz=-vz; } klcStopSign(nr.x-vz*(sg.hw+.8), nr.z+vx*(sg.hw+.8), Math.atan2(-vz,vx)); } }
   WORLD.klcParked={ x:best.x+rx*(hw+.5)+ux*7, z:best.z+rz*(hw+.5)+uz*7, h:Math.atan2(uz,ux) };   // napoly na krajnici, v smere do Levíc
 }
-// postavička z kvádrov: džínsy, červené tričko, holá hlava; ruky vpred – čurá na stenu (tenký žltý prúd)
+// postavička: džínsy, červené tričko, holá hlava; ruky vpred – čurá na stenu (tenký žltý prúd)
 function klcPeeGuy(x, z, rot){
   const g0=groundH(x,z), grp=new THREE.Group(); grp.position.set(x,g0,z); grp.rotation.y=rot;
-  const M=c=>new THREE.MeshLambertMaterial({ color:c }), skin=M(0xe6b996), red=M(0xd8282a), jeans=M(0x34466e), shoe=M(0x222222);
-  const bx=(w,h,d,x2,y,z2,m,rxa)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x2,y,z2); if(rxa) o.rotation.x=rxa; o.castShadow=true; grp.add(o); return o; };
-  for(const sx of [-.11,.11]){ bx(.15,.84,.17,sx,.44,0,jeans); bx(.15,.08,.26,sx,.04,.04,shoe); }
-  bx(.46,.62,.27,0,1.17,0,red); bx(.48,.16,.28,0,.92,0,red);
-  for(const sx of [-.27,.27]){ bx(.12,.24,.13,sx,1.33,0,red); bx(.09,.3,.09,sx*.95,1.1,.06,skin,-.35); bx(.085,.3,.085,sx*.45,.96,.24,skin,-1.25); }   // rukávy, ramená a predlaktia vpred k pásu
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),skin); head.position.set(0,1.62,0); head.castShadow=true; grp.add(head);
-  bx(.11,.08,.1,0,1.5,0,skin);
+  // spoločný model (person.js): obe ruky pri páse, hlava mierne sklonená
+  const q=prsPose(), A=prsIK(-.47,.2,PRS.UPARM,PRS.HANDL,-1); q.aL=q.aR=A.a; q.eL=q.eR=A.b; q.sL=-.34; q.sR=.34; q.sp=.07; q.hx=.3;
+  grp.add(prsStatic(prsLook({ shirt:0xd8282a, pants:0x34466e, skin:0xe6b996, shoe:0x222222, hs:null, short:true }), q)); grp.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
   const curve=new THREE.QuadraticBezierCurve3(new THREE.Vector3(0,.9,.25), new THREE.Vector3(0,1.0,.45), new THREE.Vector3(0,.3,.53));   // zlatý prúd od pása k stene
   const stream=new THREE.Mesh(new THREE.TubeGeometry(curve,16,.018,6,false), new THREE.MeshBasicMaterial({ color:0xf2c218, transparent:true, opacity:.85 })); grp.add(stream);
   const wet=new THREE.Mesh(new THREE.CircleGeometry(.22,14), new THREE.MeshBasicMaterial({ color:0x6b6146, transparent:true, opacity:.45 })); wet.rotation.x=-Math.PI/2; wet.position.set(0,.03,.45);

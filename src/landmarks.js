@@ -1308,28 +1308,23 @@ function buildProtesters(){
     g.strokeStyle='#222'; g.lineWidth=6; g.strokeRect(4,4,W-8,H-8); g.fillStyle='#161616'; g.textAlign='center'; g.textBaseline='middle';
     const w=t.split(' '), L=t.length>20? [w.slice(0,2).join(' '),w.slice(2).join(' ')] : [t];
     g.font='bold '+(L.length>1? 46 : 54)+'px sans-serif'; L.forEach((l,i)=>g.fillText(l,W/2,H/2+(i-(L.length-1)/2)*58)); })));
-  const legG=new THREE.BoxGeometry(.14,.8,.16), torsoG=new THREE.BoxGeometry(.42,.62,.24), armG=new THREE.BoxGeometry(.11,.6,.12), headG=new THREE.SphereGeometry(.13,10,8),
-    poleG=new THREE.CylinderGeometry(.018,.018,1.62,5), signG=new THREE.PlaneGeometry(.95,.36);
+  const poleG=new THREE.CylinderGeometry(.018,.018,1.62,5), signG=new THREE.PlaneGeometry(.95,.36);
   const mat={}, M=c=>mat[c]||(mat[c]=new THREE.MeshLambertMaterial({ color:c }));
   const cloth=[0x3a6ea5,0xc74b50,0x2d8659,0xe8a33d,0x7c5cbf,0x2b2f36,0x9aa3ab,0xe9e6dc,0x5b3a29,0x1f4f7a], pants=[0x2a2f3a,0x3b3b3b,0x47506a,0x5a4a3a];
   pos.forEach((p,i)=>{
     const gy=groundH(p.x,p.z), h=Math.atan2(O.x-p.x,O.z-p.z)+(rnd()-.5)*.5, g=new THREE.Group(); g.position.set(p.x,gy,p.z); g.rotation.y=h;
     const s=.92+rnd()*.16; g.scale.set(s,s,s);
-    const P=M(pants[i%pants.length]), T=M(cloth[(i*7)%cloth.length]), K=M(SKIN_VILLAGE[i%SKIN_VILLAGE.length]);
-    for(const x of [-.11,.11]){ const l=new THREE.Mesh(legG,P); l.position.set(x,.4,0); g.add(l); }
-    const t=new THREE.Mesh(torsoG,T); t.position.set(0,1.11,0); g.add(t);
-    const hd=new THREE.Mesh(headG,K); hd.position.set(0,1.58,0); g.add(hd);
-    const hair=new THREE.Mesh(headG,M(i%3? 0x3a2a1c : 0x8a6a40)); hair.scale.set(1.05,.6,1.05); hair.position.set(0,1.66,-.02); g.add(hair);
-    const sign=i%3!==2;                                                // asi dve tretiny držia transparent
-    // ľavá ruka pozdĺž tela; pravá zdvihnutá k žrdi transparentu
-    const aL=new THREE.Mesh(armG,T); aL.position.set(-.27,1.12,0); g.add(aL);
-    const aR=new THREE.Mesh(armG,T); aR.position.set(.27,sign? 1.5 : 1.12,sign? .08 : 0); if(sign) aR.rotation.x=-.35; g.add(aR);
+    const sign=i%3!==2, fem=i%5<2, q=prsPose();                                // asi dve tretiny držia transparent
+    if(sign){ const A=prsIK(-.2,.2,PRS.UPARM,PRS.HANDL,-1); q.aL=A.a; q.eL=A.b; q.sL=.12; }   // ľavá (+x) ruka drží žrď transparentu pred ramenom
+    q.lL=-.05; q.lR=.05; q.hy=((i*37)%10-5)*.06;
+    g.add(prsStatic(prsLook({ fem, shirt:cloth[(i*7)%cloth.length], pants:pants[i%pants.length], skin:SKIN_VILLAGE[i%SKIN_VILLAGE.length], hair:i%3? 0x3a2a1c : 0x8a6a40,
+      torso:fem? 'torsoF' : i%2? 'torsoJ' : 'torsoM', hs:fem? (i%2? 'hairL' : 'hairB') : 'hairS', cap:!fem && i%7===3? 0x2b2f36 : undefined }), q));
     if(sign){
-      const pole=new THREE.Mesh(poleG,M(0x8a7a5a)); pole.position.set(.3,1.56,.14); g.add(pole);   // žrď končí na spodnej hrane transparentu
+      const pole=new THREE.Mesh(poleG,M(0x8a7a5a)); pole.position.set(.23,1.56,.2); g.add(pole);   // žrď končí na spodnej hrane transparentu
       const tx=signTex[i%2];
-      for(const back of [0,1]){ const b=new THREE.Mesh(signG,new THREE.MeshLambertMaterial({ map:tx })); b.position.set(.3,2.55,.14+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); } }
+      for(const back of [0,1]){ const b=new THREE.Mesh(signG,new THREE.MeshLambertMaterial({ map:tx })); b.position.set(.23,2.55,.2+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); } }
     g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); g.rotation.order='YXZ'; scene.add(g);
-    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk' });
+    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, lift:.095, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk' });   // lift: dlažba kruhu je ~9 cm nad terénom
   });
 }
 // zrážka s protestujúcim: odletí ako chodec (knock v peds.js), poleží, vstane a vráti sa na svoje miesto
@@ -1363,7 +1358,7 @@ function updateProtesters(dt, live){
       if(d<.15){ p.st='stand'; p.g.rotation.y=p.h0; }
       else{ const v=Math.min(d,1.3*dt); p.x+=dx/d*v; p.z+=dz/d*v; p.g.rotation.y=Math.atan2(dx,dz); } }
     else if(p.st==='stand' && Math.hypot(p.x-p.x0,p.z-p.z0)>.4) p.st='walk';
-    p.gy=groundH(p.x,p.z); p.g.position.set(p.x,p.gy+p.y+(p.tilt>.3? .15 : 0),p.z); p.g.rotation.x=-p.tilt;
+    p.gy=groundH(p.x,p.z)+(p.lift||0); p.g.position.set(p.x,p.gy+p.y+(p.tilt>.3? .15 : 0),p.z); p.g.rotation.x=-p.tilt;
     if(p.hideDown) for(const o of p.hideDown) o.visible=p.st==='stand';   // napr. prúd čúrajúceho v Kľačanoch
   }
 }
@@ -1622,25 +1617,20 @@ function buildDeskaProtester(){
   if(!DESKA_FRAME) return;
   const { P, nx, nz }=DESKA_FRAME, p=P(-1.6,2.3), gy=groundH(p.x,p.z), h=Math.atan2(nx,nz);   // roh pri terase, tvárou k ceste
   const g=new THREE.Group(); g.position.set(p.x,gy,p.z); g.rotation.y=h;
-  const M=c=>new THREE.MeshLambertMaterial({ color:c }), skin=M(0xf1c9a5), shirt=M(0x3f9a3a);
+  const M=c=>new THREE.MeshLambertMaterial({ color:c });
   const camo=new THREE.MeshLambertMaterial({ map:deskaCamoTex() }), black=new THREE.MeshPhongMaterial({ color:0x080808, shininess:90, specular:0x666666 });
   const add=(geo,mat,x,y,z,rx)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); if(rx) m.rotation.x=rx; g.add(m); return m; };
-  for(const x of [-.11,.11]){ add(new THREE.BoxGeometry(.15,.8,.17),camo,x,.4,0); add(new THREE.BoxGeometry(.15,.08,.26),M(0x2a2a2a),x,.04,.04); }   // nohavice, topánky
-  add(new THREE.BoxGeometry(.44,.62,.25),shirt,0,1.11,0);
-  add(new THREE.CylinderGeometry(.06,.07,.1,8),skin,0,1.46,0);                       // krk
-  add(new THREE.SphereGeometry(.135,14,10),skin,0,1.6,0);                            // holá hlava
-  add(new THREE.BoxGeometry(.24,.05,.03),black,0,1.62,.12);                          // okuliare: sklá + rám
-  for(const x of [-.135,.135]) add(new THREE.BoxGeometry(.012,.02,.14),black,x,1.63,.05);   // stranice
-  // ľavá ruka dolu (rukáv + predlaktie), pravá hore k žrdi
-  add(new THREE.BoxGeometry(.12,.24,.13),shirt,-.28,1.3,0); add(new THREE.BoxGeometry(.1,.38,.11),skin,-.28,.99,0);
-  add(new THREE.BoxGeometry(.12,.24,.13),shirt,.28,1.3,.03,-.35); add(new THREE.BoxGeometry(.1,.38,.11),skin,.29,1.6,.12,-.35);
-  add(new THREE.CylinderGeometry(.018,.018,1.6,5),M(0x8a7a5a),.3,1.55,.16);   // žrď po spodnú hranu kartónu
+  const q=prsPose(), A=prsIK(-.2,.2,PRS.UPARM,PRS.HANDL,-1); q.aL=A.a; q.eL=A.b; q.sL=.12; q.lL=-.05; q.lR=.05;        // ľavá (+x) ruka drží žrď
+  g.add(prsStatic(prsLook({ shirt:0x3f9a3a, pants:0xffffff, skin:0xf1c9a5, shoe:0x2a2a2a, hs:null, short:true }), q, camo));   // zelené tričko, maskáče, holá hlava
+  add(new THREE.BoxGeometry(.135,.036,.02),black,0,1.608,.094);                       // okuliare: sklá + rám
+  for(const x of [-.082,.082]) add(new THREE.BoxGeometry(.008,.012,.1),black,x,1.613,.045);   // stranice
+  add(new THREE.CylinderGeometry(.018,.018,1.6,5),M(0x8a7a5a),.23,1.55,.2);   // žrď po spodnú hranu kartónu
   const tx=new THREE.CanvasTexture(texCanvas(512,192,(c,W,H)=>{ c.fillStyle='#c9a46a'; c.fillRect(0,0,W,H);      // kartón, písané fixkou
     c.fillStyle='rgba(120,85,40,.25)'; for(let y=8;y<H;y+=10) c.fillRect(0,y,W,2);
     c.save(); c.translate(W/2,H/2); c.rotate(-.04); c.fillStyle='#141414'; c.textAlign='center'; c.textBaseline='middle';
     c.font='bold 58px "Comic Sans MS", "Marker Felt", sans-serif'; c.fillText('kiskaty uže!1!1!!!',0,4); c.restore(); }));
   for(const back of [0,1]){ const b=new THREE.Mesh(new THREE.PlaneGeometry(1.05,.4),new THREE.MeshLambertMaterial({ map:tx }));
-    b.position.set(.3,2.55,.16+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); }
+    b.position.set(.23,2.55,.2+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); }
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); g.rotation.order='YXZ'; scene.add(g);
   PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk',
     sayList:['Kiskaty uže!','Hanba!','Au! Ja tu len protestujem!','Toto si zapamätám!'] });

@@ -17,30 +17,24 @@ const FOOT_VEH_HP={ traffic:15, police:15, bus:25, truck:25, farm:20 };   // ko�
 /* ---------- model ---------- */
 function footBuild(){
   const F=FOOT, L=c=>new THREE.MeshLambertMaterial({ color:c });
-  const mJacket=L(0x2b2f36), mPants=L(0x31476e), mSkin=L(0xe3b48c), mHair=L(0x2a1d14), mShoe=L(0x18181a), mGun=L(0x1e1f22);
+  const mGun=L(0x1e1f22);
   const box=(w,h,d,m,x,y,z)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); o.castShadow=!IS_TOUCH; return o; };
-  const g=new THREE.Group(), P={};
-  // nohy a ruky visia z kĺbu (bedro / rameno) – otáča sa celá skupina
-  const limb=(x,y)=>{ const j=new THREE.Group(); j.position.set(x,y,0); g.add(j); return j; };
-  P.legL=limb(.1,.86); P.legR=limb(-.1,.86);
-  for(const j of [P.legL,P.legR]){ j.add(box(.16,.78,.18,mPants,0,-.39,0)); j.add(box(.17,.08,.27,mShoe,0,-.82,.04)); }
-  g.add(box(.44,.62,.26,mJacket,0,1.17,0));                                   // trup (bunda)
-  g.add(box(.2,.06,.2,mSkin,0,1.5,0));                                        // krk
-  const head=new THREE.Mesh(new THREE.SphereGeometry(.13,10,8),mSkin); head.position.set(0,1.62,0); head.castShadow=!IS_TOUCH; g.add(head);
-  g.add(box(.24,.06,.25,mHair,0,1.68,-.02));                                // vlasy – vykúkajú spod šiltovky
-  // šiltovka: guľatá čiapka (polgulička), šilt dopredu (+z), gombík navrchu
-  const mCap=L(0xb5161b), crown=new THREE.Mesh(new THREE.SphereGeometry(.15,14,8,0,Math.PI*2,0,Math.PI/2),mCap);
-  crown.scale.set(1.05,.78,1.1); crown.position.set(0,1.665,-.005); crown.castShadow=!IS_TOUCH; g.add(crown);
-  const brim=box(.2,.018,.14,mCap,0,1.67,.19); brim.rotation.x=.12; g.add(brim);
-  g.add(box(.03,.02,.03,mCap,0,1.785,-.005));
-  P.armL=limb(.28,1.43); P.armR=limb(-.28,1.43);
-  for(const j of [P.armL,P.armR]){ j.add(box(.12,.5,.13,mJacket,0,-.25,0)); j.add(box(.1,.12,.1,mSkin,0,-.56,0)); }
+  // telo z dielov spoločného modelu (person.js, najjemnejšia sada); nohy a ruky visia z kĺbov (bedro, koleno, rameno, lakeť)
+  const g=new THREE.Group(), P={}, K=prsKit(2), LK=prsLook({ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, shoe:0x3a3a3e, cap:0xb5161b });
+  const limb=(par,x,y,parts)=>{ const j=new THREE.Group(); j.position.set(x,y,0); par.add(j);
+    const m=new THREE.Mesh(prsMerge(parts.map(([k,c])=>({ g:K[k], c:LK[c] }))),prsMat()); m.castShadow=!IS_TOUCH; j.add(m); return j; };
+  limb(g,0,PRS.HIP,[['torsoJ','shirt']]); P.head=limb(g,0,PRS.HEADY,[['head','skin'],['hairS','hair'],['cap','cap']]);   // bunda; hlava s červenou šiltovkou
+  for(const [n,e] of [['L',1],['R',-1]]){
+    P['leg'+n]=limb(g,e*PRS.HIPX,PRS.HIP,[['thigh','pants']]); P['knee'+n]=limb(P['leg'+n],0,-PRS.THIGH,[['shin','pants'],['shoe','shoe']]);
+    P['arm'+n]=limb(g,e*.203,PRS.SHY,[['upArm','shirt']]); P['elb'+n]=limb(P['arm'+n],0,-PRS.UPARM,[['fore','shirt']]);
+    const h=P['hand'+n]=limb(P['elb'+n],0,-.235,[['hand','skin']]); h.children[0].position.y=.235; }   // dlaň zvlášť – v garde sa zovrie v päsť
+
   // pištoľ v pravej ruke: hlaveň v smere ruky (−y kĺbu), rukoväť „dole“ (−z kĺbu, pri vystretej ruke je to dole)
-  P.gun=new THREE.Group(); P.gun.position.set(0,-.6,0); P.armR.add(P.gun);
+  P.gun=new THREE.Group(); P.gun.position.set(0,-PRS.HANDL,0); P.elbR.add(P.gun);
   P.gun.add(box(.045,.2,.06,mGun,0,-.07,.02)); P.gun.add(box(.04,.06,.11,mGun,0,.0,-.05));
   P.muz=new THREE.Object3D(); P.muz.position.set(0,-.19,.02); P.gun.add(P.muz);
   // samopal: telo pozdĺž predlaktia, hlaveň, zásobník dole (−z), pažba vzad k lakťu
-  P.smg=new THREE.Group(); P.smg.position.set(0,-.6,0); P.smg.visible=false; P.armR.add(P.smg);
+  P.smg=new THREE.Group(); P.smg.position.set(0,-PRS.HANDL,0); P.smg.visible=false; P.elbR.add(P.smg);
   P.smg.add(box(.06,.32,.085,mGun,0,-.1,.035)); P.smg.add(box(.028,.13,.028,mGun,0,-.32,.05));
   P.smg.add(box(.04,.05,.17,mGun,0,-.02,-.08)); P.smg.add(box(.04,.06,.1,mGun,0,.09,-.03)); P.smg.add(box(.03,.18,.04,mGun,0,.18,.02));
   P.muzS=new THREE.Object3D(); P.muzS.position.set(0,-.39,.05); P.smg.add(P.muzS);
@@ -155,7 +149,7 @@ function footReload(){
 function footUpdate(dt){
   const F=FOOT;
   F.cd-=dt; F.aimT-=dt; F.hitT-=dt; F.recoil=Math.max(0,F.recoil-dt*7);
-  F.hurtT-=dt; if(!F.dead && F.hp<100 && F.hurtT<0){ const h0=Math.ceil(F.hp); F.hp=Math.min(100,F.hp+4*dt); if(Math.ceil(F.hp)!==h0) footAmmoHud(); }   // rana sa po 8 s pomaly hojí
+  F.hurtT-=dt;                                                                // zdravie sa samo neobnovuje (len nemocnica a návrat do menu)
   if(F.reloadT>0){ F.reloadT-=dt; if(F.reloadT<=0){ F.reloadT=0; F.ammo=F.mag; footAmmoHud(); } }
   // otáčanie šípkami / joystickom, na dotyk ťahanie prstom (main.js plní look.yaw / look.pitch)
   const turn=(keys['ArrowRight']?1:0)-(keys['ArrowLeft']?1:0)+(TOUCH.steer||0);
@@ -223,24 +217,31 @@ function footMesh(dt){
   const amp= F.air? 0 : sp>.3? (running? .9 : .5)*Math.min(1,sp/1.5) : 0;
   F.sw+=(Math.sin(F.ph)*amp-F.sw)*Math.min(1,dt*14);
   const s=F.sw, g=F.g, aiming=F.aimHeld || F.aimT>0;
-  g.position.set(car.x, car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt)), car.z);
+  g.position.set(car.x, car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt))-Math.min(.09,.8*(1-Math.cos(s))), car.z);   // pri kroku telo klesne, chodidlá ostanú na zemi
   g.rotation.set(F.tilt, Math.PI/2-F.body, 0, 'YXZ');
   const air=F.air && F.downT<=0? .45 : 0;
-  P.legL.rotation.x=s+air; P.legR.rotation.x=-s+air*.3;
+  P.legL.rotation.x=s+air; P.legR.rotation.x=-s-air;
+  const ke=F.ke=Math.max(Math.abs(s),(F.ke||0)*Math.max(0,1-dt*2)), cph=Math.cos(F.ph), bend=running? 1.5 : 1.15;   // koleno sa ohýba nohe, ktorá ide dopredu
+  P.kneeL.rotation.x=.04+Math.max(0,-cph)*ke*bend+air*1.6; P.kneeR.rotation.x=.04+Math.max(0,cph)*ke*bend+air*2;
   // pravá ruka: so zbraňou pri mierení vystretá v smere mieridla (+ spätný ráz), päsťou úder; inak voľne kýva
   const fist=F.wpn==='fist', up=F.downT<=0, punch=fist && F.punchT>0? Math.sin((1-F.punchT/.3)*Math.PI) : 0;
   const gunAim=!fist && aiming && up, guard=fist && aiming && up;
   const pR=F.punchSide>0? punch : 0, pL=F.punchSide<0? punch : 0;                 // päste: úder striedavo pravou a ľavou
-  const want= gunAim? -(Math.PI/2+F.pitch)-F.recoil*(F.wpn==='smg'? .12 : .25) : guard? -1.15-pR*.6 : s*.8;
+  const want= gunAim? -(Math.PI/2+F.pitch)-F.recoil*(F.wpn==='smg'? .12 : .25) : guard? -.65-pR*.95 : s*.8;
   P.armR.rotation.x+=(want-P.armR.rotation.x)*Math.min(1,dt*(gunAim||guard? (pR? 40 : 22) : 10));
   P.armR.rotation.z= gunAim? 0 : guard? .25*(1-pR) : -.07;
   P.armR.rotation.y= gunAim? angWrap(F.aim-F.body)*-.9 : 0;                 // ruka dorovná, kým sa telo dotočí
   // ľavá ruka: samopal drží oboma rukami, päste v garde, inak kýva
   const smgAim=F.wpn==='smg' && gunAim;
-  const wantL= smgAim? -(Math.PI/2+F.pitch)+.15 : guard? -1.15-pL*.6 : -s*.8;
+  const wantL= smgAim? -(Math.PI/2+F.pitch)+.15 : guard? -.65-pL*.95 : -s*.8;
   P.armL.rotation.x+=(wantL-P.armL.rotation.x)*Math.min(1,dt*(smgAim||guard? (pL? 40 : 22) : 10));
-  P.armL.rotation.z= smgAim? -.55 : guard? -.3*(1-pL) : running? .3 : .07;
+  P.armL.rotation.z= smgAim? -.55 : guard? -.3*(1-pL) : running? .14 : .07;
   P.armL.rotation.y= smgAim? angWrap(F.aim-F.body)*-.9 : 0;
+  // lakte: pri mierení vystreté, v garde päste pri brade, pri behu ohnuté
+  const elb=(j,w)=>{ j.rotation.x+=(w-j.rotation.x)*Math.min(1,dt*(gunAim||guard? 34 : 10)); }, loose= !up? -.3 : running? -1.35 : -.16-ke*.4;
+  elb(P.elbR, gunAim? 0 : guard? -1.75*(1-pR) : loose); elb(P.elbL, smgAim? 0 : guard? -1.75*(1-pL) : loose);
+  for(const h of [P.handL,P.handR]) if(guard) h.scale.set(1.7,.5,.95); else h.scale.set(1,1,1);
+  P.head.rotation.x= aiming && up? -F.pitch*.6 : 0;
   F.flashT-=dt; F.flash.visible=F.flashT>0;
 }
 
@@ -302,7 +303,7 @@ function footShoot(){
   // vozidlá (NPC autá, autobusy, kamióny, vlaky, stroje, polícia)
   const VB=jetVehBoxes();
   if(typeof farmBodies==='function' && FARM.ok) for(const b of farmBodies()) VB.push({ kind:'farm', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:b.V.isCombine? 4.2 : 3 });
-  if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units) VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:2.1, hw:.85, ht:1.5 });
+  if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units.concat(POLICE.left)) VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:2.1, hw:.85, ht:1.5 });
   for(const D of [F.park, F.left]) if(D) VB.push({ kind:'own', o:D, x:D.x, z:D.z, y:D.y, h:D.h, hl:D.hl, hw:D.hw, ht:1.4 });   // vlastné zaparkované / opustené auto – len zásah
   for(const b of VB){ const t=l39GunSegBox(_fsA,_fsB,b.x,b.z,b.h,b.hl+.1,b.hw+.1,b.y,b.ht); if(t>=0 && t<best){ best=t; hit={ kind:'veh', V:b }; } }
   // pneumatiky (guľa okolo kolesa): vyhrajú aj tesne za plechom karosérie, ktorý koleso v podbehu zakrýva
@@ -373,7 +374,7 @@ function footFlatPose(D,arr){
 }
 // všetci ľudia, ktorí sa dajú zasiahnuť: poloha, spodok (y) a výška postavy, čo urobí zásah (dir = smer strely / tlaku, k = sila: strela 1, výbuch 3)
 function footHumans(){
-  const L=[];
+  const L=[]; copHumans(L);                                                  // policajti pešo (police-cops.js)
   const gy=p=>(p.gy===undefined? groundH(p.x,p.z) : p.gy)+ROAD_Y+p.y;
   for(const p of PEDS) if(p.active && p.st!=='fly' && p.st!=='down')
     L.push({ x:p.x, z:p.z, y:gy(p), ht:1.85*(p.sc||1), who:'chodec', hit:(d,k)=>footKnockPed(p,d,k) });
@@ -641,23 +642,30 @@ function footSwoosh(){
 
 // policajná hliadka zničená: model zmizne, naháňačka pokračuje (ďalšia hliadka príde ako obvykle – police-units.js)
 function footPoliceWreck(U){
-  const i=POLICE.units.indexOf(U); if(i<0) return false;
-  POLICE.units.splice(i,1); U.K.group.visible=false;
+  const A=POLICE.units.includes(U)? POLICE.units : POLICE.left, i=A.indexOf(U); if(i<0) return false;
+  copsOrphan(U); A.splice(i,1); U.K.group.visible=false;                    // policajti vonku ostanú (police-cops.js)
   return true;
 }
 
-/* ---------- zranenie a smrť pešo (guľomet vrtuľníka, helicopter.js) ---------- */
+/* ---------- zranenie a smrť pešo (guľomet vrtuľníka – helicopter.js, policajti – police-cops.js) ---------- */
 // zásah 12,7 mm: uberie 25 % zdravia, štvrtý zabije (herný odhad – skutočne by bol smrteľný hneď);
 // po zásahu 0,7 s bez ďalšieho, takže z jednej dávky najviac dva a hráč má čas sa schovať
 function footHeliHit(){
-  const F=FOOT; if(!F.on || F.dead || F.hurtT>7.3) return;
-  F.hp-=25; F.hurtT=8; look.shake=Math.max(look.shake||0,.6); footAmmoHud();
-  if(F.hp<=0){ footDie(); return; }
+  const F=FOOT; if(!F.on || F.dead || F.hurtT>0) return;
+  F.hp-=25; F.hurtT=.7; look.shake=Math.max(look.shake||0,.6); footAmmoHud();
+  if(F.hp<=0){ footDie('Guľomet policajného vrtuľníka ťa dostal.'); return; }
   F.downT=Math.max(F.downT,.35);                                            // zásah ho zrazí na chvíľu k zemi
   showMsg('🩸 Zasiahol ťa guľomet – zdravie '+Math.ceil(F.hp)+' %',1800);
 }
+// zásah pištoľou policajta: menšia škoda, nezrazí k zemi
+function footHurt(dmg, who){
+  const F=FOOT; if(!F.on || F.dead) return;
+  F.hp-=dmg; look.shake=Math.max(look.shake||0,.3); footAmmoHud();
+  if(F.hp<=0){ footDie('Policajti ťa zastrelili.'); return; }
+  showMsg('🩸 Zasiahol ťa '+who+' – zdravie '+Math.ceil(F.hp)+' %',1200);
+}
 // smrť: postava padne, potom scény ako pri zatknutí a hráč sa preberie v nemocnici vo vlastnom aute
-async function footDie(){
+async function footDie(why){
   const F=FOOT; if(F.dead || arrestBusy) return;
   F.dead=true; arrestBusy=true; F.hp=0; F.fire=false; F.aimHeld=false; F.downT=99; footAmmoHud();
   showMsg('💀 Zastrelili ťa…',1800);
@@ -669,7 +677,7 @@ async function footDie(){
     let done=false; const fin=()=>{ if(done) return; done=true; clearTimeout(to); el.removeEventListener('pointerdown',fin); window.removeEventListener('keydown',kf); res(); };
     const kf=e=>{ if(e.code==='Space'||e.code==='Enter') fin(); };
     const to=setTimeout(fin,ms); setTimeout(()=>{ el.addEventListener('pointerdown',fin); window.addEventListener('keydown',kf); },400); });
-  await scn('dead','💀 ZASTRELENÝ','Guľomet policajného vrtuľníka ťa dostal.<br>Záchranka ťa odviezla do nemocnice…',3200);
+  await scn('dead','💀 ZASTRELENÝ',why+'<br>Záchranka ťa odviezla do nemocnice…',3200);
   F.downT=0; F.tilt=0; F.dead=false; F.hp=100;
   footEnter(true,false); footMenuReset();                                   // späť do vlastného auta (ukradnuté sa vráti do premávky)
   phantomHospitalRelease();                                                 // auto pred nemocnicou, počítadlo chodcov vynulované
