@@ -127,6 +127,7 @@ function gameToMenu(){
   if(state!=='drive' && state!=='paused') return;
   footEnter(true,true); footMenuReset();   // pešo: späť do auta, ukradnuté auto do premávky (src/onfoot.js)
   raceStop();
+  if(typeof l39TutEnd==='function') l39TutEnd();   // tutoriál autopilota L-39 (src/l39.js)
   if(POLICE.on){ sirenStop(); POLICE.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on'); chaseMusic(false); }
   hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';   // nová hra = nový počet
   hornOff(); HELP_OPEN=false; for(const k in keys) keys[k]=false;
@@ -212,6 +213,7 @@ const START_OVL={
     keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Vyvažovanie</b> <kbd>T</kbd><kbd>R</kbd></div>'+
       '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
       '<div><b>Klapky</b> <kbd>F</kbd> 0/25/45° · <b>Podvozok</b> <kbd>G</kbd> · <b>Brzdy</b> <kbd>X</kbd> (vo vzduchu vzdušná brzda)</div>'+
+      '<div><b>Autopilot</b> <kbd>Z</kbd> · panel nad prístrojmi: HDG / NAV / APR (ILS na dráhu) / ALT / VS / A/THR – koliesko alebo − + mení hodnotu, klik na číslo prevezme aktuálnu · tlačidlo <b>TUTORIÁL</b> na doske vpravo ukáže postup</div>'+
       '<div><b>Vystúpiť / nastúpiť</b> <kbd>N</kbd> (na zemi, do 9 km/h) · <b>Pauza</b> <kbd>P</kbd></div>'+
       '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
     touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br>Ťahaj prstom po obrazovke – rozhliadanie',

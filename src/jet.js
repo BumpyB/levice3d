@@ -382,6 +382,7 @@ window.addEventListener('keydown',e=>{
     if(e.code==='KeyG') l39GearToggle();
     else if(e.code==='KeyF') l39FlapCycle();
     else if(e.code==='KeyY') l39SasToggle();      // tlmiče zap/vyp (aj tlačidlo vpravo)
+    else if(e.code==='KeyZ') l39ApSet(!L39AP.on);   // autopilot zap/vyp (aj tlačidlo AP na paneli)
     jetGearHud(); return; }
   if(e.code==='KeyX'){ jetSetArcade(!JET.arcade); return; }
   if(e.code==='KeyG' && !JET.ground){ JET.gear=!JET.gear; for(const p of JET.gearParts) p.visible=JET.gear; showMsg(JET.gear? 'Podvozok vysunutý' : 'Podvozok zasunutý',1000); }

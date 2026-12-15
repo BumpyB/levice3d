@@ -505,6 +505,463 @@ function l39SasToggle(on){
     gn.gain.setValueAtTime(.12,t); gn.gain.exponentialRampToValueAtTime(.001,t+.04); o.connect(gn); gn.connect(audio.master); o.start(t); o.stop(t+.05); }
 }
 
+/* ==== C2. AUTOPILOT (doplnok hry – skutočné L-39C/ZA autopilota nemá) ====
+   Ovládanie podľa panelu režimov z bežných lietadiel (Garmin GFC / Boeing MCP), zjednodušené:
+   AP – hlavný vypínač (aj kláves Z). Bez zvoleného režimu drží krídla vodorovne (ROL) a sklon (PIT).
+   HDG – kurz podľa „kurzovej značky“ (okienko HDG), NAV – smer na maják letiska (ARK).
+   ALT – drží zvolenú výšku (okienko ALT), VS – stúpa/klesá zvolenou rýchlosťou a pri zvolenej výške
+   sa prepne na ALT (ALTS = zachytenie výšky pripravené). A/THR – automatický plyn drží rýchlosť SPD.
+   Pohyb kniplom (W/S/A/D, joystick) AP odpojí, plyn (PgUp/PgDn) odpojí A/THR – ako v lietadle
+   s výstražným tónom. Regulátory: vonkajšia slučka dáva želanú rýchlosť zmeny sklonu/náklonu,
+   vnútorná ju dosahuje výchylkou (PD cez rýchlosť otáčania – len podľa uhla by kmital) a výškovku
+   odľahčuje automatické vyváženie (ukazovateľ VYV sa preto hýbe). Zosilnenia sú ladené v hre, nie z L-39. */
+/* ILS – doplnok hry: Tekovský Hrádok v skutočnosti ILS nemá (trávnaté športové letisko), parametre sú
+   typické pre CAT I: zostupová rovina 3°, kurzový maják (LOC) 300 m za druhým koncom dráhy, plný výchyl
+   ±2,5°; zostupový maják (GS) 150 m za prahom (výška nad prahom ~8 m – dráha má len 472 m), plný výchyl
+   ±0,7°; dosah 18 km, LOC ±35° od osi, GS ±8°. Obidva smery dráhy majú vlastné ILS – aktívny je ten,
+   ku ktorého prahu je lietadlo bližšie (prilietava k nemu). Čísla dráh 13/31 sú odhad z kurzu dráhy. */
+const L39ILS={ gsDeg:3, locFS:2.5, gsFS:.7, locBack:300, gsIn:150, range:18000, rw:null };
+function l39IlsRw(){
+  if(L39ILS.rw) return L39ILS.rw;
+  if(typeof LZT==='undefined' || !LZT.built || typeof lztLL!=='function') return null;
+  const R=lztLL(LZT_RWY), L=Math.hypot(R[1].x-R[0].x,R[1].z-R[0].z), mk=(T,E)=>{
+    const ux=(E.x-T.x)/L, uz=(E.z-T.z)/L, crs=(Math.atan2(ux,-uz)*L39_R2D+360)%360;
+    return { x:T.x, z:T.z, y:groundH(T.x,T.z), ux, uz, crs, L, id:String(Math.round(crs/10)%36||36).padStart(2,'0') }; };
+  return L39ILS.rw=[mk(R[0],R[1]), mk(R[1],R[0])];   // [0] prah SZ → let na JV (13), [1] prah JV → let na SZ (31)
+}
+// odchýlky pre polohu lietadla: loc/gs v stupňoch (kladné = lietadlo vpravo od osi / nad rovinou)
+function l39Ils(){
+  const RW=l39IlsRw(); if(!RW) return null;
+  const P=L39.pos, C=L39ILS;
+  const r=Math.hypot(P.x-RW[0].x,P.z-RW[0].z)<Math.hypot(P.x-RW[1].x,P.z-RW[1].z)? RW[0] : RW[1];
+  const dx=P.x-r.x, dz=P.z-r.z, d=-(dx*r.ux+dz*r.uz), y=dx*(-r.uz)+dz*r.ux;   // d > 0 pred prahom, y > 0 vpravo
+  const h=P.y-L39.gearH-r.y, dLoc=d+r.L+C.locBack, dGs=d+C.gsIn;
+  const loc=Math.atan2(y,dLoc)*L39_R2D, locOk=dLoc>0 && Math.abs(loc)<35 && dLoc<C.range+r.L && !JET.ground;
+  const gsA=Math.atan2(h,Math.max(1,dGs))*L39_R2D, gsOk=locOk && dGs>60 && Math.abs(loc)<8 && dGs<C.range;
+  return { rw:r, id:r.id, crs:r.crs, d, y, h, loc, gs:gsA-C.gsDeg, locOk, gsOk, hPath:Math.tan(C.gsDeg*L39_D2R)*dGs };
+}
+const L39AP={ on:false, lat:'ROL', vert:'PIT', athr:false, locArm:false, gsArm:false, minT:false, hdg:0, alt:1000, altHold:1000, vs:5, spd:400,   // alt = predvoľba, altHold = držaná výška
+  pitT:0, bankI:0, thdLp:0, vPrev:null, discT:0, athrDiscT:0, hits:[] };
+// najmenšia rýchlosť pre autopilota podľa klapiek [km/h]: bez klapiek 240, 25° → 210, 45° → 185 (pád ~175 / ~150 km/h – odhad
+// z letového modelu: bez klapiek je pri 200 km/h potrebný uhol nábehu blízko kritického, AP by stroj vyvažovaním pretiahol)
+function l39ApVmin(){ return 240-Math.min(1,(L39.flap||0)/(45*L39_D2R))*55; }
+const L39AP_LIM={ trim:15*L39_D2R, bank:25*L39_D2R, pit:18*L39_D2R, thd:3*L39_D2R, rollRate:8*L39_D2R, vsMax:25, spdMin:200, spdMax:700 };
+function l39ApHdg(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return (Math.atan2(_l39F.x,-_l39F.z)*L39_R2D+360)%360; }   // kompasový kurz
+function l39ApBeep(f){ if(typeof jetWarnTone==='function') jetWarnTone(f,.11,.05); }
+function l39ApClick(){
+  if(typeof audio==='undefined' || !audio.ctx || audio.muted) return;
+  const c=audio.ctx, t=c.currentTime, o=c.createOscillator(), gn=c.createGain();
+  o.type='square'; o.frequency.setValueAtTime(2200,t); o.frequency.exponentialRampToValueAtTime(600,t+.02);
+  gn.gain.setValueAtTime(.08,t); gn.gain.exponentialRampToValueAtTime(.001,t+.03); o.connect(gn); gn.connect(audio.master); o.start(t); o.stop(t+.04);
+}
+// zapnutie / vypnutie AP; why = dôvod odpojenia (výstražný tón a blikajúce AP)
+function l39ApSet(on,why){
+  const A=L39AP;
+  if(on){
+    if(JET.ground || !JET.on || JET.type!=='l39' || JET.crashT>0){ showMsg('Autopilot sa zapína len vo vzduchu',1400); return; }
+    if(l39AoaLevel()>0){ showMsg('Autopilot: uhol nábehu je príliš veľký',1400); return; }
+    A.on=true; A.discT=0; A.pitT=Math.max(-L39AP_LIM.pit,Math.min(L39AP_LIM.pit,l39Pitch())); A.bankI=0; if(A.vert==='ALT') A.altHold=l39AltM();
+    if(A.lat==='ROL' && Math.abs(l39Bank())>5*L39_D2R) showMsg('AP: vyrovnávam krídla',1200);
+    l39ApClick();
+  } else if(A.on){
+    A.on=false; A.discT=why? 3 : 0;
+    if(why){ l39ApBeep([700,940,700,940,700]); showMsg('⚠️ AUTOPILOT ODPOJENÝ – '+why,1800); } else { l39ApBeep([700,940]); showMsg('Autopilot vypnutý',1000); }
+  }
+}
+function l39ApAthr(on,why){
+  const A=L39AP;
+  if(on){ if(!JET.on || JET.type!=='l39' || JET.crashT>0) return; A.athr=true; A.athrDiscT=0; A.vPrev=null; l39ApClick();
+    if(JET.ground) showMsg('A/THR: plyn drží '+A.spd+' km/h',1200); }
+  else if(A.athr){ A.athr=false; A.athrDiscT=why? 2.5 : 0; l39ApBeep([1200,1200]); showMsg(why? 'A/THR odpojený – '+why : 'A/THR vypnutý',1200); }
+}
+function l39ApMode(kind,m){
+  const A=L39AP;
+  if(m==='APR'){                                       // APR pripraví LOC aj GS; druhé stlačenie priblíženie zruší
+    const I=l39Ils();
+    if(A.locArm || A.lat==='LOC'){ A.locArm=A.gsArm=false; if(A.lat==='LOC') A.lat='ROL'; if(A.vert==='GS'){ A.vert='PIT'; A.pitT=l39Pitch(); } }
+    else if(!I || !I.locOk){ showMsg('ILS: signál LOC nie je – leť k dráhe (do 18 km, ±35° od osi)',1800); return; }
+    else { A.locArm=true; A.gsArm=true; A.minT=false; showMsg('ILS '+I.id+' – kurz '+String(Math.round(I.crs)).padStart(3,'0')+'°: LOC a GS pripravené',1600); }
+    l39ApClick(); if(!A.on && !JET.ground) l39ApSet(true); return;
+  }
+  if(kind==='lat'){ A.lat= A.lat===m? 'ROL' : m; A.locArm=false; }
+  else { A.gsArm=false; A.vert= A.vert===m? 'PIT' : m;
+    if(A.vert==='PIT') A.pitT=l39Pitch();
+    if(A.vert==='ALT') A.altHold=Math.abs(A.alt-l39AltM())<60? A.alt : l39AltM();   // tlačidlo ALT drží súčasnú výšku (predvoľbu, ak je blízko)
+    if(m==='VS' && A.vert==='VS'){ const d=A.alt-l39AltM(); if(Math.abs(d)>30 && Math.sign(d)!==Math.sign(A.vs||1)) A.vs=-A.vs||Math.sign(d)*5; } }   // VS vždy k zvolenej výške
+  l39ApClick();
+  if(!A.on && !JET.ground) l39ApSet(true);           // ako na paneli Garmin: režim zapne aj AP
+}
+// zmena zvolenej hodnoty (koliesko / tlačidlá − +), big = Shift (väčší krok)
+function l39ApAdj(what,d,big){
+  const A=L39AP;
+  if(what==='hdg') A.hdg=((A.hdg+d*(big? 10 : 1))%360+360)%360;
+  else if(what==='alt') A.alt=Math.max(0,Math.min(L39_CEIL,A.alt+d*(big? 500 : 50)));
+  else if(what==='vs'){ A.vs=Math.max(-L39AP_LIM.vsMax,Math.min(L39AP_LIM.vsMax,Math.round((A.vs+d*(big? 5 : .5))*2)/2)); }
+  else if(what==='spd') A.spd=Math.max(L39AP_LIM.spdMin,Math.min(L39AP_LIM.spdMax,A.spd+d*(big? 50 : 10)));
+}
+function l39ApSync(what){   // klik na okienko = prevziať aktuálnu hodnotu (HDG SYNC a pod.)
+  const A=L39AP;
+  if(what==='hdg') A.hdg=Math.round(l39ApHdg())%360;
+  else if(what==='alt') A.alt=Math.max(0,Math.round(l39AltM()/50)*50);
+  else if(what==='vs') A.vs=Math.max(-L39AP_LIM.vsMax,Math.min(L39AP_LIM.vsMax,Math.round((L39.vs||0)*2)/2));
+  else if(what==='spd') A.spd=Math.max(L39AP_LIM.spdMin,Math.min(L39AP_LIM.spdMax,Math.round(L39.V*3.6/10)*10));
+  l39ApClick();
+}
+function l39ApReset(){ const A=L39AP; A.prot=false; A.protT=0; A.on=false; A.athr=false; A.lat='ROL'; A.vert='PIT'; A.locArm=A.gsArm=A.minT=false; A.discT=A.athrDiscT=0; A.vPrev=null; }
+/* výpočet – volá l39Update po l39Input; prepisuje os kniplu a plyn v I (nie keys).
+   INŠTRUKTOR (tutoriál): L-39 je dvojmiestne cvičné lietadlo – počas tutoriálu, keď AP nie je zapnutý
+   a hráč nehýbe kniplom, drží stroj „inštruktor v zadnej kabíne“ (ROL + ALT, rýchlosť plynom). Bez neho
+   stroj pri čítaní okien pomaly klesal (~5 m/s) až na zem (hlásil používateľ). Režimy hráča sa
+   nemenia – stav L39AP sa len na čas výpočtu podstrčí a potom vráti. Pri ILS zostupe a dosadnutí
+   (kroky noInst) inštruktor nepomáha. */
+function l39ApUpdate(dt,I,S){
+  const A=L39AP, T=L39TUT, k=keys;
+  const hands=k['KeyW']||k['KeyS']||k['KeyA']||k['KeyD']||k['ArrowUp']||k['ArrowDown']||k['ArrowLeft']||k['ArrowRight']||k['KeyT']||k['KeyR']||k['PageUp']||k['PageDown']
+    || (IS_TOUCH && (TOUCH.up||TOUCH.down||Math.abs(TOUCH.steer||0)>.15));
+  const inst=T.on && !A.on && !hands && !JET.ground && JET.crashT<=0 && l39AoaLevel()<2 && !L39TUT_STEPS[T.i].noInst;
+  if(!inst){ T.inst=false; l39ApCore(dt,I,S); return; }
+  if(!T.inst){ T.inst=true; T.holdAlt=l39AltM(); T.holdSpd=Math.max(l39ApVmin()+20,Math.min(320,Math.round(L39.V*3.6)));
+    showMsg('🎓 Inštruktor v zadnej kabíne drží lietadlo, kým nezapneš autopilota',2200); }
+  const sv={ on:A.on, lat:A.lat, vert:A.vert, altHold:A.altHold, athr:A.athr, spd:A.spd, locArm:A.locArm, gsArm:A.gsArm };
+  Object.assign(A,{ on:true, lat:'ROL', vert:'ALT', altHold:T.holdAlt, athr:true, spd:sv.athr? sv.spd : T.holdSpd, locArm:false, gsArm:false });
+  l39ApCore(dt,I,S);
+  Object.assign(A,sv);
+}
+function l39ApCore(dt,I,S){
+  const A=L39AP;
+  A.discT=Math.max(0,A.discT-dt); A.athrDiscT=Math.max(0,A.athrDiscT-dt);
+  const k=keys, stick=(k['KeyW']||k['KeyS']||k['KeyA']||k['KeyD']||k['ArrowUp']||k['ArrowDown']||k['ArrowLeft']||k['ArrowRight'])
+    || (IS_TOUCH && (TOUCH.up||TOUCH.down||Math.abs(TOUCH.steer||0)>.15));
+  if(A.athr && (k['PageUp']||k['PageDown'])) l39ApAthr(false,'plyn v ruke');
+  if(A.on){
+    if(stick) l39ApSet(false,'zásah kniplom');
+    else if(k['KeyT']||k['KeyR']) l39ApSet(false,'ručné vyváženie');
+    else if(JET.ground) l39ApSet(false,'dosadnutie');
+    else if(l39AoaLevel()===2) l39ApSet(false,'medzný uhol nábehu');
+  }
+  const V=Math.max(30,L39.V), alt=l39AltM(), vs=L39.vs||0;
+  // automatický plyn: želané zrýchlenie úmerné chybe rýchlosti, plyn sa posúva podľa rozdielu zrýchlení
+  if(A.athr){
+    const vmin=l39ApVmin(), Vt=Math.max(A.spd,vmin)/3.6, acc=A.vPrev==null? 0 : (L39.V-A.vPrev)/Math.max(1e-3,dt);
+    A.vPrev=L39.V;
+    const accT=Math.max(-2,Math.min(2,(Vt-L39.V)*.12));
+    JET.thr=Math.max(0,Math.min(1,(JET.thr||0)+Math.max(-.3,Math.min(.3,(accT-acc)*.35))*dt));
+    I.thr=JET.thr;
+    if(A.spd<vmin-1 && !A.vminMsg){ A.vminMsg=true; showMsg('A/THR drží najmenej '+Math.round(vmin)+' km/h – na '+A.spd+' km/h vysuň klapky (F)',2600); }
+    else if(A.spd>=vmin) A.vminMsg=false;
+  }
+  if(!A.on) return;
+  const bank=l39Bank(), pitch=l39Pitch(), cb=Math.cos(bank), sb=Math.sin(bank);
+  // --- náklon ---
+  let bankT=0;
+  const IL=(A.locArm || A.gsArm || A.lat==='LOC' || A.vert==='GS')? l39Ils() : null;
+  if(A.locArm && IL && IL.locOk && Math.abs(IL.loc)<L39ILS.locFS*.8 && IL.d>-200){ A.locArm=false; A.lat='LOC'; l39ApBeep([1050]); showMsg('LOC '+IL.id+' zachytený',1200); }
+  if(A.gsArm && A.lat==='LOC' && IL && IL.gsOk && IL.gs>-.15 && IL.gs<.3){ A.gsArm=false; A.vert='GS'; l39ApBeep([1050,1050]);
+    showMsg(JET.gear && L39.flapT>.7? 'GS zachytená – zostup 3°' : 'GS zachytená – vysuň podvozok (G) a klapky 45° (F)',2200); }
+  if(A.lat==='LOC' && IL && !IL.locOk){ A.lat='ROL'; showMsg('⚠️ LOC: signál stratený',1400); }
+  if(A.lat==='LOC' && IL){
+    // na os: želaný kurz = kurz dráhy − uhol priblíženia k osi (600 m ≈ časová konštanta 6 s pri 100 m/s)
+    const tgt=IL.crs-Math.max(-30,Math.min(30,Math.atan2(IL.y,600)*L39_R2D));
+    const e=((tgt-l39ApHdg()+540)%360)-180;
+    bankT=Math.max(-20*L39_D2R,Math.min(20*L39_D2R,e*1.2*L39_D2R));
+  }
+  else if(A.lat==='HDG' || A.lat==='NAV'){
+    let tgt=A.hdg;
+    if(A.lat==='NAV'){ const N=l39Nav(); if(N) tgt=N.brg; }
+    const e=((tgt-l39ApHdg()+540)%360)-180;          // chyba kurzu −180…180°
+    bankT=Math.max(-L39AP_LIM.bank,Math.min(L39AP_LIM.bank,e*1.0*L39_D2R));
+  }
+  if(A.prot) bankT=Math.max(-15*L39_D2R,Math.min(15*L39_D2R,bankT));   // pri ochrane rýchlosti/α menší náklon (menšie preťaženie)
+  if(Math.abs(bankT-bank)<5*L39_D2R) A.bankI=Math.max(-.1,Math.min(.1,A.bankI+(bankT-bank)*dt*.25));   // integrátor len blízko cieľa (bez navinutia)
+  // vyrovnanie z nezvyčajnej polohy: pri náklone nad 25° krídelká rýchlejšie (35 °/s namiesto 8 °/s) –
+  // pomalé vyrovnávanie z 90° nechalo stroj v špirále stratiť 500 m (meranie v teste inštruktora)
+  const bAbs=Math.abs(bank), big=bAbs>25*L39_D2R, rr=big? 35*L39_D2R : L39AP_LIM.rollRate;
+  const pT=Math.max(-rr,Math.min(rr,(bankT-bank)*(big? 1.5 : .7)+A.bankI));
+  I.roll=Math.max(big? -1 : -.5,Math.min(big? 1 : .5,(pT-S.p)*2.2));
+  // --- sklon ---
+  const thd=S.q*cb-S.r*sb;                                   // rýchlosť zmeny sklonu (v zákrute q ≠ dθ/dt)
+  A.thdLp+=(thd-A.thdLp)*Math.min(1,dt*8);
+  let thdT;
+  if(A.vert==='PIT') thdT=(A.pitT-pitch)*.8;
+  else {
+    let vsT;
+    if(A.vert==='VS'){
+      vsT=A.vs;
+      const d=A.alt-alt;                                     // zachytenie zvolenej výšky
+      if(Math.sign(d)===Math.sign(vsT) ? Math.abs(d)<Math.abs(vs)*4+15 : Math.abs(d)<15){ A.vert='ALT'; A.altHold=A.alt; l39ApBeep([1050]); showMsg('AP: výška '+Math.round(A.alt)+' m zachytená',1300); }
+    }
+    if(A.vert==='ALT') vsT=Math.max(-10,Math.min(10,(A.altHold-alt)*.15));   // zmena predvoľby v ALT stroj nehýbe – treba VS
+    if(A.vert==='GS' && IL){
+      if(!IL.gsOk){ A.vert='PIT'; A.pitT=pitch; vsT=vs; showMsg('⚠️ GS: signál stratený',1400); }
+      else {
+        // zostup po rovine: rýchlosť klesania pre 3° pri danej rýchlosti + korekcia výšky nad/pod rovinou
+        vsT=-L39.V*Math.tan(L39ILS.gsDeg*L39_D2R)+Math.max(-4,Math.min(4,(IL.hPath-IL.h)*.25));
+        // minimá (CAT I ~60 m): AP aj A/THR sa pri 20 m nad prahom odpoja – dosadnutie je ručné
+        if(!A.minT && IL.h<60){ A.minT=true; l39ApBeep([880]); showMsg('MINIMÁ – priprav sa na ručné pristátie',1800); }
+        if(IL.h<20){ A.locArm=A.gsArm=false; A.lat='ROL'; A.vert='PIT'; l39ApAthr(false,'pristátie'); l39ApSet(false,'pristátie ručne, plyn na voľnobeh'); return; }
+      }
+    }
+    if(vsT===undefined) vsT=0;                                // GS bez dráhy (letisko nepostavené)
+    // ochrana rýchlosti: pod 220 km/h stroj nestúpa (bez A/THR by vyčerpal rýchlosť až do pádu)
+    const kmh=L39.V*3.6; if(kmh<220 && vsT>0) vsT*=Math.max(0,(kmh-190)/30);
+    const gT=Math.asin(Math.max(-.5,Math.min(.5,vsT/V))), gam=Math.asin(Math.max(-1,Math.min(1,vs/V)));
+    thdT=(gT-gam)*.9 + (vsT-vs)*.004;
+    A.vsErr=Math.abs(vsT-vs);
+  }
+  // OCHRANA UHLA NÁBEHU A RÝCHLOSTI (ako „underspeed protection“ skutočných autopilotov): nad 0,7 kritického α
+  // alebo pod najmenšou rýchlosťou AP prestane dvíhať nos a radšej klesá – inak by držanie výšky pri
+  // klesajúcej rýchlosti vyvažovaním dotiahlo stroj až na kritický uhol (meranie: bez klapiek pri 265 km/h α 10°, rastie)
+  const aCrit=l39AoaCrit(), aLim=aCrit*.7, aNow=JET.alpha||0, kmhNow=L39.V*3.6, vmin=l39ApVmin();
+  const prot=aNow>aLim || kmhNow<vmin-15;
+  if(aNow>aLim) thdT=Math.min(thdT,-(aNow-aLim)*1.5);
+  if(kmhNow<vmin-15) thdT=Math.min(thdT,-(vmin-15-kmhNow)*.002);
+  if(prot && !A.protT){ A.protT=4; l39ApBeep([620,620]); showMsg('⚠️ AP: '+(aNow>aLim? 'veľký uhol nábehu' : 'nízka rýchlosť')+' – klesám, pridaj plyn alebo klapky',2200); }
+  A.protT=Math.max(0,(A.protT||0)-dt); A.prot=prot;
+  // medze sklonu (±18°) – vonkajšia slučka nesmie ťahať za ne
+  if(pitch>L39AP_LIM.pit) thdT=Math.min(thdT,(L39AP_LIM.pit-pitch)*.8);
+  if(pitch<-L39AP_LIM.pit) thdT=Math.max(thdT,(-L39AP_LIM.pit-pitch)*.8);
+  // vyberanie z prudkého zostupu/stúpania: pri chybe stúpania nad 8 m/s smie sklon meniť rýchlejšie (až 8 °/s);
+  // s 3 °/s stroj z −40 m/s vyberal 8 s a narazil do kopca (test inštruktora)
+  const thdL=L39AP_LIM.thd+Math.max(0,Math.min(1,((A.vert==='PIT'? 0 : A.vsErr||0)-8)/20))*5*L39_D2R;
+  thdT=Math.max(-thdL,Math.min(thdL,thdT));
+  const ks=Math.max(.35,Math.min(2,(110/V)*(110/V)));        // účinnosť výškovky rastie s V²
+  const pc=Math.max(-.35,Math.min(.35,(thdT-A.thdLp)*4*ks));
+  // pri náklone nad 45° by ťah výškovky len utiahol zákrutu (špirála) – výškovka neutrálne, kým krídla nevyrovná
+  const kB=Math.max(0,Math.min(1,(60*L39_D2R-bAbs)/(15*L39_D2R)));
+  I.pitch=pc*kB;
+  // automatické vyváženie odľahčuje výškovku (max ~1,5 °/s), takže ustálená chyba zmizne
+  // pri zásahu ochrany sa nos hore nedovyvažuje; rozsah AP vyváženia ±15° (ručne ±30°)
+  let tr=Math.max(-1.5*L39_D2R,Math.min(1.5*L39_D2R,pc*kB*L39M.deMax*1.2))*dt;
+  if(prot) tr=Math.min(tr,0);
+  const tr0=JET.trim||0, TL=L39AP_LIM.trim; let nt=tr0+tr;
+  if(Math.abs(nt)>TL) nt= Math.abs(tr0)>TL? (Math.abs(nt)<Math.abs(tr0)? nt : tr0) : Math.sign(nt)*TL;   // nad medzou (ručné vyváženie) len späť
+  JET.trim=nt; I.trim=nt;
+  I.yaw=0;
+  L39.inP=I.pitch;
+}
+/* Panel autopilota – štítok nad prístrojovou doskou (na dotyku pod ňou). Kreslí sa do plátna HUD,
+   plochy na klik/koliesko ide do L39AP.hits (pixely plátna). Vzhľad je voľne podľa panelov
+   Garmin / Boeing (sivý panel, okienka so zelenými číslicami, tlačidlá s kontrolkou), nie podľa L-39. */
+function l39ApPanel(g,x,y,w,h,k){
+  const A=L39AP, hits=A.hits; hits.length=0; const RC=A.rect||(A.rect={});
+  g.fillStyle='rgba(38,42,46,.92)'; l39RRect(g,x,y,w,h,8); g.fill(); g.strokeStyle='rgba(120,128,134,.6)'; g.lineWidth=1.5; g.stroke();
+  const pad=6*k, ann=h*.22, cy0=y+ann+pad*.5, ch=h-ann-pad*1.2;
+  // pás hlásení (FMA): režim náklonu | sklonu | pripravené | plyn
+  g.fillStyle='#07090a'; l39RRect(g,x+pad,y+pad*.7,w-pad*2,ann-pad*.4,4); g.fill();
+  const fy=y+pad*.7+(ann-pad*.4)/2, bl=(performance.now()%500)<250;
+  // stĺpce: AP+A/THR | SPD | HDG (HDG, NAV) | ALT (ALT) | VS (VS); hlásenia sú nad svojím stĺpcom
+  const cols=[1,1.25,1.5,1.25,1.25], tot=cols.reduce((a,b)=>a+b,0); let cx=x+pad;
+  const colW=i=>(w-pad*2)*cols[i]/tot, colX=i=>{ let a=x+pad; for(let j=0;j<i;j++) a+=colW(j); return a+colW(i)/2; };
+  g.font=`800 ${Math.round(13*k)}px ui-monospace,monospace`;
+  const OFF='#3a4045', ON='#3cff6a', fma=(i,txt,col)=>{ if(!txt) return; g.fillStyle=col; g.fillText(txt,colX(i),fy); };
+  if(A.on) fma(0,'AP',ON); else if(A.discT>0) fma(0,bl? 'AP' : '','#ff4636'); else fma(0,'AP',OFF);
+  if(A.athr) fma(1,'SPD',ON); else if(A.athrDiscT>0) fma(1,bl? 'A/THR' : '','#ffb020'); else fma(1,'A/THR',OFF);
+  // pripravené režimy (biele) sú vedľa aktívnych (zelené), ako na skutočnom FMA
+  if(A.on && A.locArm){ const cx2=colX(2), ww=colW(2)*.25; g.fillStyle=ON; g.fillText(A.lat,cx2-ww,fy); g.fillStyle='#e8e8e8'; g.fillText('LOC',cx2+ww,fy); }
+  else fma(2,A.on? A.lat : 'ROL', A.on? ON : OFF);
+  if(A.on && A.vert==='ALT' && !A.gsArm) fma(3,'ALT',ON);
+  else if(A.on && A.gsArm) fma(3,'GS','#e8e8e8');                     // GS pripravená
+  else fma(3,A.on && A.vert==='VS'? 'ALTS' : 'ALT', A.on && A.vert==='VS'? '#e8e8e8' : OFF);   // ALTS biele = zachytenie pripravené
+  fma(4,A.on? (A.vert==='VS'? 'VS '+(A.vs>0? '+' : '')+A.vs.toFixed(1).replace('.',',') : A.vert==='ALT'? (A.gsArm? 'ALT' : '') : A.vert) : 'PIT', A.on? ON : OFF);
+  const btn=(bx,by,bw,bh,lab,lit,fn)=>{
+    g.fillStyle='#1b1e21'; l39RRect(g,bx,by,bw,bh,3*k); g.fill(); g.strokeStyle='#5a6066'; g.lineWidth=1; g.stroke();
+    g.fillStyle=lit? '#3cff6a' : '#33393e'; g.fillRect(bx+bw*.3,by+2.5*k,bw*.4,3*k);   // kontrolka na tlačidle
+    g.fillStyle='#e8e8e8'; g.font=`700 ${Math.round(11*k)}px system-ui,sans-serif`; g.fillText(lab,bx+bw/2,by+bh*.60);
+    hits.push({ x:bx, y:by, w:bw, h:bh, click:fn, lab }); RC[lab]={ x:bx, y:by, w:bw, h:bh }; };
+  const win=(i,what,lab,txt)=>{   // okienko s hodnotou, tlačidlá − + a koliesko
+    const W=colW(i), bx=cx+W*.08, bw=W*.84, wy=cy0+ch*.18, wh=ch*.36;
+    g.fillStyle='#9aa3aa'; g.font=`700 ${Math.round(11*k)}px system-ui,sans-serif`; g.fillText(lab,cx+W/2,cy0+ch*.07);
+    g.fillStyle='#050607'; l39RRect(g,bx,wy,bw,wh,3*k); g.fill(); g.strokeStyle='#4a5056'; g.lineWidth=1; g.stroke();
+    g.fillStyle='#ffb43c'; g.font=`700 ${Math.round(17*k)}px ui-monospace,monospace`; g.fillText(txt,cx+W/2,wy+wh/2+1);
+    const sw=bw*.22; RC[what]={ x:bx, y:wy, w:bw, h:wh };
+    hits.push({ x:bx, y:wy, w:sw, h:wh, click:e=>l39ApAdj(what,-1,e.shiftKey), wheel:what });
+    hits.push({ x:bx+bw-sw, y:wy, w:sw, h:wh, click:e=>l39ApAdj(what,1,e.shiftKey), wheel:what });
+    hits.push({ x:bx+sw, y:wy, w:bw-sw*2, h:wh, click:()=>l39ApSync(what), wheel:what });
+    g.fillStyle='#6b747b'; g.font=`700 ${Math.round(11*k)}px ui-monospace,monospace`;
+    g.fillText('−',bx+sw*.5,wy+wh/2); g.fillText('+',bx+bw-sw*.5,wy+wh/2);
+    return { bx, bw, by:wy+wh+ch*.08, bh:ch*.34 }; };
+  // AP a A/THR
+  { const W=colW(0), bw=W*.8, bx=cx+W*.1, bh=ch*.40;
+    btn(bx,cy0+ch*.04,bw,bh,'AP',A.on,()=>l39ApSet(!A.on));
+    btn(bx,cy0+ch*.54,bw,bh,'A/THR',A.athr,()=>{ if(!A.athr && L39.V*3.6>100 && Math.abs(A.spd-L39.V*3.6)>150) l39ApSync('spd'); l39ApAthr(!A.athr); });
+    cx+=W; }
+  { win(1,'spd','SPD km/h',String(A.spd)); cx+=colW(1); }
+  { const b=win(2,'hdg','HDG °',String(Math.round(A.hdg)).padStart(3,'0')), gap=3*k, hw=(b.bw-gap*2)/3;
+    btn(b.bx,b.by,hw,b.bh,'HDG',A.on&&A.lat==='HDG',()=>l39ApMode('lat','HDG'));
+    btn(b.bx+hw+gap,b.by,hw,b.bh,'NAV',A.on&&A.lat==='NAV',()=>l39ApMode('lat','NAV'));
+    btn(b.bx+(hw+gap)*2,b.by,hw,b.bh,'APR',A.on&&(A.locArm||A.lat==='LOC'),()=>l39ApMode('lat','APR'));
+    cx+=colW(2); }
+  { const b=win(3,'alt','ALT m',String(Math.round(A.alt)));
+    btn(b.bx,b.by,b.bw,b.bh,'ALT',A.on&&A.vert==='ALT',()=>l39ApMode('vert','ALT'));
+    cx+=colW(3); }
+  { const b=win(4,'vs','VS m/s',(A.vs>0? '+' : '')+A.vs.toFixed(1).replace('.',','));
+    btn(b.bx,b.by,b.bw,b.bh,'VS',A.on&&A.vert==='VS',()=>l39ApMode('vert','VS'));
+    cx+=colW(4); }
+  // kurzová značka na kompase (oranžová) – kreslí ju l39Compass podľa L39AP.hdg
+  l39TutHighlight(g,k);
+}
+function l39ApHit(e){
+  const cv=L39HUD.cv;
+  if(!cv || !JET.on || JET.type!=='l39' || state!=='drive' || JET.crashT>0 || keys['KeyC']) return null;
+  const b=cv.getBoundingClientRect(), px=(e.clientX-b.left)*cv.width/b.width, py=(e.clientY-b.top)*cv.height/b.height;
+  for(const H of L39AP.hits) if(px>=H.x && px<=H.x+H.w && py>=H.y && py<=H.y+H.h) return H;
+  return null;
+}
+window.addEventListener('pointerdown',e=>{ const H=l39ApHit(e); if(!H) return; e.stopPropagation(); e.preventDefault(); H.click(e); },true);
+window.addEventListener('wheel',e=>{ const H=l39ApHit(e); if(!H || !H.wheel) return; e.stopPropagation(); e.preventDefault();
+  l39ApAdj(H.wheel, e.deltaY<0? 1 : -1, e.shiftKey); },{ capture:true, passive:false });
+
+/* ==== C3. TUTORIÁL AUTOPILOTA (tlačidlo TUTORIÁL na doske) ====
+   Presunie L-39 východne od Levíc (~700 m n. m., 300 km/h, letí k bodu priblíženia) a vyskakovacími oknami
+   prevedie panelom autopilota až po priblíženie ILS na dráhu 13 a ručné dosadnutie. Každý krok čaká na
+   úkon hráča (wait) alebo na tlačidlo Ďalej; tlačidlá, ktoré treba stlačiť, na paneli pulzujú. */
+const L39TUT={ on:false, i:0, el:null, hl:[], tk:0, B:null, hInt:0, altApp:550, side:1 };
+// štart 18 km od bodu priblíženia, východne od Levíc: trasa celá v mape, ~4 km od LZP1, ~5 km od letiska,
+// terén najviac 214 m n. m. (väčšinou nížina 160–200 m) – zostup na výšku priblíženia (~380 m n. m.) je bezpečný.
+// Pôvodne Tlmače – len 7,7 km (~1,5 min letu), hráč nestihol nastaviť panel a preletel za letisko (hlásil
+// používateľ); skúšaný aj štart 22 km severovýchodne – terén tam má až 370 m n. m. (zostup by išiel do kopcov).
+const L39TUT_LL=[48.1979,18.7223];
+const l39TutDiff=(a,b)=>((a-b+540)%360)-180;
+function l39TutAltOff(){ return typeof DEM!=='undefined'&&DEM.ok? DEM.base-GEOID_N : 0; }
+function l39TutBrg(x,z){ return (Math.atan2(x-L39.pos.x,-(z-L39.pos.z))*L39_R2D+360)%360; }
+function l39TutDistB(){ const T=L39TUT; return T.B? Math.hypot(T.B.x-L39.pos.x,T.B.z-L39.pos.z) : 0; }
+const L39TUT_STEPS=[
+  { t:'Tutoriál: autopilot a ILS', next:true,
+    h:()=>'Si <b>východne od Levíc</b> vo výške asi 700 m a letíš 300 km/h – k bodu priblíženia je to asi 4 minúty letu, času na nastavovanie je dosť. Kým nezapneš autopilota, drží lietadlo <b>inštruktor v zadnej kabíne</b> – čítaj pokojne, <b>knipel nechaj tak</b> (pohyb kniplom preberie riadenie).<br>Prejdeme panel autopilota nad prístrojmi a skončíme <b>automatickým priblížením ILS na dráhu 13</b> letiska Tekovský Hrádok.' },
+  { t:'1. Zapni autopilota', hl:['AP'], wait:A=>A.on,
+    h:()=>'Klikni na tlačidlo <b>AP</b> (vľavo na paneli) alebo stlač <kbd>Z</kbd>.' },
+  { t:'Pás hlásení', next:true,
+    h:()=>'Horný pás ukazuje, čo autopilot robí: <b class="g">AP</b> – zapnutý, <b class="g">ROL</b> – drží krídla vodorovne, <b class="g">PIT</b> – drží sklon nosa.<br><b class="g">Zelené</b> = aktívne, <b>biele</b> = pripravené, sivé = vypnuté.<br>Pozor: <b>pohyb kniplom</b> (W/S/A/D) alebo vyvažovanie (T/R) autopilota odpojí – ozve sa výstražný tón.' },
+  { t:'2. Rýchlosť – automatický plyn', hl:['spd','A/THR'], wait:A=>A.athr && Math.abs(A.spd-250)<=20,
+    h:()=>'V okienku <b>SPD</b> nastav <b>250</b> km/h – koliesko myši nad okienkom alebo <b>−</b> / <b>+</b> (so Shiftom po 50) – a zapni <b>A/THR</b>. Plyn sa odteraz posúva sám.' },
+  { t:'3. Drž výšku', hl:['ALT'], wait:A=>A.on && A.vert==='ALT',
+    h:()=>'Stlač <b>ALT</b> – autopilot podrží súčasnú výšku (na páse zelené <b class="g">ALT</b>).' },
+  { t:'4. Kurz', hl:['hdg','HDG'], wait:A=>A.on && A.lat==='HDG' && Math.abs(l39TutDiff(A.hdg,l39TutBrg(L39TUT.B.x,L39TUT.B.z)))<10,
+    h:()=>'Poletíme k bodu, odkiaľ začne priblíženie. V okienku <b>HDG</b> nastav <b>'+String(Math.round(l39TutBrg(L39TUT.B.x,L39TUT.B.z))%360).padStart(3,'0')+'°</b> a stlač <b>HDG</b>.<br><small>Purpurová značka na kompase ukazuje nastavený kurz. Klik na číslo v okienku prevezme súčasný kurz.</small>' },
+  { t:'5. Zostup', hl:['alt','vs','VS'], wait:A=>A.on && A.vert==='VS' && A.vs<0 && Math.abs(A.alt-L39TUT.altApp)<=60,
+    h:()=>'Klesneme na výšku priblíženia. V okienku <b>ALT</b> nastav <b>'+L39TUT.altApp+'</b> m, vo <b>VS</b> nastav <b>−8,0</b> m/s a stlač <b>VS</b>.<br>Biele <b>ALTS</b> na páse znamená: pri zvolenej výške sa autopilot sám prepne na jej držanie.' },
+  { t:'Zostupujeme…', wait:A=>A.vert==='ALT' && Math.abs(l39AltM()-A.alt)<40,
+    h:()=>'Výška <b>'+Math.round(l39AltM())+' m</b> → '+L39AP.alt+' m. Počkaj, kým sa <b>ALTS</b> zmení na zelené <b class="g">ALT</b>.' },
+  { t:'Let k bodu priblíženia', hl:['hdg'], wait:()=>l39TutDistB()<5000,
+    h:()=>'Autopilot letí sám. Do bodu, kde začne priblíženie, zostáva <b>'+(l39TutDistB()/1000).toFixed(1).replace('.',',')+' km</b> – pristávaciu konfiguráciu pripravíme 5 km pred ním.<br><small>Ak treba, oprav HDG na <b>'+String(Math.round(l39TutBrg(L39TUT.B.x,L39TUT.B.z))%360).padStart(3,'0')+'°</b>. Kým čakáš, skús <b>NAV</b> – autopilot zatočí na maják letiska (zelená ručička na kompase); potom znova <b>HDG</b>.</small>' },
+  { t:'6. Pristávacia konfigurácia', hl:['spd'], wait:A=>L39.flapT>.7 && JET.gear && A.spd<=210,
+    h:()=>'Vysuň <b>klapky 45°</b> (<kbd>F</kbd> dvakrát), <b>podvozok</b> (<kbd>G</kbd>) a v <b>SPD</b> nastav <b>200</b> km/h.<br><small>Bez klapiek drží A/THR najmenej 240 km/h – pri 200 km/h by bolo krídlo blízko pádu.</small>' },
+  { t:'K bodu priblíženia', hl:['hdg'], wait:()=>{ const T=L39TUT, d=l39TutDistB(); T.minD=Math.min(T.minD,d);
+      return d<1200 || (T.minD<3500 && d>T.minD+300); },   // pri bode, alebo ho tesne minul (vzdialenosť začala rásť)
+    h:()=>'Do bodu priblíženia zostáva <b>'+(l39TutDistB()/1000).toFixed(1).replace('.',',')+' km</b>. Ak treba, oprav HDG na <b>'+String(Math.round(l39TutBrg(L39TUT.B.x,L39TUT.B.z))%360).padStart(3,'0')+'°</b>.' },
+  { t:'7. Zachyť ILS', hl:['hdg','APR'], wait:A=>A.on && (A.locArm || A.lat==='LOC'),
+    h:()=>'Nastav <b>HDG '+String(L39TUT.hInt).padStart(3,'0')+'°</b> (zachytávací kurz – 40° k osi dráhy) a stlač <b>APR</b>.<br>Na páse sa objaví biele <b>LOC</b> a <b>GS</b> – čakajú na signál ILS. Na umelom horizonte sú purpurové kosoštvorce: <b>dole os dráhy</b>, <b>vpravo zostupová rovina</b>.' },
+  { t:'Zachytávanie osi (LOC)', wait:A=>A.lat==='LOC',
+    h:()=>'Lietadlo letí kurzom HDG a čaká, kým kosoštvorec <b>LOC</b> dole na horizonte príde k stredu. Potom sa samo natočí na os dráhy.' },
+  { t:'Zostupová rovina (GS)', wait:A=>A.vert==='GS',
+    h:()=>'<b class="g">LOC</b> je zelený – letíme po osi dráhy. Kosoštvorec vpravo (<b>GS</b>) ide k stredu; keď ho dosiahne, autopilot začne klesať pod uhlom 3°.' },
+  { t:'Zostup po ILS', noInst:true, wait:A=>!A.on || JET.ground,
+    h:()=>{ const I=l39Ils(); return 'Výška nad dráhou <b>'+(I? Math.round(I.h) : '–')+' m</b>, do prahu <b>'+(I? (Math.max(0,I.d)/1000).toFixed(1).replace('.',',') : '–')+' km</b>.<br>Pri 60 m zaznie <b>MINIMÁ</b>, pri 20 m sa autopilot aj plyn odpoja.<br>Potom: <kbd>PgDn</kbd> – plyn na nulu, asi 5 m nad zemou jemne <kbd>S</kbd> (nos hore).'; } },
+  { t:'Dosadnutie – teraz ty!', noInst:true, wait:()=>JET.ground && L39.V<15,
+    h:()=>'<kbd>PgDn</kbd> – plyn na nulu, tesne nad dráhou jemne <kbd>S</kbd>, po dosadnutí <kbd>X</kbd> – brzdy.' },
+  { t:'Hotovo! 🎉', noInst:true, next:true, end:true,
+    h:()=>'Pristál si s pomocou autopilota a ILS. Tlačidlom <b>TUTORIÁL</b> na doske ho spustíš znova.' }
+];
+function l39TutEl(){
+  if(L39TUT.el) return L39TUT.el;
+  const st=document.createElement('style');
+  st.textContent='#l39Tut{position:fixed;left:50%;top:136px;transform:translateX(-50%);width:min(470px,92vw);background:rgba(14,17,20,.95);'+
+    'border:2px solid #ffb43c;border-radius:12px;color:#e8e8e8;font:14px/1.45 system-ui,sans-serif;padding:12px 16px 10px;z-index:60;box-shadow:0 6px 24px rgba(0,0,0,.5);display:none}'+
+    '#l39Tut h3{margin:0 0 6px;font-size:16px;color:#ffb43c}#l39Tut .g{color:#3cff6a}#l39Tut kbd{background:#2a2f34;border:1px solid #555;border-radius:4px;padding:0 5px;font:12px ui-monospace,monospace}'+
+    '#l39Tut small{color:#9aa3aa}#l39Tut .nav{display:flex;gap:8px;justify-content:flex-end;align-items:center;margin-top:10px}#l39Tut .nav span{margin-right:auto;color:#7b858c;font-size:12px}'+
+    '#l39Tut button{background:#2a2f34;color:#e8e8e8;border:1px solid #5a6066;border-radius:6px;padding:4px 12px;font:600 13px system-ui;cursor:pointer}#l39Tut button.go{background:#ffb43c;color:#111;border-color:#ffb43c}'+
+    'body.touch #l39Tut{top:auto;bottom:46%}';
+  document.head.appendChild(st);
+  const el=document.createElement('div'); el.id='l39Tut';
+  el.innerHTML='<h3></h3><div class="tx"></div><div class="nav"><span></span><button data-a="end">Ukončiť</button><button data-a="skip">Preskočiť</button><button data-a="next" class="go">Ďalej</button></div>';
+  // klik do okna nesmie spustiť rozhliadanie myšou ani zamknutie kurzora
+  for(const ev of ['pointerdown','mousedown','wheel']) el.addEventListener(ev,e=>e.stopPropagation());
+  el.addEventListener('click',e=>{ const a=e.target.dataset&&e.target.dataset.a; if(!a) return; e.target.blur();
+    if(a==='end') l39TutEnd(); else if(L39TUT_STEPS[L39TUT.i].end) l39TutEnd(); else l39TutGo(L39TUT.i+1); });
+  document.body.appendChild(el);
+  return L39TUT.el=el;
+}
+function l39TutRender(){
+  const el=l39TutEl(), S=L39TUT_STEPS[L39TUT.i];
+  el.querySelector('h3').textContent=S.t;
+  const html=S.h(); if(el._h!==html){ el._h=html; el.querySelector('.tx').innerHTML=html; }
+  el.querySelector('.nav span').textContent='krok '+(L39TUT.i+1)+' / '+L39TUT_STEPS.length;
+  el.querySelector('[data-a=next]').style.display=S.next? '' : 'none';
+  el.querySelector('[data-a=next]').textContent=S.end? 'Zavrieť' : 'Ďalej';
+  el.querySelector('[data-a=skip]').style.display=S.next? 'none' : '';
+  el.querySelector('[data-a=end]').style.display=S.end? 'none' : '';
+}
+function l39TutGo(i){
+  L39TUT.i=Math.min(i,L39TUT_STEPS.length-1); L39TUT.minD=1e9; L39TUT.hl=L39TUT_STEPS[L39TUT.i].hl||[];
+  l39TutEl()._h=null; l39TutRender(); l39ApClick();
+}
+function l39TutEnd(msg){
+  L39TUT.on=false; L39TUT.hl=[]; if(L39TUT.el) L39TUT.el.style.display='none';
+  if(msg) showMsg(msg,2000);
+}
+function l39TutToggle(){ if(L39TUT.on) l39TutEnd('Tutoriál ukončený'); else l39TutStart(); }
+function l39TutStart(){
+  if(!JET.on || JET.type!=='l39' || state!=='drive') return;
+  const RW=l39IlsRw(); if(!RW){ showMsg('Tutoriál: letisko nie je postavené',1500); return; }
+  l39Reset();                                          // nový stroj, AP vypnutý, plná gondola
+  const T=L39TUT, r=RW[0], P=project(L39TUT_LL[0],L39TUT_LL[1]), off=l39TutAltOff();
+  // bod priblíženia B: 7 km pred prahom 13, 1,8 km bočne na strane štartu (SV od osi); odtiaľ zachytávací kurz 40° k osi.
+  // Pozor na LZP1 Mochovce (sam.js, kruh 2 km): pri bode 11 km pred prahom viedla trasa z Tlmáč (pôvodný štart) → B 100 m
+  // od stredu LZP1 a PVO stroj zostrelila; takto ide trasa ~3,4 km od stredu.
+  const rx=-r.uz, rz=r.ux, yS=(P.x-r.x)*rx+(P.z-r.z)*rz; T.side=yS>=0? 1 : -1;
+  T.B={ x:r.x-r.ux*7000+rx*1800*T.side, z:r.z-r.uz*7000+rz*1800*T.side }; T.r=r;
+  T.hInt=Math.round(((r.crs-T.side*40)%360+360)%360);
+  // ~220–245 m nad prahom, zaokrúhlené na 50 m (okienko ALT ide po 50 m – 380 sa nedalo nastaviť, hlásil používateľ);
+  // ostáva pod zostupovou rovinou (os sa zachytí ~4,8 km pred prahom, rovina tam je ~260 m nad prahom)
+  T.altApp=Math.ceil((r.y+off+200)/50)*50;
+  const h=Math.atan2(T.B.z-P.z,T.B.x-P.x), V=300/3.6, S=L39.st;
+  const y=Math.max(700-off, groundH(P.x,P.z)+450)+L39.gearH;
+  L39.pos.set(P.x,y,P.z);
+  JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0),Math.PI/2-h).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),-2*L39_D2R));
+  S.u=V; S.v=0; S.w=V*Math.tan(2*L39_D2R); S.p=S.q=S.r=0;
+  L39.vel.set(Math.cos(h)*V,0,Math.sin(h)*V); L39.V=JET.V=V;
+  JET.ground=false; JET.gear=false; JET.gearAnim=false; L39.gearT=0; l39GearVisual();
+  L39.flap=L39.flapT=0; L39.brake=0; JET.trim=2*L39_D2R;
+  JET.thr=.45; S.engOn=true; S.n1=l39N1Eq(V,Math.max(0,l39AltM()),.55+.45*.45); L39.spool=S.n1/17600;
+  car.x=P.x; car.z=P.z; car.h=h; car.y=y-L39.gearH;
+  JET.cam.set(P.x-Math.cos(h)*26,y+7,P.z-Math.sin(h)*26); JET.camOff=null;
+  if(typeof tilesEnsure==='function') tilesEnsure(P.x,P.z,450);
+  L39AP.spd=300; L39AP.hdg=Math.round(l39ApHdg()); L39AP.alt=Math.round(l39AltM()/50)*50; L39AP.vs=-8;
+  T.on=true; l39TutEl().style.display='block'; l39TutGo(0);
+  showMsg('🎓 Tutoriál autopilota – východne od Levíc',1600);
+}
+// každý snímok (l39Update): kontrola kroku a obnova textu (živé hodnoty)
+function l39TutTick(dt){
+  const T=L39TUT; if(!T.on) return;
+  if(!JET.on || JET.type!=='l39'){ l39TutEnd(); return; }
+  if(JET.crashT>0){ l39TutEnd('Tutoriál ukončený – havária. Skús znova tlačidlom TUTORIÁL.'); return; }
+  const S=L39TUT_STEPS[T.i];
+  if(S.wait && S.wait(L39AP)){ l39TutGo(T.i+1); return; }
+  T.tk-=dt; if(T.tk<=0){ T.tk=.25; l39TutRender(); }
+}
+// pulzujúci rámik okolo tlačidiel / okienok, ktoré má hráč použiť
+function l39TutHighlight(g,k){
+  const T=L39TUT; if(!T.on || !T.hl.length) return;
+  const RC=L39AP.rect||{}, a=.55+.45*Math.sin(performance.now()/180);
+  g.save(); g.strokeStyle='rgba(255,180,60,'+a+')'; g.lineWidth=3*k; g.shadowColor='#ffb43c'; g.shadowBlur=10*k;
+  for(const n of T.hl){ const R=RC[n]; if(!R) continue; l39RRect(g,R.x-3*k,R.y-3*k,R.w+6*k,R.h+6*k,5*k); g.stroke(); }
+  g.restore();
+}
+// tlačidlo TUTORIÁL – okrúhle tlačidlo s kontrolkou (svieti počas tutoriálu)
+function l39TutButton(g,x,y,w,h,k){
+  const cx=x+w/2, on=L39TUT.on, cy=y+h*.55, R=Math.min(w*.36,17*k);
+  g.strokeStyle='rgba(120,128,134,.45)'; g.lineWidth=1; g.beginPath(); g.moveTo(x,y+8); g.lineTo(x,y+h-8); g.stroke();
+  g.fillStyle='#d6dde2'; g.font=`700 ${Math.round(9*k)}px system-ui,sans-serif`; g.textAlign='center'; g.fillText('TUTORIÁL',cx,y+h*.12);
+  g.fillStyle='#9aa3aa'; g.font=`600 ${Math.round(8*k)}px system-ui,sans-serif`; g.fillText('autopilot',cx,y+h*.24);
+  g.fillStyle='#1a1d20'; g.beginPath(); g.arc(cx,cy,R*1.25,0,Math.PI*2); g.fill(); g.strokeStyle='#4a5056'; g.lineWidth=1.5*k; g.stroke();
+  const grd=g.createRadialGradient(cx-R*.3,cy-R*.3,R*.1,cx,cy,R);
+  grd.addColorStop(0,on? '#ffe2a0' : '#d9a24a'); grd.addColorStop(1,on? '#ff9a1a' : '#7a5420');
+  g.fillStyle=grd; g.beginPath(); g.arc(cx,cy,R,0,Math.PI*2); g.fill(); g.strokeStyle='#2a2a2a'; g.lineWidth=1; g.stroke();
+  g.fillStyle='#111'; g.font=`800 ${Math.round(12*k)}px system-ui,sans-serif`; g.fillText('?',cx,cy+1);
+  g.fillStyle=on? '#ffb43c' : '#7b858c'; g.font=`700 ${Math.round(9*k)}px ui-monospace,monospace`; g.fillText(on? 'BEŽÍ' : 'ŠTART',cx,y+h*.88);
+  L39AP.hits.push({ x:x+2, y:y+h*.04, w:w-4, h:h*.92, click:l39TutToggle, lab:'TUT' });
+}
+
 function l39Heading(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.atan2(_l39F.z,_l39F.x); }
 function l39Pitch(){ _l39F.set(0,0,1).applyQuaternion(JET.q); return Math.asin(Math.max(-1,Math.min(1,_l39F.y))); }
 function l39Bank(){ _l39R.set(-1,0,0).applyQuaternion(JET.q); _l39U.set(0,1,0).applyQuaternion(JET.q);
@@ -526,11 +983,13 @@ function l39Update(dt){
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomUpdate(dt); return; }
   samUpdate(dt);                                                       // zakázaný priestor LZP1, PVO Mochoviec
   l39GunUpdate(dt);                                                    // kanón GŠ-23 (strely letia aj počas havárie)
+  l39TutTick(dt);                                                      // tutoriál autopilota (vyskakovacie okná)
   if(JET.crashT>0){ JET.crashT-=dt; jetBoom(dt);
     if(JET.crashT<=0){ l39Reset(); showMsg('✈️ Nové L-39 na dráhe',1500); }
     jetSound(0,false); jetWarnings(dt); return; }
   dt=Math.min(dt,.05);
   const S=L39.st, I=l39Input(dt);
+  l39ApUpdate(dt,I,S);                                                 // autopilot a automatický plyn prepíšu os kniplu / plyn
   // poistka: ak by integrácia narastla mimo platnosť modelu (zrážka, extrémny vstup), stroj havaruje a nie je NaN
   if(!isFinite(L39.pos.x+L39.pos.y+L39.pos.z+S.u+S.v+S.w+S.p+S.q+S.r)) return l39Crash('💥 Porucha riadiaceho systému');
   // brzda: X alebo B (B posiela aj dotykové tlačidlo BRZDY) – na zemi kolesová, vo vzduchu vzdušná brzda
@@ -612,10 +1071,11 @@ function l39GearToggle(){
   showMsg(JET.gear? 'Podvozok vysúvam' : 'Podvozok zasúvam',900);
 }
 // havária – výbuch aj kamión preberá stíhačka (jetCrash pracuje len s JET.*)
-function l39Crash(msg){ L39.stallT=0; if(L39.group) L39.group.visible=false; jetCrash(msg); }   // model zmizne v ohnivej guli, po 3,5 s nový stroj
+function l39Crash(msg){ L39.stallT=0; l39ApReset(); if(L39.group) L39.group.visible=false; jetCrash(msg); }   // model zmizne v ohnivej guli, po 3,5 s nový stroj
 // nové lietadlo po havárii – postaví sa na počiatok dráhy (nie na stojan), pripravené na vzlet
 function l39Reset(){
   const s=(typeof letiskoSpawn==='function'? letiskoSpawn() : null) || l39Spawn(); if(!s) return;
+  l39ApReset();
   L39.V=0; L39.state='fly'; L39.tailT=0; L39.hold=0; L39.brake=0; L39.gear=JET.gear=true;
   L39.pos.set(s.x, l39SurfH(s.x,s.z)+L39_GEARH, s.z);
   JET.q.setFromAxisAngle(new THREE.Vector3(0,1,0), Math.PI/2-s.h);
@@ -955,13 +1415,18 @@ function l39HudDraw(cv,g){
   const show=JET.on && state==='drive' && JET.crashT<=0 && !(typeof BOOM!=='undefined' && BOOM.on) && !keys['KeyC'];
   const w=cv.width=Math.max(640,innerWidth), h=cv.height=Math.max(480,innerHeight);
   L39HUD.w=w; L39HUD.h=h;
+  if(L39TUT.el) L39TUT.el.style.display=L39TUT.on && (show || state==='paused')? 'block' : 'none';   // okno tutoriálu len s doskou
   if(!show){ g.clearRect(0,0,w,h); if(typeof JET_SIGHT!=='undefined') JET_SIGHT.on=false; return; }
   if(typeof JET_SIGHT!=='undefined') JET_SIGHT.on=true;   // plátno je popísané – pri vypnutí ho treba vymazať
   g.clearRect(0,0,w,h); g.textBaseline='middle'; g.textAlign='center';
   l39GunSight(g,l39HudProj,'rgba(255,140,50,.95)',false);
   // doska: 6 okrúhlych prístrojov + stĺpec kontroliek; na PC medzi panelom jazdy vľavo a pravým okrajom
-  const x0=IS_TOUCH? 10 : 272, x1=IS_TOUCH? w-240 : w-16, s=Math.max(56,Math.min(150,(x1-x0)/8.9)), ph=s+8;   // min. 56 px – pri úzkom okne (800 px) sa doska zmestí celá
-  const pw=s*8.9, px0=x0+Math.max(0,(x1-x0-pw)/2), py0=IS_TOUCH? 8 : h-ph-12;
+  const x0=IS_TOUCH? 10 : 272, x1=IS_TOUCH? w-240 : w-16, s=Math.max(56,Math.min(150,(x1-x0)/9.6)), ph=s+8;   // min. 56 px – pri úzkom okne (800 px) sa doska zmestí celá
+  const pw=s*9.6, px0=x0+Math.max(0,(x1-x0-pw)/2), py0=IS_TOUCH? 8 : h-ph-12;
+  // panel autopilota nad doskou (dotyk: pod ňou) – rovnako široký ako doska, najviac 620 px
+  const aw=pw*.72, ah=s*.80;
+  l39ApPanel(g,px0+(pw-aw)/2,IS_TOUCH? py0+ph+6 : py0-ah-6,aw,ah,s/140);
+  g.textAlign='center'; g.textBaseline='middle';
   g.fillStyle='rgba(22,25,28,.86)'; l39RRect(g,px0,py0,pw,ph,10); g.fill();
   g.strokeStyle='rgba(120,128,134,.6)'; g.lineWidth=1.5; g.stroke();
   const r=s*.44, cy=py0+ph/2, X=i=>px0+s*(i+.5)+4, k=s/140;
@@ -990,6 +1455,8 @@ function l39HudDraw(cv,g){
   l39Lamps(g,px0+s*7+6,py0+6,s*1.3-6,ph-12,k);
   // páčkový vypínač tlmičov v poslednom stĺpci
   l39SasSwitch(g,px0+s*8.3,py0,s*.6,ph,k);
+  // tlačidlo TUTORIÁL vedľa tlmičov (tutoriál autopilota a ILS)
+  l39TutButton(g,px0+s*8.95,py0,s*.6,ph,k);
   L39HUD.cv=cv;
 }
 /* Páčkový vypínač (tumbler) tlmičov – na doskách L-39 sú páčkové vypínače, preto nie kolíska.
@@ -1067,6 +1534,20 @@ function l39Horizon(g,x,y,r,k){
   g.strokeStyle='#ffb43c'; g.lineWidth=3*k; g.beginPath();
   g.moveTo(x-r*.55,y); g.lineTo(x-r*.18,y); g.lineTo(x-r*.09,y+r*.09); g.moveTo(x+r*.55,y); g.lineTo(x+r*.18,y); g.lineTo(x+r*.09,y+r*.09); g.stroke();
   g.fillStyle='#ffb43c'; g.beginPath(); g.arc(x,y,2.5*k,0,Math.PI*2); g.fill();
+  // ILS: stupnice odchýlky – GS vpravo (kosoštvorec = rovina; dole = lietadlo je nad ňou), LOC dole
+  // (kosoštvorec = os dráhy). Dve bodky = plný výchyl. Bez signálu sa kosoštvorec nekreslí.
+  { const IL=l39Ils(), sx=x+r*.80, sy=y+r*.80, sp=r*.17, dia=(px,py,on)=>{ g.beginPath(); g.moveTo(px,py-5*k); g.lineTo(px+5*k,py); g.lineTo(px,py+5*k); g.lineTo(px-5*k,py); g.closePath();
+      if(on){ g.fillStyle='#ff5cf0'; g.fill(); } else { g.strokeStyle='#ff5cf0'; g.lineWidth=1.2*k; g.stroke(); } };
+    if(IL && IL.locOk){
+      g.fillStyle='#e8e8e8'; for(const i of [-2,-1,1,2]){ g.beginPath(); g.arc(sx,y+i*sp,1.8*k,0,Math.PI*2); g.fill(); g.beginPath(); g.arc(x+i*sp,sy,1.8*k,0,Math.PI*2); g.fill(); }
+      g.fillRect(sx-5*k,y-.8*k,10*k,1.6*k); g.fillRect(x-.8*k,sy-5*k,1.6*k,10*k);
+      const lc=Math.max(-2.3,Math.min(2.3,-IL.loc/L39ILS.locFS*2));    // lietadlo vpravo → os (kosoštvorec) vľavo
+      dia(x+lc*sp,sy,Math.abs(IL.loc)<L39ILS.locFS);
+      if(IL.gsOk){ const gc=Math.max(-2.3,Math.min(2.3,IL.gs/L39ILS.gsFS*2)); dia(sx,y+gc*sp,Math.abs(IL.gs)<L39ILS.gsFS); }
+      const t='ILS '+IL.id+' '+(Math.max(0,IL.d)/1000).toFixed(1).replace('.',',')+' km';
+      g.font=`700 ${Math.round(9*k)}px ui-monospace,monospace`; const tw=g.measureText(t).width+6*k;
+      g.fillStyle='rgba(8,10,12,.8)'; g.fillRect(x-tw/2,y-r*.50-7*k,tw,14*k); g.fillStyle='#ff5cf0'; g.fillText(t,x,y-r*.50); }
+  }
   // gulička sklzu (bočný kĺz β) v trubičke pod stredom
   const b=Math.max(-1,Math.min(1,(JET.beta||0)*L39_R2D/8)), ty=y+r*.62, tw=r*.42;
   g.fillStyle='rgba(10,10,10,.75)'; l39RRect(g,x-tw,ty-5*k,tw*2,10*k,5*k); g.fill();
@@ -1152,6 +1633,10 @@ function l39Compass(g,x,y,r,k){
       g.save(); g.translate(sa*r*.62,ca*r*.62); g.rotate(ar); g.font=`${t.length===1&&isNaN(t)? 700 : 600} ${Math.round((isNaN(t)? 12 : 10)*k)}px ui-monospace,monospace`;
       g.fillStyle=t==='S'? '#ff7a5a' : '#e8e8e8'; g.fillText(t,0,0); g.restore(); } }
   g.restore();
+  // kurzová značka autopilota (purpurová, ako „heading bug“) na okraji ružice
+  { const a=(L39AP.hdg-hdg)*L39_D2R, sa=Math.sin(a), ca=-Math.cos(a), px=-ca, py=sa;
+    g.fillStyle=L39AP.on&&L39AP.lat==='HDG'? '#ff5cf0' : '#a04d98'; g.beginPath();
+    g.moveTo(x+sa*r*.80,y+ca*r*.80); g.lineTo(x+sa*r*.95+px*5*k,y+ca*r*.95+py*5*k); g.lineTo(x+sa*r*.95-px*5*k,y+ca*r*.95-py*5*k); g.closePath(); g.fill(); }
   g.strokeStyle='#ffb43c'; g.lineWidth=2.5*k; g.beginPath(); g.moveTo(x,y-r*.96); g.lineTo(x,y-r*.74); g.stroke();
   g.strokeStyle='#ffb43c'; g.lineWidth=2*k; g.beginPath(); g.moveTo(x,y-r*.3); g.lineTo(x,y+r*.3); g.moveTo(x-r*.22,y-r*.05); g.lineTo(x+r*.22,y-r*.05); g.moveTo(x-r*.1,y+r*.25); g.lineTo(x+r*.1,y+r*.25); g.stroke();
   // ARK: zelená ručička na maják (relatívne ku kurzu), so zadným pierkom
@@ -1311,6 +1796,7 @@ function l39Start(){
 function l39Exit(){
   if(!JET.on || JET.type!=='l39') return false;
   if(!JET.ground || L39.V>2.5){ showMsg('Najprv úplne zastav (pod 9 km/h)',2500); return false; }
+  l39TutEnd();                                  // vystúpenie ukončí tutoriál
   const x=L39.pos.x, z=L39.pos.z, h=l39Heading();
   l39ParkTo(x,z,h);                             // odstaviť presne tam, kde sme pristáli
   l39GunClear();                                // strely a stopovky po vystúpení zmiznú
@@ -1322,7 +1808,7 @@ function l39Exit(){
 }
 function l39Hint(){
   const hint=document.getElementById('hint'); if(!hint) return;
-  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Y</b> – tlmiče · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
+  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Y</b> – tlmiče · <b>Z</b> – autopilot · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
 }
 // jemná pozvánka vedľa odstaveného stroja (volá sa z hlavnej slučky, kedykoľvek ide auto)
 const L39_SIGN={ el:null };
