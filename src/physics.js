@@ -53,7 +53,7 @@ function physics(dt) {
   let rx = -dz, ry = dx;                                 // vpravo
   let f = car.vx * dx + car.vz * dz, l = car.vx * rx + car.vz * ry;
   // svah: zložka tiaže v smere jazdy (do kopca brzdí, z kopca zrýchľuje)
-  let slope = (surfaceH(car.x + dx * 1.3, car.z + dz * 1.3, car.y).h - surfaceH(car.x - dx * 1.3, car.z - dz * 1.3, car.y).h) / 2.6;
+  let slope = (carSurfH(car.x + dx * 1.3, car.z + dz * 1.3, car.y) - carSurfH(car.x - dx * 1.3, car.z - dz * 1.3, car.y)) / 2.6;   // aj rampa kamióna (trucks.js)
   // breh potoka (1 : 1,4 aj strmší) by auto bez rozbehu nevyšlo – pôsobil ako neviditeľný múr
   if (slope > PHYS_BANK_SLOPE && typeof waterChannelAt === 'function' && (car.wDepth > .03 || [1.3, 0, -1.3].some(o => waterChannelAt(car.x + dx * o, car.z + dz * o, true)))) slope = PHYS_BANK_SLOPE;
   f -= 9.81 * slope * dt;

@@ -368,11 +368,12 @@ function updateCarMesh(dt){
   if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
   // výška a náklon podľa terénu pod štyrmi kolesami
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
-  const gh=(lx,lz)=>surfaceH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y, 3.6).h;   // terén alebo mostovka; širší pás – šikmo pri zábradlí sú rohy auta nad parapetom a inak by kolesá „videli“ zem pod mostom a auto sa prepadlo
+  carSurfH.hit=false;
+  const gh=(lx,lz)=>carSurfH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y, 3.6);   // terén alebo mostovka; širší pás – šikmo pri zábradlí sú rohy auta nad parapetom a inak by kolesá „videli“ zem pod mostom a auto sa prepadlo
   const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
   const F=car.flat||PHYS_NO_FLAT, fd=.11;   // prestrelená pneumatika: roh auta klesne na disk
   const fl=gh(wx,wf)-F[0]*fd, fr=gh(-wx,wf)-F[1]*fd, rl=gh(wx,wr)-F[2]*fd, rr=gh(-wx,wr)-F[3]*fd;
-  const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4;
+  const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4, onTrk=car.onTruck; car.onTruck=carSurfH.hit;   // rampa kamióna (trucks.js)
   // výskok: na ostrove kruhového objazdu (roundabouts.js) a na priecestí (rail-humps.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
   // padalo, letí po balistickej dráhe a pri dopade otrasie kamerou. Inde sa výška prilepí na terén ako doteraz
   const dtc=Math.max(dt,1e-3);
@@ -385,7 +386,7 @@ function updateCarMesh(dt){
     const vg=car.yG0===undefined? 0 : (yG-car.yG0)/dtc, near=RB.length && rbNear(car.x,car.z,3), v=Math.hypot(car.vx,car.vz);
     // priecestie: rampa je miernejšia ako ostrov, preto sa porovnáva zvislá rýchlosť (nezávisle od počtu snímok); pomaly (do ~40 km/h) auto len prejde
     const hop=!near && v>11 && (car.vyG||0)>.5 && (car.vyG-vg)>.25+9.81*dt && xcNear(car.x,car.z);
-    if(hop || near && v>5 && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; jumpStart(); }   // terén klesá rýchlejšie, ako by auto padalo
+    if(hop || (near && v>5 || onTrk) && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; jumpStart(); }   // terén klesá rýchlejšie, ako by auto padalo; z rampy kamióna (onTrk) aj pomaly
     else { const vh=v*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg)); }   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
     carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
     carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
@@ -571,6 +572,7 @@ async function boot(){
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
+    ruralRoadShelves();      // okolie: cesta na svahu leží na rovnej poličke (bridges.js) – pred mostmi
     prepareBridges();
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');

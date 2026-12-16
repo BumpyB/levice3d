@@ -27,6 +27,11 @@ const TRUCK_STYLE=['nano','nano','nano','reefer','cisterna'];  // plachta prevl�
 const TRUCK_PAINT=[0xdad7cf,0xb0181d,0x1d4f9c,0x1f6b3a,0xe6dcbd,0x2e4a63,0xc9761c,0x74777c];
 const TRUCK_CURTAIN=[0xdedbd4,0xb9bec4,0x2f5f96,0x9c2b28,0xe8e4da,0x5d7a55];
 const TRUCK_AXLES=[-4.0,-4.8,-5.6];                           // nápravy návesu (podvozok vzadu)
+// náves s rampou: klin od zeme za návesom až nad strechu kabíny (3,9 m), na konci strmší odrazový mostík – auto hráča po ňom vyskočí.
+// z = pozdĺž návesu (0 = stred korby), h = výška vrchu plechu nad zemou; hw = polovičná šírka plochy
+const TRUCK_RAMP={ z0:-10.5, h0:.12, z1:4.4, h1:3.75, z2:6.6, h2:4.45, hw:1.3 };
+function truckRampProfile(lz){ const R=TRUCK_RAMP; if(lz<R.z0 || lz>R.z2) return null;
+  return lz<R.z1? R.h0+(R.h1-R.h0)*(lz-R.z0)/(R.z1-R.z0) : R.h1+(R.h2-R.h1)*(lz-R.z1)/(R.z2-R.z1); }
 
 function truckMat(hex,o){ return new THREE.MeshLambertMaterial(Object.assign({ color:hex }, o||{})); }
 // svetlejšia / tmavšia verzia farby (k>1 svetlé, k<1 tmavé). Vracia THREE.Color:
@@ -52,7 +57,7 @@ function truckMats(){
   const M={
     paint:truckMat(0xffffff), paintD:truckMat(0xbdbdbd), dark:truckMat(0x26292d), black:truckMat(0x101216),
     steel:truckMat(0x9aa1a8), chrome:truckMat(0xc6cbd0), glass:truckMat(0x1b2429), tire:truckMat(0x141518),
-    rim:truckMat(0x6e747b), plate:truckMat(0xeeece2), refl:truckMat(0xc4231f), orange:truckMat(0xe07a15),
+    rim:truckMat(0x6e747b), plate:truckMat(0xeeece2), refl:truckMat(0xc4231f), orange:truckMat(0xe07a15), yellow:truckMat(0xf2c31b),
     curtain:truckMat(0xffffff), curtainD:truckMat(0xbdbdbd), curtainL:truckMat(0xffffff),
     frame:truckMat(0x7a7a7a),                                       // podvozok a rámy návesu (tmavý kov)
     boxW:truckMat(0xf1f0e7), boxS:truckMat(0xc9c7bc),                     // sendvičový (chladniaci) box a zvarové spoje
@@ -121,6 +126,7 @@ function truckTrailerParts(P,M,style){
   P.box(dk,1.4,.12,.18, 0,1.14,4.75);
   for(const s of [-1,1]) P.box(dk,.3,.1,.3, s*.62,.16,4.75);
   for(const z of TRUCK_AXLES) P.box(dk,2.1,.16,.2, 0,.95,z);
+  if(style==='rampa'){ truckRampParts(P,M); return; }
   P.box(dk,2.3,.1,2.6, 0,1.15,-4.8);                                    // blatník nad podvozkom
   P.box(dk,2.5,.22,13.1, 0,1.24,-.1);                                   // podlaha
   if(style==='cisterna'){
@@ -161,6 +167,34 @@ function truckTrailerParts(P,M,style){
     P.box(M.amber,.16,.13,.09, s*.55,1.34,-6.72); P.box(M.amber,.16,.11,.09, s*1.12,3.72,-6.7); }
   P.box(M.plate,.5,.14,.06, 0,1.08,-6.84);
 }
+// náves s rampou: plech na priehradovej konštrukcii, okraje so žlto-čiernymi pruhmi, vzadu kladky na ceste
+function truckRampParts(P,M){
+  const R=TRUCK_RAMP, dk=M.dark, T=.12;
+  const plate=(za,ha,zb,hb,w,mat,dy)=>{ const L=Math.hypot(zb-za,hb-ha), a=Math.atan2(hb-ha,zb-za);
+    P.box(mat,w,T,L, 0,(ha+hb)/2-T/2/Math.cos(a)+(dy||0),(za+zb)/2, -a,0,0); };
+  plate(R.z0,R.h0,R.z1,R.h1,2.6,M.steel); plate(R.z1,R.h1,R.z2,R.h2,2.6,M.steel);
+  // pruhy na okrajoch (po 1 m) a priečne rebrá proti šmyku
+  for(const s of [-1,1]){ let k=0;
+    for(let z=R.z0;z<R.z2-.01;z+=1,k++){ const zb=Math.min(R.z2,z+1), ha=truckRampProfile(z), hb=truckRampProfile(zb-1e-3), L=Math.hypot(zb-z,hb-ha), a=Math.atan2(hb-ha,zb-z);
+      P.box(k%2? dk : M.yellow,.22,.03,L, s*1.18,(ha+hb)/2+.015,(z+zb)/2, -a,0,0); } }
+  for(let z=R.z0+.6;z<R.z2-.3;z+=.8){ const h=truckRampProfile(z); P.box(M.frame,2.1,.03,.06, 0,h+.012,z); }
+  P.box(M.yellow,2.6,.1,.1, 0,R.h2-.05,R.z2);                                          // hrana odrazového mostíka
+  // nosná konštrukcia: stĺpiky a uhlopriečky z rámu návesu k plechu
+  const posts=[-3.2,-.6,2.0,4.4,6.3];
+  for(const s of [-1,1]){
+    for(const z of posts){ const h=truckRampProfile(z)-T; if(h>1.6) P.box(dk,.14,h-1.5,.14, s*.95,1.5+(h-1.5)/2,z); }
+    for(let i=0;i<posts.length-1;i++){ const za=posts[i], zb=posts[i+1], ha=truckRampProfile(za)-T, hb=truckRampProfile(zb)-T;
+      if(ha>1.7) P.rod(dk,.05,[s*.95,1.55,za],[s*.95,hb-.05,zb],6); }
+    P.box(dk,.12,.12,R.z2-(-3.2), s*.95,1.55,(R.z2-3.2)/2);                            // pozdĺžnik nad rámom
+  }
+  for(const z of posts) P.box(dk,2.0,.1,.1, 0,truckRampProfile(z)-T-.05,z);              // priečniky pod plechom
+  // zadný koniec rampy leží na kladkách
+  for(const s of [-1,1]) P.cyl(dk,.1,.1,.2,10, s*1.0,.1,R.z0+.35, 0,0,Math.PI/2);
+  // svetlá a reflexné pásy na bokoch rampy pri konci návesu
+  for(const s of [-1,1]){ const h=truckRampProfile(-6.6);
+    P.box(M.tail,.09,.18,.26, s*1.31,h-.2,-6.6); P.box(M.brake,.09,.12,.2, s*1.31,h-.2,-6.25);
+    P.box(M.refl,.05,.14,3.0, s*1.31,truckRampProfile(0)-.25,0, -Math.atan2(R.h1-R.h0,R.z1-R.z0),0,0); }
+}
 // postaví súpravu; vráti { g – ťahač, tg – náves, … }. Oba groupy sú pridane do scény a skryté.
 function truckMakeModel(style0){
   const style=style0||TRUCK_STYLE[(Math.random()*TRUCK_STYLE.length)|0], M=truckMats();   // style0: pevný typ návesu (hrateľný kamión, cars.js)
@@ -181,7 +215,8 @@ function truckMakeModel(style0){
   for(const s of [-1,1]){
     addGlow(g,hGlow,0xfff2cf,1.5, s*.92,1.2,5.0);            // žiara svetiel
     addGlow(g,tGlow,0xff3320,1.0, s*.7,1.35,-2.2);           // zadné svetlá ťahača (cez kĺb)
-    addGlow(tg,tGlow,0xff3320,1.1, s*1.05,1.4,-6.9);         // zadné svetlá návesu
+    if(style==='rampa') addGlow(tg,tGlow,0xff3320,1.0, s*1.36,truckRampProfile(-6.6)-.2,-6.6);   // na boku rampy
+    else addGlow(tg,tGlow,0xff3320,1.1, s*1.05,1.4,-6.9);    // zadné svetlá návesu
     addGlow(tg,hGlow,0xfff2cf,.9, s*.8,3.8,6.6); }           // obrysové svetlá na nose návesu
   g.visible=false; tg.visible=false;
   return { style, M, g, tg, wheels, steer, tWheels, hGlow, tGlow, hl:TRC.HL, hw:TRC.HW };
@@ -197,7 +232,7 @@ function truckInit(){
                           typeof busOneway==='function'? busOneway : null);
   TRUCKS.ms=+(performance.now()-t0).toFixed(0);
   if(!TRUCKS.G.X.length) return;
-  TRUCKS.cap=IS_TOUCH? 1 : 2;
+  TRUCKS.cap=IS_TOUCH? 2 : 4;                             // naraz jazdiace kamióny (na mobile menej – výkon)
   for(let i=0;i<TRUCKS.cap+2;i++) TRUCKS.list.push({ free:true, active:false, M:null, x:0, z:0, y:0, h:0, hT:0, v:0, s:0, mx:0, mz:0 });
   TRUCKS.ok=true;
   truckEnsureRoutes(car.x,car.z);                          // prvé trate hneď pri štarte (nie až v snímku)
@@ -378,7 +413,7 @@ function truckSpawn(t){
       if(d<lo*.9 || d>hi*1.1) continue;
       let near=1e9; for(const o of TRUCKS.list) if(o.active) near=Math.min(near,Math.hypot(o.x-p.x,o.z-p.z));
       if(near<170 || truckBusy(p.x,p.z,45)) continue;
-      if(!t.M){ t.M=truckMakeModel(); t.g=t.M.g; t.tg=t.M.tg; }
+      if(!t.M){ t.M=truckMakeModel(TRUCKS.list.indexOf(t)%2===0? 'rampa' : undefined); t.g=t.M.g; t.tg=t.M.tg; }   // každý druhý slot má náves s rampou (skoky autom) – asi polovica kamiónov
       truckRecolor(t.M.M);                                                 // iná farba pri každom vzniku – model (štýl návesu) sa necháva
       const q=truckPointAt(Rr.pts,s+6), h=Math.atan2(q.z-p.z,q.x-p.x), fx=Math.cos(h), fz=Math.sin(h);
       Object.assign(t,{ free:false, active:true, R:Rr, s, k:0, x:p.x, z:p.z, h, hT:h, v:11, steerA:0, stuckT:0, brake:false,
@@ -481,7 +516,8 @@ function truckPose(t,dt){
   const yF=surfaceH(t.mx+fx*TRV.L*.45,t.mz+fz*TRV.L*.45,t.y).h, yR=surfaceH(t.mx-fx*TRV.L*.45,t.mz-fz*TRV.L*.45,t.y).h;
   t.my=t.my===undefined? (yF+yR)*.5 : t.my+((yF+yR)*.5-t.my)*Math.min(1,dt*9);
   t.tg.position.set(t.mx,t.my,t.mz);
-  t.tg.rotation.order='YXZ'; t.tg.rotation.set(-Math.atan2(yF-yR,TRV.L*.9), Math.PI/2-t.hT, 0);
+  t.pt=Math.atan2(yF-yR,TRV.L*.9);                                    // sklon návesu (rampa – truckSurfH)
+  t.tg.rotation.order='YXZ'; t.tg.rotation.set(-t.pt, Math.PI/2-t.hT, 0);
   const sp=t.v*dt;
   for(const w of M.wheels) w.rotation.x+=sp/TRC.WR;
   for(const w of M.tWheels) w.rotation.x+=sp/TRV.WR;
@@ -507,7 +543,7 @@ function updateTrucks(dt,live){
     if(TRUCKS.routeT<=0){ TRUCKS.routeT=25; truckEnsureRoutes(car.x,car.z); }
     TRUCKS.spawnT-=dt;
     if(nAct<TRUCKS.cap && TRUCKS.spawnT<=0){
-      TRUCKS.spawnT=7+Math.random()*9;                                            // stredne nízka hustota
+      TRUCKS.spawnT=4+Math.random()*5;                                            // častejšie (viac kamiónov, rampy na skoky)
       const night=typeof DN!=='undefined' && DN.L<.14;
       if(Math.random()< (night? .4 : .85)){                       // náhodný voľný slot – aby sa dokola neopakoval stále ten istý model
         const pool=TRUCKS.list.filter(o=>o.free);
@@ -555,13 +591,19 @@ function truckBodies(now){
   TRUCKS.bT=performance.now(); TRUCKS.bA=TRUCKS.bA||[]; const out=TRUCKS.bA; out.length=0;
   for(const t of TRUCKS.list){ if(!t.active) continue;
     out.push({ x:t.x+Math.cos(t.h)*1.2, z:t.z+Math.sin(t.h)*1.2, h:t.h, hl:3.4, hw:TRC.HW, y:t.y, V:t, cab:true });
-    out.push({ x:t.mx, z:t.mz, h:t.hT, hl:TRV.HL, hw:TRV.HW, y:t.my||t.y, V:t }); }
+    if(t.M.style==='rampa'){ const e=(-TRUCK_RAMP.z0-TRV.HL)/2;              // rampa presahuje dozadu
+      out.push({ x:t.mx-Math.cos(t.hT)*e, z:t.mz-Math.sin(t.hT)*e, h:t.hT, hl:TRV.HL+e, hw:TRV.HW, y:t.my||t.y, V:t, ramp:true }); }
+    else out.push({ x:t.mx, z:t.mz, h:t.hT, hl:TRV.HL, hw:TRV.HW, y:t.my||t.y, V:t }); }
   return out;
 }
 function truckCollide(){
   if(!TRUCKS.ok) return;
   for(const b of truckBodies(true)){
     if(Math.abs(car.y-b.y)>3.2) continue;
+    if(b.cab && (car.y>b.y+3.4 || (car.onTruck || car.air) && car.y>b.y+2.2)) continue;   // auto na rampe, streche kabíny alebo letí ponad ňu
+    if(b.ramp){ const t=b.V, lz=(car.x-t.mx)*Math.cos(t.hT)+(car.z-t.mz)*Math.sin(t.hT);
+      if(lz<TRUCK_RAMP.z0+3) continue;                                          // nízky koniec rampy sa dá prejsť (zozadu aj zboku)
+      const r=truckRampAt(t,car.x,car.z,true); if(r!==null && car.y>r-.8) continue; }   // auto ide po rampe (zboku do vyššej časti narazí)
     const fx=Math.cos(b.h), fz=Math.sin(b.h), dx=car.x-b.x, dz=car.z-b.z;
     if(dx*dx+dz*dz>(b.hl+4)**2) continue;
     const lx=dx*fx+dz*fz, ly=-dx*fz+dz*fx, R=1.3;
@@ -578,6 +620,27 @@ function truckCollide(){
     if(-vn>3) thud(Math.min(1,-vn/16));
     if(-vn>4) b.V.v*=.5;
   }
+}
+// výška plechu rampy v bode x,z (null mimo rampy); wide = s rezervou na šírku (zrážky)
+function truckRampAt(t,x,z,wide){
+  const c=Math.cos(t.hT), s=Math.sin(t.hT), dx=x-t.mx, dz=z-t.mz, lz=dx*c+dz*s, lx=-dx*s+dz*c;
+  if(Math.abs(lx)>TRUCK_RAMP.hw+(wide? .5 : 0)) return null;
+  const p=truckRampProfile(lz); return p===null? null : (t.my||t.y)+p+lz*Math.tan(t.pt||0);
+}
+// povrch kamiónov pre auto hráča: rampa návesu a strecha kabíny. Platí len zhora – na plochu vyššiu ako 0,7 m nad autom
+// sa nevyjde (zboku do rampy auto narazí, truckCollide). Vráti výšku alebo -Infinity.
+function truckSurfH(x,z,refY){
+  let best=-Infinity; if(!TRUCKS.ok) return best;
+  for(const t of TRUCKS.list){ if(!t.active || Math.abs(t.x-x)>30 || Math.abs(t.z-z)>30) continue;
+    if(t.M.style==='rampa'){ const h=truckRampAt(t,x,z,false); if(h!==null && h-refY<.7 && h>best) best=h; }
+    const c=Math.cos(t.h), s=Math.sin(t.h), dx=x-t.x, dz=z-t.z, lz=dx*c+dz*s, lx=-dx*s+dz*c;
+    if(lz>1.75 && lz<4.5 && Math.abs(lx)<1.2){ const h=t.y+3.87; if(h-refY<.7 && h>best) best=h; } }
+  return best;
+}
+// terén / mostovka alebo kamión – pre kolesá a sklon auta hráča (main.js, physics.js); car.onTruck = niektoré koleso je na kamióne
+function carSurfH(x,z,refY,extra){
+  const g=surfaceH(x,z,refY,extra).h, k=truckSurfH(x,z,refY);
+  if(k>g){ carSurfH.hit=true; return k; } return g;
 }
 // bod zamerania rakety (predok ťahača)
 function truckTargetPos(t,out){ return t.active? out.set(t.x+Math.cos(t.h)*1.2,t.y+2.2,t.z+Math.sin(t.h)*1.2) : null; }
