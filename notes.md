@@ -1493,3 +1493,15 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - Cez halu pri vlečke vedie cesta z OSM – má skutočný prejazd (`b.passages`, `siloClip`).
 - LLS „budovy“ `lls1149`, `lls1154`–`lls1156` sú na ortofote kopy štrku: `siloBuildHeaps()`. Výrobný areál okolo (−1360, 1030) je `industrial` namiesto panelákov (`SILO_WORKS`).
 - Overené: snímky deň/noc, prejazd halou, nárazy do síl, štrku, vodojemu a pomníka, 0 chýb.
+
+### 2026-12-16 – Claude Code: ďalšie stavby z okolia (`src/region-marks.js`, predpona `rg`)
+
+- **Podľa fotiek (Wikimedia Commons):** kaštieľ Bardoňovo (OSM 51125031), kaštieľ Kalinčiakovo (863233378, portikus, stĺpové chodby, pavilóny), dom rodiny Engel v Leviciach (58396693 – telo kreslí všeobecný kód ako `b.manor`, uličné priečelie `rgBuildEngel`).
+- **Podľa ortofota ZBGIS a OSM:** kupola Tekovskej hvezdárne (290388840), 4 bazény a tobogan kúpaliska Margita-Ilona (`RG_POOLS`), 21 vysielačov (`RG_MASTS`, farba z ortofota), zvonica v Krškanoch, replika klopačky v Pukanci, ruina kúrie v Horši (1306058040).
+- **Odhady:** výšky vysielačov (okrem 51 m pri Podlužanoch z OSM), počet antén, výšky odkvapov, výška tobogana, vzhľad zvonice, klopačky a ruiny, fontána v Bardoňove. Na ortofote sú bazény vypustené – voda je doplnená.
+- **Pomôcky:** `rgWalls` (steny s opakovaným poľom), `rgRoof` (valba / manzarda v krokoch), `rgWin` (okno so záklenkom a nočným svetlom).
+- **Volania:** `rgMark()` pred `siloMark()`, `rgClear()`, `staticBuild(rgBuild)`.
+- **Vynechané:** kaštieľ Schoeller / Esterházy v Leviciach (len pohľadnice, na ortofote na bode OSM nestojí), mlyny, vartovky, bunker UŽ-6a, Žuhráčka, Filagória a „Betón“ v Pukanci (bez fotky). Kaštiele Pečenice, Žemberovce, Brhlovce a skalné obydlia ležia mimo mapy.
+- Overené: snímky deň/noc, nárazy do vysielača, klopačky a zvonice, 0 chýb. Mobil sa netestoval.
+- **Amfiteáter na Vinohradoch** (`rgBuildAmfi`, OSM uzol 523032038 „letné kino“): pódium, šatne a premietacia budova nahrádzajú LLS objekty `lls8897`–`lls8900` (predtým domy s oknami). Pôdorysy a výšky LLS, tvar strechy, lavice a stĺpy z ortofota 2023 (hľadisko je zarastené). Odhad: javisko, vnútro, plátno, okná, výška stĺpov – fotka zo zeme sa nenašla.
+  Overené: `node --check`, snímky deň/noc cez `?dev`, náraz autom do pódia (zastaví 10,6 m od stredu), 0 chýb konzoly; na mobile netestované.
