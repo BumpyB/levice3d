@@ -361,7 +361,7 @@ function placeTrain(T){
     let h=Math.atan2(f.z-b.z,f.x-b.x); const pitch=-Math.atan2(f.y-b.y, Math.hypot(f.x-b.x,f.z-b.z));
     if(c.flip) h+=Math.PI;
     _te.set(c.flip? -pitch : pitch, Math.PI/2-h, 0); _tq.setFromEuler(_te); _tv.set(m.x,(f.y+b.y)/2,m.z);
-    c.mesh.matrix.compose(_tv,_tq,_ts); c.cx=m.x; c.cz=m.z; c.h=h;
+    c.mesh.matrix.compose(_tv,_tq,_ts); c.cx=m.x; c.cz=m.z; c.cy=_tv.y; c.h=h;
   }
 }
 function trainHorn(x,z){
@@ -564,6 +564,7 @@ function trainCollide(){
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){
     if(!c.mesh.visible || c.cx===undefined) continue;
     const dx=car.x-c.cx, dz=car.z-c.cz; if(dx*dx+dz*dz>(c.L/2+4)**2) continue;
+    if(Math.abs(car.y-c.cy)>3) continue;   // vlak pod nadjazdom (alebo na moste nad autom) – inak neviditeľná bariéra na mostovke
     const ux=Math.cos(c.h), uz=Math.sin(c.h), u=dx*ux+dz*uz, v=-dx*uz+dz*ux, hu=c.L/2+CAR_HW*.6, hv=1.5+CAR_HW;
     if(Math.abs(u)>=hu || Math.abs(v)>=hv) continue;
     const pu=hu-Math.abs(u), pv=hv-Math.abs(v); let nx, nz, push;

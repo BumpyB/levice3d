@@ -7,28 +7,34 @@ const STATIC_BATCH={ roots:[], before:0, after:0 };
 const STATIC_CELL=250;
 // objekty mimo dlaždíc, ktoré za hmlou netreba kresliť (napr. zaparkované auto v Kľačanoch – 49 volaní kreslenia aj z 3 km)
 const FOG_CULL=[];
-function fogCullUpdate(){
-  const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
-  for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }  detailCullUpdate();
-  if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
+function fogCullUpdate(){   // každú snímku: hrubé orezanie raz za 10 snímok, drobnosti po desatinách (naraz to bolo 3–7 ms = seknutie)
+  FOG_CULL.frame=(FOG_CULL.frame|0)+1;
+  if(FOG_CULL.frame%10===0){
+    const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
+    for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }
+    const sat=typeof SAT!=='undefined' && SAT.on; for(const G of STATIC_CELLS){ const b=G.userData.bs; G.visible= sat || Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<F; }
+    if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
+  }
+  detailCullUpdate();
 }
 // drobné objekty mimo dlaždíc (stroje, postavy, autá, diely pamätihodností), ktoré by na obrazovke mali menej ako DETAIL_CULL.px:
 // nekreslia sa. Nemení sa im visible (to riadia ich vlastné systémy) – vypnú sa im vrstvy kamery a potom sa vrátia (OR, satelitná vrstva
 // sa medzitým mohla pridať). Hlavne stíhačka s dohľadom 4 km: kombajny, traktory, protestujúci… kreslili stovky dielov aj na kilometre.
 // Navyše za hmlou: objekt celý za koncom hmly (materiál s hmlou) by mal farbu oblohy – nekreslí sa ani do tieňov (napr. rozvodňa
 // SEPS 182 tis. trojuholníkov z 1,3 km, plot Mochoviec z Levíc). Pri satelitnom pohľade nie (iná hmla, satelitná vrstva).
-const DETAIL_CULL={ list:[], t:0, px:1.4, rMax:30, fogRMax:1500, n:0 };
+const DETAIL_CULL={ list:[], t:0, px:1.4, rMax:30, fogRMax:1500, i:0, job:null };
 const _dcV=new THREE.Vector3();
-function detailCullCollect(){
-  const L=[], seen=new Set();
-  for(const r of scene.children){ if(r.isLight || (r.name && r.name.startsWith('tile '))) continue;   // dlaždice majú vlastné LOD
-    r.traverse(o=>{ if(o.isInstancedMesh){ if(o.userData.cullBS){ L.push(o); seen.add(o); } return; }   // len statické s guľou od stavby (detailCullIMSphere), len za hmlou
+function* detailCullCollect(){   // generátor – prechod celou scénou (~6 500 uzlov) po kúskoch
+  const L=[], seen=new Set(); let n=0;
+  for(const r of scene.children.slice()){ if(r.isLight || (r.name && r.name.startsWith('tile '))) continue;   // dlaždice majú vlastné LOD
+    r.traverse(o=>{ n++; if(o.isInstancedMesh){ if(o.userData.cullBS){ L.push(o); seen.add(o); } return; }   // len statické s guľou od stavby (detailCullIMSphere), len za hmlou
       if(!(o.isMesh||o.isLine||o.isPoints) || o.frustumCulled===false) return;   // sprity nie: svetlá v noci, dym a žiara rakiet, obloha
       const g=o.geometry; if(!g || !g.attributes || !g.attributes.position) return;
       if(!g.boundingSphere) g.computeBoundingSphere();
-      if(g.boundingSphere && g.boundingSphere.radius<DETAIL_CULL.fogRMax){ L.push(o); seen.add(o); } }); }
+      if(g.boundingSphere && g.boundingSphere.radius<DETAIL_CULL.fogRMax){ L.push(o); seen.add(o); } });
+    if(n>250){ n=0; yield; } }
   for(const o of DETAIL_CULL.list) if(o.userData._dc && !seen.has(o)){ o.layers.mask|=o.userData._dc; o.userData._dc=0; }   // vypadol zo scény – vrátiť
-  DETAIL_CULL.list=L;
+  DETAIL_CULL.list=L; DETAIL_CULL.i=0;
 }
 // guľa okolo všetkých kópií statického InstancedMesh (súradnice objektu) – volá stavba, keď sú matice hotové; potom ho detailCull skryje za hmlou.
 // (Three r128 InstancedMesh vôbec neoreže – frustumCulled=false – a jeho guľa geometrie je len jedna kópia.)
@@ -75,15 +81,17 @@ THREE.Object3D.prototype.updateMatrixWorld=function(force){
 function detailCullFogOk(o){ const m=o.material; return Array.isArray(m)? m.every(x=>x.fog) : !!(m && m.fog); }   // bez hmly (obzor, obloha, veže) sa vidí aj ďalej
 function detailCullUpdate(){
   const D=DETAIL_CULL, now=performance.now();
-  if(now-D.t>2000){ D.t=now; detailCullCollect(); }
-  const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360); let n=0;
+  if(!D.job && now-D.t>2000) D.job=detailCullCollect();
+  if(D.job && D.job.next().done){ D.job=null; D.t=now; }
+  const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
   const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+50 : Infinity;
-  for(const o of D.list){ const bs=o.userData.cullBS||o.geometry.boundingSphere;
+  const end=Math.min(D.list.length, D.i+Math.ceil(D.list.length/10));   // celý zoznam za 10 snímok
+  for(;D.i<end;D.i++){ const o=D.list[D.i], bs=o.userData.cullBS||o.geometry.boundingSphere;
     _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
     const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o));
-    if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } if(o.userData._dc) n++; }
+    if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } }
     else if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; } }
-  D.n=n;
+  if(D.i>=D.list.length) D.i=0;
 }
 // celomapovú sieť (nezaindexované trojuholníky) rozdelí na bunky CELL m podľa ťažiska trojuholníka – každá bunka má vlastnú guľu,
 // takže sa oreže mimo záberu, mimo tieňovej kamery aj za hmlou (inak sa kreslí celá vrátane tieňov)
@@ -95,6 +103,21 @@ function cellSplitMeshes(pos, mat, CELL){
   for(const a of cells.values()){ const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(a,3)); geo.computeVertexNormals(); geo.computeBoundingSphere();
     out.push(new THREE.Mesh(geo,mat)); }
   return out;
+}
+// pevné stavby po celej mape (tisíce uzlov) do skupín po bunkách 500 m: celá bunka za hmlou má visible=false, takže ju three.js
+// neprechádza (matice, záber kamery, tiene) – predtým sa každú snímku trikrát prešlo ~3 600 uzlov, ktoré sa aj tak nekreslili
+const STATIC_CELLS=[];
+function staticCells(){
+  const C=500, M=new Map(), B=new THREE.Box3(), S=new THREE.Sphere();
+  for(const r of STATIC_BATCH.roots){ if(r.parent!==scene || r.userData.sat || r.isLight || FOG_CULL.includes(r)) continue;
+    let ok=true; r.traverse(o=>{ if(o.isLight || o.frustumCulled===false && !o.isInstancedMesh && o.isMesh || (o.material && !detailCullFogOk(o))) ok=false; }); if(!ok) continue;   // bez hmly vidno aj z diaľky
+    B.makeEmpty(); r.traverse(o=>{ if(!o.geometry) return; if(o.isInstancedMesh){ const q=detailCullIMSphere(o); if(q) B.union(q.applyMatrix4(o.matrixWorld).getBoundingBox(new THREE.Box3())); return; }
+      if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
+    if(B.isEmpty()) continue; B.getBoundingSphere(S); if(S.radius>1500) continue;
+    const k=Math.floor(S.center.x/C)+','+Math.floor(S.center.z/C); let G=M.get(k);
+    if(!G){ G=new THREE.Group(); G.name='static cell'; G.userData.box=new THREE.Box3(); M.set(k,G); scene.add(G); STATIC_CELLS.push(G); }
+    G.add(r); G.userData.box.union(B); }
+  for(const G of STATIC_CELLS){ G.userData.bs=G.userData.box.getBoundingSphere(new THREE.Sphere()); G.updateMatrixWorld(true); }
 }
 // zavolá stavebnú funkciu a zapamätá si, čo pridala do scény
 function staticBuild(fn){
@@ -144,8 +167,8 @@ function staticBatchRun(){
     for(const k of names) geo.setAttribute(k,new THREE.BufferAttribute(out[k],B.o0.geometry.attributes[k].itemSize));
     geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere();
     const m=new THREE.Mesh(geo,B.mat); m.castShadow=B.o0.castShadow; m.receiveShadow=B.o0.receiveShadow; m.renderOrder=B.o0.renderOrder; m.frustumCulled=B.o0.frustumCulled;
-    m.name='static batch'; scene.add(m); STATIC_BATCH.after++;
+    m.name='static batch'; scene.add(m); STATIC_BATCH.roots.push(m); STATIC_BATCH.after++;
   }
   console.log('Statické zlúčenie: '+STATIC_BATCH.before+' sietí → '+STATIC_BATCH.after);
-  STATIC_BATCH.roots.length=0;
+  staticCells(); STATIC_BATCH.roots.length=0;
 }

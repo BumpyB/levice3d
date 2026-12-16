@@ -203,6 +203,8 @@ function waterLinesInit(){
     if(bi>=0){ A[bi].rec.cont[A[bi].k]=true; A[bj].rec.cont[A[bj].k]=true; } }
   // body sútokov (konce prítokov): tam sa prierezy zahustia – zníženie brehu v cudzom otvore by sa inak rozťahovalo pod neprerezaný terén
   WATER.joinPts=[]; for(const rec of WATER.lines) [0,rec.w.pts.length-1].forEach((i,k)=>{ if(!rec.free[k] && !rec.cont[k]) WATER.joinPts.push(rec.w.pts[i]); });
+  // stromy v koryte sa nekreslia (buildTreesTile) – preč aj z kolíznej mriežky, inak auto v potoku naráža do neviditeľných kmeňov
+  if(W.treeGrid) for(const [k,L] of W.treeGrid.m) if(L.some(t=>waterInStream(t.x,t.z))) W.treeGrid.m.set(k, L.filter(t=>!waterInStream(t.x,t.z)));
 }
 // bod v otvore koryta? (stromy by viseli nad vodou)
 function waterInStream(x,z,not,pad){
@@ -351,7 +353,8 @@ function waterDpGridAdd(rec,dp){
 }
 const waterPtLevel=p=>p.join!==undefined? p.join : p.end? groundH(p.x,p.z)-.05 : p.y;
 // koryto v bode: { h výška svahu/dna, level hladina } alebo null; na ceste a chodníku (priepust, lávka) nie je
-function waterChannelAt(x,z){
+// under = volá auto: pod mostom koryto pokračuje (inak by auto v potoku vyskočilo na mostík a ostalo medzi zábradliami)
+function waterChannelAt(x,z,under){
   const G=WATER.dpGrid; if(!G) return null;
   const L=G.get(waterDpKey(Math.floor(x/WATER_DPC),Math.floor(z/WATER_DPC))); if(!L) return null;
   let best=null;
@@ -361,12 +364,12 @@ function waterChannelAt(x,z){
     const yW=waterPtLevel(a)+(waterPtLevel(b)-waterPtLevel(a))*t, bw=Math.max(.4,r.hw-.6), yB=yW-.35;
     const h= d<=bw? yB : yB+(groundH(x,z)-.03-yB)*(d-bw)/(r.R-bw);   // ten istý prierez ako buildWaterTile
     if(!best || h<best.h) best={ h, level:yW }; }
-  if(best){ const nr=nearestRoad(x,z); if(nr && nr.d<(nr.seg? nr.seg.hw : 3)+3) return null; }
+  if(best){ const nr=nearestRoad(x,z); if(nr && nr.d<(nr.seg? nr.seg.hw : 3)+3 && !(under && nr.seg.road && nr.seg.road.bridge)) return null; }
   return best;
 }
 // hladina v bode (koryto, jazero, Hron) alebo null
-function waterLevelAt(x,z){
-  const c=waterChannelAt(x,z); if(c) return c.level;
+function waterLevelAt(x,z,under){
+  const c=waterChannelAt(x,z,under); if(c) return c.level;
   const L=WATER.areaCell && WATER.areaCell(x,z); if(!L) return null;
   for(const r of L){ if(!waterInRec(r,x,z)) continue;
     if(r.level!==undefined) return r.level;
@@ -378,11 +381,11 @@ function waterDepthAt(x,z){ const l=waterLevelAt(x,z); if(l===null) return 0; re
 
 // auto vo vode (physics.js po zrážkach): odpor podľa hĺbky, špliechanie spod kolies, správa pri hlbokej vode
 function waterCarTick(dt){
-  const lvl=waterLevelAt(car.x,car.z), depth=lvl===null? 0 : Math.max(0, lvl-car.y);
+  const lvl=waterLevelAt(car.x,car.z,true), depth=lvl===null? 0 : Math.max(0, lvl-car.y);
   car.wDepth=depth;
   const sp=Math.hypot(car.vx,car.vz);
   if(depth>.03){
-    const k=Math.min(1.6, depth/.8), damp=Math.exp(-dt*(.6+3.4*k)*Math.min(1,sp/4+.3));   // brodenie potokom ~15–20 km/h, jazero takmer stojí
+    const k=Math.min(1.6, depth/.8), damp=Math.exp(-dt*(.1+3*k*k)*Math.min(1,sp/4+.3));   // brodenie potokom (0,35 m) ~13 km/h, jazero takmer stojí (lineárny odpor dával v potoku len 5 km/h)
     car.vx*=damp; car.vz*=damp;
     if(sp>1.5) waterSpray(dt, lvl, sp, depth);
     if(depth>.9 && depth<=1.1 && (!WATER.deepMsg || performance.now()-WATER.deepMsg>6000)){ WATER.deepMsg=performance.now(); showMsg('🌊 Auto je v hlbokej vode – cúvaj späť', 2200); }

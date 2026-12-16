@@ -86,6 +86,7 @@ function jetVehBoxes(){
   if(typeof truckBodies==='function') for(const b of truckBodies(true)) out.push({ kind:'truck', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:3.9 });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined)
     out.push({ kind:'train', o:{ T, c }, x:c.cx, z:c.cz, y:c.mesh.matrix.elements[13], h:c.h, hl:(c.L||14)/2, hw:1.5, ht:4.3 });
+  rescueVehBoxes(out);   // sanitka, hasiči, vraky (rescue.js) – len pre zbrane pešo
   return out;
 }
 // náraz stíhačky alebo nenavádzanej rakety do vozidla
@@ -117,4 +118,4 @@ function jetWreckNear(x,y,z){
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
   return what;
 }
-const JET_WRECK_MSG={ police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };
+const JET_WRECK_MSG={ rescue:'🎯 Zásah – vozidlo záchranárov zničené!', police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

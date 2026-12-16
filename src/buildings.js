@@ -159,6 +159,7 @@ function buildingStyle(b, cen){
   if(k==='yes' && b.lid && b.lid.h>25 && (b.lid.towers.length || A>800)) return ['ind',lv||1];   // vysoká stavba bez typu s vežami / veľká (silá, mlyn) – nie panelák
   if(/^(house|detached|semidetached_house|terrace|bungalow|residential)$/.test(k)) return ['house',lv||(A<140?1:2)];
   if(k==='apartments') return (lv>=4||(!lv&&A>300)) ? ['panel',lv||(A>700?8:5)] : ['town',lv||3];
+  if(k==='office' && b.lid && b.lid.h>25) return ['panel',lv||8];   // administratívna výšková budova (Slovenská sporiteľňa v Leviciach) – nie meštiansky dom s rímsami
   if(/^(retail|commercial|office|civic|public|school|hospital|hotel|kindergarten|government|church|chapel|university|college)$/.test(k)) return ['town',lv||(A>500?3:2)];
   if(lv>=4) return ['panel',lv];                                  // „yes": odhad podľa tvaru, veľkosti a polohy
   if(A<260) return ['house',lv||(A<140?1:2)];
@@ -484,14 +485,13 @@ function bldEmit(b, bucket){
 // stromy z leteckého laserového skenovania (DMP 1.0 – vysoká vegetácia): skutočná poloha a veľkosť koruny;
 // bez dát (LEVICE_TREES) náhradné rozmiestnenie podľa OSM (stromy, stromoradia, lesy, parky…)
 // + stromy dedín okolia (LEVICE_REGION_TREES, súradnice od ox,oz; v meste platia mestské)
-function lidarTrees(){
-  const dec=(d,city)=>{ if(!d||!d.b64) return [];
+function lidarTrees(){   // vracia generátor (jeden znovu použitý objekt) – 1,36 mil. dočasných objektov zbytočne dvíhalo špičku pamäte pri načítaní
+  const dec=function*(d,city){ if(!d||!d.b64) return;
     const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
-    const n=d.n, xs=new Int16Array(u.buffer.slice(0,2*n)), zs=new Int16Array(u.buffer.slice(2*n,4*n)), rs=u.subarray(4*n,5*n), out=[], ox=d.ox||0, oz=d.oz||0;
-    for(let i=0;i<n;i++){ const x=ox+xs[i]*d.unit, z=oz+zs[i]*d.unit; if(city || !inCity(x,z)) out.push({ x, z, r:rs[i]/10 }); }
-    return out; };
+    const n=d.n, xs=new Int16Array(u.buffer.slice(0,2*n)), zs=new Int16Array(u.buffer.slice(2*n,4*n)), rs=u.subarray(4*n,5*n), o={ x:0, z:0, r:0 }, ox=d.ox||0, oz=d.oz||0;
+    for(let i=0;i<n;i++){ const x=ox+xs[i]*d.unit, z=oz+zs[i]*d.unit; if(city || !inCity(x,z)){ o.x=x; o.z=z; o.r=rs[i]/10; yield o; } } };
   if(!window.LEVICE_TREES || !window.LEVICE_TREES.b64) return null;
-  return dec(window.LEVICE_TREES,true).concat(dec(window.LEVICE_REGION_TREES,false));
+  return (function*(){ yield* dec(window.LEVICE_TREES,true); yield* dec(window.LEVICE_REGION_TREES,false); })();
 }
 async function buildTrees(){
   const w=WORLD, spots=[];
@@ -545,11 +545,6 @@ async function buildTrees(){
   w.treeGrid=makeGrid(20);
   for(const t of spots) if(t.r) w.treeGrid.add(t.x,t.z,t);
   roadPoplars(spots);   // vysoké topole popri Tlmačskej ceste
-  // vzhľad každého stromu sa určí raz (dlaždica postavená znova vyzerá rovnako)
-  for(const t of spots){ t.rot=Math.random()*6.28; t.sy=.92+Math.random()*.22;
-    t.col= t.type==='leaf'||t.type==='fruit'? [.24+Math.random()*.08,.42+Math.random()*.1,.27+Math.random()*.1]
-      : t.type==='conifer'? [.3+Math.random()*.06,.38,.2+Math.random()*.07] : t.type==='poplar'? [.2+Math.random()*.05,.38+Math.random()*.08,.3+Math.random()*.06]
-      : [.25+Math.random()*.07,.4,.28+Math.random()*.08]; }
   w.treeSpots=spots;
   // modely (metre): kmeň, guľatá koruna listnáča, ihličnan, ovocný strom, krík
   const trunkGeo=new THREE.CylinderGeometry(.16,.26,3.4,5,1,true); trunkGeo.translate(0,1.7,0);
@@ -591,6 +586,14 @@ function roadPoplars(spots){
       spots.push({ x:px, z:pz, type:'poplar', s:.85+rnd()*.3, r:.4, cr:2 }); });
   }
 }
+// otočenie, výška a farba stromu sa rátajú až pri stavbe dlaždice, zo semienka podľa polohy – strom vyzerá vždy rovnako
+// (uložené pri každom z ~660 tis. stromov zaberali desiatky MB a spomaľovali upratovanie pamäte)
+function treeLook(t){
+  const R=seededRnd(Math.round(t.x*64)*73856093^Math.round(t.z*64)*19349663), rot=R()*6.28, sy=.92+R()*.22;
+  return { rot, sy, col: t.type==='leaf'||t.type==='fruit'? [.24+R()*.08,.42+R()*.1,.27+R()*.1]
+    : t.type==='conifer'? [.3+R()*.06,.38,.2+R()*.07] : t.type==='poplar'? [.2+R()*.05,.38+R()*.08,.3+R()*.06]
+    : [.25+R()*.07,.4,.28+R()*.08] };
+}
 // stromy jednej dlaždice: InstancedMesh-e v skupine so stredom v strede dlaždice
 function buildTreesTile(t){
   const list=t.trees && t.trees.filter(s=>!waterInStream(s.x,s.z)); if(!list || !list.length || !TREE_KIT) return;   // v koryte potoka by strom visel
@@ -604,11 +607,11 @@ function buildTreesTile(t){
   const put=(im,c)=>{ const i=im.userData.n++; im.setMatrixAt(i,m4); if(c) im.setColorAt(i,c); parts.push({ im, i }); };
   const reg=[];
   for(const t of list){ parts=[];
-    const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s;
-    q.setFromAxisAngle(up,t.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*t.sy,k); m4.compose(p,q,s);
-    if(t.type==='poplar'){ s.set(k*1.3,k*2.6,k*1.3); m4.compose(p,q,s); put(trunks); s.set(k,k*t.sy,k); m4.compose(p,q,s); }   // vyšší a hrubší kmeň
+    const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s, V=t.col? t : treeLook(t);   // les (forest.js) má vzhľad uložený
+    q.setFromAxisAngle(up,V.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*V.sy,k); m4.compose(p,q,s);
+    if(t.type==='poplar'){ s.set(k*1.3,k*2.6,k*1.3); m4.compose(p,q,s); put(trunks); s.set(k,k*V.sy,k); m4.compose(p,q,s); }   // vyšší a hrubší kmeň
     else if(t.type!=='bush') put(trunks);
-    col.setHSL(t.col[0],t.col[1],t.col[2]);
+    col.setHSL(V.col[0],V.col[1],V.col[2]);
     put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : t.type==='poplar'? poplars : bushes, col);
     if(t.r) reg.push([t,parts,p.clone()]);   // stromy s kmeňom (kolízia) sa dajú zraziť
   }
@@ -718,7 +721,7 @@ function buildShopDetails(){
   }
   // --- benzínky: farebné prestrešenie, stojany, cenový pylón ---
   for(const p of W.pois){
-    if(p.kind!=='fuel') continue;
+    if(p.kind!=='fuel' || p.fuelOk) continue;                     // stanice s vlastným modelom stavia fuel.js
     const br=brandOf(p); nFuel++;
     let cb=p.canopy;
     // bez prestrešenia v dátach → vlastné 18 × 11 m pri ceste

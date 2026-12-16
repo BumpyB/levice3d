@@ -430,6 +430,7 @@ function busSpawn(B, nearCar){
 }
 function initBuses(){
   busNet=buildBusLines(); if(!busNet || !busNet.lines.length){ busNet=null; return; }
+  for(const L of busNet.lines) busLineCrossings(L);   // vopred pri načítaní, nie pri prvej jazde linky
   if(!busGeo) busGeo=buildBusGeometry();   // mohol ho už postaviť hrateľný autobus (busCarKit)
   buildBusStops();
   regionStopShelters();
@@ -493,9 +494,11 @@ function buildBusStops(){
 // priecestia na trase linky (priesečníky s koľajami, zoradené podľa polohy na trase) – pre každé miesto zastavenia čelom pred závorou
 function busLineCrossings(L){
   if(L.xings) return L.xings; if(!CROSSINGS.groups.length) return [];
-  const hits=[], P=L.pts;
+  // len koľaje, ktorých obdĺžnik zasahuje do obdĺžnika linky, a potom úseku (inak každý úsek linky × všetky koľaje mapy = ~20 ms, sekanie)
+  const hits=[], P=L.pts, lb=bboxOf(L,1), near=WORLD.rails.filter(r=>{ const b=bboxOf(r,0); return b[0]<=lb[1] && b[1]>=lb[0] && b[2]<=lb[3] && b[3]>=lb[2]; });
   for(let i=1;i<P.length;i++){ const A=P[i-1], B=P[i], sl=Math.hypot(B.x-A.x,B.z-A.z); if(sl<1e-6) continue;
-    for(const r of WORLD.rails){ if(r.bridge || r.deckH) continue;
+    for(const r of near){ if(r.bridge || r.deckH) continue;
+      const b=r._bb; if(b[0]>Math.max(A.x,B.x) || b[1]<Math.min(A.x,B.x) || b[2]>Math.max(A.z,B.z) || b[3]<Math.min(A.z,B.z)) continue;
       for(let j=1;j<r.pts.length;j++){ const C=r.pts[j-1], D=r.pts[j];
         if(Math.max(C.x,D.x)<Math.min(A.x,B.x) || Math.min(C.x,D.x)>Math.max(A.x,B.x) || Math.max(C.z,D.z)<Math.min(A.z,B.z) || Math.min(C.z,D.z)>Math.max(A.z,B.z)) continue;
         const d=(B.x-A.x)*(D.z-C.z)-(B.z-A.z)*(D.x-C.x); if(Math.abs(d)<1e-9) continue;

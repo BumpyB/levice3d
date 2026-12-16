@@ -1418,3 +1418,61 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Nahlásil používateľ** (snímka priecestia v Leviciach): stožiar stál vo vozovke. Stožiare sa kládli po pevnom kroku bez ohľadu na cesty.
 - **Oprava:** `catPlace(at)` + `catRoadGap` (trains.js) – stožiar alebo portál bližšie ako 1,8 m od okraja vozovky sa posunie pozdĺž koľaje (do ±20 m) alebo na druhú stranu; ak by aj tak stál v ceste, vynechá sa. Používa to `buildCatenary` (mesto) aj `buildRailCatenary` (okolie).
 - **Overenie:** `/tmp/levice/mast.js` (a `mast-old.js` na predošlom commite): vo vozovke predtým 14 (okolie) + 3 (mesto), teraz 0; snímka priecestia; 0 chýb stránky.
+
+### 2026-12-16 – Claude Code: neviditeľné bariéry v potokoch a na nadjazde
+- **Stromy v koryte (`waterLinesInit`, water.js):** `buildTreesTile` ich nekreslil, ale v `WORLD.treeGrid` ostávali – auto narážalo do neviditeľných kmeňov. Teraz sa vyhodia aj z mriežky (rovnaký test `waterInStream`).
+- **Breh koryta (`PHYS_BANK_SLOPE`, physics.js):** svah 1 : 1,4 auto bez rozbehu nevyšlo. V koryte, pri jeho hrane a vo vode sa do kopca počíta sklon najviac 0,1.
+- **Mostíky ponad potok:** `waterChannelAt(x, z, under)` – s `under` (volá `surfaceH` s `refY` a `waterCarTick`) koryto pod mostom pokračuje; `surfaceH` vyberie dno, ak je k výške auta bližšie než mostovka. Predtým auto v potoku vyskočilo na mostík a ostalo medzi zábradliami. Pod nízkym mostíkom strecha auta prejde cez dosku. Na obyčajnej ceste (priepust) auto ako doteraz vyjde na cestu a za ňou späť.
+- **Odpor vody (`waterCarTick`):** `0,1 + 3·k²` namiesto `0,6 + 3,4·k` – potok 0,35 m ~10–20 km/h (predtým reálne 5), jazero 1 m takmer bez zmeny.
+- **Nadjazd Kalnickej (`trainCollide`, trains.js):** nekontrolovala výšku – vlak pod nadjazdom odtláčal auto na mostovke. Vozeň má `c.cy` (vozne sa ukladajú cez `matrix`, `mesh.position` je 0), zrážka len do 3 m. Rovnaká kontrola (2,5 m) pri policajných autách (`policeBump`, odstavená hliadka).
+- **`roadTopH` (bridges.js):** NPC auto, kamión a hliadka vznikajú na mostovke / nájazde, nie na zemi pod ním.
+- **Overenie (GPU, kópia HEAD + tieto zmeny):** `/tmp/levice/voda/lines.js` – jazda po osi všetkých tokov okrem Hrona vnútri hranice (419 km) a 4 854 prejazdov naprieč: zaseknutia pozdĺž 2 923 → 19, naprieč 2 214 → 141 (zvyšok takmer len viditeľné domy, stromy, stĺpy). `vlak.js` – 9 jázd cez nadjazd s vlakom pod ním: predtým neprešla žiadna, teraz všetky; na koľajach zrážka ostala. `mosty.js` – 77 mostov, 924 jázd, výsledok rovnaký ako predtým. 0 chýb.
+- **Zostáva:** niektoré domy z OSM/LLS stoja v koryte; kde potok tesne pri konci mostíka križuje cestu (napr. Š. Majora, x≈−1094, z≈182), auto vyjde na mostovku a zastaví ho viditeľné zábradlie.
+
+### 2026-12-16 – Claude Code: skokové výzvy (`src/jumps.js`), sanitka a hasiči (`src/rescue.js`)
+- **Skokové výzvy:** 14 miest (`JUMP_LIST`: 11 priecestí, 3 objazdy; priecestia v Tekovských Lužanoch a Beši sú za hranicou mapy). `updateCarMesh` (main.js) volá `jumpStart` pri odlepení a `jumpLand` pri dopade; `placeCar` a `resetCar` skok zrušia (`jumpCancel`). Medaily `JUMP_MEDAL` (priecestie 25/50/80 m, objazd 15/30/50 m) podľa merania: 100/150/200/250 km/h ≈ 20/44/75/110 m. Rekordy v `localStorage` `levice-jumps` (kľúče v zozname nemeniť).
+- **J** (v aute; na dotyk 🚀) = zoznam s rekordmi, výber postaví auto na najdlhší rovný rozbeh (`jumpRunup`, najviac 700 m). Pešo je J ďalej streľba. Značky sú na oboch mapách, tabule SKOK pri ceste. Počas pauzy už auto vo vzduchu nepadá.
+- **Sanitka:** chodec zrazený nad ~50 km/h (60 %) má `p.inj` a ostane ležať, postrelený (`p.shot`) tiež. `rescueCall('med',p)` → výjazd → `walk/treat/lift/carry/load` s nosidlami → odchod. Naraz berie najviac 3 zranených do 45 m. Keď nikto nepríde, zranený vstane sám (`rescueDrop`).
+- **Hasiči:** `C.crashV` (trafficCollide) – náraz nad 14 m/s nechá z NPC auta dymiaci vrak, nad 20 m/s horí (`rescueCrash`); vozidlo zničené streľbou pešo nechá horiaci vrak (`rescueShot`). Vrak = klon modelu s vlastnými materiálmi, najviac 3; bez hasičov dohorí asi za 100 s.
+- **Jazda:** vlastný graf `RESCUE.G` (RANK ≤ 7, obojsmerný), poloha podľa staničenia na trase (`rescueDrive`), nie voľná fyzika. NPC autá uhýbajú (`rescueYield` v traffic.js). Pri zablokovaní vozidlo po 3,5 s prejde cez prekážku (`U.ghost`). Pri stíhačke, v menu a počas pretekov sa všetko vypne (`rescueBusy`). Ďalšie 4 miesta v dave (`RES_N`, peds.js).
+- **Overenie:** headless Chromium s GPU, `/tmp/levice/zach/` – `jump.js` (skok M5 v Hornom Piali 61 m, zápis rekordu), `res.js`, `fire.js` (skutočná zrážka, streľba), `many.js` (15 zásahov na 8 miestach prebehlo do konca, zrazený záchranár, návrat do menu); 0 chýb stránky.
+- **Odhad:** vzhľad vozidiel a odevov, prahy, časy. **Zostáva:** mobil nevyskúšaný; sirénu som nepočul; cestujúci, cyklisti a protestujúci sanitku nevolajú; NPC autobusy a kamióny neuhýbajú.
+
+### 2026-12-16 – Claude Code: správa po havárii stíhačky (`src/jet.js`)
+- V `jetCrash` bolo vynulovanie `JET.vel` a `showMsg(msg)` omylom za komentárom `//` – po havárii ani zostrelení sa neukázal dôvod. Kód je späť na vlastných riadkoch. Overené `/tmp/levice/zach/crash.js` (MiG-29 aj L-39, nový stroj po 3,5 s).
+
+### 2026-12-16 – Claude Code: menej pamäte (obnovovanie karty na mobile) a menej sekania na PC
+- **Podnet:** na mobile sa karta občas sama načíta znova, na PC mikrosekanie. Stránku nikde neobnovuje kód; pravdepodobná príčina je pamäť (proces karty ~1,2 GB + grafika) – na skutočnom telefóne **neoverené**.
+- **`src/texmem.js` (nový, po batch.js):** `memReleaseData` po štarte pustí zdrojové `LEVICE_*` (mapa, stromy, LLS, DMR) – **po štarte sú `null`**. `texMem*` (len mobil, PC `?texmem`): plátna textúr pevných stavieb → PNG, rozbalia sa (`ImageBitmap`) pri hráčovi, ďaleko sa uvoľnia aj z grafiky. `texture.image` je potom getter; funkcia s getterom nesmie mať v rozsahu plátno (inak ho drží). `memKeepPrograms` drží shadery, aby sa neskladali znova.
+- **Stromy (buildings.js):** otočenie, výška a farba sa rátajú pri stavbe dlaždice z polohy (`treeLook`), neukladajú sa; `lidarTrees` je generátor.
+- **Sekanie:** `busLineCrossings` vopred pri štarte a s obdĺžnikmi (21 → 1 ms); štvorec minimapy po kúskoch vopred (`miniChunkJobs`, `miniPrefetch`); `detailCullCollect` / `detailCullUpdate` po častiach (`fogCullUpdate` sa volá každú snímku); `staticCells` (batch.js) – pevné stavby v bunkách 500 m, za hmlou sa neprechádzajú (**korene zo `staticBuild` už nemusia byť priamo v `scene`**); `updateTiles` dostane menej času, keď je snímka plná; `dynResUpdate` na PC neznižuje rozlíšenie, keď brzdí procesor; shader tabule obce vopred.
+- **`overscroll-behavior: none`** (levice-3d.html) – potiahnutie nadol neobnoví stránku.
+- **Meranie** (headless, GTX 1060, `/tmp/levice/ab.sh`, `vram.js`, `memleak2.js`): plátna 635 → 193 MB (mobilná emulácia), halda po štarte 374 → 309 MB; snímky nad 20 ms 79 → 38 za 45 s (jeden čistý pár meraní; pred úpravou shadera tabule). Súbežný test iného agenta výsledky úplne skreslí.
+- **Overenie:** snímky s `texmem` a bez neho zhodné (deň, noc, strata kontextu WebGL – `tmcmp.js`), jazda a presun na mobile (`finmob.js`), 0 chýb.
+- **Zostáva:** vyskúšať na telefóne; prvá snímka jazdy kompiluje shadery tieňov (~85 ms, raz); stíhačka po tejto zmene neoverená.
+
+### 2026-12-16 – Claude Code: pamätihodnosti okolia podľa fotiek (`src/village-marks.js`)
+- **Nový modul** `src/village-marks.js` (predpona `vm`, načítaný za `churches.js`): `vmMark()` pred `churchesMark()`, `vmClear()` pred `artClearAll()`, `staticBuild(vmBuild)` pred `buildChurches` v `boot()`.
+- **Kalvária Levice** (`vmBuildKalvaria`): oceľová priehradová veža s plošinou a krížom (OSM 700362956), prístrešok nad ruinou kostolíka so stenou s krížovým otvorom (OSM 947491787, `ghost` – dá sa pod ním prejsť, kolízie má murivo a veža), 14 zastavení krížovej cesty (polohy OSM), kamenistý chodník. Fotky Commons: Levice-Calvary(1–3).jpg, Calvary Hill in Levice.jpg.
+- **Synagóga** (`vmBuildSynagoga`, OSM 58398452), **Borosov dom** (`vmBuildBoros`, OSM 58388779, predtým sa kreslil ako 4‑podlažný blok), **sv. Ján Nepomucký** 6× (`VM_NEPOMUK`: Ondrejovce, Podlužany, Hronské Kľačany, Nová Dedina, Rybník, Kalinčiakovo), **obelisk honvédov 1871** v cintoríne (text dosky prepísaný z fotky), **prícestné kríže a božie muky** (`VM_CROSSES`, polohy OSM), farby kaštieľa Kalinčiakovo a kúrie Krškany (`VM_WALLS`).
+- **`churches.js`:** 10 ďalších kostolov v `CHURCH_PHOTO` podľa fotiek; nový parameter `tower` = veža inej farby než loď (Kalinčiakovo).
+- **Odhady:** výška veže na Kalvárii (~21 m, prameň nenájdený), oltár pod prístreškom a strana ruiny s krížovým otvorom, farba strechy synagógy, výšky Borosovho domu, podstavce sôch v Podlužanoch a Novej Dedine, celý tvar sochy v Kalinčiakove, smer sôch (k ceste), tvar všetkých prícestných krížov a božích múk.
+- **Overené:** headless Chromium cez GPU, `?dev` snímky vo dne aj v noci a štart `?go`, 0 chýb; kolízne telesá nestoja na ceste.
+- **Zostáva (bez použiteľnej fotky):** Lurdská jaskyňa v Leviciach, kaplnka sv. Urbana a kaplnka na Krížnom vrchu (zatiaľ všeobecný model kaplnky), vodojemy, vojnové pomníky v obciach, Kaštieľ Esterházyovcov / Schoeller (len historická pohľadnica), dom rodiny Engel (nenájdený pôdorys), Tlmače kostol (len fotky interiéru).
+
+### 2026-12-16 – Claude Code: ďalšie levické stavby (`src/village-marks.js`)
+- **Obytný dom s obchodmi, Nám. E. M. Šoltésovej 2** (`vmBuildDrexler`, OSM 58382373; A. Drexler, 1937–1938) podľa priečelia, rezu, pôdorysov a fotky z Registra modernej architektúry (register-architektury.sk, objekt 313). Biela farba je odhad (čiernobiela fotka), súčasné vývesky nepoznáme.
+- **Zborový dom Cirkvi bratskej, S. Chalupku 7** (`vmBuildCb`, OSM 58323770; M. Žitňanský, 1983–1985) podľa fotiek z registra (objekt 164). Odhad: výška nižších častí 8 m, bočné okná, vyššia sála vzadu.
+- **Budova so Slovenskou sporiteľňou** (OSM 58388139, 31 m, a susedná 58381588): `buildingStyle` – kancelárska budova nad 25 m dostane fasádu výškovej budovy (predtým mala rímsy meštianskeho domu). Skutočná fasáda nie je doložená – chýba fotka. Pribudli 3 bankomaty (`VM_ATMS`, polohy OSM, tvar odhad).
+- Pomôcky: `vmPrism` (hranol z pôdorysu), `vmGlassBox` (okno s priečkami).
+- **Onyx:** budova s týmto názvom sa v OSM, na Commons ani vo vyhľadávaní nenašla (len kamenárska firma Zlatý Onyx Levice) – čaká na upresnenie používateľa.
+- **Zostáva:** funkcionalistický dom na Marxovej 9 (register, objekt 231; J. Konrad, 1932) – fotka je, poloha nie (ulica sa dnes zrejme volá inak).
+- Overené: `?dev` snímky a `?go`, 0 chýb.
+
+### 2026-12-16 – Claude Code: benzínky (`src/fuel.js`, nový modul)
+- **Nahrádza** všeobecné benzínky z `buildShopDetails` (vetva `fuel` ostala len pre miesta bez `p.fuelOk`). 17 staníc v poli `FUEL`: 9 v Leviciach a 8 predtým chýbajúcich (Pukanec, Tlmače, Kalná 2×, Šarovce, Dolná Seč, Čaradice, Volkovce – polohy a názvy OSM). Tekovské Lužany (RealK) sú za hranicou mapy.
+- **Rozloženie** (prístrešok `can`, spojka `link`, spevnená plocha `pad`, pylón) je odmerané z ortofota ZBGIS (výrez 76 m, 8 px/m); predajne sú pôdorysy z OSM/LLS (`shop`), `hide` = objekty, ktoré model nahrádza (prístrešky z OSM; nádrž LPG na Hronskej sa predtým kreslila ako domček).
+- **Funkcie:** `fuelMark()` (po `bldInit`, pred `vmMark`), `fuelClear()`, `staticBuild(buildFuel)`; `fuelCanopy`, `fuelIsland`/`fuelPump`, `fuelShop`, `fuelPylon`, `fuelPad`, `fuelTank`, `fuelSolar`. `fuelNight(lo)` volá `daynight.js` pri lampách – v noci svietia materiály (`emissive`) a kruh svetla na zemi, počet svetiel v scéne sa nemení.
+- **Odhady:** počet a typ stojanov, orientácia ostrovčekov, fasády predajní, výška prístreškov (4,7 m), poloha pylónu tam, kde ho na ortofote nevidno, farby sietí Jurki, TAM Autohof, Tanker a J.I.D GAS; ceny sú ilustračné. Značky = farba a nápis, nie logo.
+- **Vedomé obmedzenie:** niektoré ostrovčeky stoja na osi obslužnej cesty z OSM (NPC autá po `service` nejazdia, cyklisti áno).
+- Overené: snímky všetkých 17 vo dne, výber v noci, náraz do ostrovčeka a prejazd vedľa neho, 0 chýb.

@@ -384,6 +384,7 @@ function dnUpdate(dt, run){
   // lampy
   if(DN.lampKit){ const K=DN.lampKit, lo=Math.max(0,Math.min(1,(N-.3)/.45));
     K.poolM.visible=K.haloM.visible=lo>.01; K.poolM.opacity=lo*.8; K.haloM.opacity=lo;
+    if(typeof fuelNight==='function') fuelNight(lo);          // osvetlené prístrešky benzínok (fuel.js)
     K.headM.color.setRGB(.6+.4*lo, .63+.3*lo, .64+.0*lo); }
   // autobusy: okná a svetlá
   if(typeof busGeo!=='undefined' && busGeo){ const bo=Math.max(0,Math.min(1,(N-.25)/.4));

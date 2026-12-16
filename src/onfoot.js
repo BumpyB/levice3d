@@ -12,7 +12,7 @@ const FOOT_WPN={
   pistol:{ name:'Pištoľ',  icon:'🔫', cd:.2,  mag:15, reload:1.3, spr:.01,  sprAim:.003, rate:1,    vol:.65 },
   smg:   { name:'Samopal', icon:'💥', cd:.085, mag:30, reload:1.9, spr:.022, sprAim:.008, rate:1.18, vol:.5 } };
 const FOOT_WPN_ORDER=['fist','pistol','smg'];
-const FOOT_VEH_HP={ traffic:15, police:15, bus:25, truck:25, farm:20 };   // koľko zásahov vozidlo vydrží (každé auto aspoň 15; vlak len iskry)
+const FOOT_VEH_HP={ traffic:15, police:15, bus:25, truck:25, farm:20, rescue:20 };   // koľko zásahov vozidlo vydrží (každé auto aspoň 15; vlak len iskry)
 
 /* ---------- model ---------- */
 function footBuild(){
@@ -205,6 +205,7 @@ function footCollide(){
     showMsg('💥 Zrazilo ťa auto!',1200); look.shake=Math.max(look.shake||0,.6); }
   // zaparkované auto a opustené auto (po krádeži iného)
   footBoxPush(F.park,FOOT_R,1); if(F.left) footBoxPush(F.left,FOOT_R,1);
+  rescueCollide(FOOT_R);
   const M=20;
   car.x=Math.max(WORLD.minX+M,Math.min(WORLD.maxX-M,car.x)); car.z=Math.max(WORLD.minZ+M,Math.min(WORLD.maxZ-M,car.z));
 }
@@ -374,7 +375,7 @@ function footFlatPose(D,arr){
 }
 // všetci ľudia, ktorí sa dajú zasiahnuť: poloha, spodok (y) a výška postavy, čo urobí zásah (dir = smer strely / tlaku, k = sila: strela 1, výbuch 3)
 function footHumans(){
-  const L=[]; copHumans(L);                                                  // policajti pešo (police-cops.js)
+  const L=[]; rescueHumans(L); copHumans(L);                                                  // policajti pešo (police-cops.js)
   const gy=p=>(p.gy===undefined? groundH(p.x,p.z) : p.gy)+ROAD_Y+p.y;
   for(const p of PEDS) if(p.active && p.st!=='fly' && p.st!=='down')
     L.push({ x:p.x, z:p.z, y:gy(p), ht:1.85*(p.sc||1), who:'chodec', hit:(d,k)=>footKnockPed(p,d,k) });
@@ -393,6 +394,7 @@ function footKnockPed(p,dir,k){
   p.shot=k>=1;   // päsťou (k < 1) zbitý chodec vstane a utečie
   Object.assign(p,{ st:'fly', vx:dir.x*2.2*k, vz:dir.z*2.2*k, vy:1.6*k, y:Math.max(p.y,.05), spin:rnd(-1.5,1.5)*k, h:Math.atan2(-dir.z,-dir.x) });
   say(p, pick(SAY[p.lang||'sk'].hit));
+  if(p.shot && p.k<PED_N) rescueCall('med',p);   // k postrelenému chodcovi príde sanitka (rescue.js)
 }
 function footHitHuman(H,dir,k){
   H.hit(dir,k); addHit();
@@ -403,9 +405,10 @@ function footHitVeh(b,at){
   const hp=FOOT_VEH_HP[b.kind]; if(!hp) return;                              // vlak pištoľ nezničí
   const key=b.kind==='farm'? b.o : b.o, n=(FOOT.hits.get(key)||0)+1; FOOT.hits.set(key,n);
   if(n<hp) return;
-  FOOT.hits.delete(key);
+  FOOT.hits.delete(key); rescueShot(b);                                        // ostane horiaci vrak (rescue.js)
   if(b.kind==='farm'){ if(!farmWreckNear(b.x,b.z)) return; }
   else if(b.kind==='police'){ if(!footPoliceWreck(b.o)) return; }
+  else if(b.kind==='rescue') rescueDestroy(b.o);
   else jetDestroy(b);
   _fsM.set(b.x,b.y+1,b.z); footBoom(_fsM);
   showMsg(JET_WRECK_MSG[b.kind]||'🎯 Zásah!',1300);

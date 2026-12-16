@@ -158,13 +158,14 @@ function devLoop(dt){
   }
   updateProtesters(dt,false); updateCrossings(dt); updateHelicopter(dt,false);
   updateMochovce(dt); updateKnock(dt);
-  if((++FOG_CULL.frame||(FOG_CULL.frame=1))%10===0) fogCullUpdate();
+  fogCullUpdate();
   updateTiles(DEV.x, DEV.z, 4);
   updateHorizon(dt);
   dnUpdate(dt, DEV.cycleOn);
   if(!DEV.fogOn && scene.fog){ if(!DEV.fogSave) DEV.fogSave=[scene.fog.near,scene.fog.far]; scene.fog.near=1e5; scene.fog.far=1e6; }
   updateSky(dt);
   prsFlush(); retroBegin(true); renderer.render(scene,camera); retroEnd();   // mobil / ?retrogl: retro jedným priechodom WebGL
+  texMemUpdate();
   if(DEV.hudOn) renderMini();
   // výkon a panel
   DEV.fpsAcc+=dt; DEV.fpsN++; if(DEV.fpsAcc>=.5){ DEV.fps=DEV.fpsN/DEV.fpsAcc; DEV.fpsAcc=DEV.fpsN=0; }

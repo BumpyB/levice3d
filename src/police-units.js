@@ -24,7 +24,7 @@ function updateParkedPolice(dt, K){
   const P=POLICE; P.parkT-=dt;
   const d=Math.hypot(car.x-P.x,car.z-P.z);
   if(P.parkT<=0 || d>250){ P.parkT=0; K.group.visible=false; return; }
-  if(state==='drive' && d<3.3 && d>1e-3){ const nx=(car.x-P.x)/d, nz=(car.z-P.z)/d; car.x=P.x+nx*3.3; car.z=P.z+nz*3.3;
+  if(state==='drive' && d<3.3 && d>1e-3 && Math.abs(car.y-P.y)<2.5){ const nx=(car.x-P.x)/d, nz=(car.z-P.z)/d; car.x=P.x+nx*3.3; car.z=P.z+nz*3.3;
     const vn=car.vx*nx+car.vz*nz; if(vn<0){ const bk=physBounce(1.5); car.vx-=vn*bk*nx; car.vz-=vn*bk*nz; if(-vn>3) thud(Math.min(1,-vn/15)); } }
   policeBeacons(K);
 }
@@ -65,7 +65,7 @@ function spawnPoliceUnit(){
     const sc=-(dx*fx+dz*fz)/d+Math.random()*.6; if(sc>bs){ bs=sc; best=n; } } }
   if(best<0) best=nearestNode(car.x-fx*150, car.z-fz*150);
   const U={ K, x:G.X[best], z:G.Z[best], y:0, h:0, v:8, steer:0, path:null, pi:0, replanT:Math.random()*.6, stuckT:0, revT:0 };
-  U.h=Math.atan2(car.z-U.z, car.x-U.x); U.y=surfaceH(U.x,U.z,groundH(U.x,U.z)).h;
+  U.h=Math.atan2(car.z-U.z, car.x-U.x); U.y=roadTopH(U.x,U.z);
   U.path=planPolice(U); U.pi=0; if(U.path && U.path.length>2){ const q=U.path[2]; U.h=Math.atan2(q.z-U.z,q.x-U.x); }
   policeGlow(K); K.group.visible=true; K.group.position.set(U.x,U.y,U.z); K.group.rotation.set(0,Math.PI/2-U.h,0);
   P.units.push(U); return U;
@@ -200,6 +200,7 @@ function driveUnit(P, dt, dist, psp){
 }
 // zrážka hliadky s hráčom (dva kruhy)
 function policeBump(P){
+  if(Math.abs(car.y-P.y)>2.5) return;   // hliadka pod mostom / nad ním
   const d2=Math.hypot(car.x-P.x,car.z-P.z), R=3.3;
   if(d2<R && d2>1e-3){
     const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, PM=physPlayerMass(), pk=1/(PM+1);   // ťažké vozidlo hráča policajta odtlačí

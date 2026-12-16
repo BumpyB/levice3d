@@ -383,7 +383,7 @@ function truckSpawn(t){
       const q=truckPointAt(Rr.pts,s+6), h=Math.atan2(q.z-p.z,q.x-p.x), fx=Math.cos(h), fz=Math.sin(h);
       Object.assign(t,{ free:false, active:true, R:Rr, s, k:0, x:p.x, z:p.z, h, hT:h, v:11, steerA:0, stuckT:0, brake:false,
                          softT:0, avoidT:0, avoidA:0, near:1e9 });
-      t.y=surfaceH(t.x,t.z,groundH(t.x,t.z)).h;
+      t.y=roadTopH(t.x,t.z);
       t.tx=t.x-fx*(TRC.KING+TRV.AXLE); t.tz=t.z-fz*(TRC.KING+TRV.AXLE);   // nápravy návesu za točňom
       t.mx=t.x-fx*(TRC.KING+TRV.KING); t.mz=t.z-fz*(TRC.KING+TRV.KING);
       t.my=t.y;

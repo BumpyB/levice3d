@@ -18,6 +18,7 @@
       width: 100%;
       height: 100%;
       overflow: hidden;
+      overscroll-behavior: none;   /* mobil: potiahnutie prsta nadol nesmie obnoviť stránku */
       background: #1a2430;
       font-family: 'Segoe UI', system-ui, sans-serif;
       user-select: none;
@@ -243,6 +244,156 @@
     body.touch #raceHud {
       top: auto;
       bottom: 200px;
+    }
+
+    /* skokové výzvy (src/jumps.js): živá dĺžka skoku, výsledok po dopade, zoznam (J) */
+    #jumpLive, #jumpCard {
+      position: absolute;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      text-align: center;
+      color: #fff;
+      white-space: nowrap;
+      pointer-events: none;
+    }
+
+    #jumpLive {
+      top: 24%;
+      font-weight: 900;
+      font-size: 44px;
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 3px 0 #111, 0 0 18px rgba(0, 0, 0, .6);
+    }
+
+    #jumpCard {
+      top: 18%;
+      background: rgba(14, 18, 26, .86);
+      border-radius: 12px;
+      padding: 10px 22px 12px;
+    }
+
+    #jumpLive.on, #jumpCard.on {
+      display: block;
+    }
+
+    #jumpCard .jc-t {
+      font-weight: 800;
+      font-size: 14px;
+      color: #ffd23f;
+    }
+
+    #jumpCard .jc-d {
+      font-weight: 900;
+      font-size: 42px;
+      line-height: 1.2;
+    }
+
+    #jumpCard .jc-r {
+      font-size: 13px;
+      color: #c6d0dc;
+    }
+
+    #jumpPanel {
+      position: fixed;
+      left: 50%;
+      top: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 20;
+      display: none;
+      box-sizing: border-box;
+      width: min(720px, 94vw);
+      max-height: 90vh;
+      overflow: auto;
+      background: rgba(14, 18, 26, .95);
+      border-radius: 14px;
+      padding: 18px 20px 20px;
+      color: #e6edf5;
+    }
+
+    #jumpPanel.on {
+      display: block;
+    }
+
+    #jumpPanel h2 {
+      margin: 0 40px 4px 0;
+      font-size: 22px;
+    }
+
+    #jumpPanel p {
+      margin: 0 0 12px;
+      font-size: 13px;
+      color: #b8c4d2;
+    }
+
+    #jumpPanel .jp-x {
+      position: absolute;
+      right: 12px;
+      top: 12px;
+      width: 36px;
+      height: 36px;
+      border: 0;
+      border-radius: 8px;
+      background: #2a3444;
+      color: #fff;
+      font-size: 16px;
+      cursor: pointer;
+    }
+
+    #jumpPanel .jp-l {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
+      gap: 6px;
+    }
+
+    #jumpPanel .jp-r {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 12px;
+      border: 0;
+      border-radius: 8px;
+      background: #1d2634;
+      color: inherit;
+      font: inherit;
+      text-align: left;
+      cursor: pointer;
+    }
+
+    #jumpPanel .jp-r:hover, #jumpPanel .jp-r:focus-visible {
+      background: #31405a;
+    }
+
+    #jumpPanel .jp-r i {
+      width: 24px;
+      font-style: normal;
+      font-size: 20px;
+      text-align: center;
+    }
+
+    #jumpPanel .jp-r span {
+      flex: 1;
+    }
+
+    #jumpPanel .jp-r b {
+      font-size: 14px;
+    }
+
+    #jumpPanel .jp-r small {
+      display: block;
+      font-size: 11px;
+      font-weight: 400;
+      color: #a3b0bf;
+    }
+
+    #jumpPanel .jp-r em {
+      font-style: normal;
+      font-weight: 800;
+      text-align: right;
+    }
+
+    body.jumpOpen #pauseBanner {
+      display: none !important;
     }
 
     /* otázka áno/nie (main.js gameAsk): brána pretekov, návrat do menu */
@@ -2906,7 +3057,7 @@
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
       <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
-      <b>E</b> – vystúpiť a ísť pešo (s pištoľou)<br>
+      <b>E</b> – vystúpiť a ísť pešo (s pištoľou) · <b>J</b> – skokové výzvy<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -2935,6 +3086,7 @@
       <div class="tbtn" data-key="KeyK" title="klaksón">📯</div>
       <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
+      <div class="tbtn carOnly" data-key="KeyJ" title="skokové výzvy">🚀</div>
       <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
       <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / pištoľ / samopal">🔁</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
@@ -4985,6 +5137,8 @@
   <script src="src/shops.js"></script>
   <script src="src/roundabouts.js"></script>
   <script src="src/churches.js"></script>
+  <script src="src/village-marks.js"></script>
+  <script src="src/fuel.js"></script>
   <script src="src/police.js"></script>
   <script src="src/helicopter.js"></script>
   <script src="src/safehouses.js"></script>
@@ -4996,17 +5150,20 @@
   <script src="src/traffic.js"></script>
   <script src="src/farm.js"></script>
   <script src="src/trucks.js"></script>
+  <script src="src/rescue.js"></script>
   <script src="src/jet-lock.js"></script>
   <script src="src/sam.js"></script>
   <script src="src/hud.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/batch.js"></script>
+  <script src="src/texmem.js"></script>
   <script src="src/retro.js"></script>
   <script src="src/dev.js"></script>
   <script src="src/load-sound.js"></script>
   <script src="src/menu-music.js"></script>
   <script src="src/menu.js"></script>
   <script src="src/race.js"></script>
+  <script src="src/jumps.js"></script>
   <script src="src/onfoot.js"></script>
   <script src="src/main.js"></script>
 </body>

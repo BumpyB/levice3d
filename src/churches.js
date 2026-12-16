@@ -15,6 +15,16 @@ const CHURCH_PHOTO={
   58388734:{ wall:0xe8dbbe, spire:0x3d4045, helm:'ihla' },                              // Levice, evanjelický a. v. (Levice-Evan. church-1)
   58398306:{ wall:0xf4f3ee, roof:0x5f6266, spire:0x3f4347, helm:'banna' },             // Levice, kalvínsky: biely, tmavá banňa (LV-Ref. church-back1)
   58997928:{ wall:0xc98660, roof:0x4f7a6a, spire:0x3f4447, helm:'ihlan', towers:2 },   // Hronský Beňadik, bazilika: gotická, dve západné veže (LLS aj fotka), zelená strecha (Slovakia50)
+  58894540:{ wall:0x8f8672, roof:0x5e5a54, tower:0xf3f1ea, spire:0x3b3d40, helm:'banna' },   // Kalinčiakovo, románsky kostolík: kamenná loď, biela veža (Hontvarsány templom)
+  95993638:{ wall:0xeae6da, roof:0x9a4a36, spire:0x4a4a4a, helm:'ihlan' },              // Starý Tekov (Starý Tekov kostol 01)
+  96888283:{ wall:0xf1efe8, roof:0x6a4a3e, spire:0x2f3236, helm:'banna' },              // Nový Tekov (Újbars)
+  96949133:{ wall:0xe6cf9c, roof:0xa4543a, spire:0x5c5046, helm:'ihlan' },              // Jur nad Hronom (Garamszentgyörgy)
+  58798290:{ wall:0xa89c86, roof:0xc06a3e, spire:0x8a4a36, helm:'banna' },              // Kalná nad Hronom, reformovaný: neomietnutý kameň (Kálna, ref. templom)
+  58797790:{ wall:0xead9a6, roof:0x8a4a3a, spire:0x5f7f92, helm:'ihla' },               // Kalná nad Hronom, sv. Petra a Pavla (Kálna-cat church)
+  169997990:{ wall:0xdcd9d2, roof:0x8d8a84, spire:0x9a9a96, helm:'banna' },             // Dolná Seč (Alsószecse)
+  101172459:{ wall:0xf3f2ee, roof:0x7a4438, spire:0x6a6c70, helm:'ihlan' },             // Mýtne Ludany
+  148988197:{ wall:0xeddc7c, roof:0x4c3a34, spire:0x3a302c },                             // Horný Pial, žltá kaplnka
+  96946391:{ wall:0xb8a88c, roof:0x6f675a, spire:0x7a7266 },                              // Ondrejovce, kaplnka
 };
 const CH={ n:0, mats:{} };
 
@@ -69,6 +79,7 @@ function churchBuild(b, pp){
   const pm=churchMat('p'+wallHex,()=>new THREE.MeshLambertMaterial({ color:wallHex, side:THREE.DoubleSide }));
   const rm=churchMat('r'+roofHex,()=>new THREE.MeshLambertMaterial({ color:roofHex, side:THREE.DoubleSide }));
   const sm=churchMat('s'+spireHex,()=>new THREE.MeshLambertMaterial({ color:spireHex, side:THREE.DoubleSide }));
+  const tm= pp.tower? churchMat('p'+pp.tower,()=>new THREE.MeshLambertMaterial({ color:pp.tower, side:THREE.DoubleSide })) : pm, BT=chBuf();   // veža inej farby než loď (Kalinčiakovo)
   const gold=churchMat('gold',()=>new THREE.MeshLambertMaterial({ color:0xd8b04a })), dark=churchMat('dark',()=>new THREE.MeshLambertMaterial({ color:0x2a2c2e }));
   const BW=chBuf(), BP=chBuf(), BR=chBuf();
   // --- výšky ---
@@ -117,9 +128,9 @@ function churchBuild(b, pp){
     const s=T.s/2, helm= pp.helm || (prot? 'ihla' : 'banna'), spH= helm==='ihla'? T.s*2.4 : helm==='ihlan'? T.s*1.2 : T.s*1.9;
     let yC=Math.max(ridge+3, T.top-spH); if(T.top<=0) yC=ridge+Math.max(6,T.s*1.4);
     const sq=[Q(T.u-s,T.v-s),Q(T.u+s,T.v-s),Q(T.u+s,T.v+s),Q(T.u-s,T.v+s)];
-    chWalls(BP,sq,y0,yC,4,0);
+    chWalls(BT,sq,y0,yC,4,0);
     // rímsa, zvukové okná (tmavé) a hodiny na každej stene
-    const cor=new THREE.Mesh(new THREE.BoxGeometry(T.s+.5,.45,T.s+.5),pm); cor.position.set(...P(T.u,T.v,yC)); cor.rotation.y=Math.atan2(ux,uz); cor.castShadow=true; scene.add(cor);
+    const cor=new THREE.Mesh(new THREE.BoxGeometry(T.s+.5,.45,T.s+.5),tm); cor.position.set(...P(T.u,T.v,yC)); cor.rotation.y=Math.atan2(ux,uz); cor.castShadow=true; scene.add(cor);
     const cm=churchClockTex();
     for(let k=0;k<4;k++){ const a=k*Math.PI/2+Math.atan2(ux,uz), nx=Math.sin(a), nz=Math.cos(a), c=P(T.u,T.v,0);
       const lv=new THREE.Mesh(new THREE.BoxGeometry(T.s*.32,T.s*.55,.08),dark); lv.position.set(c[0]+nx*(s+.03),yC-T.s*.45,c[2]+nz*(s+.03)); lv.rotation.y=a; scene.add(lv);
@@ -138,7 +149,7 @@ function churchBuild(b, pp){
   // kaplnka: sanktusník (malá vežička na hrebeni pri priečelí)
   if(chapel){ const c=P(front*A*.6,0,ridge), g=new THREE.ConeGeometry(.55,2.2,6), m=new THREE.Mesh(g,sm); m.position.set(c[0],ridge+1.0,c[2]); scene.add(m);
     const v1=new THREE.Mesh(new THREE.BoxGeometry(.08,.9,.08),gold); v1.position.set(c[0],ridge+2.5,c[2]); scene.add(v1); topMax=ridge+3; }
-  chMesh(BW,wm); chMesh(BP,pm); chMesh(BR,rm);
+  chMesh(BW,wm); chMesh(BP,pm); chMesh(BT,tm); chMesh(BR,rm);
   b.yT=Math.max(ridge,yE); b.yG=g0; b.chTop=topMax; CH.n++;
 }
 function buildChurches(){

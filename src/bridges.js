@@ -368,6 +368,8 @@ function deckAtRoad(r,x,z){
     if(d<best){ best=d; h=r.deckH[i]+(r.deckH[i+1]-r.deckH[i])*t; } }
   return Math.max(h, groundH(x,z));
 }
+// výška vozovky v bode siete ciest (vznik NPC vozidla): na moste a nájazde mostovka, nie zem pod ňou – inak by vozidlo jazdilo pod cestou
+function roadTopH(x,z){ const nr=nearestRoad(x,z), r=nr && nr.d<1.5 && nr.seg.road; return r && r.deckH? deckAtRoad(r,x,z) : surfaceH(x,z,groundH(x,z)).h; }
 const _qbr=[];
 // výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
 // jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y
@@ -375,7 +377,8 @@ const SURF_PADS=[];
 function surfPadAt(x,z){ for(const p of SURF_PADS) if(x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
   let g=xcH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // vyvýšené priecestia (rail-humps.js) a ostrovy kruhových objazdov (roundabouts.js)
-  if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z); if(wc && wc.h<g){ g=wc.h; } }   // koryto potoka (water.js) – mimo ciest
+  let inCh=false;
+  if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z,refY!==undefined); if(wc && wc.h<g){ g=wc.h; inCh=true; } }   // koryto potoka (water.js) – mimo ciest, pod mostom pokračuje
   if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
   WORLD.bridgeGrid.query(x,z,_qbr);
   let best=null;
@@ -388,6 +391,7 @@ function surfaceH(x,z,refY,extra){
   }
   if(SURF_PADS.length){ const P=surfPadAt(x,z); if(P){ const h=Math.max(g,P.y);
     if(Math.abs(h-refY)<2.2 && (!best || Math.abs(h-refY)<Math.abs(best.h-refY))) best={ h, seg:null, pad:P }; } }
+  if(inCh && best && Math.abs(g-refY)<Math.abs(best.h-refY)) best=null;   // auto v koryte prejde popod nízky mostík
   return best || { h:g, seg:null };
 }
 function buildBridges(){

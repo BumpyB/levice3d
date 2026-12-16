@@ -3,6 +3,7 @@
 /* ---------------- 6. fyzika a kolízie ---------------- */
 const CAR_STEER_ALAT = 35;   // m/s² – najväčšie bočné zrýchlenie zo zatáčania (~2,9 g, arkádovo)
 const car = { x: 0, z: 0, h: 0, vx: 0, vz: 0, y: 0, bridge: null, steer: 0, fwd: 0, yaw: 0, acc: 0 };
+const PHYS_BANK_SLOPE = .1;  // najväčší účinný sklon pri výjazde z vody a z koryta
 const NITRO = { tank: 1, locked: false, active: false, dur: 2, recharge: 10, boost: 4.5 };
 let offRoad = false, curRoad = null;
 // auto na koľaji (do 3 m od osi) – koľaj vedie cez vodu po moste, aj keď ho OSM nemá označený
@@ -52,7 +53,9 @@ function physics(dt) {
   let rx = -dz, ry = dx;                                 // vpravo
   let f = car.vx * dx + car.vz * dz, l = car.vx * rx + car.vz * ry;
   // svah: zložka tiaže v smere jazdy (do kopca brzdí, z kopca zrýchľuje)
-  const slope = (surfaceH(car.x + dx * 1.3, car.z + dz * 1.3, car.y).h - surfaceH(car.x - dx * 1.3, car.z - dz * 1.3, car.y).h) / 2.6;
+  let slope = (surfaceH(car.x + dx * 1.3, car.z + dz * 1.3, car.y).h - surfaceH(car.x - dx * 1.3, car.z - dz * 1.3, car.y).h) / 2.6;
+  // breh potoka (1 : 1,4 aj strmší) by auto bez rozbehu nevyšlo – pôsobil ako neviditeľný múr
+  if (slope > PHYS_BANK_SLOPE && typeof waterChannelAt === 'function' && (car.wDepth > .03 || [1.3, 0, -1.3].some(o => waterChannelAt(car.x + dx * o, car.z + dz * o, true)))) slope = PHYS_BANK_SLOPE;
   f -= 9.81 * slope * dt;
 
   // jazdný model z testovacej plochy (arkádový bicyklový model): výkon klesá s rýchlosťou až po maximálku

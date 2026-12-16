@@ -634,7 +634,9 @@ function jetBoomStep(B,dt){
 const JET_BOOM={ g:null, parts:[] };
 function jetCrash(msg){
   JET.crashT=3.5; JET.group.visible=false; JET.V=0;
-  if(JET.type==='l39' && typeof L39!=='undefined' && L39.group){ L39.group.visible=false; L39.stallT=0; }   // L-39 zmizne aj pri zostrelení PVO (sam.js volá priamo jetCrash) if(JET.vel) JET.vel.set(0,0,0); showMsg(msg,2500);
+  if(JET.type==='l39' && typeof L39!=='undefined' && L39.group){ L39.group.visible=false; L39.stallT=0; }   // L-39 zmizne aj pri zostrelení PVO (sam.js volá priamo jetCrash)
+  if(JET.vel) JET.vel.set(0,0,0);
+  showMsg(msg,2500);
   if(!JET_BOOM.B){ JET_BOOM.B=jetMakeBoom(); JET_BOOM.g=JET_BOOM.B.g; }
   jetBoomStart(JET_BOOM.B, JET.pos, 1); jetSfx('boom',1);
 }

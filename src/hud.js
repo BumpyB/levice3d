@@ -42,7 +42,9 @@ function buildMiniMap(){
   miniRoads=WORLD.roads.slice().sort((a,b)=>RANK[b.hw]-RANK[a.hw]);
   MINI_CACHE.clear(); MINI_FAR.cache.clear();
 }
-function miniChunk(i,j,LY){
+// generátor: každé yield = kúsok práce (celý štvorec naraz stál 6–9 ms – viditeľné seknutie pri jazde)
+function miniChunk(i,j,LY){ const G=miniChunkJobs(i,j,LY); let r; do r=G.next(); while(!r.done); return r.value; }   // naraz (veľká mapa)
+function* miniChunkJobs(i,j,LY){
   LY=LY||MINI_NEAR; const MINI_CH=LY.ch, far=LY.far;
   const w=WORLD, s=LY.s, x0=i*MINI_CH, z0=j*MINI_CH, P=Math.ceil(MINI_CH*s);
   const cv=document.createElement('canvas'); cv.width=cv.height=P;
@@ -54,31 +56,37 @@ function miniChunk(i,j,LY){
   if(DEM.ok || RDEM.ok){   // tieňovaný reliéf (výšky po 8 m v meste, inak 12,5 m)
     const N=inCity(x0+MINI_CH/2,z0+MINI_CH/2,MINI_CH/2)? 101 : 65, S=MINI_CH/(N-1), sc=document.createElement('canvas'); sc.width=sc.height=N;
     const sg=sc.getContext('2d'), img=sg.createImageData(N,N), L=[-1,1.4,-1], ll=Math.hypot(...L);
-    for(let jj=0;jj<N;jj++) for(let ii=0;ii<N;ii++){
+    for(let jj=0;jj<N;jj++){ if(jj%10===9) yield; for(let ii=0;ii<N;ii++){
       const x=x0+ii*S, z=z0+jj*S, hx=(groundH(x+S,z)-groundH(x-S,z))/(2*S), hz=(groundH(x,z+S)-groundH(x,z-S))/(2*S);
       const nl=Math.hypot(hx,1,hz), d=(-hx*L[0]/ll+L[1]/ll-hz*L[2]/ll)/nl, v=255*Math.max(.55,Math.min(1,1+(d-L[1]/ll)*2.4)), o=4*(jj*N+ii);
-      img.data[o]=img.data[o+1]=img.data[o+2]=v; img.data[o+3]=255; }
+      img.data[o]=img.data[o+1]=img.data[o+2]=v; img.data[o+3]=255; } }
     sg.putImageData(img,0,0); const k=P/(N-1);
     g.save(); g.globalCompositeOperation='multiply'; g.drawImage(sc,-k/2,-k/2,P+k,P+k); g.restore(); }
-  g.lineCap='round'; g.lineJoin='round';
+  yield;
+  g.lineCap='round'; g.lineJoin='round'; let nq=0;   // nq = počítadlo prejdených objektov medzi yield
   // polia, zeleň, lesy, parkoviská
   for(const p of w.parks){ if(/^(residential|industrial|farmyard)$/.test(p.kind) || !hit(p)) continue;   // zastavané plochy = podklad
     g.fillStyle=p.kind==='farmland'?'#e3dcae':p.kind==='vineyard'?'#d6d9a8':'#cfe2b6'; path(p.pts,true); g.fill(); }
+  yield;
   g.fillStyle='#a8c98e'; for(const wd of w.woods){ if(hit(wd)){ path(wd.pts,true); g.fill(); } }
   g.fillStyle='#bfdea7'; for(const sp of w.sports){ if(hit(sp)){ path(sp.pts,true); g.fill(); } }
   g.fillStyle='#d8d5ce'; for(const pv of w.paved){ if(hit(pv)){ path(pv.pts,true); g.fill(); } }
   // budovy
   g.fillStyle='#cfc8b8';
-  if(!far) for(const b of w.buildings){ if(b.noRender || !hit(b)) continue; path(b.pts,true); g.fill(); }
+  yield;
+  if(!far) for(const b of w.buildings){ if(++nq%6000===0) yield; if(b.noRender || !hit(b)) continue; path(b.pts,true); g.fill(); }
+  yield;
   // voda
   g.fillStyle='#aad3e8'; for(const wa of w.waterAreas||[]){ if(hit(wa)){ path(wa.pts,true); for(const h of wa.holes||[]){ h.forEach((p,i)=> i?g.lineTo(X(p.x),Z(p.z)):g.moveTo(X(p.x),Z(p.z))); g.closePath(); } g.fill('evenodd'); } }   // ostrovy = diery
   for(const wtr of w.waters){ if(!hit(wtr,20)) continue; g.strokeStyle='#aad3e8'; g.lineWidth=Math.max(1.5,waterHW(wtr)*2*s); path(wtr.pts); g.stroke(); }
+  yield;
   // železnica
   g.strokeStyle='#8d8780'; g.lineWidth=1.2; g.setLineDash([3,2]);
   for(const r of w.rails){ if(hit(r)){ path(r.pts); g.stroke(); } }
   g.setLineDash([]);
   // cesty
-  for(const r of miniRoads){ if(!hit(r,10) || (far && (r.hw==='track' || r.hw==='service'))) continue;
+  yield;
+  for(const r of miniRoads){ if(++nq%3000===0) yield; if(!hit(r,10) || (far && (r.hw==='track' || r.hw==='service'))) continue;
     g.strokeStyle=r.hw==='track'?'#d9c9a4':RANK[r.hw]<=4?'#e8c25f':'#ffffff'; g.lineWidth=far? (RANK[r.hw]<=4? 1.6 : .9) : Math.max(r.hw==='track'?1:1.4,(HW_CLASS[r.hw]||3)*2*s);
     path(r.pts); g.stroke(); }
   // hrad, fontána
@@ -100,16 +108,29 @@ function miniChunksAround(x,z,r,build,LY,rz){
   }
   return out;
 }
+// chýbajúce štvorce minimapy sa kreslia vopred (pás 200 m za okrajom) po kúskoch, najviac ~1 ms za snímku
+const MINI_JOB={ key:'', LY:null, g:null };
+function miniPrefetch(x,z,r,LY){
+  const J=MINI_JOB, CH=LY.ch, CA=LY.cache;
+  if(!J.g || J.LY!==LY){ J.g=null; let best=null, bd=1e9;
+    for(let j=Math.floor((z-r)/CH); j<=Math.floor((z+r)/CH); j++) for(let i=Math.floor((x-r)/CH); i<=Math.floor((x+r)/CH); i++){ if(CA.has(i+','+j)) continue;
+      const d=Math.hypot((i+.5)*CH-x,(j+.5)*CH-z); if(d<bd){ bd=d; best=[i,j]; } }
+    if(!best) return; J.key=best[0]+','+best[1]; J.LY=LY; J.g=miniChunkJobs(best[0],best[1],LY); }
+  const t0=performance.now();
+  do{ const q=J.g.next(); if(q.done){ J.g=null; if(!CA.has(J.key)) CA.set(J.key,q.value); while(CA.size>(LY.max||40)) CA.delete(CA.keys().next().value); return; } }while(performance.now()-t0<1);
+}
 function renderMini(){
   const jet=typeof JET!=='undefined' && JET.on, LY=jet? MINI_FAR : MINI_NEAR;
   const W=216, H=170, cx=108, cy=jet? 92 : 108, s=LY.s, w=WORLD;
   mctx.fillStyle='#8fae6e'; mctx.fillRect(0,0,W,H);
   const rot=-Math.PI/2-car.h;
   mctx.save(); mctx.translate(cx,cy); mctx.rotate(rot);
-  if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,true,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
+  if(miniRoads) miniPrefetch(car.x,car.z,160/s+(jet?600:200),LY);
+  if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,0,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
   if(jet && typeof samMapDraw==='function') samMapDraw(mctx, s, rot);   // zakázaný priestor LZP1, rakety PVO
   if(jet) miniFarMarks(mctx, s, rot, 170);
   if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
+  if(!jet) jumpMapDraw(mctx, s, rot, 150);   // skokové výzvy (jumps.js)
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -130,6 +151,7 @@ function renderMini(){
   if(typeof TRUCKS!=='undefined' && TRUCKS.ok) for(const T of TRUCKS.list){ if(!T.active) continue;
     miniVeh(T.mx,T.mz,T.hT,13.4,2.7,'#c9ccd1','#3a3f45');
     miniVeh(T.x+Math.cos(T.h)*1.2,T.z+Math.sin(T.h)*1.2,T.h,6.8,2.6, T.M? '#'+T.M.M.paintHex.toString(16).padStart(6,'0') : '#dad7cf','#2a2d31'); }
+  rescueMapDraw(miniVeh);   // sanitka a hasiči (rescue.js)
   // vlaky (aj odstavené)
   mctx.fillStyle='#c8102e'; mctx.strokeStyle='#5a0714'; mctx.lineWidth=1;
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){ if(!c.mesh.visible || c.cx===undefined) continue;
@@ -209,6 +231,7 @@ function renderBigMap(){
   if(jet && typeof samMapDraw==='function') samMapDraw(g, s, 0);
   miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
   raceMapDraw(g, s, true);   // trasa pretekov a súperi (race.js)
+  if(!jet) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2);   // skokové výzvy (jumps.js)
   // bezpečné domy (počas naháňačky) a hliadky
   if(POLICE.on){
     g.fillStyle='#ffd400'; g.strokeStyle='#5a4a00'; g.lineWidth=1.5;

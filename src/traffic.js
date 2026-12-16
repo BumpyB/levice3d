@@ -105,11 +105,11 @@ function trafficSpawn(C){
   if(C.pts.length<3) return false;
   C.pts.shift(); C.pts[0].c=0; for(let k=1;k<C.pts.length;k++) C.pts[k].c=C.pts[k-1].c+Math.hypot(C.pts[k].x-C.pts[k-1].x,C.pts[k].z-C.pts[k-1].z);
   const P=C.pts[0], Q=C.pts[1]; C.x=P.x; C.z=P.z; C.h=Math.atan2(Q.z-P.z,Q.x-P.x); C.v=C.pts[1].v*.7;
-  C.y=surfaceH(C.x,C.z,groundH(C.x,C.z)).h;
+  C.y=roadTopH(C.x,C.z);
   if(!C.fixed) C.paint.color.setHex(TRAFFIC_COLORS[(Math.random()*TRAFFIC_COLORS.length)|0]);
   C.active=true; C.g.visible=true; return true;
 }
-function trafficDespawn(C){ C.flat=null; C.active=false; C.g.visible=false; C.pts=null; }
+function trafficDespawn(C){ C.flat=null; C.crashV=0; C.yo=0; C.active=false; C.g.visible=false; C.pts=null; }
 // počet áut podľa dennej doby (v noci menej) – ako autobusy
 function trafficCap(){
   const L=typeof DN!=='undefined' && DN.L!==undefined? DN.L : 1;
@@ -153,6 +153,7 @@ function updateTraffic(dt, live){
     { const g=npcProbe(C,C.npcK||'car',C.x,C.z,C.h,C.hl,C.hw||TRAFFIC_HW,Math.max(2.5,Math.min(13,C.v*.9+2))); if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel (križujúce, zatáčajúce)
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
     if(C.flat){ const n=C.flat[0]+C.flat[1]+C.flat[2]+C.flat[3]; if(n) vT=Math.min(vT, n>=2? 3 : 7); }   // prestrelené pneumatiky (onfoot.js): ide pomaly
+    const yld=rescueYield(C); if(yld) vT=Math.min(vT,2.5); C.yo=(C.yo||0)+((yld? 1.5 : 0)-(C.yo||0))*Math.min(1,dt*1.8);   // sanitka / hasiči so sirénou: ku kraju a spomaliť (rescue.js)
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
     C.brake=vT<C.v-.5;
     C.v+=Math.max(-6*dt, Math.min(2.2*dt, vT-C.v));
@@ -168,7 +169,7 @@ function updateTraffic(dt, live){
     while(C.pts.length>3 && C.pts[1].c<C.s-10) C.pts.shift();
     // predok po pruhu, natočenie podľa bodu pred autom (plynulé zatáčanie)
     const F=trafficPointAt(C, C.s), kx=1-Math.exp(-dt*6), ox=C.x, oz=C.z;
-    C.x+=(F.x-C.x)*kx; C.z+=(F.z-C.z)*kx;
+    C.x+=(F.x+rx*C.yo-C.x)*kx; C.z+=(F.z+rz*C.yo-C.z)*kx;
     const T=trafficPointAt(C, C.s+3.2), th=Math.atan2(T.z-C.z,T.x-C.x);
     let dh=Math.atan2(Math.sin(th-C.h),Math.cos(th-C.h)); C.steerA=Math.max(-.6,Math.min(.6,dh*1.5));
     C.h+=dh*Math.min(1,dt*5);
@@ -248,7 +249,7 @@ function trafficCollide(){
     const Jx=-j*wx/m, Jz=-j*wz/m, rX=fx*cxl-fz*cyl, rZ=fz*cxl+fx*cyl;   // ráz na NPC v mieste dotyku (r od stredu auta)
     const K=C.kn||(C.kn={ vx:nvx, vz:nvz, w:0, t:0 });
     K.vx+=Jx; K.vz+=Jz; K.w=Math.max(-2.5,Math.min(2.5,K.w+(rX*Jz-rZ*Jx)/(1.6*C.hl*C.hl/4)*.45)); K.t=0;
-    C.v=Math.hypot(K.vx,K.vz); C.brake=true;
+    C.v=Math.hypot(K.vx,K.vz); C.brake=true; C.crashV=Math.max(C.crashV||0,-vn);
     if(-vn>3) thud(Math.min(1,-vn/15));
   }
 }
@@ -265,6 +266,7 @@ function trafficKnockStep(C, dt, seen){
   C.y+=(surfaceH(C.x,C.z,C.y).h-C.y)*Math.min(1,dt*10);
   if(C.v>.3 || K.w) return false;
   if(C.park){ C.kn=null; return false; }   // zaparkovaný ostane, kde skončil
+  if(C.crashV && rescueCrash(C)) return true;   // po tvrdej zrážke ostane vrak, prídu hasiči (rescue.js)
   K.t+=dt; if(K.t<2.5) return false;
   // späť na cestu: najbližší uzol, smer čo najbližší natočeniu auta
   const G=TRAFFIC.G, n=nearestNode(C.x,C.z,G); if(n<0 || !G.adj[n].length) return !seen;
@@ -298,6 +300,7 @@ function npcBoxes(){
   if(typeof farmBodies==='function') for(const b of farmBodies()) add(b.x,b.z,b.h,b.hl,b.hw,b.V,'farm',0);
   if(POLICE.on) for(const U of POLICE.units.concat(POLICE.left)) add(U.x,U.z,U.h,TRAFFIC_HL,TRAFFIC_HW,U,'pol',1);
   if(!(typeof JET!=='undefined' && JET.on)) add(car.x,car.z,car.h,CAR_HL,CAR_HW,car,'player',1);
+  for(const B of rescueBoxes()) add(B.x,B.z,B.h,B.hl,B.hw,B,B.kind? 'aa'+B.kind : 'wreck',B.v||0);   // záchranári a vraky (rescue.js)
   if(typeof FOOT!=='undefined'){ for(const B of [FOOT.on? FOOT.park : null, FOOT.left]) if(B) add(B.x,B.z,B.h,B.hl,B.hw,B,'parked',0); }   // zaparkované / opustené auto hráča (onfoot.js)
   return L;
 }

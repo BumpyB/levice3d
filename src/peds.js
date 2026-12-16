@@ -161,7 +161,7 @@ const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c], SHIRTS_VILLAGE=SHIRTS.
 let pedIM=null;
 const SHOES=[0x2a2624,0x1c1d20,0x5b3d28,0xe8e8e6,0x6e7278,0x2f3f5c,0x8c2f2f];
 function initPeds(){
-  const NT=PED_N+PAX_N+CYC_N+COP_N;   // za chodcami cestujúci na stanici, jazdci na bicykloch a policajti pešo
+  const NT=PED_N+PAX_N+CYC_N+COP_N+RES_N;   // za chodcami cestujúci na stanici, jazdci na bicykloch, policajti pešo a záchranári
   pedIM={ group:prsCrowdInit(NT) };   // model postavy a kreslenie davu: person.js
   for(let k=0;k<PED_N;k++) PEDS.push({ k, active:false });
   initBubble();
@@ -186,7 +186,7 @@ function spawnPed(p, rMin, rMax){
     Object.assign(p,{ active:true, x:q.x, z:q.z, y:0, vy:0, vx:0, vz:0, w, i, dir:Math.random()<.5?1:-1,
       gy:w.deck&&w.deck.deckH? deckAtRoad(w.deck,q.x,q.z) : groundH(q.x,q.z),
       h:Math.random()*7, spd:rnd(1.05,1.55), st:'walk', t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0,
-      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, village:!inCity(q.x,q.z), shot:false });   // shot: zasiahnutý pištoľou (onfoot.js)
+      sc:rnd(.9,1.08), wd:rnd(.9,1.18), react:rnd(2.5,9), careful:Math.random()<.85, talkT:0, village:!inCity(q.x,q.z), shot:false, inj:false });   // shot: zasiahnutý pištoľou (onfoot.js)
     p.lang= p.village? 'sk' : pick(SAY_LANGS);
     colorPed(p);
     return true;
@@ -265,6 +265,7 @@ function knock(p, sp, ly){
   car.vx*=.99; car.vz*=.99;   // náraz do chodca uberie len 1 % rýchlosti (na želanie používateľa)
   thud(Math.min(1,sp/20));
   say(p, pick(SAY[p.lang].hit));
+  rescueHurt(p, sp);   // ťažko zranený počká na sanitku (rescue.js)
   addHit();
 }
 let hornT=0;
@@ -355,7 +356,7 @@ function updatePeds(dt, live){
           if(inBuilding(nx,nz)){ p.vx*=-.3; p.vz*=-.3; } else { p.x=nx; p.z=nz; }
           p.h+=p.spin*dt;
           p.tilt+=(-Math.PI/2-p.tilt)*Math.min(1,dt*7);
-          if(p.y<=0 && p.vy<=0){ p.st='down'; p.t=p.shot? 1e9 : rnd(2,3.2); p.vx*=.4; p.vz*=.4; }   // postrelený ostane ležať, kým nezmizne z okolia
+          if(p.y<=0 && p.vy<=0){ p.st='down'; p.t=p.shot||p.inj? 1e9 : rnd(2,3.2); p.vx*=.4; p.vz*=.4; }   // postrelený a ťažko zranený (rescue.js) ostane ležať, kým ho neodvezie sanitka
           break;
         }
         case 'down': {
