@@ -10,9 +10,10 @@ const BSTY={   // bay = šírka opakovaného poľa (m), gf = výška prízemia, 
   ind:    { bay:12,  gf:4.5, fh:4.0, par:.6,  up:6, gr:7, pm:6, pv:[.05,.15] },
   garage: { bay:3.0, gf:2.5, fh:2.5, par:.25, up:8, gr:8, pm:8, pv:[.90,.98] },
   manor:  { bay:3.6, gf:3.8, fh:3.6, par:.4,  up:11, gr:12, pm:11, pv:[.04,.12] },
+  barn:   { bay:4,   gf:3.0, fh:3.0, par:.25, up:15, gr:15, pm:15, pv:[.90,.98] },  // maštaľ / sklad družstva (coop.js)
   retail: { bay:6,   gf:6.2, fh:4.2, par:.9,  up:14, gr:14, pm:14, pv:[.05,.15] }   // veľká predajňa: plechový obklad   // renesančný kaštieľ / historické budovy hradu
 };
-const M_FLAT=9, M_TILE=10;
+const M_FLAT=9, M_TILE=10, M_GATE=16, M_WAVE=17;   // M_GATE = štít maštale s vrátami, M_WAVE = vlnitá krytina
 let BLD_TEX=null;     // textúry budov (používa ich aj hrad)
 // poloha okna na plátne vlastnej fasády (stanica, vežiaky, Kľačany…) → v noci náhodne svieti (dnPatchFacades, daynight.js)
 function facWinMark(g,x,y,w,h,shop){ if(w>1 && h>1) (g.canvas._win||(g.canvas._win=[])).push([x,y,w,h,!!shop]); }
@@ -116,8 +117,23 @@ function buildingTextures(){
       y+=h; }
     for(let i=0;i<3500;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.06)':'rgba(255,255,255,.06)'; g.fillRect(Math.random()*256,Math.random()*256,2,2); }
     for(let i=0;i<40;i++){ g.fillStyle='rgba(70,80,50,.10)'; g.beginPath(); g.arc(Math.random()*256,Math.random()*256,4+Math.random()*10,0,7); g.fill(); } });
+  // 15 maštaľ družstva – dlhá stena (4 × 3 m): nízke široké okno, ošúchaná omietka, zašpinený sokel
+  const barnWall=(g,w,h)=>{ plaster(g,w,h,'#f1efe9');
+    for(let i=0;i<26;i++){ g.fillStyle='rgba(95,85,70,'+(.03+Math.random()*.05)+')'; g.fillRect(Math.random()*w,h*.16+Math.random()*h*.3,2+Math.random()*9,h*(.2+Math.random()*.5)); }   // zatečené pásy
+    const gr=g.createLinearGradient(0,h*.6,0,h); gr.addColorStop(0,'rgba(90,78,60,0)'); gr.addColorStop(1,'rgba(90,78,60,.5)'); g.fillStyle=gr; g.fillRect(0,h*.6,w,h*.4);
+    g.fillStyle='rgba(120,112,100,.75)'; g.fillRect(0,h-22,w,22); };
+  T[15]=texCanvas(256,192,(g)=>{ barnWall(g,256,192); win(g,84,52,88,46,{cols:3,frame:'#8d8a82',fw:3,sill:false}); });
+  // 16 maštaľ – štít cez celú šírku: plechové posuvné vráta a malé dvere
+  T[16]=texCanvas(512,160,(g)=>{ barnWall(g,512,160); g.fillStyle='rgba(0,0,0,.4)'; g.fillRect(178,30,156,130); g.fillStyle='#7f8a86'; g.fillRect(183,35,146,125);
+    g.fillStyle='rgba(0,0,0,.16)'; for(let x=183;x<329;x+=9) g.fillRect(x,35,3,125); g.fillStyle='rgba(0,0,0,.45)'; g.fillRect(255,35,3,125); g.fillStyle='#55585a'; g.fillRect(150,26,212,5);
+    g.fillStyle='rgba(120,62,30,.22)'; g.fillRect(183,120,146,40); g.fillStyle='#5e4a3a'; g.fillRect(404,62,38,98); });
+  // 17 vlnitá krytina (eternit / plech), 2 × 2 m: vlny po spáde, presahy tabúľ
+  T[17]=texCanvas(128,128,(g)=>{ g.fillStyle='#ecebe8'; g.fillRect(0,0,128,128);
+    for(let x=0;x<128;x+=16){ const gr=g.createLinearGradient(x,0,x+16,0); gr.addColorStop(0,'rgba(0,0,0,.26)'); gr.addColorStop(.5,'rgba(255,255,255,.2)'); gr.addColorStop(1,'rgba(0,0,0,.26)'); g.fillStyle=gr; g.fillRect(x,0,16,128); }
+    g.fillStyle='rgba(0,0,0,.28)'; g.fillRect(0,124,128,4); g.fillRect(0,60,128,3);
+    for(let i=0;i<220;i++){ g.fillStyle=Math.random()<.5? 'rgba(70,75,55,.12)' : 'rgba(255,255,255,.1)'; g.fillRect(Math.random()*128,Math.random()*128,3,4); } });
   return T.map((cv,i)=>{ const t=new THREE.CanvasTexture(cv);
-    t.wrapS=THREE.RepeatWrapping; t.wrapT=(i===1||i===3||i===5||i===7||i===8||i===12)?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;
+    t.wrapS=THREE.RepeatWrapping; t.wrapT=(i===1||i===3||i===5||i===7||i===8||i===12||i===15||i===16)?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;
     t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; });
 }
 // najmenší obdĺžnik okolo pôdorysu (natočený podľa niektorej steny)
@@ -154,6 +170,9 @@ function buildingStyle(b, cen){
   if(b.manor) return ['manor', b.lv||2];
   if(b.shop) return ['retail', b.lv||1];
   const k=b.kind||'yes', A=b.area, lv=b.lv, o=b.obb, w=o?2*o.b:0, l=o?2*o.a:0, dc=Math.hypot(b.cx-cen.x,b.cz-cen.z);
+  if(b.farm && A>=60 && !(b.farm===1 && k==='shed')){   // družstvo (coop.js): maštale a sklady, nie bytovky; malý uzavretý domček v areáli = kancelária / váha
+    if(k==='yes' && b.farm===1 && A<190 && w && l/w<1.6 && lv<3) return ['house',1];
+    return (w>18 || (b.lid && b.lid.h>9.5)) ? ['ind',1] : ['barn',1]; }
   if(/^(garage|garages|carport|shed|roof|farm_auxiliary)$/.test(k) || (k==='yes' && A<32)) return ['garage',1];
   if(/^(industrial|warehouse|service|manufacture|hangar)$/.test(k)) return ['ind',lv||1];
   if(k==='yes' && b.lid && b.lid.h>25 && (b.lid.towers.length || A>800)) return ['ind',lv||1];   // vysoká stavba bez typu s vežami / veľká (silá, mlyn) – nie panelák
@@ -163,7 +182,7 @@ function buildingStyle(b, cen){
   if(/^(retail|commercial|office|civic|public|school|hospital|hotel|kindergarten|government|church|chapel|university|college)$/.test(k)) return ['town',lv||(A>500?3:2)];
   if(lv>=4) return ['panel',lv];                                  // „yes": odhad podľa tvaru, veľkosti a polohy
   if(A<260) return ['house',lv||(A<140?1:2)];
-  if(w>=9 && w<=16 && l>=24) return ['panel',lv||5];
+  if(w>=9 && w<=16 && l>=24) return dc>2600 && (!b.lid || b.lid.h<9.5) ? ['house',lv||1] : ['panel',lv||5];   // v obciach bez doloženej výšky to bytovka nie je (škola, kultúrny dom, hospodárska budova)
   if(A>700) return dc<450 ? ['town',lv||3] : ['ind',lv||1];        // veľká budova v centre = obchodný / kultúrny dom
   return dc<550 ? ['town',lv||3] : ['house',lv||2];
 }
@@ -316,7 +335,8 @@ function bldEmit(b, bucket){
       return;
     }
     if(bldIsChimney(b)){ bldEmitChimney(b, bucket(b,M_FLAT), wall); return; }   // továrenský komín z LLS (Textilka) – nie fasáda paneláku
-    let [st,lv]=buildingStyle(b,cen); const S=BSTY[st];
+    if(coopIsTank(b)){ coopEmitTank(b, bucket(b,M_FLAT), wall); return; }      // silo / nádrž (coop.js)
+    let [st,lv]=buildingStyle(b,cen); const S=BSTY[st], barn=st==='barn', farmR=b.farm && (barn || st==='ind') && b.area<=3000;
     let g0=groundH(b.cx,b.cz), g1=g0; for(const p of pts){ const gh=groundH(p.x,p.z); if(gh<g0) g0=gh; if(gh>g1) g1=gh; }
     // budova pod nadjazdom: len po spodok mostovky, príliš nízku vynechaj (b.ghost určí bldInit)
     const ceil=b.ceil!==undefined? b.ceil : bridgeCeiling(pts,b.cx,b.cz);
@@ -326,16 +346,18 @@ function bldEmit(b, bucket){
     // LLS: odkvap vo výške z lidaru (výška hrebeňa nad najnižším terénom − výška strechy), počet podlaží podľa nej
     // zložitá strecha (kostol, kaštieľ…): šikmá strecha s odhadnutou výškou, jej vrch = najvyšší bod z lidaru
     const LD= ceil===Infinity? b.lid : null; let Lrs=LD? LD.rs : null, Lrh=LD? LD.rh : 0;
+    if(LD && farmR && LD.h>15){ Lrs='flat'; Lrh=Math.min(1.5,Lrh); }   // silo / mlyn v družstve: rozdiel výšok častí nie je šikmá strecha
     if(LD && Lrs==='unknown'){ const o0=b.obb;
-      if(!o0 || st==='panel' || st==='ind' || st==='retail' || b.area>3000){ Lrs='flat'; Lrh=1; }   // veľké budovy: technika na streche, odkvap o kúsok nižšie
+      if(farmR && o0){ Lrs='gabled'; Lrh=Math.min(LD.h*.4, (o0.b+.4)*Math.tan(17*Math.PI/180)); }    // maštale a haly družstiev: nízka sedlová strecha
+      else if(!o0 || st==='panel' || st==='ind' || st==='retail' || b.area>3000){ Lrs='flat'; Lrh=1; }   // veľké budovy: technika na streche, odkvap o kúsok nižšie
       else { const steep=/^(church|chapel|cathedral|synagogue)$/.test(b.kind||'') || st==='manor';
         Lrh=Math.min(LD.h*(steep?.5:.4), Math.min(o0.b+.4,10)*Math.tan((steep?52:38)*Math.PI/180));
         Lrs= steep || (hs>>>12)%5<3 ? 'hipped' : 'gabled'; } }
     const Lp= LD && Lrs!=='flat' && Lrs!=='skillion';
     let yE=null;
     if(LD){ yE=Math.max(g1+2.2, g0+LD.h-(Lp||Lrs==='flat'? Lrh : Lrh/2));
-      lv=Math.max(1, Math.round((yE-g1-gf-(Lp?.25:S.par))/S.fh)+1); }
-    const o=b.obb, pitched= LD? !!(Lp && o && o.fill>.6) : ceil===Infinity && o && ((o.fill>.72 && 2*o.b>=4 && 2*o.b<=16 && (st==='house' || (st==='town' && b.area<500 && lv<=3))) || (st==='manor' && o.fill>.85));
+      lv=barn? 1 : Math.max(1, Math.round((yE-g1-gf-(Lp?.25:S.par))/S.fh)+1); }
+    const o=b.obb, pitched= LD? !!(Lp && o && o.fill>.6) : ceil===Infinity && o && ((o.fill>.72 && 2*o.b>=4 && 2*o.b<=16 && (st==='house' || (st==='town' && b.area<500 && lv<=3))) || (farmR && o.fill>.72) || (st==='manor' && o.fill>.85));
     // nepravidelný pôdorys (L, U, bašty): strecha so sklonom po celom obvode, hore plošina
     let inset=null, insetD=0, rp=pts;
     if(!pitched && ceil===Infinity && pts.length<=60 && (LD? Lp : (st==='house' || st==='manor' || (st==='town' && b.area<900 && lv<=3)))){
@@ -383,7 +405,8 @@ function bldEmit(b, bucket){
         wallQuad(bucket(b,S.pm),pa,pc,yP,yT,nb*f,S.pv[0],S.pv[1],n,wall);
         continue;
       }
-      wallQuad(bucket(b,S.gr),a,c,y0,yG,nb,1-(yG-y0)/gf,1,n,wall);
+      if(barn && L>6 && Math.abs(n[0]*o.ux+n[2]*o.uz)>.8) wallQuad(bucket(b,M_GATE),a,c,y0,yG,1,1-(yG-y0)/gf,1,n,wall);   // štít s vrátami
+      else wallQuad(bucket(b,S.gr),a,c,y0,yG,nb,1-(yG-y0)/gf,1,n,wall);
       if(w2){ wallQuad(bucket(b,S.up),a,c,yG,yS,nb,0,kW,n,wall); wallQuad(bucket(b,S.up),a,c,yS,yP,nb,kW,lv-1,n,w2); }
       else if(lv>1) wallQuad(bucket(b,S.up),a,c,yG,yP,nb,0,lv-1,n,wall);
       wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,w2||wall);
@@ -407,12 +430,12 @@ function bldEmit(b, bucket){
       roof.setHex(b.roofHex!==undefined? b.roofHex : b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);   // b.roofHex: farba z ortofota (kasárne)
       // LLS: výška strechy, valba/sedlo/ihlan a smer hrebeňa (pozdĺž alebo naprieč) z lidaru
       const X=LD&&LD.across&&LD.rs!=='unknown', ov=.4, A=(X?o.b:o.a)+ov, Bw=(X?o.a:o.b)+ov, ux=X?-o.uz:o.ux, uz=X?o.ux:o.uz, vx=-uz, vz=ux;
-      const pitch= st==='manor'? Math.min(44*Math.PI/180, Math.atan(6.5/Bw)) : (st==='town'?40:34+(hs>>>8)%9)*Math.PI/180;
-      const rh=LD? Lrh : Bw*Math.tan(pitch), hip=LD? Lrs!=='gabled' : st==='manor' || (hs>>>12)%5<3 || A-Bw<1;
+      const pitch= st==='manor'? Math.min(44*Math.PI/180, Math.atan(6.5/Bw)) : farmR? 17*Math.PI/180 : (st==='town'?40:34+(hs>>>8)%9)*Math.PI/180;
+      const rh=LD? Lrh : Bw*Math.tan(pitch), hip=LD? Lrs!=='gabled' : farmR? false : st==='manor' || (hs>>>12)%5<3 || A-Bw<1;
       const ra=LD&&Lrs==='pyramidal'? 0 : hip? Math.max(0,A-Bw) : A, yr=yT+rh;
       const P=(u,v,y)=>[o.cx+ux*u+vx*v, y, o.cz+uz*u+vz*v];
       const c1=P(-A,-Bw,yT), c2=P(A,-Bw,yT), c3=P(A,Bw,yT), c4=P(-A,Bw,yT), r1=P(-ra,0,yr), r2=P(ra,0,yr);
-      const R=bucket(b,M_TILE), sl=Math.hypot(Bw,rh);
+      const R=bucket(b,farmR? M_WAVE : M_TILE), sl=Math.hypot(Bw,rh);
       const face=(pts3,uvs)=>{   // n-uholník (vejár), normála smerom nahor
         const [p,q,r]=pts3, e1=[q[0]-p[0],q[1]-p[1],q[2]-p[2]], e2=[r[0]-p[0],r[1]-p[1],r[2]-p[2]];
         let n=[e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]]; const l=Math.hypot(...n)||1; n=n.map(x=>x/l);
@@ -424,14 +447,14 @@ function bldEmit(b, bucket){
       if(hip){ const sh=Math.hypot(A-ra,rh);   // valby na koncoch
         face([c2,c3,r2],[[-Bw/2,0],[Bw/2,0],[0,sh/2]]); face([c4,c1,r1],[[-Bw/2,0],[Bw/2,0],[0,sh/2]]); }
       else{                                       // štíty (omietka)
-        const W=bucket(b,S.up), gt=(p,q,r,nn)=>tri(W,p,q,r,nn,[0,.08],[1,.08],[.5,.12],wall);
+        const W=bucket(b,S.up), gt=(p,q,r,nn)=>tri(W,p,q,r,nn,[0,barn?.91:.08],[1,barn?.91:.08],[.5,barn?.97:.12],wall);
         gt(c2,c3,r2,[ux,0,uz]); gt(c4,c1,r1,[-ux,0,-uz]);
         gt(c2,r2,c3,[ux,0,uz]); gt(c4,r1,c1,[-ux,0,-uz]);       // obojstranne (poradie vrcholov nezávisí od natočenia)
       }
     }else if(inset){
       // strecha po obvode: od odkvapu po posunutý pôdorys + plošina
       roof.setHex(b.roofHex!==undefined? b.roofHex : b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);   // b.roofHex: farba z ortofota (kasárne)
-      const R=bucket(b,M_TILE), rise=LD? Lrh : insetD*Math.tan((st==='manor'?40:36)*Math.PI/180), yt2=yT+rise, ov=.35;
+      const R=bucket(b,farmR? M_WAVE : M_TILE), rise=LD? Lrh : insetD*Math.tan((st==='manor'?40:36)*Math.PI/180), yt2=yT+rise, ov=.35;
       const out=insetPolygon(rp,-ov)||rp, sl=Math.hypot(insetD+ov,rise);
       for(let i=0;i<rp.length;i++){
         const j=(i+1)%rp.length, p0=[out[i].x,yT,out[i].z], p1=[out[j].x,yT,out[j].z], q1=[inset[j].x,yt2,inset[j].z], q0=[inset[i].x,yt2,inset[i].z];

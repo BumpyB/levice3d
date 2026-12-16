@@ -590,6 +590,8 @@ async function boot(){
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     sepsHalls();           // ESt Levice: budovy v areáli sú prevádzkové haly (pred tilesInit, inak ich berie dlaždica ako bežné)
+    siloMark();            // obilné silá na okraji Levíc – vlastný model (silo.js)
+    coopMark();            // poľnohospodárske družstvá: maštale, haly a silá namiesto bytoviek (coop.js) – po všetkých *Mark
     staticBuild(buildLetisko);        // letisko Tekovský Hrádok (hangár treba vyňať z bežných budov pred tilesInit)
     klcAddCrossings();     // prechod pre chodcov pri obecnom úrade v Kľačanoch (klacany.js)
     xcInit();              // vyvýšené železničné priecestia (rail-humps.js)
@@ -605,6 +607,7 @@ async function boot(){
     artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
+    wtClear(); memClear(); siloClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
@@ -663,6 +666,9 @@ async function boot(){
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildFuel);           // benzínky: prístrešky, stojany, predajne, cenové pylóny (fuel.js)
     staticBuild(vmBuild);             // Kalvária, synagóga, sv. Ján Nepomucký, pomník 1849, prícestné kríže (village-marks.js)
+    staticBuild(siloBuild);           // obilné silá Levice (silo.js)
+    staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)
+    staticBuild(memBuild);            // vojnové pomníky v obciach (memorials.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
     staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
     await bootYield();

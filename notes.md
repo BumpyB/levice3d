@@ -1476,3 +1476,20 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Odhady:** počet a typ stojanov, orientácia ostrovčekov, fasády predajní, výška prístreškov (4,7 m), poloha pylónu tam, kde ho na ortofote nevidno, farby sietí Jurki, TAM Autohof, Tanker a J.I.D GAS; ceny sú ilustračné. Značky = farba a nápis, nie logo.
 - **Vedomé obmedzenie:** niektoré ostrovčeky stoja na osi obslužnej cesty z OSM (NPC autá po `service` nejazdia, cyklisti áno).
 - Overené: snímky všetkých 17 vo dne, výber v noci, náraz do ostrovčeka a prejazd vedľa neho, 0 chýb.
+
+### 2026-12-16 – Claude Code: vodojemy, vojnové pomníky v obciach, poľnohospodárske družstvá
+
+- **Nové moduly:** `src/coop.js` (družstvá), `src/water-towers.js` (17 vodojemov), `src/memorials.js` (34 objektov: 33 pomníkov a delo v Starom Tekove). Volania v `boot()`: `coopMark()` po `sepsHalls()` a pred `tilesInit`; `wtClear()`, `memClear()` po `vmClear()`; `staticBuild(wtBuild)`, `staticBuild(memBuild)` po `vmBuild`.
+- **Družstvá – príčina panelákov:** `buildingStyle` dával každej budove „yes“ so šírkou 9 – 16 m a dĺžkou ≥ 24 m fasádu paneláka. Teraz `coopMark()` označí budovy v 68 areáloch `landuse=farmyard` z OSM (`COOP_YARDS`, metre, rozdielové kódovanie) ako `b.farm=1` a osamelé dlhé stavby mimo zástavby ako `b.farm=2`; kreslia sa štýlom `barn` (textúry 15 stena, 16 štít s vrátami, 17 vlnitá krytina) alebo `ind`. Silá a nádrže (`coopIsTank`, `coopEmitTank`) sú plechové valce. Dlhé nízke budovy v obciach mimo areálov (bez LLS alebo nižšie ako 9,5 m) majú fasádu domu, nie paneláka. Vo vzdialenosti nad 2,6 km od centra Levíc ostalo 192 panelákov (bolo 1 283), všetky ≥ 10 m alebo `apartments`. V meste sa pravidlo nemenilo.
+- **Vodojemy:** polohy OSM spresnené na ortofote, priemer gule z ortofota. **Odhad:** výška (z tieňa a priemeru), rebrík, príruby, profil tanierového vodojemu pri továrni. Vodojem 48.2041, 18.61559 je v OSM, ale na ortofote už nestojí – vynechaný.
+- **Pomníky:** tvary podľa fotiek a nápisy podľa prepisov z vets.cz (Spolek pro vojenská pietní místa); mená padlých sú len naznačené riadkami. **Odhad:** rozmery, natočenie k najbližšej ceste, tvar dela. `memPlace()` posunie pomník na najbližšie voľné miesto mimo domov a ciest (najviac Šarovce o 13,5 m). Nová dielňa tvarov: `memTaper`, `memPlate`, `memRock`, `memText`, `memFig`, `memFence`, `memWreath`.
+- **Vynechané (bez fotky):** Krškany SNP, Hronský Beňadik bulharským partizánom, Tlmače plastika SNP, pomník letcom 48.36075, 18.69152, obelisky na cintoríne v Leviciach, Koháryho pomník.
+- Overené: snímky všetkých pomníkov a vodojemov a 12 družstiev, noc, štart `?go`, kolízne telesá zapísané v mriežke, 0 chýb. Náraz autom do vodojemu a pomníka overený pri silách (nižšie), mobil sa netestoval.
+
+### 2026-12-16 – Claude Code: obilné silá na juhozápadnom okraji Levíc
+
+- **`src/silo.js`:** OSM 58382216, 58397903, 58397214 (`man_made=silo`) sa predtým kreslili ako haly s pásmi okien. Teraz tri bloky valcov 3 × 7 s dopravníkovou chodbou a strojovou vežou, zelené haly pri vlečke, zásobníky a sušička. `siloMark()` pred `coopMark()`, `siloClear()`, `staticBuild(siloBuild)`.
+- **Zdroje:** pôdorysy OSM, výšky nadstavieb a veží LLS (39 m, veže 44,6 – 50,7 m), rozloženie ortofoto ZBGIS. **Odhad:** výška valcov 33,5 m, hál a zásobníkov, okná, farby stien (fotku zo zeme nemáme).
+- Cez halu pri vlečke vedie cesta z OSM – má skutočný prejazd (`b.passages`, `siloClip`).
+- LLS „budovy“ `lls1149`, `lls1154`–`lls1156` sú na ortofote kopy štrku: `siloBuildHeaps()`. Výrobný areál okolo (−1360, 1030) je `industrial` namiesto panelákov (`SILO_WORKS`).
+- Overené: snímky deň/noc, prejazd halou, nárazy do síl, štrku, vodojemu a pomníka, 0 chýb.
