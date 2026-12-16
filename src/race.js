@@ -43,7 +43,7 @@ function raceTrackBuild(T){
   for(let i=0;i<P.length;i++){ const a=P[Math.max(0,i-1)], b=P[Math.min(P.length-1,i+1)], h=Math.atan2(b.z-a.z,b.x-a.x);
     const p=P[i]; p.h=h; p.nx=-Math.sin(h); p.nz=Math.cos(h);
     const nr=nearestRoad(p.x,p.z), r=nr&&nr.seg.road, hw=nr? nr.seg.hw||3 : 3, ow=r && typeof busOneway==='function'? busOneway(r) : 0;
-    p.hw=hw; p.lane= ow? Math.max(1,Math.min(1.8,hw*.35)) : Math.max(1.35,Math.min(2.2,hw*.45));   // jednosmerný pás delenej cesty: oba pruhy v smere jazdy
+    p.hw=hw; const real=roadLane(r); p.lane= real!==null && real>0? real : ow? Math.max(1,Math.min(1.8,hw*.35)) : Math.max(1.35,Math.min(2.2,hw*.45));   // jednosmerný pás delenej cesty: oba pruhy v smere jazdy
     y=surfaceH(p.x,p.z,y).h; p.y=y; }
   const Wn=5;
   for(let i=0;i<P.length;i++){ const a=P[Math.max(0,i-Wn)], b=P[Math.min(P.length-1,i+Wn)];

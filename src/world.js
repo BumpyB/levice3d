@@ -157,7 +157,7 @@ function buildWorld(roadsData, restData, boundsLL){
   for(const r of roads){
     for(let i=0;i<r.pts.length-1;i++){
       const a=r.pts[i], b=r.pts[i+1];
-      const seg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw:HW_CLASS[r.hw]||3, rank:RANK[r.hw]??5, name:r.name, road:r };
+      const seg={ ax:a.x, az:a.z, bx:b.x, bz:b.z, hw:roadHW(r)||3, rank:RANK[r.hw]??5, name:r.name, road:r };
       roadSegs.push(seg);
       // segment sa pridá do všetkých buniek, cez ktoré prechádza
       const steps=Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
@@ -391,7 +391,7 @@ function fallbackWorld(){
   waters.push({ pts:[{x:-900,z:-700},{x:-850,z:0},{x:-900,z:700}], kind:'river', name:'Hron' });
   const roadSegs=[]; const roadGrid=makeGrid(40);
   for(const r of roads) for(let i=0;i<r.pts.length-1;i++){ const a=r.pts[i],b=r.pts[i+1];
-    const seg={ax:a.x,az:a.z,bx:b.x,bz:b.z,hw:HW_CLASS[r.hw]||3,rank:RANK[r.hw]??5,name:r.name};
+    const seg={ax:a.x,az:a.z,bx:b.x,bz:b.z,hw:roadHW(r)||3,rank:RANK[r.hw]??5,name:r.name};
     roadSegs.push(seg);
     const steps=Math.max(1, Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/20));
     for(let s=0;s<=steps;s++) roadGrid.add(a.x+(b.x-a.x)*s/steps, a.z+(b.z-a.z)*s/steps, seg); }

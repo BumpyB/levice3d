@@ -276,7 +276,7 @@ function buildMochSite(){
   const gates=D.gates.map(g=>({ ...P(g[0],g[1]), lift:g[2]===1 }));
   // cesty okolo (otvor v plote, kde ho cesta pretína)
   const roads=[]; for(const r of WORLD.roads){ if(!r.pts.some(q=>Math.hypot(q.x-MOCH.cx,q.z-MOCH.cz)<MOCH_SITE_R)) continue;
-    const hw=(HW_CLASS[r.hw]||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
+    const hw=(roadHW(r)||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
   const roadDist=(x,z)=>{ let bd=1e9, best=null; for(const s of roads){ const d=pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)-s.hw; if(d<bd){ bd=d; best=s; } } return { d:bd, s:best }; };
   const nearGate=(x,z,r)=>gates.some(g=>Math.hypot(g.x-x,g.z-z)<r);
   const fTex=mochFenceTex(), fMat=new THREE.MeshLambertMaterial({ map:fTex, transparent:true, alphaTest:.08, side:THREE.DoubleSide, depthWrite:false });

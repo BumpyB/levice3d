@@ -249,7 +249,7 @@ function dnInitLamps(){
   const builtUp=(x,z)=>{ if(inCity(x,z)) return true; W.bldGrid.query(x,z,qb); let k=0; for(const b of qb) if(!b.noRender && Math.hypot(b.cx-x,b.cz-z)<45 && ++k>=2) return true; return false; };
   for(const r of W.roads){
     const step=DN_LAMP_HW[r.hw]; if(!step || r.bridge || r.deckH || r.ramp || r.tunnel || r.pts.length<2) continue;
-    const hw=HW_CLASS[r.hw]||3;                                          // polovičná šírka cesty (ako úseky v roadGrid)
+    const hw=roadHW(r)||3;                                          // polovičná šírka cesty (ako úseky v roadGrid)
     let acc=(Math.abs((r.id|0)*7919)%997)/997*step;                     // posun podľa cesty (nie všetky začínajú na rovnakom mieste)
     for(let i=1;i<r.pts.length;i++){ const A=r.pts[i-1], B=r.pts[i], L=Math.hypot(B.x-A.x,B.z-A.z); if(L<1e-6) continue;
       const ux=(B.x-A.x)/L, uz=(B.z-A.z)/L, rx=-uz, rz=ux;

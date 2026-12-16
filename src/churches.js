@@ -192,7 +192,7 @@ function buildHbAbbey(){
   const B0=WORLD.buildings.find(b=>b.id===58997928); if(!B0) return;
   // hradby: kameň 5 m nad terénom, hrúbka 1 m; otvor, kde ich pretína cesta
   const roads=[]; for(const r of WORLD.roads){ if(!r.pts.some(q=>Math.hypot(q.x-B0.cx,q.z-B0.cz)<300)) continue;
-    const hw=(HW_CLASS[r.hw]||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
+    const hw=(roadHW(r)||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
   const roadD=(x,z)=>{ let bd=1e9; for(const s of roads) bd=Math.min(bd, pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)-s.hw); return bd; };
   const stoneM=churchMat('hbStone',()=>new THREE.MeshLambertMaterial({ map:abbeyTex('stone',()=>abbeyStoneCanvas(128,128)), side:THREE.DoubleSide }));
   const WB=chBuf(), WH=5, T=.5;

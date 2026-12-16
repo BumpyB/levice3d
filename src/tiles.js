@@ -33,7 +33,7 @@ function tilesInit(){
   for(let j=0;j<T.nz;j++) for(let i=0;i<T.nx;i++)
     T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:[], woods:[], state:0, group:null, gen:null });
   for(const b of W.buildings) if(bldListed(b) && !b.ghost) tileAt(b.cx,b.cz).blds.push(b);
-  for(const r of W.roads){ const m=(HW_CLASS[r.hw]||3)+3, bb=bboxOf(r,m); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.roads.push(r)); }
+  for(const r of W.roads){ const m=(roadHW(r)||3)+3, bb=bboxOf(r,m); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.roads.push(r)); }
   for(const r of W.rails){ const bb=bboxOf(r,3); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.rails.push(r)); }
   for(const t of W.treeSpots||[]) tileAt(t.x,t.z).trees.push(t);
   // lesy okolia (v meste sú stromy z lidaru)

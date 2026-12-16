@@ -173,7 +173,7 @@ function hummerDeskaSpot(){
       const q=segClosest(x,z,sg.ax,sg.az,sg.bx,sg.bz); if(q.d<1.5 && s<bd){ bd=s; best=sg; } } }
   if(!best) return null;
   const q=segClosest(c.x,c.z,best.ax,best.az,best.bx,best.bz), d=Math.hypot(q.x-c.x,q.z-c.z)||1;
-  const ox=(c.x-q.x)/d, oz=(c.z-q.z)/d, hw=HW_CLASS[best.road.hw]||3;
+  const ox=(c.x-q.x)/d, oz=(c.z-q.z)/d, hw=roadHW(best.road)||3;
   const off=Math.min(d-1.6, hw+.3);   // napoly na obrubníku – v pruhu nezavadzia NPC autám, od steny baru ~1,5 m
   const x=q.x+ox*off, z=q.z+oz*off; let h=Math.atan2(best.bz-best.az,best.bx-best.ax);
   // smer jazdy po pravej strane: pravá strana od smeru má byť bar

@@ -682,7 +682,7 @@ function buildKlcStation(b){
 function buildKlcZstStop(){
   const st={ x:-1336, z:-3405 }; let best=null;
   for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta') continue;
-    for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], q=segClosest(st.x,st.z,a.x,a.z,b.x,b.z); if(!best || q.d<best.d) best={ ...q, a, b, hw:HW_CLASS[r.hw]||4 }; } }
+    for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], q=segClosest(st.x,st.z,a.x,a.z,b.x,b.z); if(!best || q.d<best.d) best={ ...q, a, b, hw:roadHW(r)||4 }; } }
   if(!best || best.d>120) return;
   const L=Math.hypot(best.b.x-best.a.x,best.b.z-best.a.z)||1; let ux=(best.b.x-best.a.x)/L, uz=(best.b.z-best.a.z)/L;
   const AS=WORLD.busStation||{ x:0, z:0 }; if((AS.x-best.x)*ux+(AS.z-best.z)*uz<0){ ux=-ux; uz=-uz; }      // smer do Levíc

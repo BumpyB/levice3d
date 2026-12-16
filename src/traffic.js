@@ -50,9 +50,9 @@ function trafficEdgeInfo(ax,az,bx,bz){
   const mx=(ax+bx)/2, mz=(az+bz)/2; let best=null, bd=6;
   for(const sg of WORLD.roadGrid.query(mx,mz,[])){ if(!sg.road || (RANK[sg.road.hw]??9)>6) continue;
     const d=pointSegDist(mx,mz,sg.ax,sg.az,sg.bx,sg.bz); if(d<bd){ bd=d; best=sg; } }
-  const r=best && best.road, hw=r? (HW_CLASS[r.hw]||3) : 3, rank=r? RANK[r.hw] : 5;
+  const r=best && best.road, hw=r? (roadHW(r)||3) : 3, rank=r? RANK[r.hw] : 5;
   const ow=r && typeof busOneway==='function'? busOneway(r) : 0;
-  const lane= ow? (rank<=3? hw*.4 : Math.min(1.2,hw*.25)) : Math.max(1.35,Math.min(2.2,hw*.45));   // jeden pás delenej cesty (2 pruhy) – pravý pruh
+  const real=roadLane(r), lane= real!==null? real : ow? (rank<=3? hw*.4 : Math.min(1.2,hw*.25)) : Math.max(1.35,Math.min(2.2,hw*.45));   // jeden pás delenej cesty (2 pruhy) – pravý pruh
   const v= r && r.rural? (rank<=3? 22 : rank<=4? 18 : 14) : (rank<=3? 13.5 : rank<=4? 12.5 : 9.5);
   return { lane, v };
 }

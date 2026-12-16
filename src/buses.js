@@ -358,7 +358,7 @@ function buildBusLines(){
   for(const bl of raw){
     // odsadenie pruhu podľa šírky ulice pod trasou (vyhladené, aby autobus neskákal)
     const c=bl.pts;
-    let off=c.map(p=>{ const nr=nearestRoad(p.x,p.z); return nr && nr.d<9? Math.min(2.2, nr.seg.hw*.5) : 1.8; });
+    let off=c.map(p=>{ const nr=nearestRoad(p.x,p.z); const real=nr && nr.d<9 && nr.seg.road? roadLane(nr.seg.road) : null; return real!==null? real : nr && nr.d<9? Math.min(2.2, nr.seg.hw*.5) : 1.8; });
     for(let k=0;k<2;k++) off=off.map((o,i)=>(off[Math.max(0,i-1)]+o*2+off[Math.min(off.length-1,i+1)])/4);
     const pts=offsetVar(c, off), cum=[0];
     for(let i=1;i<pts.length;i++) cum.push(cum[i-1]+Math.hypot(pts[i].x-pts[i-1].x,pts[i].z-pts[i-1].z));

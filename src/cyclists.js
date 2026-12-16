@@ -131,7 +131,7 @@ function updateCyclists(dt, live){
         else { c.dir=-c.dir; c.t=Math.max(0,Math.min(1,c.t)); }
         a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; break;
       } }
-    const ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, side=(HW_CLASS[c.r.hw]||3)/2*c.dir*(c.wrong? -1 : 1);   // stred pruhu v smere jazdy (v protismere ľavý)
+    const ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, side=(laneInfo(c.r) && (c.r._ln.cyc || c.r._ln.n>=3)? c.r._ln.hw-.9 : (roadHW(c.r)||3)/2)*c.dir*(c.wrong? -1 : 1);   // stred pruhu v smere jazdy (v protismere ľavý)
     let sd=side; const px=a.x+(b.x-a.x)*c.t, pz=a.z+(b.z-a.z)*c.t;
     // sklopené závory: cyklista ich prekľučkuje – pred prvou (vpravo) uhne k stredu cesty, za priecestím pred druhou (vľavo) späť do pruhu
     for(const G of CROSSINGS.groups){ if(!(G.a>.4) || G.road!==c.r || Math.abs(G.x-px)>25 || Math.abs(G.z-pz)>25) continue;

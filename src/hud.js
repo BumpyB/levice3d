@@ -87,7 +87,7 @@ function* miniChunkJobs(i,j,LY){
   // cesty
   yield;
   for(const r of miniRoads){ if(++nq%3000===0) yield; if(!hit(r,10) || (far && (r.hw==='track' || r.hw==='service'))) continue;
-    g.strokeStyle=r.hw==='track'?'#d9c9a4':RANK[r.hw]<=4?'#e8c25f':'#ffffff'; g.lineWidth=far? (RANK[r.hw]<=4? 1.6 : .9) : Math.max(r.hw==='track'?1:1.4,(HW_CLASS[r.hw]||3)*2*s);
+    g.strokeStyle=r.hw==='track'?'#d9c9a4':RANK[r.hw]<=4?'#e8c25f':'#ffffff'; g.lineWidth=far? (RANK[r.hw]<=4? 1.6 : .9) : Math.max(r.hw==='track'?1:1.4,(roadHW(r)||3)*2*s);
     path(r.pts); g.stroke(); }
   // hrad, fontána
   const dot=(x,z,c)=>{ g.fillStyle=c; g.strokeStyle='#333'; g.lineWidth=1; g.beginPath(); g.arc(X(x),Z(z),4,0,Math.PI*2); g.fill(); g.stroke(); };

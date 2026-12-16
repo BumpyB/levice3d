@@ -599,7 +599,7 @@ function roadPoplars(spots){
   const near=[], realNear=(x,z)=>{ WORLD.treeGrid.query(x,z,near); for(const o of near) if(o.cr && Math.hypot(o.x-x,o.z-z)<9) return true; return false; };
   let rs=7; const rnd=()=>{ rs=(rs*16807)%2147483647; return rs/2147483647; };
   for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta' || !r.rural) continue;
-    const off=(HW_CLASS[r.hw]||4)+3.2;
+    const off=(roadHW(r)||4)+3.2;
     for(const sd of [1,-1]) walkPolyline(r.pts, 10, rnd()*10, (x,z,dx,dz)=>{
       if(rnd()<.12) return;                                                        // medzery v stromoradí
       const px=x-dz*off*sd+(rnd()-.5)*1.2, pz=z+dx*off*sd+(rnd()-.5)*1.2;

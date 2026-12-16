@@ -289,7 +289,7 @@ function densify(pts, hw){
   if(!DEM.ok) return pts;
   const out=[pts[0]];
   const dev=(a,b)=>{ const L=Math.hypot(b.x-a.x,b.z-a.z)||1, nx=-(b.z-a.z)/L*hw, nz=(b.x-a.x)/L*hw; let m=0;
-    for(const o of [-1,0,1]){ const ax=a.x+nx*o, az=a.z+nz*o, bx=b.x+nx*o, bz=b.z+nz*o, ha=xcH(ax,az), hb=xcH(bx,bz);
+    for(const o of hw>5? [-1,-.5,0,.5,1] : [-1,0,1]){ const ax=a.x+nx*o, az=a.z+nz*o, bx=b.x+nx*o, bz=b.z+nz*o, ha=xcH(ax,az), hb=xcH(bx,bz);
       for(const t of [.2,.4,.5,.6,.8]) m=Math.max(m, Math.abs(xcH(ax+(bx-ax)*t, az+(bz-az)*t)-(ha+(hb-ha)*t))); }
     return m; };
   const rec=(a,b,d)=>{ const L=Math.hypot(b.x-a.x,b.z-a.z);
@@ -304,7 +304,7 @@ function newBuilder(){ return { pos:[], idx:[] }; }
 function addRibbon(B, pts, hw, y, hf, prev, next){
   hf=hf||groundH;
   const n=pts.length; if(n<2) return;
-  const base=B.pos.length/3, V=[]; let need3=false;
+  const base=B.pos.length/3, V=[], wide=(typeof hw==='number'? hw : Math.max(...hw))>5, V5=[]; let need3=false;   // široká vozovka: 5 bodov naprieč, inak cez ňu prečnieva terén
   for(let i=0;i<n;i++){
     let dx0=0,dz0=0,dx1=0,dz1=0;
     if(i>0){ dx0=pts[i].x-pts[i-1].x; dz0=pts[i].z-pts[i-1].z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; }
@@ -314,12 +314,16 @@ function addRibbon(B, pts, hw, y, hf, prev, next){
     let mx=-dz0-dz1, mz=dx0+dx1; const ml=Math.hypot(mx,mz);
     let sc=1;
     if(ml<1e-3){ mx=-dz0; mz=dx0; } else { mx/=ml; mz/=ml; sc=1/Math.max(.5, mx*-dz0+mz*dx0); }
-    const ox=mx*hw*sc, oz=mz*hw*sc, x=pts[i].x, z=pts[i].z;
+    const hwi=typeof hw==='number'? hw : hw[i], ox=mx*hwi*sc, oz=mz*hwi*sc, x=pts[i].x, z=pts[i].z;   // hw môže byť pole (plynulé rozšírenie vozovky)
     const hl=hf(x+ox,z+oz), hc=hf(x,z), hr=hf(x-ox,z-oz);
     if(Math.abs(hc-(hl+hr)/2)>.03) need3=true;                 // priečny zlom terénu → aj stredový bod
+    if(wide){ const a=hf(x+ox/2,z+oz/2), b=hf(x-ox/2,z-oz/2); if(Math.abs(a-(hl+hc)/2)>.02 || Math.abs(b-(hr+hc)/2)>.02) need3=true; V5.push(x+ox,hl+y,z+oz, x+ox/2,a+y,z+oz/2, x,hc+y,z, x-ox/2,b+y,z-oz/2, x-ox,hr+y,z-oz); }
     V.push(x+ox,hl+y,z+oz, x,hc+y,z, x-ox,hr+y,z-oz);
   }
-  if(need3){                                                   // okraj – stred – okraj
+  if(need3 && wide){
+    for(const v of V5) B.pos.push(v);
+    for(let i=0;i<n-1;i++) for(let k=0;k<4;k++){ const a=base+i*5+k; B.idx.push(a,a+5,a+1, a+1,a+5,a+6); }
+  }else if(need3){                                             // okraj – stred – okraj
     for(const v of V) B.pos.push(v);
     for(let i=0;i<n-1;i++){ const a=base+i*3; B.idx.push(a,a+3,a+1, a+1,a+3,a+4,  a+1,a+4,a+2, a+2,a+4,a+5); }   // CCW zhora
   }else{
@@ -399,20 +403,20 @@ function groundLiteRoads(g,t,path,ppm){
   g.lineCap='round'; g.lineJoin='round';
   const R=t.roads.filter(r=>!r.deckH && !r.bridge);
   const cls=r=>{ const rank=RANK[r.hw]??5; return r.hw==='track'? 0 : rank<=4? 3 : rank<=6? 2 : 1; };
-  for(const r of R){ if(r.hw==='track') continue; const hw=HW_CLASS[r.hw]||3, ew=r.rural? .7 : 1.3;   // krajnica / chodník pod vozovkou
+  for(const r of R){ if(r.hw==='track') continue; const hw=roadHW(r)||3, ew=r.rural? .7 : 1.3;   // krajnica / chodník pod vozovkou
     g.strokeStyle=r.rural? '#a39b86' : '#bdb8ae'; g.lineWidth=Math.max(1,2*(hw+ew)*ppm); path(r.pts); g.stroke(); }
   const COL=['#9d8c6d','#7a7d82','#65686e','#56595f'];
-  for(let c=0;c<4;c++) for(const r of R){ if(cls(r)!==c) continue; g.strokeStyle=COL[c]; g.lineWidth=Math.max(1,2*(HW_CLASS[r.hw]||3)*ppm); path(r.pts); g.stroke(); }
+  for(let c=0;c<4;c++) for(const r of R){ if(cls(r)!==c) continue; g.strokeStyle=COL[c]; g.lineWidth=Math.max(1,2*(roadHW(r)||3)*ppm); path(r.pts); g.stroke(); }
 }
 // cesty, čiary, zebry a koľajnice jednej dlaždice
 function* buildRoadsTile(t){
   const w=WORLD;
-  const curb=newBuilder(), minor=newBuilder(), resid=newBuilder(), main=newBuilder(), marks=newBuilder(), shoulder=newBuilder(), dirt=newBuilder();
+  const curb=newBuilder(), minor=newBuilder(), resid=newBuilder(), main=newBuilder(), marks=newBuilder(), green=newBuilder(), shoulder=newBuilder(), dirt=newBuilder();
   const nearXing=(x,z,r)=>w.xingGrid.query(x,z,[]).some(c=>Math.hypot(c.x-x,c.z-z)<r);
   const inT=(x,z)=>tileAt(x,z)===t;
   let k=0;
   for(const r of t.roads){
-    const hw=HW_CLASS[r.hw]||3, rank=RANK[r.hw]??5;
+    const hw=roadHW(r)||3, rank=RANK[r.hw]??5;
     const B= r.hw==='track'? dirt : rank<=4? main : (rank<=6? resid : minor);
     // mimo mesta: namiesto chodníka úzka štrková krajnica, poľná cesta bez nej
     const E= r.hw==='track'? null : r.rural? shoulder : curb, ew= r.rural? .7 : 1.3;
@@ -422,6 +426,7 @@ function* buildRoadsTile(t){
       if(E) addRibbon(E, run.pts, hw+ew, ROAD_Y, hf, run.prev, run.next);
       addRibbon(B, run.pts, hw, ROAD_Y, hf, run.prev, run.next);
     }
+    laneTaper(r,hw,ew,B,E,inT,hf);                              // plynulé rozšírenie pri zmene počtu pruhov (lanes.js)
     // zaoblené konce a ostré zákruty (križovatky)
     const n=r.pts.length;
     for(const p of [r.pts[0], r.pts[n-1]]) if(inT(p.x,p.z)){ if(E) addDisc(E, p.x, p.z, hw+ew, ROAD_Y, 0, hf); addDisc(B, p.x, p.z, hw, ROAD_Y, 0, hf); }
@@ -432,7 +437,8 @@ function* buildRoadsTile(t){
       if(cos<0.3){ if(E) addDisc(E,p.x,p.z,hw+ew,ROAD_Y,0,hf); addDisc(B,p.x,p.z,hw,ROAD_Y,0,hf); }
     }
     // prerušovaná stredová čiara na hlavných cestách
-    if(rank<=4 && (r.len>60 || r.ramp)) walkPolyline(r.pts, 9, 4, (x,z,dx,dz)=>{ const mx=x+dx*1.5, mz=z+dz*1.5; if(inT(mx,mz) && !nearXing(mx,mz,3.6)) addQuad(marks, mx, mz, dx,dz, 1.5,.1, ROAD_Y, hf); });
+    // cesta s údajmi o pruhoch: čiary, šípky a cyklopruhy podľa OSM (lanes.js)
+    if(!laneMarks(r,marks,green,inT,nearXing,hf) && rank<=4 && (r.len>60 || r.ramp)) walkPolyline(r.pts, 9, 4, (x,z,dx,dz)=>{ const mx=x+dx*1.5, mz=z+dz*1.5; if(inT(mx,mz) && !nearXing(mx,mz,3.6)) addQuad(marks, mx, mz, dx,dz, 1.5,.1, ROAD_Y, hf); });
     if(++k%4===0) yield;
   }
   // zebry: biele pásy (0,5 m) rovnobežné so smerom jazdy, cez celú šírku vozovky
@@ -449,6 +455,7 @@ function* buildRoadsTile(t){
   builderMesh(minor, 0x7a7d82, 2);
   builderMesh(resid, 0x65686e, 3);
   builderMesh(main, 0x56595f, 4);
+  builderMesh(green, 0x8cc596, 4.5);
   builderMesh(marks, 0xf4f4f0, 5);
 
   yield;

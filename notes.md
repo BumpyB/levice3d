@@ -1518,3 +1518,15 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Odhady:** výšky hrádze, hál, nádrží a stien, polomery vrchu a ochodze komínov, sklon panelov, strany s dverami pri hrobke a kaplnke, tvar húfnice v Kalnej (poloha OSM), maľba na stene v Tlmačoch (len okrová plocha).
 - **Vynechané:** bunker UŽ-6a, zákopy na Šiklóši, vartovky, hrobka Majláth, vodné mlyny, kúria Dolný Pial, amfiteáter Pukanec, päť komínov paroplynovej elektrárne (bez fotky alebo výšky).
 - Overené: snímky deň/noc, prejazd autom cez celú hrádzu, nárazy (komín, panely, múzeum, hrobka, pódium), žiadna cesta neprechádza prekážkou, `node --check`, 0 chýb konzoly. Mobil sa netestoval.
+
+### 2026-12-16 – Claude Code: počet jazdných pruhov podľa OSM (`src/lanes.js`, `data/lanes.js`, `tools/lanes.py`)
+
+- **Príčina:** hra počet pruhov nepoznala, šírku a stredovú čiaru brala len z triedy cesty (`HW_CLASS`). Ľ. Štúra pri Lidli má v skutočnosti 3 pruhy a cyklopruhy, kreslila sa ako úzka ulica bez čiar.
+- **Dáta:** `python3 tools/lanes.py > data/lanes.js` (Overpass; voliteľný argument = uložená odpoveď). 618 ciest, z toho 129 s 3 a viac pruhmi, 161 so šípkami; kľúč = id cesty OSM ako v `oneway.js`. Bežné obojsmerné cesty s 2 pruhmi sa neukladajú.
+- **`roadHW(r)` nahrádza `HW_CLASS[r.hw]` vo všetkých moduloch** (šírka vozovky, mosty, lampy, stromy, chodci, minimapa). Výnimka: `trucks.js` triedou cesty vyberá trasy kamiónov.
+- **`laneMarks`** kreslí čiary (plná medzi smermi pri 3+ pruhoch, prerušovaná medzi pruhmi), šípky z `turn:lanes` 13 a 33 m pred koncom úseku, cyklopruhy so zelenou plochou pri križovatke; jednopruhové jednosmerky a objazdy už nemajú stredovú čiaru. **`laneTaper`** plynule rozšíri vozovku tam, kde nadväzuje cesta s viac pruhmi.
+- **`roadLane(r)`:** NPC autá, súperi v pretekoch a autobusy jazdia stredom pravého pruhu; cyklisti v cyklopruhu.
+- **`scene.js`:** `addRibbon` vie premenlivú šírku (pole) a široké cesty majú 5 bodov naprieč (terén cez ne menej prečnieva).
+- **Odhad:** šírka pruhu 3,3 m (diaľnica 3,75 m), cyklopruh 1,8 m; plná čiara medzi smermi je podľa Ľ. Štúra, inde môže byť prerušovaná. Kde OSM pruhy neuvádza, platí trieda cesty.
+- **Známe (staršie):** pri (−6605, 1318) cez cestu prečnieva úzky pásik terénu; bol tam aj predtým.
+- Overené: snímky proti ortofotu, NPC 239 vzoriek, 0 mimo pruhu, žiadna budova v rozšírenej vozovke (len zaparkované auto `pezo` v Hronských Kľačanoch pri okraji), 0 chýb konzoly. Mobil sa netestoval.

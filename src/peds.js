@@ -63,7 +63,7 @@ function buildWalkways(){
   for(const r of W.roads){
     if(!PED_HW.has(r.hw) || r.len<12) continue;
     if(r.rural && !villageRoad(r)) continue;                     // mimo mesta len ulice v dedinách (popri domoch)
-    const off=(HW_CLASS[r.hw]||3)+.75;
+    const off=(roadHW(r)||3)+.75;
     for(const side of [1,-1]){
       let run=[];
       const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(run, br? r : null, r.rural); run=[]; };
