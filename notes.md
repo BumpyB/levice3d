@@ -1505,3 +1505,16 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - Overené: snímky deň/noc, nárazy do vysielača, klopačky a zvonice, 0 chýb. Mobil sa netestoval.
 - **Amfiteáter na Vinohradoch** (`rgBuildAmfi`, OSM uzol 523032038 „letné kino“): pódium, šatne a premietacia budova nahrádzajú LLS objekty `lls8897`–`lls8900` (predtým domy s oknami). Pôdorysy a výšky LLS, tvar strechy, lavice a stĺpy z ortofota 2023 (hľadisko je zarastené). Odhad: javisko, vnútro, plátno, okná, výška stĺpov – fotka zo zeme sa nenašla.
   Overené: `node --check`, snímky deň/noc cez `?dev`, náraz autom do pódia (zastaví 10,6 m od stredu), 0 chýb konzoly; na mobile netestované.
+
+### 2026-12-16 – Claude Code: technické stavby okolia (`src/region-works.js`, predpona `rw`)
+
+- **Priehrada Veľké Kozmálovce** (`rwBuildDam`, OSM 669318652, 96129692): piliere, tri hradené polia s penou, vtok a výtok elektrárne, strojovňa, prístrešok hradidiel; vozovku naďalej stavia `bridges.js`. **Hať a malá elektráreň Nový Tekov** (`rwBuildWeir`, OSM 975063234). Hladina Hrona je v hre nad aj pod haťou rovnaká, spád preto chýba.
+- **Komíny** (`RW_CHIM`): bývalá tepláreň Levice 118 m, paštikáreň Géňa 68 m, Pukanec 66 m, tehelňa 50 m, píla Tlmače 27 m, BAXI 20 m (hranatý). Výšky, typ a fotky: databáza KODA (koda.kominari.cz). BAXI (OSM 58382178) mala kvôli LLS výške komína sedemposchodovú fasádu.
+- **Čističky** (`rwBuildSewage`): Levice – 6 kruhových nádrží s mostmi, vyhnívacie nádrže, šneky; `RW_IND` mení prevádzkové budovy z domov na haly. Malé čističky (513, −5022) a (9024, −4878).
+- **Solárne parky** Mochovce a Drženice (`rwSolarRows`): rady panelov odmerané z ortofota.
+- **Amfiteáter Tlmače** (`rwBuildAmfTlmace`); pri Čajkove (Deberča) a Rybníku (pod Krivínom) ostala len betónová plocha.
+- **Podľa fotiek:** Dom bojovej slávy v Kalnej (Commons), hrobka Kelecsényi v Bardoňove (visitpodhajska.sk), Koháryho kaplnka (Commons; vyňatá z `churchesMark`).
+- **Volania:** `rwMark()` pred `churchesMark()`, `rwClear()` za `rgClear()`, `staticBuild(rwBuild)`.
+- **Odhady:** výšky hrádze, hál, nádrží a stien, polomery vrchu a ochodze komínov, sklon panelov, strany s dverami pri hrobke a kaplnke, tvar húfnice v Kalnej (poloha OSM), maľba na stene v Tlmačoch (len okrová plocha).
+- **Vynechané:** bunker UŽ-6a, zákopy na Šiklóši, vartovky, hrobka Majláth, vodné mlyny, kúria Dolný Pial, amfiteáter Pukanec, päť komínov paroplynovej elektrárne (bez fotky alebo výšky).
+- Overené: snímky deň/noc, prejazd autom cez celú hrádzu, nárazy (komín, panely, múzeum, hrobka, pódium), žiadna cesta neprechádza prekážkou, `node --check`, 0 chýb konzoly. Mobil sa netestoval.

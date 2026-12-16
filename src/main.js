@@ -579,6 +579,7 @@ async function boot(){
     vinohradyMark();       // sídlisko Vinohrady: dvojfarebné paneláky (monuments.js)
     fuelMark();            // benzínky: prístrešky a predajne podľa ortofota, doplnené stanice v okolí (fuel.js)
     vmMark();              // Kalvária, synagóga, farby historických domov (village-marks.js) – pred churchesMark
+    rwMark();              // priehrada, hať, čističky, komíny, amfiteáter Tlmače, kaplnka (region-works.js) – pred churchesMark
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
     nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
@@ -608,7 +609,7 @@ async function boot(){
     artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
-    wtClear(); memClear(); siloClear(); rgClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    wtClear(); memClear(); siloClear(); rgClear(); rwClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
@@ -668,6 +669,7 @@ async function boot(){
     staticBuild(buildFuel);           // benzínky: prístrešky, stojany, predajne, cenové pylóny (fuel.js)
     staticBuild(vmBuild);             // Kalvária, synagóga, sv. Ján Nepomucký, pomník 1849, prícestné kríže (village-marks.js)
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
+    staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
     staticBuild(siloBuild);           // obilné silá Levice (silo.js)
     staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)
     staticBuild(memBuild);            // vojnové pomníky v obciach (memorials.js)
