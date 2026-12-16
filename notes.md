@@ -1530,3 +1530,10 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Odhad:** šírka pruhu 3,3 m (diaľnica 3,75 m), cyklopruh 1,8 m; plná čiara medzi smermi je podľa Ľ. Štúra, inde môže byť prerušovaná. Kde OSM pruhy neuvádza, platí trieda cesty.
 - **Známe (staršie):** pri (−6605, 1318) cez cestu prečnieva úzky pásik terénu; bol tam aj predtým.
 - Overené: snímky proti ortofotu, NPC 239 vzoriek, 0 mimo pruhu, žiadna budova v rozšírenej vozovke (len zaparkované auto `pezo` v Hronských Kľačanoch pri okraji), 0 chýb konzoly. Mobil sa netestoval.
+
+### 2026-12-16 – Claude Code: terén prečnieval cez cesty (`src/scene.js`: `addRibbon`, `groundLiftOver`, `addDisc`)
+
+- **Príčina (staršia, nie od pruhov):** pás vozovky mal naprieč len 2–5 bodov a medzi nimi rovné trojuholníky. Vrchol alebo hrana mriežky terénu (DMR 8 m v meste, 25 m v okolí) pod pásom bola vyššie → cez cestu prečnievali fľaky trávy a krajnice. Najhoršie na svahoch: Turecký rad pri Merkury (~(520, −1300)) a cesta pozdĺž Hrona na severe Tlmáč (~(−5344, −8564)).
+- **`groundLiftOver(B, base, i0)`:** pre každý trojuholník pásu/kruhu nájde presné maximum terénu nad ním (vrcholy mriežky vnútri + priesečníky hrán s čiarami mriežky vrátane uhlopriečky ako v `groundH`) a zdvihne vrcholy tak, aby bol terén aspoň 3 cm pod cestou. Vracia najväčší zdvih. Len pre `hf` = `xcH`/`groundH` (na mostovke nie).
+- **`addRibbon`:** body naprieč všeobecne (K = 2, 3, 5, 9, 17…); ak by bol zdvih > 8 cm, K sa zdvojnásobí (do rozostupu 1,2 m), a ak ani to nestačí, úseky > 2 m sa rozdelia na polovicu (parameter `depth`, max. 3×). Výsledok: z ~6700 pásov ostáva zdvih > 8 cm pri 26, najviac 0,34 m (strmé svahy pri Hrone); auto (výška z `groundH`) tam môže byť o pár cm nižšie ako asfalt.
+- Overené: snímky pred/po (aj pôvodná vetva bez pruhov mala chybu), jazda autom pri Merkury a v Tlmačoch, miesto (−6605, 1318) z minulého záznamu je tiež čisté, `node --check`, 0 chýb konzoly. Stavba dlaždíc ~5 % pomalšia. Mobil sa netestoval.

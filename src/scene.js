@@ -301,10 +301,10 @@ function densify(pts, hw){
 }
 function newBuilder(){ return { pos:[], idx:[] }; }
 // prev/next = susedné body mimo pásu (úsek cesty v dlaždici) – spoj na hranici dlaždice má rovnaký uhol ako celá cesta
-function addRibbon(B, pts, hw, y, hf, prev, next){
+function addRibbon(B, pts, hw, y, hf, prev, next, depth){
   hf=hf||groundH;
   const n=pts.length; if(n<2) return;
-  const base=B.pos.length/3, V=[], wide=(typeof hw==='number'? hw : Math.max(...hw))>5, V5=[]; let need3=false;   // široká vozovka: 5 bodov naprieč, inak cez ňu prečnieva terén
+  const base=B.pos.length/3, i0=B.idx.length, S=[], wide=(typeof hw==='number'? hw : Math.max(...hw))>5; let need3=false, hwMax=0;   // široká vozovka: 5 bodov naprieč, inak cez ňu prečnieva terén
   for(let i=0;i<n;i++){
     let dx0=0,dz0=0,dx1=0,dz1=0;
     if(i>0){ dx0=pts[i].x-pts[i-1].x; dz0=pts[i].z-pts[i-1].z; const l=Math.hypot(dx0,dz0)||1; dx0/=l; dz0/=l; }
@@ -315,31 +315,68 @@ function addRibbon(B, pts, hw, y, hf, prev, next){
     let sc=1;
     if(ml<1e-3){ mx=-dz0; mz=dx0; } else { mx/=ml; mz/=ml; sc=1/Math.max(.5, mx*-dz0+mz*dx0); }
     const hwi=typeof hw==='number'? hw : hw[i], ox=mx*hwi*sc, oz=mz*hwi*sc, x=pts[i].x, z=pts[i].z;   // hw môže byť pole (plynulé rozšírenie vozovky)
+    S.push(x,z,ox,oz); hwMax=Math.max(hwMax,hwi*sc);
+    if(need3) continue;
     const hl=hf(x+ox,z+oz), hc=hf(x,z), hr=hf(x-ox,z-oz);
     if(Math.abs(hc-(hl+hr)/2)>.03) need3=true;                 // priečny zlom terénu → aj stredový bod
-    if(wide){ const a=hf(x+ox/2,z+oz/2), b=hf(x-ox/2,z-oz/2); if(Math.abs(a-(hl+hc)/2)>.02 || Math.abs(b-(hr+hc)/2)>.02) need3=true; V5.push(x+ox,hl+y,z+oz, x+ox/2,a+y,z+oz/2, x,hc+y,z, x-ox/2,b+y,z-oz/2, x-ox,hr+y,z-oz); }
-    V.push(x+ox,hl+y,z+oz, x,hc+y,z, x-ox,hr+y,z-oz);
+    else if(wide){ const a=hf(x+ox/2,z+oz/2), b=hf(x-ox/2,z-oz/2); if(Math.abs(a-(hl+hc)/2)>.02 || Math.abs(b-(hr+hc)/2)>.02) need3=true; }
   }
-  if(need3 && wide){
-    for(const v of V5) B.pos.push(v);
-    for(let i=0;i<n-1;i++) for(let k=0;k<4;k++){ const a=base+i*5+k; B.idx.push(a,a+5,a+1, a+1,a+5,a+6); }
-  }else if(need3){                                             // okraj – stred – okraj
-    for(const v of V) B.pos.push(v);
-    for(let i=0;i<n-1;i++){ const a=base+i*3; B.idx.push(a,a+3,a+1, a+1,a+3,a+4,  a+1,a+4,a+2, a+2,a+4,a+5); }   // CCW zhora
-  }else{
-    for(let i=0;i<n;i++) B.pos.push(V[9*i],V[9*i+1],V[9*i+2], V[9*i+6],V[9*i+7],V[9*i+8]);
-    for(let i=0;i<n-1;i++){ const a=base+i*2; B.idx.push(a,a+2,a+1, a+1,a+2,a+3); }
+  // K bodov naprieč (zľava doprava), trojuholníky CCW zhora
+  const build=K=>{ for(let i=0;i<n;i++){ const x=S[4*i], z=S[4*i+1], ox=S[4*i+2], oz=S[4*i+3];
+      for(let k=0;k<K;k++){ const f=1-2*k/(K-1), px=x+ox*f, pz=z+oz*f; B.pos.push(px,hf(px,pz)+y,pz); } }
+    for(let i=0;i<n-1;i++) for(let k=0;k<K-1;k++){ const a=base+i*K+k; B.idx.push(a,a+K,a+1, a+1,a+K,a+K+1); } };
+  let K=need3? (wide? 5 : 3) : 2; build(K);
+  if(hf!==xcH && hf!==groundH) return;                        // na moste (mostovka) nie – terén pod ním je nižšie
+  // terén nesmie cez pás prečnievať: kde by bolo treba vozovku zdvihnúť o viac ako 8 cm (strmý svah, násyp pri Hrone), viac bodov naprieč
+  let m; while((m=groundLiftOver(B, base, i0))>.08 && 2*hwMax/(K-1)>1.2){ B.pos.length=base*3; B.idx.length=i0; K=2*K-1; build(K); }
+  // nestačí to (terén sa láme pozdĺž cesty medzi bodmi): úseky dlhšie ako 2 m rozdeliť na polovicu a pás postaviť znova
+  if(m>.08 && (depth||0)<3){ const P2=[pts[0]], H2=typeof hw==='number'? hw : [hw[0]]; let split=false;
+    for(let i=1;i<n;i++){ const a=pts[i-1], b=pts[i]; if(Math.hypot(b.x-a.x,b.z-a.z)>2){ split=true; P2.push({ x:(a.x+b.x)/2, z:(a.z+b.z)/2 }); if(H2!==hw) H2.push((hw[i-1]+hw[i])/2); }
+      P2.push(b); if(H2!==hw) H2.push(hw[i]); }
+    if(split){ B.pos.length=base*3; B.idx.length=i0; addRibbon(B, P2, H2, y, hf, prev, next, (depth||0)+1); } }
+}
+// zdvihne vrcholy pásu/kruhu (od vrcholu base, trojuholníky od indexu i0), aby cez ne terén nikde neprečnieval: rovný trojuholník cesty
+// medzi bodmi naprieč neprekryje vrchol ani hranu mriežky terénu, ktorá leží pod ním (vyvýšenina na svahu, násyp pri Hrone)
+function groundLiftOver(B, base, i0){
+  const P=B.pos, I=B.idx, nv=P.length/3-base; if(nv<=0 || I.length<=i0) return 0;
+  const lift=new Float32Array(nv), M=.03;                       // terén aspoň 3 cm pod vozovkou (ROAD_Y je 6 cm nad ním vo vrcholoch)
+  const grids=[];
+  if(DEM.ok) grids.push({ x0:DEM.x0, z0:DEM.z0, s:DEM.step, city:true });
+  if(RDEM.ok) grids.push({ x0:RDEM.x0, z0:RDEM.z0, s:RDEM.step, city:false });
+  for(let t=i0;t<I.length;t+=3){
+    const a=I[t], b=I[t+1], c=I[t+2], ax=P[3*a], ay=P[3*a+1], az=P[3*a+2], bx=P[3*b], by=P[3*b+1], bz=P[3*b+2], cx=P[3*c], cy=P[3*c+1], cz=P[3*c+2];
+    const det=(bx-ax)*(cz-az)-(cx-ax)*(bz-az); if(Math.abs(det)<1e-6) continue;
+    let ex=-1;
+    const test=(x,z)=>{ const u=((x-ax)*(cz-az)-(cx-ax)*(z-az))/det, v=((bx-ax)*(z-az)-(x-ax)*(bz-az))/det;
+      if(u<-1e-4 || v<-1e-4 || u+v>1+1e-4) return; const e=groundH(x,z)+M-(ay+(by-ay)*u+(cy-ay)*v); if(e>ex) ex=e; };
+    test(ax,az); test(bx,bz); test(cx,cz);
+    const inCity=(x,z)=>Math.abs(x)<=WORLD_HALF && Math.abs(z)<=WORLD_HALF, anyCity=inCity(ax,az)||inCity(bx,bz)||inCity(cx,cz), allCity=inCity(ax,az)&&inCity(bx,bz)&&inCity(cx,cz);
+    for(const G of grids){ if(G.city? !anyCity : allCity && DEM.ok) continue;
+      const fa=[(ax-G.x0)/G.s,(az-G.z0)/G.s], fb=[(bx-G.x0)/G.s,(bz-G.z0)/G.s], fc=[(cx-G.x0)/G.s,(cz-G.z0)/G.s];
+      // vrcholy mriežky vnútri trojuholníka
+      for(let i=Math.ceil(Math.min(fa[0],fb[0],fc[0])); i<=Math.max(fa[0],fb[0],fc[0]); i++)
+        for(let j=Math.ceil(Math.min(fa[1],fb[1],fc[1])); j<=Math.max(fa[1],fb[1],fc[1]); j++) test(G.x0+i*G.s, G.z0+j*G.s);
+      // priesečníky hrán trojuholníka s čiarami mriežky (zvislé, vodorovné a uhlopriečky b–c ako v groundH)
+      for(const [p,q] of [[fa,fb],[fb,fc],[fc,fa]]) for(const f of [g=>g[0], g=>g[1], g=>g[0]+g[1]]){
+        const fp=f(p), fq=f(q); if(Math.abs(fq-fp)<1e-9) continue;
+        for(let k=Math.ceil(Math.min(fp,fq)); k<=Math.max(fp,fq); k++){ const s=(k-fp)/(fq-fp); test(G.x0+(p[0]+(q[0]-p[0])*s)*G.s, G.z0+(p[1]+(q[1]-p[1])*s)*G.s); } }
+    }
+    if(ex>0) for(const v of [a,b,c]) if(v>=base && lift[v-base]<ex) lift[v-base]=ex;
   }
+  let mx=0; for(let k=0;k<nv;k++) if(lift[k]>0){ P[3*(base+k)+1]+=lift[k]; if(lift[k]>mx) mx=lift[k]; }
+  return mx;                                                   // najväčší zdvih
 }
 function addDisc(B,x,z,r,y,seg,hf){
-  hf=hf||groundH; seg=seg||10; const c=B.pos.length/3, hc=hf(x,z); B.pos.push(x,hc+y,z);
+  hf=hf||groundH; seg=seg||10; const c=B.pos.length/3, ix0=B.idx.length, hc=hf(x,z); B.pos.push(x,hc+y,z);
   const ring=f=>{ const R=[]; for(let k=0;k<seg;k++){ const a=k/seg*Math.PI*2, px=x+Math.cos(a)*r*f, pz=z+Math.sin(a)*r*f; R.push([px,hf(px,pz),pz]); } return R; };
   const outer=ring(1), inner=ring(.5);
   const two=inner.some((p,k)=>Math.abs(p[1]-(hc+outer[k][1])/2)>.03);   // vnútorný kruh len na zlomenom teréne
-  if(!two){ for(const p of outer) B.pos.push(p[0],p[1]+y,p[2]); for(let k=0;k<seg;k++) B.idx.push(c, c+1+(k+1)%seg, c+1+k); return; }
+  const lift=()=>{ if(hf===xcH || hf===groundH) groundLiftOver(B, c, ix0); };   // terén nesmie prečnievať (ako pri addRibbon)
+  if(!two){ for(const p of outer) B.pos.push(p[0],p[1]+y,p[2]); for(let k=0;k<seg;k++) B.idx.push(c, c+1+(k+1)%seg, c+1+k); lift(); return; }
   for(const p of inner) B.pos.push(p[0],p[1]+y,p[2]); for(const p of outer) B.pos.push(p[0],p[1]+y,p[2]);
   for(let k=0;k<seg;k++){ const k1=(k+1)%seg, i0=c+1+k, i1=c+1+k1, o0=c+1+seg+k, o1=c+1+seg+k1;
     B.idx.push(c,i1,i0, i0,i1,o0, o0,i1,o1); }
+  lift();
 }
 function addQuad(B, x,z, dx,dz, hl,hw, y, hf){   // obdĺžnik so stredom x,z, smer dx,dz (jednotkový)
   hf=hf||groundH;
