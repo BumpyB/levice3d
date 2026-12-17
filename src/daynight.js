@@ -166,7 +166,7 @@ function dnScanTint(){
   scene.traverse(o=>{ const ms=o.material; if(!ms) return;
     for(const m of Array.isArray(ms)? ms : [ms]){
       if(DN.seen.has(m)) continue; DN.seen.add(m);
-      if(m.map && m.map.image && m.map.image._win) dnPatchFacade(m);   // okná vlastných fasád v noci
+      const im=texMemSrc(m.map); if(im && im._win) dnPatchFacade(m);   // okná vlastných fasád v noci
       if(!(m.isMeshBasicMaterial || m.isSpriteMaterial) || !m.color) continue;
       if(m.userData.glow || m.blending===THREE.AdditiveBlending || m.depthTest===false) continue;   // svetlá, bubliny, žiara
       m.userData.dnBase=m.color.clone(); DN.tinted.push(m); DN.lastTint=-1; } });
@@ -185,7 +185,7 @@ function dnWindowMask(cv){
   const t=new THREE.CanvasTexture(m); return t;
 }
 function dnPatchBuildings(){
-  if(typeof BLD_MATS==='undefined' || !BLD_MATS) return;
+  if(typeof BLD_MATS==='undefined' || !BLD_MATS || BLD_ARR) return;   // pole textúr má okná v alfe
   BLD_MATS.forEach((mat,i)=>{ const tex=BLD_TEX[i], cv=tex && tex.image; if(!cv || !cv._win) return;
     const mask=dnWindowMask(cv); mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;
     mat.onBeforeCompile=sh=>{
@@ -212,7 +212,7 @@ function dnFacadeMask(cv){
   return cv._winMask=new THREE.CanvasTexture(m);
 }
 function dnPatchFacade(mat){
-  const tex=mat.map, cv=tex && tex.image; if(!cv || !cv._win || !cv._win.length || mat.userData.dnWin) return;
+  const tex=mat.map, cv=texMemSrc(tex); if(!cv || !cv._win || !cv._win.length || mat.userData.dnWin) return;
   if(!(mat.isMeshLambertMaterial || mat.isMeshPhongMaterial || mat.isMeshStandardMaterial)) return;
   if(typeof BLD_MATS!=='undefined' && BLD_MATS && (BLD_MATS.includes(mat) || BLD_TEX.includes(tex))) return;   // bežné budovy a ich textúry má dnPatchBuildings
   mat.userData.dnWin=true; const mask=dnFacadeMask(cv); mask.flipY=tex.flipY; mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;

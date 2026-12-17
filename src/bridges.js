@@ -136,7 +136,7 @@ const RAMP_LEN=45;   // dĺžka nájazdu na každej strane mosta (m)
 // (vyšší terén na oboch stranách) sa vyplnia so sklonom 5 % – terén okolia pod predĺžením (nie pod mostom) sa zdvihne.
 // nájazdy a zvyšky ciest za nimi majú body v poradí línie mosta – vráti im pôvodný smer cesty (jednosmerky, oneway.js)
 function bridgeRoadsKeepDir(W){
-  for(const r of W.roads){ const P0=r._p0; delete r._p0; if(!P0 || r.pts===P0 || r.pts.length<2) continue;
+  for(const r of W.roads){ const P0=r._p0; r._p0=undefined; if(!P0 || r.pts===P0 || r.pts.length<2) continue;
     const m=Math.max(1,r.pts.length>>1), a=r.pts[m-1], b=r.pts[m], mx=(a.x+b.x)/2, mz=(a.z+b.z)/2;
     let bd=1e18, dot=0; for(let i=1;i<P0.length;i++){ const d=pointSegDist(mx,mz,P0[i-1].x,P0[i-1].z,P0[i].x,P0[i].z);
       if(d<bd){ bd=d; dot=(b.x-a.x)*(P0[i].x-P0[i-1].x)+(b.z-a.z)*(P0[i].z-P0[i-1].z); } }

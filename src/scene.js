@@ -114,16 +114,17 @@ const GROUND_ORTHO={ img:null, graded:false, alpha:.9 };
 const GROUND_ORTHO_GAIN=[1.85,1.55,1.2], GROUND_ORTHO_SAT=1.15;
 function groundOrthoLoad(){
   const D=window.LEVICE_SAT; if(!D || GROUND_ORTHO.img) return Promise.resolve();
-  return new Promise(res=>{ const im=new Image();
+  const [kr,kg,kb]=GROUND_ORTHO_GAIN, S=GROUND_ORTHO_SAT, grade=a=>{
+    for(let i=0;i<a.length;i+=4){ const r=a[i]*kr, gg=a[i+1]*kg, b=a[i+2]*kb, l=.299*r+.587*gg+.114*b;
+      a[i]=l+(r-l)*S; a[i+1]=l+(gg-l)*S; a[i+2]=l+(b-l)*S; } };   // Uint8ClampedArray orezáva 0–255
+  return (MEM_SMALL? memOrthoLoad(D.jpg,grade) : Promise.reject()).catch(()=>new Promise(res=>{ const im=new Image();   // mobil: úsporne (texmem.js), inak celé plátno
     im.onload=()=>{
       try{ const cv=document.createElement('canvas'); cv.width=im.width; cv.height=im.height; const g=cv.getContext('2d'); g.drawImage(im,0,0);
-        const d=g.getImageData(0,0,cv.width,cv.height), a=d.data, [kr,kg,kb]=GROUND_ORTHO_GAIN, S=GROUND_ORTHO_SAT;
-        for(let i=0;i<a.length;i+=4){ const r=a[i]*kr, gg=a[i+1]*kg, b=a[i+2]*kb, l=.299*r+.587*gg+.114*b;
-          a[i]=l+(r-l)*S; a[i+1]=l+(gg-l)*S; a[i+2]=l+(b-l)*S; }   // Uint8ClampedArray orezáva 0–255
+        const d=g.getImageData(0,0,cv.width,cv.height); grade(d.data);
         g.putImageData(d,0,0); GROUND_ORTHO.img=cv; GROUND_ORTHO.graded=true; im.src=''; }   // pôvodný obrázok sa uvoľní
       catch(e){ GROUND_ORTHO.img=im; }
       res(); };
-    im.onerror=()=>res(); im.src=D.jpg; });
+    im.onerror=()=>res(); im.src=D.jpg; }));
 }
 function groundOrthoDraw(g,t,cw,ch,skip){
   const D=window.LEVICE_SAT, im=GROUND_ORTHO.img; if(!im) return;
@@ -135,7 +136,9 @@ function groundOrthoDraw(g,t,cw,ch,skip){
   // obytné zóny, dvory a areály obcí bez ortofota (strechy by sa rozmazali po zemi) – orezanie evenodd: dlaždica mínus polygóny
   if(skip && skip.length){ g.beginPath(); g.rect(-1,-1,cw+2,ch+2); for(const f of skip) f(); g.clip('evenodd'); }
   g.imageSmoothingEnabled=true; g.imageSmoothingQuality='high'; g.globalAlpha=GROUND_ORTHO.alpha;
-  g.drawImage(im, sx,sy,sw,sh, -dx,-dy,cw+2*dx,ch+2*dy);
+  if(im.Y){ const x0=Math.max(0,Math.floor(sx)-1), y0=Math.max(0,Math.floor(sy)-1), x1=Math.min(im.width,Math.ceil(sx+sw)+1), y1=Math.min(im.height,Math.ceil(sy+sh)+1);
+    g.drawImage(memOrthoCrop(im,x0,y0,x1-x0,y1-y0), sx-x0,sy-y0,sw,sh, -dx,-dy,cw+2*dx,ch+2*dy); }
+  else g.drawImage(im, sx,sy,sw,sh, -dx,-dy,cw+2*dx,ch+2*dy);
   // jemné zrno cez ortofoto (8 m/px je zblízka rozmazané): vopred nakreslený vzor, jedno vyplnenie – tisíce malých obdĺžnikov
   // vnútri orezania podľa obcí stáli ~60 ms na dlaždicu (sekanie pri jazde)
   g.globalAlpha=1; g.fillStyle=groundOrthoGrain(g); g.fillRect(-1,-1,cw+2,ch+2);
@@ -228,6 +231,7 @@ function* groundTileTexture(t){
   const tex=new THREE.CanvasTexture(cv);
   tex.anisotropy=t.lite? Math.min(4,renderer.capabilities.getMaxAnisotropy()) : renderer.capabilities.getMaxAnisotropy();
   tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;
+  if(MEM_SMALL) tex.onUpdate=()=>{ tex.onUpdate=null; cv.width=cv.height=1; };   // mobil: po nahratí do grafiky plátno netreba (1 MB na dlaždicu); po strate kontextu sa dlaždice postavia znova (texmem.js)
   return tex;
 }
 

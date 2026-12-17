@@ -15,7 +15,7 @@ function satAvailable(){ return !!window.LEVICE_SAT; }
 
 function satBuild(){
   const D=window.LEVICE_SAT; if(SAT.built || !D) return; SAT.built=true;
-  const img=GROUND_ORTHO.img || new Image(), tex=new THREE.Texture(img);   // ten istý dekódovaný obrázok ako farby polí (scene.js)
+  const img=GROUND_ORTHO.img? (GROUND_ORTHO.img.Y? memOrthoSat(GROUND_ORTHO.img) : GROUND_ORTHO.img) : new Image(), tex=new THREE.Texture(img);   // ten istý dekódovaný obrázok ako farby polí (scene.js)
   if(GROUND_ORTHO.img) tex.needsUpdate=true; else { img.onload=()=>{ tex.needsUpdate=true; }; img.src=D.jpg; }
   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   tex.wrapS=tex.wrapT=THREE.MirroredRepeatWrapping;

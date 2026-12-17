@@ -928,6 +928,7 @@ async function loadCarKit(key, env){
       }
     }
   }
+  memShrinkTex(group,1024);
   // koleso je ~9 dielov s vlastným materiálom (36 volaní na auto + tiene) → jedna sieť: farba, drsnosť a kov vo vrcholoch
   for(const n in W){ const sp=wheelsK[['frontLeft','frontRight','rearLeft','rearRight'].indexOf(n)]; carMergeParts(sp,null,env); carMergeParts(W[n],sp,env); }
   if(!M.npc) carMergeParts(body,null,env,/^(plastic|mirrorGlass|rubberSeal|glassInner|chrome|chromeTrim|caliper|darkMetal|alloy)$/);   // policajná súprava sa prerába na civilnú podľa mien materiálov – nechať

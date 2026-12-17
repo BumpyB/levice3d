@@ -558,7 +558,7 @@ function treesSort(){   // volá tilesInit – zoradenie podľa dlaždíc (poč�
   const T=TREES, n=T.n; for(const t of TILES.list){ t.tr0=0; t.trN=0; } if(!n) return;
   const L=TILES.list, at=new Uint32Array(n), pos=new Uint32Array(L.length+1); L.forEach((t,k)=>{ t._k=k; });
   for(let i=0;i<n;i++){ const k=at[i]=tileAt(T.x[i],T.z[i])._k; pos[k+1]++; }
-  for(let k=0;k<L.length;k++){ L[k].trN=pos[k+1]; pos[k+1]+=pos[k]; L[k].tr0=pos[k]; delete L[k]._k; }
+  for(let k=0;k<L.length;k++){ L[k].trN=pos[k+1]; pos[k+1]+=pos[k]; L[k].tr0=pos[k]; L[k]._k=0; }
   const to=new Uint32Array(n); for(let i=0;i<n;i++) to[i]=pos[at[i]]++;
   for(const k of ['x','z','s','cr','type']){ const a=T[k], b=new a.constructor(n); for(let i=0;i<n;i++) b[to[i]]=a[i]; T[k]=b; }
   T.sorted=true;

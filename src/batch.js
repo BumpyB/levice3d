@@ -191,10 +191,11 @@ function staticBatchRun(){
     const geo=new THREE.BufferGeometry();
     if(col) geo.setAttribute('color',new THREE.BufferAttribute(col,3));
     for(const k of names) geo.setAttribute(k,new THREE.BufferAttribute(out[k],B.o0.geometry.attributes[k].itemSize));
-    geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere();
+    geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere(); if(MEM_SMALL) memCompactGeo(geo);
     const m=new THREE.Mesh(geo,B.mat); m.castShadow=B.o0.castShadow; m.receiveShadow=B.o0.receiveShadow; m.renderOrder=B.o0.renderOrder; m.frustumCulled=B.o0.frustumCulled;
     m.name='static batch'; scene.add(m); STATIC_BATCH.roots.push(m); STATIC_BATCH.after++;
   }
   console.log('Statické zlúčenie: '+STATIC_BATCH.before+' sietí → '+STATIC_BATCH.after);
+  if(MEM_SMALL) for(const r of STATIC_BATCH.roots) memCompact(r);
   staticCells(); STATIC_BATCH.roots.length=0;
 }

@@ -5,7 +5,7 @@
 const TILE_SIZE=400;
 const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0, sync:false };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
 let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
-function sceneAdd(o){ (TILE_PARENT||scene).add(o); }
+function sceneAdd(o){ (TILE_PARENT||scene).add(o); if(TILE_PARENT && MEM_SMALL) memCompact(o); }
 
 function tileIsCity(t){ return t.x0>=-WORLD_HALF && t.x0+TILE_SIZE<=WORLD_HALF && t.z0>=-WORLD_HALF && t.z0+TILE_SIZE<=WORLD_HALF; }
 function tileAt(x,z){

@@ -277,7 +277,7 @@ function sesGroup(L, c0, cullR){
     else { sesHall(K,b); if(b.factory==='tex') SES.nTex++; else SES.nHall++; }
   }
   const conc=mochTex('concrete',1,1);
-  const add=(B,mat)=>{ if(!B.pos.length) return; for(let i=0;i<B.pos.length;i+=3){ B.pos[i]-=c0.x; B.pos[i+2]-=c0.z; } K.grp.add(mochBufMesh(B,mat)); };
+  const add=(B,mat)=>{ if(!B.pos.length) return; for(let i=0;i<B.pos.length;i+=3){ B.pos.a[i]-=c0.x; B.pos.a[i+2]-=c0.z; } K.grp.add(mochBufMesh(B,mat)); };
   add(K.P,new THREE.MeshLambertMaterial({ map:mochPlateTex(), vertexColors:true }));
   add(K.A,new THREE.MeshLambertMaterial({ vertexColors:true }));   // hladká omietka (administratívna budova, pavilón)
   add(K.W,mochWinMat(mochTex('windows',1,1),false));

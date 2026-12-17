@@ -191,7 +191,14 @@ function mochWinMat(tex, always){
   m.customProgramCacheKey=()=>'mochWin'+(always?1:0);
   return m;
 }
-function mochMeshBuf(){ return { pos:[], nrm:[], uv:[], col:[] }; }
+// zoznam čísel rastúci v typovanom poli (push 1–3 hodnôt ako Array) – rozvodne majú státisíce vrcholov, obyčajné polia stáli pri stavbe stovky MB
+class MochFloats{
+  constructor(){ this.a=new Float32Array(1536); this.length=0; }
+  push(x,y,z){ const n=arguments.length; if(this.length+3>this.a.length){ const b=new Float32Array(this.a.length*2); b.set(this.a); this.a=b; }
+    this.a[this.length++]=x; if(n>1) this.a[this.length++]=y; if(n>2) this.a[this.length++]=z; }
+  attr(k){ const r=new THREE.BufferAttribute(this.a.slice(0,this.length),k); return r; }
+}
+function mochMeshBuf(){ return { pos:new MochFloats(), nrm:new MochFloats(), uv:new MochFloats(), col:new MochFloats() }; }
 function mochQuad(B,a,c,ya,yb,n,u0,u1,va,vb,C,yaC,ybC){   // zvislá stena a→c od ya po yb (pri c voliteľne yaC/ybC), n = vonkajšia normála
   const y0c=yaC??ya, y1c=ybC??yb, P=[[a.x,ya,a.z],[c.x,y0c,c.z],[c.x,y1c,c.z],[a.x,yb,a.z]], U=[[u0,va],[u1,y0c===ya? va : va+(y0c-ya)/4],[u1,y1c===yb? vb : vb+(y1c-yb)/4],[u0,vb]];
   // trojuholník (0,1,2) má normálu (−dz, 0, dx) – keď n mieri opačne (vonkajšia normála pôdorysu), poradie sa otočí, inak by bola stena zvonku orezaná
@@ -199,8 +206,9 @@ function mochQuad(B,a,c,ya,yb,n,u0,u1,va,vb,C,yaC,ybC){   // zvislá stena a→c
   for(const i of ord){ B.pos.push(...P[i]); B.uv.push(...U[i]); B.nrm.push(...n); B.col.push(C.r,C.g,C.b); }
 }
 function mochBufMesh(B,mat){
-  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(B.pos,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(B.nrm,3));
-  g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2)); g.setAttribute('color',new THREE.Float32BufferAttribute(B.col,3));
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',B.pos.attr(3)); g.setAttribute('normal',B.nrm.attr(3));
+  if(mat.map) g.setAttribute('uv',B.uv.attr(2));   // bez textúry je uv zbytočné
+  g.setAttribute('color',B.col.attr(3));
   const m=new THREE.Mesh(g,mat); m.castShadow=true; m.receiveShadow=true; return m;
 }
 // výška budovy nad terénom: hlavné budovy z MOCH_BLD (b.lid), inak OSM height/podlažia, inak podľa plochy

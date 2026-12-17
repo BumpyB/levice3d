@@ -550,13 +550,14 @@ function updateSkids(){
 
 /* ---------------- 11. štart aplikácie ---------------- */
 // krátka prestávka počas načítania: prehliadač spracuje kliky a klávesy (zapnutie zvuku) a animácie
-function bootYield(){ return new Promise(r=>setTimeout(r,0)); }
+async function bootYield(){ await new Promise(r=>setTimeout(r,0)); await texMemBoot(); }   // pustí prehliadač k slovu; na mobile zabalí textúry práve postavených stavieb
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
   ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – hrá aj popod hudbu úvodu
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
+    memDropScripts();          // text vykonaných dátových skriptov (texmem.js)
     initThree();
     initSoundtrack();   // beží na pozadí
     const got=await getOsmData();
@@ -567,10 +568,11 @@ async function boot(){
       await new Promise(r=>setTimeout(r,30));
       const all=mergeRegionOsm(got.data);
       const {roadsData,restData}=splitOsm(all);
-      WORLD=buildWorld(roadsData,restData,all.bounds);
+      WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm');
     }
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
+    memReleaseData('dem');
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
     roadTerrainShape();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
@@ -605,6 +607,7 @@ async function boot(){
     prepCrossings();
     await bootYield();
     await buildTrees();    // poloha a druh stromov (siete stavajú dlaždice)
+    memReleaseData('trees');
     await groundOrthoLoad();   // ortofoto pre farby polí okolia (scene.js)
     await bootYield();
     tilesInit();
@@ -666,14 +669,17 @@ async function boot(){
     await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
+    await bootYield();
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotely Atóm a Rozkvet (shops.js)
+    await bootYield();
     staticBuild(buildRailHumps);      // rampy a násypy priecestí (rail-humps.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
     staticBuild(buildFuel);           // benzínky: prístrešky, stojany, predajne, cenové pylóny (fuel.js)
     staticBuild(vmBuild);             // Kalvária, synagóga, sv. Ján Nepomucký, pomník 1849, prícestné kríže (village-marks.js)
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
+    await bootYield();
     staticBuild(siloBuild);           // obilné silá Levice (silo.js)
     staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)
     staticBuild(memBuild);            // vojnové pomníky v obciach (memorials.js)
@@ -682,14 +688,15 @@ async function boot(){
     await bootYield();
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
-    buildSes();            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
+    memCompactNew(buildSes);            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBuild(buildSeps);         // ESt Levice – SEPS 400 kV a 110 kV rozvodňa pri Krížnom vrchu (seps.js)
+    await bootYield();
     staticBuild(vdBuild);           // ESt Veľký Ďur – rozvodňa 400/110 kV (seps-dur.js)
     await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
-    buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
+    memCompactNew(buildMochovce); memCompactLate();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
     await bootYield();
     buildHorizon();
     buildSky();
@@ -732,7 +739,7 @@ async function boot(){
     scene.remove(signPre); signPre.geometry.dispose(); memKeepPrograms();
     buildTimePick();
     menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
-    memReleaseData(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
+    memFreeBldTex(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,400));
     ldSoundStop();

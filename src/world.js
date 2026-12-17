@@ -185,7 +185,7 @@ function buildWorld(roadsData, restData, boundsLL){
       added++;
     }
     let n=0;
-    for(const b of buildings){ const P=b.lparts; if(!P) continue; delete b.lparts;
+    for(const b of buildings){ const P=b.lparts; if(!P) continue; b.lparts=null;
       if(typeof factoryKeepParts==='function' && factoryKeepParts(b.cx,b.cz)) b.sesParts=P;   // SES Tlmače a Textilka: haly z jednotlivých častí LLS (ses.js)
       if(/^Plaváre/.test(b.name||'')){ b.pool=true; b.poolParts=P; }   // plaváreň kreslí buildPool() z jednotlivých častí
       if(b.kind==='hospital' && b.levels>=8 && P.some(L=>L.h>30)){ b.poli=true; b.poliParts=P; }   // poliklinika: buildPoliklinika()

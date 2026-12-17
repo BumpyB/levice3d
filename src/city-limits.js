@@ -4,9 +4,10 @@
    (rovnaká tabuľa s červeným šikmým pásom). Smer do obce = k stredu obce/časti (place z OSM). */
 const CITY_SIGNS={ kit:null, tex:new Map(), n:0, entries:[], bannerT:0, last:null };
 
+function citySignH(sub, hu){ return 150+((sub?1:0)+(hu?1:0))*70; }
 function citySignCanvas(main, sub, hu, end){
   const W=512, lines=[[main,1]].concat(sub? [[sub,.55]] : [], hu? [[hu,.55]] : []);
-  const H=Math.round(150+(lines.length-1)*70), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
+  const H=citySignH(sub,hu), cv=document.createElement('canvas'); cv.width=W; cv.height=H;
   const g=cv.getContext('2d');
   g.fillStyle='#fbfbf8'; g.fillRect(0,0,W,H);
   g.strokeStyle='#111'; g.lineWidth=9; g.strokeRect(14,14,W-28,H-28);
@@ -60,7 +61,8 @@ function initCitySigns(){
       // nie do inej cesty (križovatka)
       let ok=true; WORLD.roadGrid.query(x,z,q); for(const sg of q){ if(sg===s || sg.road===s.road) continue; if(segClosest(x,z,sg.ax,sg.az,sg.bx,sg.bz).d<(sg.hw||3)+.5){ ok=false; break; } }
       if(!ok) continue;
-      const S={ x, z, fx, fz, mat:citySignMat(main,sub,hu,end) }, t=tileAt(x,z); if(!t) continue;   // S je aj zraziteľný objekt (knock.js)
+      const S={ x, z, fx, fz, aspect:citySignH(sub,hu)/512, args:[main,sub,hu,end] }, t=tileAt(x,z);   // textúra vznikne až s dlaždicou (113 plátien = 41 MB)
+      if(!t) continue;   // S je aj zraziteľný objekt (knock.js)
       (t.citySigns||(t.citySigns=[])).push(S); CITY_SIGNS.n++;
       // stĺpiky – kolízia ako stĺpik závory
       const w=citySignWidth(S), lx=-fz, lz=fx;
@@ -68,18 +70,18 @@ function initCitySigns(){
         WORLD.bldGrid.add(px,pz,{ pts:[0,1,2,3].map(i=>({ x:px+Math.cos(i*Math.PI/2)*.12, z:pz+Math.sin(i*Math.PI/2)*.12 })), cx:px, cz:pz, area:.05, levels:0, type:'barrier', noRender:true, id:'csign'+Math.round(px)+'_'+Math.round(pz), rad:1, knock:S, knockKind:'sign' }); }
     }
   }
-  console.log('Tabule obcí: '+CITY_SIGNS.n+' ('+CITY_SIGNS.tex.size+' textúr)');
+  console.log('Tabule obcí: '+CITY_SIGNS.n+'');
 }
-function citySignWidth(S){ return S.mat.userData.aspect>.4? 1.5 : 1.7; }
+function citySignWidth(S){ return S.aspect>.4? 1.5 : 1.7; }
 
 function buildCitySignsTile(t){
   const L=t.citySigns, K=CITY_SIGNS.kit; if(!L || !L.length || !K) return;
   for(const S of L){
-    const gy=groundH(S.x,S.z), w=citySignWidth(S), h=w*S.mat.userData.aspect, bottom=1.55;
+    const gy=groundH(S.x,S.z), w=citySignWidth(S), h=w*S.aspect, mat=citySignMat(...S.args), bottom=1.55;
     const grp=new THREE.Group(); grp.position.set(S.x,gy,S.z); grp.rotation.y=Math.atan2(S.fx,S.fz);   // lokálne +z = čelo tabule
     const top=bottom+h;
     for(const k of [-1,1]){ const p=new THREE.Mesh(K.post,K.postM); p.scale.set(1,top+.05,1); p.position.set(w*.36*k,(top+.05)/2-.05,-.04); p.castShadow=true; grp.add(p); }
-    const plate=new THREE.Mesh(K.plate,[K.backM,K.backM,K.backM,K.backM,S.mat,K.backM]);   // predná strana boxu (+z) = textúra
+    const plate=new THREE.Mesh(K.plate,[K.backM,K.backM,K.backM,K.backM,mat,K.backM]);   // predná strana boxu (+z) = textúra
     plate.scale.set(w,h,1); plate.position.set(0,bottom+h/2,0); plate.castShadow=true; grp.add(plate);
     sceneAdd(grp);
     if(typeof knockRegister==='function') knockRegister(S,'sign',[{ obj:grp }],{ x:S.x, y:gy, z:S.z });   // zraziteľná tabuľa (otáča sa okolo päty = počiatku skupiny)
