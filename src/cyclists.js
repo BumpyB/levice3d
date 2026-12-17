@@ -23,6 +23,7 @@ function cycModel(){   // len bicykel (jazdca kreslí model chodca)
   const st=new THREE.Mesh(K.seat,K.dark); st.position.set(0,.97,-.22); bike.add(st);
   const fk=new THREE.Mesh(K.post,paint); fk.position.set(0,.86,.42); bike.add(fk);
   const hb=new THREE.Mesh(K.bar,K.dark); hb.position.set(0,1.02,.42); bike.add(hb);
+  flatMergeNode(bike,'bicykel'+paint.color.getHex());   // 7 dielov → jedna sieť
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(g); g.userData.bike=bike; return g;
 }
 function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v okolí auta

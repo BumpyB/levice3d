@@ -378,8 +378,7 @@ function artBuildMozaiky(){
 // čistina okolo umeleckého diela – stromy z DMP by inokedy stáli priamo v podstavci
 function artClear(x,z,r){
   FOREST_CLEAR.push({ x:x, z:z, r:r });
-  if(WORLD.treeGrid) WORLD.treeGrid.removeNear(x,z,r);   // len bunky okolia (prechádzať všetky stromy pri každom diele trvalo ~0,9 s)
-  if(typeof TILES!=='undefined' && TILES.list) tilesInRect(x-r,x+r,z-r,z+r,T=>{ if(T.trees) T.trees=T.trees.filter(t=>Math.hypot(t.x-x,t.z-z)>r); });
+  treesClearNear(x,z,r);
 }
 
 // čistina okolo sochy – park má stromy z DMP a podstavec nesmie stáť v kmeni

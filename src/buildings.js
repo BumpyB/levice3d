@@ -200,6 +200,7 @@ function bldInit(){
     let bd=110; for(const l of WORLD.landmarks) if(l.kind==='memorial'){ const c=centroid(l.pts), d=Math.hypot(c.x-A.x,c.z-A.z); if(d<bd){ bd=d; WORLD.squareC=c; } } }
   BLD_TEX=buildingTextures();
   BLD_MATS=BLD_TEX.map(t=>{ const m=new THREE.MeshLambertMaterial({ map:t, vertexColors:true }); m.userData.shared=true; return m; });
+  BLD_ARR=bldArrayMat();
   BLD_CEN=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
   // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
   { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
@@ -238,6 +239,32 @@ function bldInit(){
 // budovy, ktoré kreslí všeobecný kód (zrúcaniny a rotundu kreslí buildCastle(), plaváreň, vežiaky… vlastné funkcie)
 function bldListed(b){ return !b.noRender && !b.custom && !b.ruin && !b.rotunda && !b.pool && !b.vez && !b.poli && !b.druzba; }
 let BLD_MATS=null, BLD_CEN=null;
+// všetky textúry budov ako vrstvy jedného poľa (WebGL2) → budovy dlaždice sú jedna sieť s jedným materiálom, jedno volanie kreslenia
+// namiesto jedného na každú textúru (v meste 130–260 volaní za snímku + tiene). Vrstvu určuje atribút aLay, v alfe je maska okien
+// (0 stena, 128 okno, 255 výklad) – v noci svietia rovnako ako pri dnPatchBuildings (daynight.js), ktorý ostáva pre BLD_MATS.
+let BLD_ARR=null;
+function bldArrayMat(){
+  if(!renderer.capabilities.isWebGL2) return null;
+  const W=512, H=320, n=BLD_TEX.length, data=new Uint8Array(W*H*4*n), cv=texCanvas(W,H,()=>{}), g=cv.getContext('2d',{ willReadFrequently:true });
+  BLD_TEX.forEach((t,l)=>{ const im=t.image; g.imageSmoothingQuality='high'; g.drawImage(im,0,0,W,H);
+    const d=g.getImageData(0,0,W,H).data, kx=W/im.width, ky=H/im.height, o=l*W*H*4; for(let i=3;i<d.length;i+=4) d[i]=0;
+    for(const [x,y,w,h,shop] of im._win||[]){ const x1=Math.min(W,Math.round((x+w-4)*kx)), y1=Math.min(H,Math.round((y+h-4)*ky));
+      for(let j=Math.max(0,Math.round((y+4)*ky));j<y1;j++) for(let i=Math.max(0,Math.round((x+4)*kx));i<x1;i++) d[(j*W+i)*4+3]=shop? 255 : 128; }
+    for(let j=0;j<H;j++) data.set(d.subarray((H-1-j)*W*4,(H-j)*W*4), o+j*W*4); });   // riadky zdola (pole textúr sa neprevracia)
+  const tex=new THREE.DataTexture2DArray(data,W,H,n); tex.format=THREE.RGBAFormat; tex.type=THREE.UnsignedByteType; tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
+  tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; tex.anisotropy=BLD_TEX[0].anisotropy; tex.needsUpdate=true;
+  const m=new THREE.MeshLambertMaterial({ vertexColors:true }); m.userData.shared=true; m.name='budovy';
+  m.onBeforeCompile=sh=>{ sh.uniforms.uBldTex={ value:tex }; sh.uniforms.uDnNight=DN.uNight;
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aLay; varying vec3 vBuv; varying vec3 vDnW;')
+      .replace('#include <project_vertex>','#include <project_vertex>\nvBuv=vec3(uv,aLay); vDnW=(modelMatrix*vec4(transformed,1.0)).xyz;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uBldTex; uniform float uDnNight; varying vec3 vBuv; varying vec3 vDnW;')
+      .replace('#include <map_fragment>','vec4 bt=texture(uBldTex,vec3(vBuv.xy,floor(vBuv.z+.5))); diffuseColor.rgb*=bt.rgb;')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(uDnNight>.01 && bt.a>.25){ vec2 blk=floor(vDnW.xz/23.0);
+    float h=fract(sin(dot(vec4(floor(vBuv.xy),blk),vec4(12.9898,78.233,37.719,4.581)))*43758.5453), p=bt.a>.75? .85 : .34;
+    if(h<p) totalEmissiveRadiance+=uDnNight*(h<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; }`); };
+  return m;
+}
 const BLD_PAL=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
 const BLD_PANEL_PAL=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
 const BLD_ROOFS=[0xa4503a,0x8e4636,0x7c4f40,0xb05c42,0x6f5e58,0x5e5a58];
@@ -260,14 +287,15 @@ function* buildBuildingsTile(t){
   const bucket=(b,m)=>parts[m];
   const flush=()=>{
     const total=parts.reduce((s,B)=>s+B.pos.length/3,0); if(!total) return;
-    const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3);
+    const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3), Y=BLD_ARR? new Float32Array(total) : null;
     let start=0;
     parts.forEach((B,m)=>{ const cnt=B.pos.length/3; if(!cnt) return;
-      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); geo.addGroup(start,cnt,m); start+=cnt; });
+      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); if(Y) Y.fill(m,start,start+cnt); else geo.addGroup(start,cnt,m); start+=cnt; });
+    if(Y) geo.setAttribute('aLay',new THREE.BufferAttribute(Y,1));
     geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
     geo.setAttribute('uv',new THREE.BufferAttribute(U,2)); geo.setAttribute('color',new THREE.BufferAttribute(C,3));
     geo.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geo,BLD_MATS); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
+    const mesh=new THREE.Mesh(geo,BLD_ARR||BLD_MATS); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
     parts=fresh();
   };
   for(const b of t.blds){
@@ -516,9 +544,46 @@ function lidarTrees(){   // vracia generátor (jeden znovu použitý objekt) –
   if(!window.LEVICE_TREES || !window.LEVICE_TREES.b64) return null;
   return (function*(){ yield* dec(window.LEVICE_TREES,true); yield* dec(window.LEVICE_REGION_TREES,false); })();
 }
+// Všetky stromy mapy (~660 tis.) v typovaných poliach – 17 B na strom namiesto samostatného objektu (~110 B + upratovanie pamäte).
+// Po tilesInit sú zoradené podľa dlaždíc (t.tr0 … t.tr0+t.trN). Objekty { x, z, type, s, r, cr } vznikajú až s dlaždicou (treesTileOn)
+// a s ňou aj zaniknú; v WORLD.treeGrid (zrážky) sú preto len stromy postavených dlaždíc.
+const TREE_TYPES=['leaf','conifer','fruit','bush','poplar','poplar'], TREE_R=[.3,.3,.3,0,.3,.4], TREE_GONE=255;   // 5 = vysadený topoľ (hrubší kmeň)
+const TREES={ n:0, x:null, z:null, s:null, cr:null, type:null, sorted:false };
+function treesAdd(x,z,type,s,cr){
+  const T=TREES; if(!T.x || T.n===T.x.length){ const cap=T.x? T.n*2 : 65536;
+    for(const k of ['x','z','s','cr','type']){ const a=new (k==='type'? Uint8Array : Float32Array)(cap); if(T[k]) a.set(T[k]); T[k]=a; } }
+  const i=T.n++; T.x[i]=x; T.z[i]=z; T.s[i]=s; T.cr[i]=cr||0; T.type[i]=type;
+}
+function treesSort(){   // volá tilesInit – zoradenie podľa dlaždíc (počítaním)
+  const T=TREES, n=T.n; for(const t of TILES.list){ t.tr0=0; t.trN=0; } if(!n) return;
+  const L=TILES.list, at=new Uint32Array(n), pos=new Uint32Array(L.length+1); L.forEach((t,k)=>{ t._k=k; });
+  for(let i=0;i<n;i++){ const k=at[i]=tileAt(T.x[i],T.z[i])._k; pos[k+1]++; }
+  for(let k=0;k<L.length;k++){ L[k].trN=pos[k+1]; pos[k+1]+=pos[k]; L[k].tr0=pos[k]; delete L[k]._k; }
+  const to=new Uint32Array(n); for(let i=0;i<n;i++) to[i]=pos[at[i]]++;
+  for(const k of ['x','z','s','cr','type']){ const a=T[k], b=new a.constructor(n); for(let i=0;i<n;i++) b[to[i]]=a[i]; T[k]=b; }
+  T.sorted=true;
+}
+// vyhodí stromy v obdĺžniku, pre ktoré hit(x,z) platí (čistiny okolo pamiatok, areály) – pred stavbou dlaždíc aj po nej
+function treesClear(x0,x1,z0,z1,hit){
+  const T=TREES, run=(a,b)=>{ for(let i=a;i<b;i++){ const x=T.x[i], z=T.z[i]; if(x>=x0 && x<=x1 && z>=z0 && z<=z1 && hit(x,z)) T.type[i]=TREE_GONE; } };
+  if(T.sorted) tilesInRect(x0,x1,z0,z1,t=>{ run(t.tr0,t.tr0+t.trN); if(t.trees) t.trees=t.trees.filter(o=>!hit(o.x,o.z)); }); else run(0,T.n);
+  if(WORLD.treeGrid) WORLD.treeGrid.removeIn(x0,x1,z0,z1,o=>hit(o.x,o.z));
+}
+function treesClearNear(x,z,r){ treesClear(x-r,x+r,z-r,z+r,(a,b)=>Math.hypot(a-x,b-z)<=r); }
+// zrazený strom si pamätá, že leží (knock.js) – po novej stavbe dlaždice sa použije ten istý objekt
+function treesKeepFallen(t,list){ for(const F of KNOCK.fallen) if(F.tile===t){ const i=list.findIndex(o=>o.x===F.o.x && o.z===F.o.z); if(i>=0) list[i]=F.o; } return list; }
+function treesTileOn(t){
+  const T=TREES, L=[]; for(let i=t.tr0;i<t.tr0+t.trN;i++){ const k=T.type[i]; if(k===TREE_GONE || waterInStream(T.x[i],T.z[i])) continue;   // v koryte potoka by strom visel
+    L.push({ x:T.x[i], z:T.z[i], type:TREE_TYPES[k], s:T.s[i], r:TREE_R[k], cr:T.cr[i] }); }
+  t.trees=treesKeepFallen(t,L); for(const o of t.trees) if(o.r) WORLD.treeGrid.add(o.x,o.z,o);
+}
+function treesTileOff(t){   // volá tileUnload; les (t.fspots) sa pri ďalšej stavbe vygeneruje rovnaký (pevné semienko)
+  if(!t.trees && !t.fspots) return; t.trees=null; t.fspots=null;
+  WORLD.treeGrid.removeIn(t.x0,t.x0+TILE_SIZE,t.z0,t.z0+TILE_SIZE,o=>tileAt(o.x,o.z)===t);
+}
 async function buildTrees(){
-  const w=WORLD, spots=[];
-  const add=(x,z,type,s,cr)=>{ if(isFree(x,z,type==='bush'?.6:1.0)) spots.push({ x, z, type, s, r:type==='bush'?0:.3, cr }); };
+  const w=WORLD, TI={ leaf:0, conifer:1, fruit:2, bush:3 };
+  const add=(x,z,type,s,cr)=>{ if(isFree(x,z,type==='bush'?.6:1.0)) treesAdd(x,z,TI[type],s,cr); };
   const lid=lidarTrees();
   if(lid){
     // druh podľa OSM plochy, v ktorej strom stojí (cintorín – tuje a smreky, záhradky a sady – ovocné, les – zmiešaný)
@@ -546,7 +611,7 @@ async function buildTrees(){
       add(t.x,t.z,type,s,t.r);
     }
   } else {
-    const CAP=4200, add0=(x,z,type,s)=>{ if(spots.length<CAP) add(x,z,type,s); };
+    const CAP=4200, add0=(x,z,type,s)=>{ if(TREES.n<CAP) add(x,z,type,s); };
     const fill=(pts,per,type,maxN)=>{   // náhodne v polygóne: 1 strom na `per` m²
       let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
       const n=Math.min(maxN, Math.round(Math.abs(polyArea(pts))/per));
@@ -566,37 +631,43 @@ async function buildTrees(){
       fill(p.pts, per, p.kind==='cemetery'? ()=>Math.random()<.5?'conifer':'leaf' : p.kind==='allotments'? 'fruit' : 'leaf', 400); }
   }
   w.treeGrid=makeGrid(20);
-  for(const t of spots) if(t.r) w.treeGrid.add(t.x,t.z,t);
-  roadPoplars(spots);   // vysoké topole popri Tlmačskej ceste
-  w.treeSpots=spots;
+  roadPoplars();   // vysoké topole popri Tlmačskej ceste
   // modely (metre): kmeň, guľatá koruna listnáča, ihličnan, ovocný strom, krík
   const trunkGeo=new THREE.CylinderGeometry(.16,.26,3.4,5,1,true); trunkGeo.translate(0,1.7,0);
   const crownGeo=new THREE.IcosahedronGeometry(2.8,0); crownGeo.scale(1,.85,1); crownGeo.translate(0,5.5,0);
   const coneGeo=new THREE.ConeGeometry(2.1,7.6,7); coneGeo.translate(0,5.2,0);
   const bushGeo=new THREE.IcosahedronGeometry(1.15,0); bushGeo.scale(1,.75,1); bushGeo.translate(0,.75,0);
-  const trunkMat=new THREE.MeshLambertMaterial({ color:0x6f4c2e });
   const leafMat=new THREE.MeshPhongMaterial({ color:0xffffff, flatShading:true, shininess:4 });
   // guľa obaľujúca celú dlaždicu (InstancedMesh sa orezáva podľa nej)
   const RAD=TILE_SIZE*.75+20;
   const sph=g=>{ const c=g.clone(); c.boundingSphere=new THREE.Sphere(new THREE.Vector3(), RAD); c.userData.shared=true; return c; };
-  trunkMat.userData.shared=leafMat.userData.shared=true;
+  leafMat.userData.shared=true;
   const poplarGeo=new THREE.IcosahedronGeometry(1,1); poplarGeo.scale(1.7,10.5,1.7); poplarGeo.translate(0,14.5,0);   // stĺpovitá koruna topoľa (~4–25 m)
-  TREE_KIT={ trunk:sph(trunkGeo), crown:sph(crownGeo), cone:sph(coneGeo), bush:sph(bushGeo), poplar:sph(poplarGeo), trunkMat, leafMat };
-  const n=t=>spots.filter(s=>s.type===t).length;
-  console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+spots.length+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+n(t)).join(', ')+')');
+  // kmeň je súčasť siete koruny (aTr = 1 → farba kmeňa namiesto farby koruny): polovica volaní kreslenia stromov, aj v tieňoch
+  const withTrunk=(crown,sx,sy)=>{ const a=crown.index? crown.toNonIndexed() : crown, n=a.attributes.position.count, g=new THREE.BufferGeometry();
+    let b=null, nb=0; if(sx){ b=trunkGeo.toNonIndexed(); b.scale(sx,sy,sx); nb=b.attributes.position.count; }
+    for(const k of ['position','normal']){ const A=new Float32Array((n+nb)*3); A.set(a.attributes[k].array); if(b) A.set(b.attributes[k].array,n*3); g.setAttribute(k,new THREE.BufferAttribute(A,3)); }
+    g.setAttribute('aTr',new THREE.BufferAttribute(new Float32Array(n+nb).fill(1,n),1)); return sph(g); };
+  leafMat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aTr;')
+    .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n if(aTr>.5) vColor.xyz=vec3(.435,.298,.18);\n#endif'); };   // 0x6f4c2e
+  TREE_KIT={ crown:withTrunk(crownGeo,1,1), cone:withTrunk(coneGeo,1,1), bush:withTrunk(bushGeo,0), poplar:withTrunk(poplarGeo,1.3,2.55), leafMat };
+  const cnt=[0,0,0,0,0,0]; for(let i=0;i<TREES.n;i++) cnt[TREES.type[i]]++;
+  console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+TREES.n+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+cnt[TI[t]]).join(', ')+')');
 }
 let TREE_KIT=null;
 // stromoradie vysokých topoľov po oboch stranách Tlmačskej cesty mimo mesta: skutočné stromy DMP 1.0 pri ceste sa
 // premenia na topole, procedurálne (~10 m) len tam, kde reálny strom nie je
-function roadPoplars(spots){
+function roadPoplars(){
   // len stromy v obdĺžniku okolo Tlmačskej cesty (nearestRoad pre státisíce stromov okolia trvalo sekundy)
   let x0=1e9, x1=-1e9, z0=1e9, z1=-1e9;
   for(const r of WORLD.roads) if(r.name==='Tlmačská cesta') for(const p of r.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
   x0-=20; x1+=20; z0-=20; z1+=20;
-  for(const t of spots){ if(t.x<x0 || t.x>x1 || t.z<z0 || t.z>z1) continue;
-    if(inCity(t.x,t.z) || t.type==='bush' || t.type==='conifer') continue;
-    const nr=nearestRoad(t.x,t.z); if(nr && nr.seg.road && nr.seg.road.name==='Tlmačská cesta' && nr.d<15){ t.type='poplar'; t.s=.85+Math.min(1,(t.cr||2.5)/4.5)*.3; } }
-  const near=[], realNear=(x,z)=>{ WORLD.treeGrid.query(x,z,near); for(const o of near) if(o.cr && Math.hypot(o.x-x,o.z-z)<9) return true; return false; };
+  const T=TREES, G=makeGrid(20);   // stromy okolo cesty (realNear)
+  for(let i=0;i<T.n;i++){ const x=T.x[i], z=T.z[i]; if(x<x0 || x>x1 || z<z0 || z>z1) continue;
+    if(T.type[i]!==3 && T.cr[i]) G.add(x,z,{ x, z });
+    if(inCity(x,z) || T.type[i]===3 || T.type[i]===1) continue;
+    const nr=nearestRoad(x,z); if(nr && nr.seg.road && nr.seg.road.name==='Tlmačská cesta' && nr.d<15){ T.type[i]=4; T.s[i]=.85+Math.min(1,(T.cr[i]||2.5)/4.5)*.3; } }
+  const near=[], realNear=(x,z)=>{ G.query(x,z,near); for(const o of near) if(Math.hypot(o.x-x,o.z-z)<9) return true; return false; };
   let rs=7; const rnd=()=>{ rs=(rs*16807)%2147483647; return rs/2147483647; };
   for(const r of WORLD.roads){ if(r.name!=='Tlmačská cesta' || !r.rural) continue;
     const off=(roadHW(r)||4)+3.2;
@@ -606,7 +677,7 @@ function roadPoplars(spots){
       if(realNear(px,pz)) return;                                                  // tu stojí skutočný strom z DMP 1.0
       const nr=nearestRoad(px,pz); if(nr && nr.seg.road!==r && nr.d<nr.seg.hw+5) return;   // križovatka / iná cesta
       if(!isFree(px,pz,2)) return;
-      spots.push({ x:px, z:pz, type:'poplar', s:.85+rnd()*.3, r:.4, cr:2 }); });
+      treesAdd(px,pz,5,.85+rnd()*.3,2); });
   }
 }
 // otočenie, výška a farba stromu sa rátajú až pri stavbe dlaždice, zo semienka podľa polohy – strom vyzerá vždy rovnako
@@ -619,11 +690,11 @@ function treeLook(t){
 }
 // stromy jednej dlaždice: InstancedMesh-e v skupine so stredom v strede dlaždice
 function buildTreesTile(t){
-  const list=t.trees && t.trees.filter(s=>!waterInStream(s.x,s.z)); if(!list || !list.length || !TREE_KIT) return;   // v koryte potoka by strom visel
+  if(!TREE_KIT) return; if(!t.trees) treesTileOn(t); const list=t.trees; if(!list.length) return;
   const K=TREE_KIT, cx=t.x0+TILE_SIZE/2, cz=t.z0+TILE_SIZE/2, cy=groundH(cx,cz);
   const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
   const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };
-  const trunks=mk(K.trunk,K.trunkMat,cnt(t=>t.type!=='bush')), crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
+  const crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
         cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush')), poplars=mk(K.poplar,K.leafMat,cnt(t=>t.type==='poplar'));
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
   let parts=null;
@@ -632,14 +703,12 @@ function buildTreesTile(t){
   for(const t of list){ parts=[];
     const k=t.type==='fruit'&&!t.cr? t.s*.62 : t.s, V=t.col? t : treeLook(t);   // les (forest.js) má vzhľad uložený
     q.setFromAxisAngle(up,V.rot); p.set(t.x-cx,groundH(t.x,t.z)-.1-cy,t.z-cz); s.set(k,k*V.sy,k); m4.compose(p,q,s);
-    if(t.type==='poplar'){ s.set(k*1.3,k*2.6,k*1.3); m4.compose(p,q,s); put(trunks); s.set(k,k*V.sy,k); m4.compose(p,q,s); }   // vyšší a hrubší kmeň
-    else if(t.type!=='bush') put(trunks);
     col.setHSL(V.col[0],V.col[1],V.col[2]);
     put(t.type==='leaf'||t.type==='fruit'? crowns : t.type==='conifer'? cones : t.type==='poplar'? poplars : bushes, col);
     if(t.r) reg.push([t,parts,p.clone()]);   // stromy s kmeňom (kolízia) sa dajú zraziť
   }
   if(typeof knockRegister==='function') for(const [t,ps,pv] of reg) knockRegister(t,'tree',ps,pv);
-  for(const im of [trunks,crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; imCullOn(im); }   // za kamerou sa nekreslia
+  for(const im of [crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; imCullOn(im); }   // za kamerou sa nekreslia
   t.group.add(grp); (t.lod||(t.lod=[])).push(grp);   // ďaleko sa skryje (tilesLod)
 }
 

@@ -1370,8 +1370,7 @@ function updateProtesters(dt, live){
 // fontána Púpava je buildFountain() (castle.js). Polohy prepočítané zo snímky (mierka ~0,26 m/px, otočenie −3,4°).
 // odstráni stromy (z lidaru) v kruhu – pred stavbou dlaždíc (dlaždica aj kolízie)
 function removeTreesNear(x,z,r){
-  tilesInRect(x-r,x+r,z-r,z+r,T=>{ T.trees=T.trees.filter(t=>Math.hypot(t.x-x,t.z-z)>r); });
-  if(WORLD.treeGrid) WORLD.treeGrid.removeNear(x,z,r);
+  treesClearNear(x,z,r);
 }
 function buildSquare(){
   const C=WORLD.squareC; if(!C) return;

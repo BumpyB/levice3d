@@ -3,7 +3,7 @@
 // (časovo rozložené na viac snímok), vzdialené dlaždice sa uvoľnia. Kolízie, graf ciest a ostatné
 // dáta (WORLD) sú pre celú mapu naraz; jedinečné stavby (stanica, hrad, mosty…) sa stavajú raz pri štarte.
 const TILE_SIZE=400;
-const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0 };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
+const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0, sync:false };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
 let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
 function sceneAdd(o){ (TILE_PARENT||scene).add(o); }
 
@@ -31,11 +31,11 @@ function tilesInit(){
   T.nx=Math.max(1,Math.ceil((W.maxX-W.minX)/TILE_SIZE-1e-6)); T.nz=Math.max(1,Math.ceil((W.maxZ-W.minZ)/TILE_SIZE-1e-6));
   T.list=[];
   for(let j=0;j<T.nz;j++) for(let i=0;i<T.nx;i++)
-    T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:[], woods:[], state:0, group:null, gen:null });
+    T.list.push({ i, j, key:i+','+j, x0:T.x0+i*TILE_SIZE, z0:T.z0+j*TILE_SIZE, blds:[], roads:[], rails:[], trees:null, woods:[], state:0, group:null, gen:null });
   for(const b of W.buildings) if(bldListed(b) && !b.ghost) tileAt(b.cx,b.cz).blds.push(b);
   for(const r of W.roads){ const m=(roadHW(r)||3)+3, bb=bboxOf(r,m); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.roads.push(r)); }
   for(const r of W.rails){ const bb=bboxOf(r,3); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>t.rails.push(r)); }
-  for(const t of W.treeSpots||[]) tileAt(t.x,t.z).trees.push(t);
+  treesSort();   // rozsahy stromov dlaždíc (buildings.js)
   // lesy okolia (v meste sú stromy z lidaru)
   for(const wd of W.woods){ const bb=bboxOf(wd,FOREST_CELL); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>{ if(!tileIsCity(t)) t.woods.push(wd); }); }
   if(IS_TOUCH){ T.R_LOAD=900; T.R_KEEP=1150; }      // mobil: kratší dohľad (výkon, pamäť)
@@ -61,7 +61,7 @@ function tileStep(t){
   try{ if(t.gen.next().done){ t.gen=null; t.state=2; TILES.built++; if(t.oldGroup){ tileDisposeGroup(t.oldGroup); t.oldGroup=null; } } }   // stará (zjednodušená) verzia zmizne až keď je nová hotová
   finally{ TILE_PARENT=null; }
 }
-function tileFinish(t){ if(t.state===2 && !t.lite) return; if(t.state===2) tileUnload(t); if(t.state===0){ t.lite=false; tileStart(t); } while(t.state===1) tileStep(t); }
+function tileFinish(t){ if(t.state===2 && !t.lite) return; if(t.state===2) tileUnload(t); if(t.state===0){ t.lite=false; tileStart(t); } TILES.sync=true; try{ while(t.state===1) tileStep(t); }finally{ TILES.sync=false; } }
 function tileDisposeGroup(g){
   scene.remove(g);
   g.traverse(o=>{
@@ -82,6 +82,7 @@ function tileUnload(t){
     const ms=o.material? (Array.isArray(o.material)? o.material : [o.material]) : [];
     for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
   });
+  treesTileOff(t);
   t.group=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
 }
 // hneď postav všetko do vzdialenosti r (štart, presun auta)
@@ -118,10 +119,11 @@ function updateTiles(x,z,budget){
     for(const t of T.list){ if(t.state!==2 || t.ftrees || !t.fspots || !t.fspots.length) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
     if(best){ forestTreesOn(best); T.forestOn.push(best); }
   }
+  const waits=t=>t.fwait && !t.fwait.res && !t.fwait.fail;      // les sa počíta v pracovnom vlákne (forest.js) – zatiaľ sa stavia iná dlaždica
   do{
-    if(!T.cur || T.cur.state!==1){
+    if(!T.cur || T.cur.state!==1 || waits(T.cur)){
       let best=null, bd=T.R_LOAD;
-      for(const t of T.list){ if(t.state===2) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
+      for(const t of T.list){ if(t.state===2 || waits(t)) continue; const d=tileDist(t,x,z); if(d<bd){ bd=d; best=t; } }
       T.cur=best; if(!best) return;
       if(best.state===0){ best.lite=bd>T.R_FULL; tileStart(best); }
     }

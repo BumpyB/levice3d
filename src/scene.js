@@ -386,6 +386,13 @@ function addQuad(B, x,z, dx,dz, hl,hw, y, hf){   // obdĺžnik so stredom x,z, s
   B.idx.push(c,c+2,c+1, c+1,c+2,c+3);
 }
 const BUILDER_MATS=new Map();
+function builderMeshLayers(L, order){
+  const all=newBuilder(), n=L.map(q=>q[0].pos.length/3), tot=n.reduce((a,b)=>a+b,0); if(!tot) return null;
+  const col=new Float32Array(tot*3), c=new THREE.Color(); let o=0;
+  L.forEach(([B,hex],k)=>{ for(const v of B.pos) all.pos.push(v); for(const i of B.idx) all.idx.push(i+o);
+    c.setHex(hex); for(let i=o;i<o+n[k];i++){ col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; } o+=n[k]; });
+  const m=builderMesh(all, 0xffffff, order, { vertexColors:true }); if(m) m.geometry.setAttribute('color',new THREE.BufferAttribute(col,3)); return m;
+}
 function builderMesh(B, color, order, opts){
   if(!B.idx.length) return null;
   const geo=new THREE.BufferGeometry();
@@ -486,14 +493,10 @@ function* buildRoadsTile(t){
     for(let k=0;k<n;k++){ const o=k-(n-1)/2; addQuad(marks, c.x+nx*o, c.z+nz*o, c.dx, c.dz, 1.6, .25, ROAD_Y, hf); }
   }
   yield;
-  builderMesh(curb, 0xbdb8ae, 1);
-  builderMesh(shoulder, 0xa39b86, 1);
-  builderMesh(dirt, 0x9d8c6d, 2);
-  builderMesh(minor, 0x7a7d82, 2);
-  builderMesh(resid, 0x65686e, 3);
-  builderMesh(main, 0x56595f, 4);
-  builderMesh(green, 0x8cc596, 4.5);
-  builderMesh(marks, 0xf4f4f0, 5);
+  // tri siete namiesto ôsmich (farba vo vrcholoch); vrstvy v jednej sieti sa kreslia v poradí, v akom sú v nej uložené
+  builderMeshLayers([[curb,0xbdb8ae],[shoulder,0xa39b86]], 1);
+  builderMeshLayers([[dirt,0x9d8c6d],[minor,0x7a7d82],[resid,0x65686e],[main,0x56595f]], 3);
+  builderMeshLayers([[green,0x8cc596],[marks,0xf4f4f0]], 5);
 
   yield;
   // koľajnice (dve, posunuté o ±0,75 m od osi)

@@ -132,6 +132,29 @@ function staticBatchable(o){
   if(!g.attributes.position) return false;
   let vis=true; o.traverseAncestors(a=>{ if(!a.visible) vis=false; }); return vis && o.visible;
 }
+// obyčajný jednofarebný Lambert (v pamätihodnostiach ich je ~900, líšia sa len farbou): spoločný materiál, farba ide do vrcholov.
+// Nie materiály, ktoré sa neskôr menia (svetlá čerpacej stanice v noci) alebo majú vlastný shader či značku v userData.
+const STATIC_FLAT={};
+// diely pod uzlom `node` (jednofarebný Lambert, navzájom sa nehýbu) zlúči do jednej siete s farbou vo vrcholoch; kľúč = spoločná geometria kópií
+const FLAT_GEO=new Map();
+function flatMergeNode(node, key){
+  node.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(node.matrixWorld).invert(), L=[];
+  node.traverse(o=>{ if(o!==node && o.isMesh && !o.isInstancedMesh && staticFlatMat(o.material)) L.push(o); }); if(L.length<2) return;
+  let geo=key && FLAT_GEO.get(key);
+  if(!geo){ const P=[], N=[], C=[], v=new THREE.Vector3(), M=new THREE.Matrix4(), nm=new THREE.Matrix3();
+    for(const o of L){ const g=o.geometry.index? o.geometry.toNonIndexed() : o.geometry, p=g.attributes.position, q=g.attributes.normal, c=o.material.color; M.multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(M);
+      for(let i=0;i<p.count;i++){ v.fromBufferAttribute(p,i).applyMatrix4(M); P.push(v.x,v.y,v.z); v.fromBufferAttribute(q,i).applyMatrix3(nm).normalize(); N.push(v.x,v.y,v.z); C.push(c.r,c.g,c.b); } }
+    geo=new THREE.BufferGeometry(); for(const [k,a] of [['position',P],['normal',N],['color',C]]) geo.setAttribute(k,new THREE.Float32BufferAttribute(a,3)); geo.computeBoundingSphere(); if(key) FLAT_GEO.set(key,geo); }
+  const m=new THREE.Mesh(geo,staticFlatMat(L[0].material)); m.castShadow=L.some(o=>o.castShadow); m.receiveShadow=L.some(o=>o.receiveShadow);
+  for(const o of L) o.parent.remove(o); node.add(m); return m;
+}
+function staticFlatMat(m){
+  if(m.type!=='MeshLambertMaterial' || m.map || m.emissiveMap || m.alphaMap || m.aoMap || m.lightMap || m.envMap || m.vertexColors || m.transparent || m.opacity<1 || m.alphaTest || m.polygonOffset || m.wireframe
+    || !m.fog || !m.visible || !m.depthWrite || !m.depthTest || m.emissive.getHex() || m.onBeforeCompile!==THREE.Material.prototype.onBeforeCompile) return null;
+  for(const k in m.userData) if(k!=='shared') return null;
+  if(typeof FUEL_ST!=='undefined' && (Object.values(FUEL_ST.M||{}).includes(m) || (FUEL_ST.lit||[]).some(q=>q[0]===m))) return null;
+  return STATIC_FLAT[m.side]||(STATIC_FLAT[m.side]=Object.assign(new THREE.MeshLambertMaterial({ vertexColors:true, side:m.side }),{ name:'farba vrcholov', userData:{ shared:true } }));
+}
 function staticBatchRun(){
   const buckets=new Map(), _c=new THREE.Vector3();
   for(const r of STATIC_BATCH.roots){ r.updateMatrixWorld(true);
@@ -139,17 +162,18 @@ function staticBatchRun(){
       const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere();
       _c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
       const sig=Object.keys(g.attributes).sort().map(k=>k+g.attributes[k].itemSize).join(',');
-      const key=[o.material.uuid,sig,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
-      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:o.material, list:[], o0:o }); B.list.push(o); }); }
+      const fm=staticFlatMat(o.material), key=[fm? 'farba'+o.material.side : o.material.uuid, fm? '' : sig,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
+      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:fm||o.material, flat:!!fm, list:[], o0:o }); B.list.push(o); }); }
   STATIC_BATCH.before=0; STATIC_BATCH.after=0;
   const nm=new THREE.Matrix3(), v=new THREE.Vector3();
   for(const B of buckets.values()){
     STATIC_BATCH.before+=B.list.length;
     if(B.list.length<2){ STATIC_BATCH.after++; continue; }
-    const names=Object.keys(B.o0.geometry.attributes); let nv=0, ni=0;
+    const names=B.flat? ['position','normal'] : Object.keys(B.o0.geometry.attributes); let nv=0, ni=0;
     for(const o of B.list){ const g=o.geometry; nv+=g.attributes.position.count; ni+=g.index? g.index.count : g.attributes.position.count; }
     const out={}; for(const k of names) out[k]=new Float32Array(nv*B.o0.geometry.attributes[k].itemSize);
     const idx=nv>65535? new Uint32Array(ni) : new Uint16Array(ni);
+    const col=B.flat? out.color=new Float32Array(nv*3) : null;
     let vo=0, io=0;
     for(const o of B.list){ const g=o.geometry, n=g.attributes.position.count, M=o.matrixWorld, flip=M.determinant()<0; nm.getNormalMatrix(M);
       for(const k of names){ const a=g.attributes[k], s=a.itemSize, dst=out[k];
@@ -157,6 +181,7 @@ function staticBatchRun(){
           if(k==='position'){ v.fromBufferAttribute(a,i).applyMatrix4(M); dst[(vo+i)*3]=v.x; dst[(vo+i)*3+1]=v.y; dst[(vo+i)*3+2]=v.z; }
           else if(k==='normal'){ v.fromBufferAttribute(a,i).applyMatrix3(nm).normalize(); dst[(vo+i)*3]=v.x; dst[(vo+i)*3+1]=v.y; dst[(vo+i)*3+2]=v.z; }
           else for(let c=0;c<s;c++) dst[(vo+i)*s+c]=a.array[i*s+c]; } }
+      if(col){ const c=o.material.color; for(let i=vo;i<vo+n;i++){ col[i*3]=c.r; col[i*3+1]=c.g; col[i*3+2]=c.b; } }
       const src=g.index? g.index.array : null, cnt=src? src.length : n;
       for(let i=0;i<cnt;i+=3){ const a=src? src[i] : i, b=src? src[i+1] : i+1, c=src? src[i+2] : i+2;   // zrkadlený diel: opačné poradie
         idx[io++]=vo+a; idx[io++]=vo+(flip? c : b); idx[io++]=vo+(flip? b : c); }
@@ -164,6 +189,7 @@ function staticBatchRun(){
       o.parent.remove(o);
     }
     const geo=new THREE.BufferGeometry();
+    if(col) geo.setAttribute('color',new THREE.BufferAttribute(col,3));
     for(const k of names) geo.setAttribute(k,new THREE.BufferAttribute(out[k],B.o0.geometry.attributes[k].itemSize));
     geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere();
     const m=new THREE.Mesh(geo,B.mat); m.castShadow=B.o0.castShadow; m.receiveShadow=B.o0.receiveShadow; m.renderOrder=B.o0.renderOrder; m.frustumCulled=B.o0.frustumCulled;

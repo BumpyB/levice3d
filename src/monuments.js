@@ -13,8 +13,7 @@ const SIKLOS_CLEAR=38;     // m – čistina okolo pamätníka (les OSM aj strom
 function siklosClearTrees(){
   const c=project(48.182837,18.643163);
   FOREST_CLEAR.push({ x:c.x, z:c.z, r:SIKLOS_CLEAR });
-  if(WORLD.treeGrid) WORLD.treeGrid.removeNear(c.x,c.z,SIKLOS_CLEAR);
-  if(typeof TILES!=='undefined' && TILES.list) tilesInRect(c.x-SIKLOS_CLEAR,c.x+SIKLOS_CLEAR,c.z-SIKLOS_CLEAR,c.z+SIKLOS_CLEAR,T=>{ if(T.trees) T.trees=T.trees.filter(t=>Math.hypot(t.x-c.x,t.z-c.z)>SIKLOS_CLEAR); });
+  treesClearNear(c.x,c.z,SIKLOS_CLEAR);
 }
 function buildSiklos(){
   const c=project(48.182837,18.643163), K=SIKLOS_K;

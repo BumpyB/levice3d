@@ -928,6 +928,11 @@ async function loadCarKit(key, env){
       }
     }
   }
+  // koleso je ~9 dielov s vlastným materiálom (36 volaní na auto + tiene) → jedna sieť: farba, drsnosť a kov vo vrcholoch
+  for(const n in W){ const sp=wheelsK[['frontLeft','frontRight','rearLeft','rearRight'].indexOf(n)]; carMergeParts(sp,null,env); carMergeParts(W[n],sp,env); }
+  if(!M.npc) carMergeParts(body,null,env,/^(plastic|mirrorGlass|rubberSeal|glassInner|chrome|chromeTrim|caliper|darkMetal|alloy)$/);   // policajná súprava sa prerába na civilnú podľa mien materiálov – nechať
+  // drobné diely karosérie (znaky, svetlá, ŠPZ) tieň nevrhajú – na tvare tieňa ich nevidno
+  group.traverse(o=>{ if(!o.isMesh || !o.castShadow || o.material.name==='diely') return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if(o.geometry.boundingSphere.radius<.45) o.castShadow=false; });
   // rozmery: kolesá z uzlov, dĺžka/šírka z laku (bez zrkadiel a plameňov)
   const fl=W.frontLeft.position, rl=W.rearLeft.position, bb=new THREE.Box3();
   group.updateMatrixWorld(true);
@@ -948,6 +953,31 @@ async function loadCarKit(key, env){
   group.visible=false; scene.add(group);
   return { group, body:bodyP, wheels:wheelsK, steer:steerK, mats, flame, modelFlame, pops, lights,
            wr:fl.y, wx:Math.abs(fl.x), wz:[fl.z, rl.z], hl:size.z/2, hw:Math.min(size.x/2,.95) };
+}
+// diely pod uzlom (glTF Standard bez textúry a svietenia) zlúči do jednej siete: farba, drsnosť a kov idú do vrcholov; skip = podstrom, ktorý sa hýbe zvlášť
+const CAR_MERGE_MAT={};
+function carMergeMat(side, env){
+  if(CAR_MERGE_MAT[side]) return CAR_MERGE_MAT[side];
+  const m=CAR_MERGE_MAT[side]=new THREE.MeshStandardMaterial({ vertexColors:true, envMap:env, side }); m.name='diely'; m.userData.shared=true;
+  m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec2 aRm; varying vec2 vRm;').replace('#include <begin_vertex>','#include <begin_vertex>\nvRm=aRm;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying vec2 vRm;').replace('#include <roughnessmap_fragment>','float roughnessFactor=vRm.x;').replace('#include <metalnessmap_fragment>','float metalnessFactor=vRm.y;'); };
+  return m;
+}
+function carMergeParts(node, skip, env, only){
+  node.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(node.matrixWorld).invert(), S=new Map();
+  const go=o=>{ if(o===skip || !o.visible) return; const m=o.material, a=o.geometry && o.geometry.attributes;
+    if(o!==node && o.isMesh && !o.children.length && m.type==='MeshStandardMaterial' && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.transparent && m.opacity===1 && !m.vertexColors && !m.flatShading && !m.alphaTest && m.depthWrite && m.envMapIntensity===1 && !m.emissive.getHex()
+      && (only? only.test(m.name) : !/paint|tail|brake|amber|Reflector/i.test(m.name)) && a.position.array instanceof Float32Array && a.normal && a.normal.array instanceof Float32Array){ if(!S.has(m.side)) S.set(m.side,[]); S.get(m.side).push(o); }
+    for(const c of o.children) go(c); }; go(node);
+  for(const [side,L] of S){ if(L.length<2) continue;
+    let nv=0, ni=0; for(const o of L){ nv+=o.geometry.attributes.position.count; ni+=o.geometry.index? o.geometry.index.count : o.geometry.attributes.position.count; }
+    const P=new Float32Array(nv*3), N=new Float32Array(nv*3), C=new Float32Array(nv*3), R=new Float32Array(nv*2), I=nv>65535? new Uint32Array(ni) : new Uint16Array(ni), v=new THREE.Vector3(), M=new THREE.Matrix4(), nm=new THREE.Matrix3(); let vo=0, io=0;
+    for(const o of L){ const g=o.geometry, ix=g.index, p=g.attributes.position, q=g.attributes.normal, m=o.material, n=p.count, cnt=ix? ix.count : n; M.multiplyMatrices(inv,o.matrixWorld); nm.getNormalMatrix(M); const flip=M.determinant()<0;
+      for(let i=0;i<n;i++){ const j=vo+i; v.set(p.getX(i),p.getY(i),p.getZ(i)).applyMatrix4(M); P[j*3]=v.x; P[j*3+1]=v.y; P[j*3+2]=v.z;
+        v.set(q.getX(i),q.getY(i),q.getZ(i)).applyMatrix3(nm).normalize(); N[j*3]=v.x; N[j*3+1]=v.y; N[j*3+2]=v.z; C[j*3]=m.color.r; C[j*3+1]=m.color.g; C[j*3+2]=m.color.b; R[j*2]=m.roughness; R[j*2+1]=m.metalness; }
+      for(let i=0;i<cnt;i++){ const k=flip? i-i%3+[0,2,1][i%3] : i; I[io++]=vo+(ix? ix.getX(k) : k); } vo+=n; }
+    const geo=new THREE.BufferGeometry(); for(const [k,A,z] of [['position',P,3],['normal',N,3],['color',C,3],['aRm',R,2]]) geo.setAttribute(k,new THREE.BufferAttribute(A,z)); geo.setIndex(new THREE.BufferAttribute(I,1)); geo.computeBoundingSphere();
+    const w=new THREE.Mesh(geo,carMergeMat(side,env)); w.castShadow=L.some(o=>o.castShadow); for(const o of L) o.parent.remove(o); node.add(w); }
 }
 async function buildCarModel(){
   if(!THREE.GLTFLoader || typeof DecompressionStream==='undefined') throw new Error('prehliadač nevie načítať model');
