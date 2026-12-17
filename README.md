@@ -10,13 +10,13 @@ Voľná jazda po Leviciach a okolí v prehliadači. Skutočné ulice, budovy, te
 
 ## Mapa
 
-Hrateľné územie (~394 km²): Levice, Tlmače a okolité obce od Hronského Beňadika po Jur nad Hronom, s EMO Mochovce na západnom okraji. Obrázok je nakreslený z dát hry – cesty podľa triedy, železnica, Hron a vodné plochy, lesy, budovy; červená čiara je hranica mapy.
+Hrateľné územie (~620 km²): Levice, Tlmače a okolité obce od Čaradíc a Pukanca na severe po Bardoňovo a Šarovce na juhu, s EMO Mochovce a letiskom pri Tekovskom Hrádku. Obrázok je nakreslený z dát hry – cesty podľa triedy, železnica, Hron a vodné plochy, lesy, budovy; červená čiara je hranica mapy.
 
 ![Herná mapa – Levice a okolie s názvami obcí](docs/mapa.png)
 
 ## Čo v hre je
 
-- **Mesto aj okolie podľa skutočnosti** – Levice, Tlmače a vyše 40 obcí a osád na ~394 km²; ulice, cesty, polia, lesy, Hron a vodné plochy z OpenStreetMap, výšky a strechy budov z leteckého laserového skenovania, terén DMR 5.0, stromy na skutočných miestach (v meste ~36 000, v okolí ~190 000 mimo lesov)
+- **Mesto aj okolie podľa skutočnosti** – Levice, Tlmače a vyše 60 obcí a osád na ~620 km²; ulice, cesty, polia, lesy, Hron a vodné plochy z OpenStreetMap, výšky a strechy budov z leteckého laserového skenovania, terén DMR 5.0, stromy na skutočných miestach (v meste ~36 000, v okolí ~190 000 mimo lesov)
 - **Landmarky v Leviciach** – Levický hrad, železničná stanica, Plaváreň, Poliklinika, Dom kultúry Družba, Námestie hrdinov s obeliskom a betónovými pergolami, vežiaky pri Tureckom rade, stožiar Tesco
 - **Hronské Kľačany podľa fotiek** – kostol, DUO, COOP Jednota, škola, obecný úrad s erbom, železničná zastávka, zastávky autobusov s plechovými búdami a ostrovným prístreškom na námestí; topole pozdĺž Tlmačskej cesty
 - **Štart** – na výber Levice, Hronské Kľačany (pred kostolom), Starý Tekov a Tlmače
