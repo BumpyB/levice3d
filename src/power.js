@@ -86,13 +86,14 @@ function initPower(){
     n.kind= inSub || n.typ===3? 'none' : (n.typ===1 || n.typ===0) && !n.minor? (n.kv>=220? 't400' : 't110') : 'pole';
     const S=POWER_SPEC[n.kind]; if(n.h>4 && S.H) n.sc=Math.max(.6,Math.min(1.6,n.h/S.H));
   }
+  vdPowerNodes(N);   // ESt Veľký Ďur: výšky koncových portálov, vnútorné zbernice kreslí seps-dur.js
   POWER.nodes=N; POWER.grid=makeGrid(100); const kit=POWER.kit={ geo:{}, mat:null, wHV:powerWireMat(30,320), wLV:powerWireMat(30,240) };
   // vodiče: pre každé pole medzi dvoma podperami a každý vodič reťazovka (prevesenie podľa rozpätia), priradené dlaždici stredu poľa
   const spans=[], att=(n,ox,oy,lx,lz)=>{ const sc=n.sc; return [n.x+lx*ox*sc, n.gy+oy*sc, n.z+lz*ox*sc]; };
   for(const n of N) n.gy=groundH(n.x,n.z);
   for(const [kind,kv,cab,ids] of D.l){
     const hv=kind===0 && kv>=110, six=cab>=6;
-    for(let i=1;i<ids.length;i++){ const A=N[ids[i-1]], B=N[ids[i]]; if(!inMap(A) && !inMap(B)) continue;
+    for(let i=1;i<ids.length;i++){ const A=N[ids[i-1]], B=N[ids[i]]; if(!inMap(A) && !inMap(B) || A.inYard && B.inYard) continue;
       const L=Math.hypot(B.x-A.x,B.z-A.z); if(L<1) continue;
       const ux=(B.x-A.x)/L, uz=(B.z-A.z)/L, SA=POWER_SPEC[A.kind], SB=POWER_SPEC[B.kind];
       // naprieč vedením: podľa natočenia podpery (lx, lz = (dz, −dx)), otočené tak, aby vodiče na oboch koncoch boli na tej istej strane

@@ -593,6 +593,7 @@ async function boot(){
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
     sepsHalls();           // ESt Levice: budovy v areáli sú prevádzkové haly (pred tilesInit, inak ich berie dlaždica ako bežné)
+    vdHalls();             // ESt Veľký Ďur: budovy areálu kreslí seps-dur.js (pred tilesInit)
     rgMark();              // kaštiele Bardoňovo a Kalinčiakovo, dom Engel, hvezdáreň (region-marks.js)
     siloMark();            // obilné silá na okraji Levíc – vlastný model (silo.js)
     coopMark();            // poľnohospodárske družstvá: maštale, haly a silá namiesto bytoviek (coop.js) – po všetkých *Mark
@@ -614,6 +615,7 @@ async function boot(){
     wtClear(); memClear(); siloClear(); rgClear(); rwClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
+    vdClear();              // ESt Veľký Ďur: areál bez stromov (seps-dur.js)
     for(const b of WORLD.buildings) if(b.station || b.shop) bldProps(b);   // výšky budov pre stanicu a obchody (aj keď ich dlaždica ešte nestojí)
     for(const p of WORLD.pois||[]){ if(p.host) bldProps(p.host); if(p.canopy) bldProps(p.canopy); }
     staticBuild(buildStation);
@@ -684,6 +686,7 @@ async function boot(){
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBuild(buildSeps);         // ESt Levice – SEPS 400 kV a 110 kV rozvodňa pri Krížnom vrchu (seps.js)
+    staticBuild(vdBuild);           // ESt Veľký Ďur – rozvodňa 400/110 kV (seps-dur.js)
     await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
     buildMochovce();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)

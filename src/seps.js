@@ -241,15 +241,16 @@ function sepsFenceRun(K,pts,closed,gates,H){
   for(let k=0;k<lim;k++){ const a=pts[k], c=pts[(k+1)%n];
     let dx=c.x-a.x, dz=c.z-a.z; const L=Math.hypot(dx,dz); if(L<0.3) continue;
     dx/=L; dz/=L; const ox=dz*0.16, oz=-dx*0.16;
-    const m=Math.max(1,Math.round(L/piece)), pl=L/m;
-    for(let i=0;i<m;i++){ const t0=i*pl, t1=(i+1)*pl;
-      const ax=a.x+dx*t0, az=a.z+dz*t0, cx=a.x+dx*t1, cz=a.z+dz*t1, mx=(ax+cx)/2, mz=(az+cz)/2;
-      if(gates.some(g=>Math.hypot(g.x-mx,g.z-mz)<5.4)) continue;
+    const m=Math.max(1,Math.round(L/piece)), pl=L/m, open=i=>{ const t=(i+.5)*pl; return gates.some(g=>Math.hypot(g.x-a.x-dx*t,g.z-a.z-dz*t)<5.4); };
+    for(let i=0, run=0;i<m;i++){ const t0=i*pl, t1=(i+1)*pl;
+      const ax=a.x+dx*t0, az=a.z+dz*t0, cx=a.x+dx*t1, cz=a.z+dz*t1;
+      if(open(i)){ run=0; continue; }
       const ga=groundH(ax,az), gc=groundH(cx,cz), v=[[ax,ga-0.06,az],[cx,gc-0.06,cz],[cx,gc+H,cz],[ax,ga+H,az]], U=[[0,0],[pl/2,0],[pl/2,1],[0,1]];
       for(const j of [0,1,2,0,2,3]){ B.pos.push(v[j][0],v[j][1],v[j][2]); B.uv.push(U[j][0],U[j][1]); B.nrm.push(dz,0,-dx); B.col.push(1,1,1); }
       sepsBox(P,(ax+cx)/2,(ga+gc)/2+(H+0.3)/2-0.15,(az+cz)/2,0.055,(H+0.3)/2,0.055,dx,dz,SEPS_COL.steelD);
-      if(i%3) continue;                                   // kolízia po ~9 m úsekoch (plot je dlhý, stačí riedko)
-      const e=Math.min(L,t0+pl*3), ex=a.x+dx*e, ez=a.z+dz*e, mlx=(ax+ex)/2, mlz=(az+ez)/2;
+      if(run++%3) continue;                               // kolízia po ~9 m úsekoch (plot je dlhý, stačí riedko), nikdy nie cez bránu
+      let w=1; while(w<3 && i+w<m && !open(i+w)) w++;
+      const e=Math.min(L,t0+pl*w), ex=a.x+dx*e, ez=a.z+dz*e, mlx=(ax+ex)/2, mlz=(az+ez)/2;
       WORLD.bldGrid.add(mlx,mlz,{ pts:[{x:ax+ox,z:az+oz},{x:ex+ox,z:ez+oz},{x:ex-ox,z:ez-oz},{x:ax-ox,z:az-oz}],
         cx:mlx, cz:mlz, area:(e-t0)*0.3, levels:0, type:'barrier', noRender:true, id:'sepf'+Math.round(mlx)+'_'+Math.round(mlz), rad:(e-t0)/2+1 }); } } }
 // múr (OSM barrier=wall): betónová stena s povrchovou úpravou
@@ -489,6 +490,9 @@ function sepsPrepare(){
   if(!WORLD) return;
   const C=project(SEPS_C_LL[0],SEPS_C_LL[1]), pts=SEPS_FENCE.map(p=>project(p[0],p[1]));
   FOREST_CLEAR.push({ x:C.x, z:C.z, r:260 });                       // poistka: v areáli nebýva les, kôli korúnam
+  sepsClearTrees(pts); }
+// vyhodí stromy vnútri obrysu pts (aj pre ESt Veľký Ďur, seps-dur.js)
+function sepsClearTrees(pts){
   const inside=p=>pointInPoly(p.x,p.z,pts);
   if(WORLD.treeSpots) WORLD.treeSpots=WORLD.treeSpots.filter(t=>!inside(t));
   if(WORLD.treeGrid){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } WORLD.treeGrid.removeIn(x0,x1,z0,z1,inside); }
@@ -528,7 +532,13 @@ function buildSeps(){
   for(const f of SEPS_FENCE_IN) sepsFenceRun(K,f.map(p=>project(p[0],p[1])),false,gates,2.4);
   sepsWallRun(K,SEPS_WALL.map(p=>project(p[0],p[1])));
   for(const g of gates) sepsGate(K,fence,g);
-  // siete do skupiny (zlučujú sa v staticBatchRun)
+  const grp=sepsMeshes(K);
+  console.log('ESt Levice: '+SEPS.nFrame+' portálov, '+SEPS.nSup+' stĺpov, '+SEPS.nPortal+' koncov, '+SEPS.nBay+' strojov, '+SEPS.nMast+
+    ' stožiarov, '+SEPS.nTrafo+' transformátorov, '+SEPS.nGate+' brán, '+SEPS.nHal+' budov, vrcholov '+
+    (Math.round(K.M.pos.length/3)+Math.round(K.G.pos.length/3)+Math.round(K.F.pos.length/3)));
+  return grp; }
+// siete z bufferov do skupiny (zlučujú sa v staticBatchRun) – spoločné pre ESt Levice aj Veľký Ďur
+function sepsMeshes(K){
   const grp=K.grp; grp.userData.sat=true;
   const solid=new THREE.MeshLambertMaterial({ vertexColors:true }); solid.userData.shared=true; sepsWinPatch(solid);
   const grav=new THREE.MeshLambertMaterial({ vertexColors:true, map:sepsGravelTex() }); grav.userData.shared=true;
@@ -542,7 +552,4 @@ function buildSeps(){
   if(K.lamp.length){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(K.lamp,3));
     const p=new THREE.Points(g,sepsHaloMat()); p.userData.cullR=430; grp.add(p); }
   scene.add(grp);
-  console.log('ESt Levice: '+SEPS.nFrame+' portálov, '+SEPS.nSup+' stĺpov, '+SEPS.nPortal+' koncov, '+SEPS.nBay+' strojov, '+SEPS.nMast+
-    ' stožiarov, '+SEPS.nTrafo+' transformátorov, '+SEPS.nGate+' brán, '+SEPS.nHal+' budov, vrcholov '+
-    (Math.round(K.M.pos.length/3)+Math.round(K.G.pos.length/3)+Math.round(K.F.pos.length/3)));
   return grp; }

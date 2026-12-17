@@ -1562,3 +1562,16 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`roadTerrainShape()`** nahrádza `ruralRoadShelves()` a robí oboje: v **meste** sa pod každou cestou a koľajou (okrem 45 m pri mostoch) uzly buniek nastavia na výšku osi vyhladenú pozdĺž cesty (±20 m, vzorky po 2,5 m) + vyhladený priečny sklon × odstup od osi (priečny sklon sa zachová – vodorovná polička spravila na strmej F. Engelsa terasu so schodom 5 m). V **okolí** ostáva rovná polička ako predtým. Prehľad `WORLD.shelves.mesto/okolie`, spolu ~0,9 s pri štarte.
 - **Výsledok** (2. diferencia výšky po 2 m na povrchu, po ktorom ide auto): trasa Turecký rad → SNP (1,1 km) – priemer 4,3 → 1,4 cm, hrbole > 10 cm 71 → 15, max 37 → 17 cm (zvyšok je nájazd na most pri (600, −1258) – profil mostovky z `rampChains`). Celé mesto: > 20 cm 87 → 41, > 10 cm 505 → 305; priečny sklon ulíc nezmenený (> 6 %: 1 084 → 1 096). Terén v meste sa zmenil v priemere o 8 cm, o > 2 m pri 72 uzloch.
 - Overené: snímky (Turecký rad zo zeme, F. Engelsa, okolie nemocnice), jazda a skok z rampy kamióna, `node --check`, 0 chýb konzoly. Mobil netestovaný.
+
+### 2026-12-17 – Claude Code: mapa v README
+- `docs/mapa.png` prekreslená z dát hry (`WORLD` po štarte + `LEVICE_PLACES`) podľa novej hranice ~620 km²; pribudlo letisko, popisy obcí sa už neprekrývajú. V `README.md` opravená rozloha a rozsah územia.
+- Kresliaci skript je len dočasný (`/tmp/levice/vm/map.js`), v repozitári nie je.
+- Overené: obrázok skontrolovaný vizuálne, 0 chýb konzoly. Ostatný text README (zoznam vozidiel, ovládanie, novšie funkcie) neaktualizovaný.
+
+### 2026-12-17 – Claude Code: ESt Veľký Ďur (rozvodňa SEPS 400/110 kV)
+- **Nový modul `src/seps-dur.js`** (predpona `vd`, za `seps.js`): rozmiestnenie odčítané z ortofota ZBGIS 2023 natočeného do osí areálu (u pozdĺž zberníc, v naprieč k ceste; `vdP(u,v)` ↔ `vdUV(p)`) a z OSM (portály, odpojovače, zbernice). Tabuľky `VD_ROWS` (priečne portály), `VD_BUS` (portály zberníc), `VD_BAYS` (polia 400 kV a rady strojov), `VD_BAYS1` (12 polí 110 kV). 93 polí portálov, 492 strojov, 13 budov, 45 lámp, 398 tis. vrcholov.
+- Háčiky v `boot()`: `vdHalls()` pred `tilesInit`, `vdClear()` po ňom, `staticBuild(vdBuild)`; v `initPower` (power.js) `vdPowerNodes(N)` – koncové portály dostanú výšku 18,6 / 10,2 m a vedenia s oboma koncami v areáli (`inYard`) sa nekreslia (zbernice kreslí modul).
+- **Budova z OSM 226669585** na ortofote 2023 nestojí → odstránená aj z kolízií; namiesto nej nová budova s tmavomodrou strechou. Transformátory na ortofote nie sú, preto nie sú ani v hre.
+- **`seps.js`:** vyčlenené `sepsMeshes(K)` a `sepsClearTrees(pts)` (spoločné); v `sepsFenceRun` kolízia plota už nepresahuje do brán (9 m úseky predtým zasahovali do medzery) – platí aj pre ESt Levice.
+- **Odhad:** výšky portálov, tvary strojov, lampy, fasády, výška priehradového stožiara (30 m). Výšky budov z LLS (okrem novej budovy).
+- Overené: snímky deň/noc, prejazd hlavnou a východnou bránou a okruhom, náraz do plota, stĺpa, vypínača a novej budovy; brány ESt Levice bez kolízie plota v strede; 60 fps v areáli; `node --check`, 0 chýb konzoly. Mobil netestovaný.
