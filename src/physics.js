@@ -117,7 +117,8 @@ function physics(dt) {
   car.bridge = sb.seg && !sb.seg.ramp ? sb.seg.B : null;
   // drží aj na nájazde a pri koncoch mosta, ak je terén vedľa vozovky o viac ako 1 m nižšie (múrik nájazdu – inak auto spadlo dolu);
   // kde sa pri konci mosta pripája cesta v úrovni terénu, ostáva voľný prejazd
-  const bc = sb.seg && !sb.seg.rail ? bridgeNearestSeg(car.x, car.z, sb.h) : null;   // najbližší úsek (v oblúku nájazdu nie susedný)
+  const railY = car.y - sb.h, railHit = !car.air || (railY < .9 && railY > -.5);   // parapet má 1 m – skok ponad most ani let popod okraj mostovky nezastaví neviditeľná stena
+  const bc = sb.seg && !sb.seg.rail && railHit ? bridgeNearestSeg(car.x, car.z, sb.h) : null;   // najbližší úsek (v oblúku nájazdu nie susedný)
   if (bc && bc.d > 1e-6) {
     const lim = bc.s.hw + 1.35 - .95;
     const atEnd = bc.s.ramp || bc.s.B.ends.some(e => Math.hypot(car.x - e.x, car.z - e.z) <= 4);

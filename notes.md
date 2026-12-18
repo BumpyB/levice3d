@@ -1591,3 +1591,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - Textúry áut najviac 1 024 px (`memShrinkTex`), plátna zeme sa po nahratí do grafiky pustia (po `webglcontextrestored` sa dlaždice postavia znova), nepoužité plátna fasád `memFreeBldTex`. `delete` na budovách a cestách nahradené priradením (slovníkový režim V8 stál ~20 MB).
 - **Merané (emulácia mobilu na PC, po GC):** špička načítania 1 069 → 735 MB (+ grafika 189 → 137), po presunoch po mape 1 049 → 848 MB (+ grafika 334 → 248). Načítanie 11,3 → 13,3 s (balenie textúr). Obraz zhodný (11 pohľadov, deň aj noc).
 - **Zostáva:** skúška na skutočnom telefóne; po strate kontextu WebGL je lak auta tmavší (mapa odrazov sa neobnoví). Ďalšie veľké položky: polohy vrcholov 52 MB, body budov a chodníkov ako objekty ~40 MB.
+
+### 2026-12-18 – Claude Code: neviditeľná stena nad nadjazdom
+- `physics()` (`src/physics.js`): zábradlie mosta (`bridgeNearestSeg`) drželo auto na mostovke aj vo vzduchu – `surfaceH` vráti mostovku, kým je auto do 2,2 m od nej, takže skok šikmo ponad nadjazd narazil do neviditeľnej steny. Teraz vo vzduchu pôsobí len vo výške parapetu (1 m): `car.y - sb.h` v rozsahu −0,5 až 0,9 m.
+- Overené testom (`/tmp/levice/railair.js`): 4 najvyššie nadjazdy, auto naprieč mostom 25 m/s – vo vzduchu +1,5 m preletí (13,6 m), na mostovke aj +0,5 m ho zastaví parapet (~2 m). 0 chýb.
