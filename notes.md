@@ -1595,3 +1595,34 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 ### 2026-12-18 – Claude Code: neviditeľná stena nad nadjazdom
 - `physics()` (`src/physics.js`): zábradlie mosta (`bridgeNearestSeg`) drželo auto na mostovke aj vo vzduchu – `surfaceH` vráti mostovku, kým je auto do 2,2 m od nej, takže skok šikmo ponad nadjazd narazil do neviditeľnej steny. Teraz vo vzduchu pôsobí len vo výške parapetu (1 m): `car.y - sb.h` v rozsahu −0,5 až 0,9 m.
 - Overené testom (`/tmp/levice/railair.js`): 4 najvyššie nadjazdy, auto naprieč mostom 25 m/s – vo vzduchu +1,5 m preletí (13,6 m), na mostovke aj +0,5 m ho zastaví parapet (~2 m). 0 chýb.
+
+### 2026-12-20 – Claude Code: fontána so súsoším archanjelov v Tlmačoch (`src/fountain.js`)
+- **Nový modul** (predpona `fnt`, za `region-works.js`): OSM node 2971728152 (amenity=fountain, name „Súsošie štyroch archanjelov“), poloha 48.3182021 N, 18.5190345 E. Obruč a rozmiestnenie odčítané z ortofota ZBGIS (kamenný obruč polomer 7,5 m, zelené vnútro 4,9 m).
+- **Háčiky:** `fntClear()` v boot pri `rwClear()` (čistina pred stromami), `staticBuild(fntBuild)` za `rwBuild`, `fntCollide` vo `physics()` za `physTreeCollide` (kruh polomeru 7,5 m + polomer auta).
+- **Odhad:** výška obruča 0,7 m, výška postáv ~2,2 m, tvar a farby postáv, ich rozmiestnenie (štyri podľa názvu, na ortofote je vidieť viac bielych tvarov). Nápis sa nekreslí.
+- Overené (headless, GPU): kolízia zastaví auto na 8,85 m od stredu a odrazí ho; snímky zblízka a z výšky OK; 0 chýb konzoly. Mobil a jazda do obruča netestované.
+- Nič nie je commitnuté.
+
+### 2026-12-20 – Claude Code: námestie v Kozárovciach (`src/kozarovce.js`)
+- **Stav pred zmenou:** pomník (`memorials.js`) a zástavka (`buses.js`) boli v hre, ale námestie bolo len trávnik s terénom.
+- **Nový modul** (predpona `koz`): vydláždená plocha podľa ortofota ZBGIS (výrez 120 m, stred x −5864, z −11440; obrys sedemuholník v pixeloch), dlažba `artSettTex` triangulovaná a jemne delená podľa terénu, päť parkovacích čiar, štyri kvetináče s kmienkom a korunou (odhad). Pomník ostáva na zelenom ostrove v hre z `memorials.js`.
+- **Háčiky:** `kozClear()` v boot pri `fntClear()` (čistina pred stromami), `staticBuild(kozBuild)` za `fntBuild`, skript v `levice-3d.html`.
+- **Nie je v modeli:** stĺpiky/stojany vľavo na ortofote (nie sú isté), stromy v dlažbe nie sú (čistina), kvetináče nemajú kolíziu.
+- **Overené:** snímky zhora a zblízka, pomník aj dlažba sedia na ortofote; `node --check`, 0 chýb konzoly. Parkovacie čiary sú na pohľade zhora takmer nevidieť. Mobil netestovaný.
+- Nič nie je commitnuté.
+
+### 2026-12-20 – Claude Code: fontána v Tlmačoch podľa fotiek (`src/fountain.js`, prepísané)
+- **Podklady:** dve fotky od používateľa (tmavý kamenný obklad, svetlá dlažba na okraji, zelenkavá voda, na podstavcoch štyri biele anjeli s krídlami a stredná ženská postava s korunou). Nahrádza predchádzajúci odhad so zeleným vnútrom.
+- **Teraz:** obklad r 7,5 m, svetlá dlažba 6,0–7,5 m, hladina 0,45 m nad terénom (`FNT_WATER_H`), päť postáv na podstavcoch 0,6 m (štyri anjeli `fntAngel`, stredná `fntCentral`). Obklad z `artRockTex`.
+- **Odhad:** výšky, tvar krídel a rúcha, rozmiestnenie (fotky ukazujú pohľad spredu; zadné terasy a schody sa nemodelujú), farba vody. Nápis na tabuli pred fontánou sa nekreslí.
+- Overené: kolízia (8,85 m), snímky z výšky a zblízka, 0 chýb konzoly. Mobil netestovaný.
+- Nič nie je commitnuté.
+
+### 2026-12-20 – Claude Code: železničné stanice a zastávky okolia (`src/stations.js`)
+- **Zoznam:** 18 bodov OSM railway=station|halt v hranici (Levice má vlastný model v `landmarks.js`, nie je v zozname). Súradnice zhodné s `RAIL_STOPS` v `trains.js`, dva body (Pozba, Tesárske Mlyňany) sú mimo hranice.
+- **Stavba:** `stnBuild` (staticBuild) nájde najbližšiu koľaj v `WORLD.rails` do 80 m a zarovná podľa nej smer. Stanica (typ 's'): nástupište 60 m, prístrešok so stĺpmi po 8 m, budova 18×7×5,2 m so sedlovou strechou a oknami. Zastávka (typ 'z'): nástupište 30 m, čakáreň so sklom a strieškou. Obe strany nástupišťa sú na strane budovy.
+- **Výsledok:** postavených 16 zo 18 (Pozba a Tesárske Mlyňany nemajú koľaj do 80 m). `stnClear()` v boot pri `kozClear()`.
+- **Odhad:** všetky tvary a rozmery (nie sú fotky), výšky nástupíšť, farby a rozmiestnenie okien. Kalná nad Hronom a ostatné stanice nemajú vlastný tvar.
+- **Overené:** 16 postavených, snímky stanice Kozárovce, zastávky a pohľad z výšky; 0 chýb konzoly. Kolízia budov a mobil netestované.
+- Nič nie je commitnuté.
+

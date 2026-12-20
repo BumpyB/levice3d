@@ -132,6 +132,7 @@ function physics(dt) {
   physStaticCollide(physBldCollide);
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
+  physStaticCollide(fntCollide);                            // fontána v Tlmačoch – kruhový obruč (fountain.js)
   if (typeof waterCarTick === 'function') waterCarTick(dt);   // voda: odpor podľa hĺbky, špliechanie (water.js)
   // rieka / voda
   const waterSys = typeof WATER !== 'undefined' && WATER.recs.length > 0;   // hladiny z water.js: do rieky sa dá vojsť (hlboká voda auto utopí), múr len bez nich

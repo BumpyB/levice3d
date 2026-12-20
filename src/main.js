@@ -615,7 +615,7 @@ async function boot(){
     artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
-    wtClear(); memClear(); siloClear(); rgClear(); rwClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     vdClear();              // ESt Veľký Ďur: areál bez stromov (seps-dur.js)
@@ -679,6 +679,9 @@ async function boot(){
     staticBuild(vmBuild);             // Kalvária, synagóga, sv. Ján Nepomucký, pomník 1849, prícestné kríže (village-marks.js)
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
+    staticBuild(fntBuild);            // fontána so súsoším archanjelov v Tlmačoch (fountain.js)
+    staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
+    staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)
     await bootYield();
     staticBuild(siloBuild);           // obilné silá Levice (silo.js)
     staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)
