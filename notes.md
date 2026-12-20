@@ -1596,7 +1596,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - `physics()` (`src/physics.js`): zábradlie mosta (`bridgeNearestSeg`) drželo auto na mostovke aj vo vzduchu – `surfaceH` vráti mostovku, kým je auto do 2,2 m od nej, takže skok šikmo ponad nadjazd narazil do neviditeľnej steny. Teraz vo vzduchu pôsobí len vo výške parapetu (1 m): `car.y - sb.h` v rozsahu −0,5 až 0,9 m.
 - Overené testom (`/tmp/levice/railair.js`): 4 najvyššie nadjazdy, auto naprieč mostom 25 m/s – vo vzduchu +1,5 m preletí (13,6 m), na mostovke aj +0,5 m ho zastaví parapet (~2 m). 0 chýb.
 
-### 2026-12-20 – Claude Code: fontána so súsoším archanjelov v Tlmačoch (`src/fountain.js`)
+### 2026-12-20 – Claude Code: fontána so súsoším archanjelov v Kozárovciach (`src/fountain.js`)
 - **Nový modul** (predpona `fnt`, za `region-works.js`): OSM node 2971728152 (amenity=fountain, name „Súsošie štyroch archanjelov“), poloha 48.3182021 N, 18.5190345 E. Obruč a rozmiestnenie odčítané z ortofota ZBGIS (kamenný obruč polomer 7,5 m, zelené vnútro 4,9 m).
 - **Háčiky:** `fntClear()` v boot pri `rwClear()` (čistina pred stromami), `staticBuild(fntBuild)` za `rwBuild`, `fntCollide` vo `physics()` za `physTreeCollide` (kruh polomeru 7,5 m + polomer auta).
 - **Odhad:** výška obruča 0,7 m, výška postáv ~2,2 m, tvar a farby postáv, ich rozmiestnenie (štyri podľa názvu, na ortofote je vidieť viac bielych tvarov). Nápis sa nekreslí.
@@ -1611,7 +1611,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Overené:** snímky zhora a zblízka, pomník aj dlažba sedia na ortofote; `node --check`, 0 chýb konzoly. Parkovacie čiary sú na pohľade zhora takmer nevidieť. Mobil netestovaný.
 - Nič nie je commitnuté.
 
-### 2026-12-20 – Claude Code: fontána v Tlmačoch podľa fotiek (`src/fountain.js`, prepísané)
+### 2026-12-20 – Claude Code: fontána v Kozárovciach podľa fotiek (`src/fountain.js`, prepísané)
 - **Podklady:** dve fotky od používateľa (tmavý kamenný obklad, svetlá dlažba na okraji, zelenkavá voda, na podstavcoch štyri biele anjeli s krídlami a stredná ženská postava s korunou). Nahrádza predchádzajúci odhad so zeleným vnútrom.
 - **Teraz:** obklad r 7,5 m, svetlá dlažba 6,0–7,5 m, hladina 0,45 m nad terénom (`FNT_WATER_H`), päť postáv na podstavcoch 0,6 m (štyri anjeli `fntAngel`, stredná `fntCentral`). Obklad z `artRockTex`.
 - **Odhad:** výšky, tvar krídel a rúcha, rozmiestnenie (fotky ukazujú pohľad spredu; zadné terasy a schody sa nemodelujú), farba vody. Nápis na tabuli pred fontánou sa nekreslí.
@@ -1625,4 +1625,4 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Odhad:** všetky tvary a rozmery (nie sú fotky), výšky nástupíšť, farby a rozmiestnenie okien. Kalná nad Hronom a ostatné stanice nemajú vlastný tvar.
 - **Overené:** 16 postavených, snímky stanice Kozárovce, zastávky a pohľad z výšky; 0 chýb konzoly. Kolízia budov a mobil netestované.
 - Nič nie je commitnuté.
-
+- **Oprava:** fontána z OSM 2971728152 (48.3182, 18.5190) je v **Kozárovciach**, nie v Tlmačoch. Názov a komentáre v `fountain.js`, `main.js`, `AGENTS.md` a `notes.md` sú opravené; poloha sa nemení.

@@ -679,7 +679,7 @@ async function boot(){
     staticBuild(vmBuild);             // Kalvária, synagóga, sv. Ján Nepomucký, pomník 1849, prícestné kríže (village-marks.js)
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
-    staticBuild(fntBuild);            // fontána so súsoším archanjelov v Tlmačoch (fountain.js)
+    staticBuild(fntBuild);            // fontána so súsoším anjelov v Kozárovciach (fountain.js)
     staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
     staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)
     await bootYield();

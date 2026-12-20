@@ -1,6 +1,6 @@
 'use strict';
 // ================================================================
-//  Fontána so súsoším anjelov v Tlmačoch (OSM node 2971728152: amenity=fountain,
+//  Fontána so súsoším anjelov v Kozárovciach (OSM node 2971728152: amenity=fountain,
 //  name=„Súsošie štyroch archanjelov“). Polohu a priemer obruča odmerali z ortofota ZBGIS 2023.
 //  Tvar podľa fotiek od používateľa: tmavý kamenný obklad, svetlá dlažba na okraji, vodná hladina,
 //  štyri biele anjeli s krídlami a ženská postava v strede na podstavcoch.
@@ -9,7 +9,7 @@
 //  Nápis na mosadznej tabuľke pred fontánou sa nekreslí.
 // ================================================================
 
-const FNT_TLMACE={ lat:48.3182021, lon:18.5190345 };
+const FNT_KOZAR={ lat:48.3182021, lon:18.5190345 };
 const FNT_R_OUT=7.5, FNT_R_IN=6.0, FNT_RIM_H=.75, FNT_WATER_H=.45, FNT_FLOOR_H=.05;   // polomery obruča a vody, výšky (odhad)
 const FNT_PED_H=.6;                                                                    // výška podstavca nad dnom (odhad)
 const FNT={ built:false, x:0, z:0 };
@@ -40,7 +40,7 @@ function fntCentral(parent,marble,stone,x,z,sc){
 
 // celá fontána: obruč, dlažba, voda a päť postáv (štyri anjeli a stredná postava)
 function fntBuild(){
-  const c=project(FNT_TLMACE.lat,FNT_TLMACE.lon);
+  const c=project(FNT_KOZAR.lat,FNT_KOZAR.lon);
   const P=artPlace(c,{ x:0, z:1 }), G=P.G;
   FNT.x=c.x; FNT.z=c.z; FNT.built=true;
   const wallT=artRockTex(53,'#55605c',['#434d4a','#6d7874','#39423f','#7f8a86'],1.2);
@@ -61,7 +61,7 @@ function fntBuild(){
 
 // stromy a les nesmú stáť v obruči ani pri ňom
 function fntClear(){
-  const c=project(FNT_TLMACE.lat,FNT_TLMACE.lon);
+  const c=project(FNT_KOZAR.lat,FNT_KOZAR.lon);
   artClear(c.x,c.z,FNT_R_OUT+2);
 }
 
