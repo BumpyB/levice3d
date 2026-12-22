@@ -473,6 +473,7 @@ function truckStep(t,dt){
   { const fx=Math.cos(t.h), fz=Math.sin(t.h), g=npcProbe(t,'trk'+TRUCKS.list.indexOf(t),t.x+fx*1.2,t.z+fz*1.2,t.h,TRC.HL,TRC.HW,Math.max(3,Math.min(13,t.v*1.1+2.5)));
     if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel aj počas obchádzania (traffic.js)
   if(blk<1e8) vT=Math.min(vT, Math.sqrt(Math.max(0,blk*6)));
+  const sl=sigLimit(t.x+Math.cos(t.h)*1.2,t.z+Math.sin(t.h)*1.2,t.h,TRC.HL,t.v); if(sl<vT) vT=sl<.6? 0 : sl;   // červená (signals.js)
   const atEnd=t.s>=end;                                             // koniec trate: postaviť sa na kraj a čakať, kým zmizne z dohľadu
   if(atEnd) vT=0;
   const F=truckPointAt(P,t.s,t.k), k=1-Math.exp(-dt*7);
@@ -489,7 +490,7 @@ function truckStep(t,dt){
   t.brake=vT<t.v-1.2 || blk<12;
   t.v+=Math.max(-5*dt, Math.min(1.1*dt, vT-t.v)); t.v=Math.max(0,t.v); t.s+=t.v*dt;
   if(t.s>end){ t.s=end; t.v=Math.min(t.v,vT); }
-  if(t.v<.4) t.stuckT+=dt; else t.stuckT=0;
+  if(t.v<.4){ if(sl>1e8) t.stuckT+=dt; } else t.stuckT=0;
   // pozícia a smer ťahača – náves obmedzuje rýchlosť otáčania (inak by sa priečne zošmykol)
   t.x+=(F.x-t.x)*k; t.z+=(F.z-t.z)*k;
   const wmax=Math.max(.18, Math.min(1.1, t.v*.09));

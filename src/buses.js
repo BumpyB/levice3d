@@ -556,6 +556,7 @@ function updateBuses(dt, live){
       if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-B.x)>50 || Math.abs(o.z-B.z)>50) continue; const a=ahead(o.x,o.z,2.4,-1,44); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-3); }
       if(B.cx!==undefined){ const g=npcProbe(B,'bus'+B.id,B.cx,B.cz,B.h,BUS_L/2,BUS_W/2,Math.max(3,Math.min(13,B.v*1.1+2.5))); if(g<1e8) blk=Math.min(blk,g-1.2); }   // obrysy vozidiel (traffic.js); g je od nárazníka, blk (od nápravy mínus rezerva) vychádza podobne
       if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
+      { const sl=sigLimit(B.cx??B.x,B.cz??B.z,B.h,BUS_L/2,B.v); if(sl<vT) vT=sl<.6? 0 : sl; }   // červená (signals.js)
       // zastávky linky: zabrzdí k tabuli a postojí 5–9 s
       if(B.stopT>0){ B.stopT-=dt; vT=0; if(B.stopT<=0) B.ns++; }
       else if(B.ns<L.stops.length){ const ds=L.stops[B.ns]-B.s;

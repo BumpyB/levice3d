@@ -107,7 +107,7 @@ function physics(dt) {
   if ((hb && sp > 5) || Math.abs(l) > 4) {
     for (const s of [-1, 1]) {
       const sx = car.x - dx * 1.35 + rx * s * .8, sz = car.z - dz * 1.35 + ry * s * .8;
-      SKIDS.push({ x: sx, z: sz, y: xcH(sx, sz), a: .3 });
+      SKIDS.push({ x: sx, z: sz, y: xcH(sx, sz) + stKerbAt(sx, sz, .2).h, a: .3 });
       if (SKIDS.length > MAX_SKIDS) SKIDS.shift();
     }
   }

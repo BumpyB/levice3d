@@ -2020,6 +2020,25 @@
       overflow: hidden;
     }
 
+    /* zábery z hry: cez kreslené scény až keď je pripravená prvá snímka */
+    #ldVideo {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    body.ldvid #ldVideo {
+      visibility: visible;
+    }
+
+    body.ldvid #ldStage {
+      display: none;
+    }
+
     .ldScene {
       position: absolute;
       inset: 0;
@@ -5039,6 +5058,9 @@
         for(let i=P.length-1;i>1;i--){ const j=1+Math.floor(Math.random()*i); [P[i],P[j]]=[P[j],P[i]]; }
         sc.forEach((el,k)=>el.style.setProperty('--i',P[k])); window.LD_ORDER=P; })();
     </script>
+    <!-- zábery z hry (load-video.js); kreslené scény vyššie sú záloha -->
+    <video id="ldVideo" muted playsinline loop preload="auto" disablepictureinpicture aria-hidden="true"></video>
+    <script src="src/load-video.js"></script>
 
     <div id="ldTitle" aria-label="Levice City"><span class="ldNeonA">Levice</span><span class="ldNeonB">City</span></div>
 
@@ -5107,6 +5129,9 @@
   <script src="data/oneway.js"></script>
   <script src="data/lanes.js"></script>
   <script src="data/pedestrian.js"></script>
+  <!-- pešie chodníky z OSM (tools/footways.py) -->
+  <script src="data/footways.js"></script>
+  <script src="data/signals.js"></script>
   <!-- elektrické vedenia z OSM (tools/power_lines.py) -->
   <script src="data/power.js"></script>
   <script src="data/hu-names.js"></script>
@@ -5118,8 +5143,10 @@
   <script src="src/person.js"></script>
   <script src="src/world.js"></script>
   <script src="src/lanes.js"></script>
+  <script src="src/streets.js"></script>
   <script src="src/scene.js"></script>
   <script src="src/buildings.js"></script>
+  <script src="src/bld-detail.js"></script>
   <script src="src/bridges.js"></script>
   <script src="src/landmarks.js"></script>
   <script src="src/sky.js"></script>
@@ -5157,6 +5184,11 @@
   <script src="src/sports.js"></script>
   <script src="src/namestie.js"></script>
   <script src="src/shops.js"></script>
+  <script src="src/biedronka.js"></script>
+  <script src="src/vinohrady.js"></script>
+  <script src="src/junior.js"></script>
+  <script src="src/mcdonald.js"></script>
+  <script src="src/benadik.js"></script>
   <script src="src/roundabouts.js"></script>
   <script src="src/churches.js"></script>
   <script src="src/village-marks.js"></script>
@@ -5179,6 +5211,7 @@
   <script src="src/police-cops.js"></script>
   <script src="src/hummer.js"></script>
   <script src="src/phantom.js"></script>
+  <script src="src/signals.js"></script>
   <script src="src/traffic.js"></script>
   <script src="src/farm.js"></script>
   <script src="src/trucks.js"></script>

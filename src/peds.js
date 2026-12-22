@@ -56,9 +56,15 @@ function offsetLine(pts, off){
   }
   return out;
 }
+// kde je vedľa ulice zmapovaný chodník (streets.js), chodci idú po ňom, nie po trávniku pri obrubníku; prechod medzi nimi je plynulý
+function walkToFoot(run,ok){
+  const D=run.map(p=>{ const F=stFootNear(p.x-p.nx*.75,p.z-p.nz*.75,p.nx,p.nz); return F.d<1e8? Math.max(0,F.d-.75) : 0; }), n=D.length;
+  return run.map((p,i)=>{ let s=0, c=0; for(let k=Math.max(0,i-1);k<=Math.min(n-1,i+1);k++){ s+=D[k]; c++; }
+    const o=s/c, x=p.x+p.nx*o, z=p.z+p.nz*o; return o>.05 && ok(x,z,false)? { x, z } : { x:p.x, z:p.z }; });
+}
 function buildWalkways(){
   WALKS=[]; walkGrid=makeGrid(40); walkEnds=makeGrid(20);
-  const W=WORLD, M=25;
+  const W=WORLD, M=25; stFootInit();
   const ok=(x,z,br)=> x>W.minX+M && x<W.maxX-M && z>W.minZ+M && z<W.maxZ-M && !onCarriageway(x,z,.35,br) && (br || !inBuilding(x,z));
   for(const r of W.roads){
     if(!PED_HW.has(r.hw) || r.len<12) continue;
@@ -66,8 +72,8 @@ function buildWalkways(){
     const off=(roadHW(r)||3)+.75;
     for(const side of [1,-1]){
       let run=[];
-      const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(run, br? r : null, r.rural); run=[]; };
-      walkPolyline(offsetLine(r.pts, off*side), WALK_STEP, 0, (x,z)=>{ if(ok(x,z,br)) run.push({x,z}); else flush(); });
+      const br=!!r.bridge, flush=()=>{ if(run.length>=4) addWalk(br? run : walkToFoot(run,ok), br? r : null, r.rural); run=[]; };
+      walkPolyline(offsetLine(r.pts, off*side), WALK_STEP, 0, (x,z,dx,dz)=>{ if(ok(x,z,br) && stMedian(x+dz*side*.75,z-dx*side*.75,-dz*side,dx*side,r)>1e8 && (br || r.rural || !stNoPave(r) || stFootNear(x+dz*side*.75,z-dx*side*.75,-dz*side,dx*side).d<1e8)) run.push({ x, z, nx:-dz*side, nz:dx*side }); else flush(); });
       flush();
     }
   }
@@ -87,7 +93,7 @@ function buildWalkways(){
   }
   // priechody pre chodcov: spoja najbližšie body chodníkov na oboch stranách zebry
   let nx=0;
-  const nearPt=(x,z)=>{ walkGrid.query(x,z,_qw); let bw=null, bi=0, bd=3.5;
+  const nearPt=(x,z)=>{ walkGrid.query(x,z,_qw); let bw=null, bi=0, bd=8;
     for(const w of _qw) for(let i=0;i<w.pts.length;i++){ const d=Math.hypot(w.pts[i].x-x,w.pts[i].z-z); if(d<bd){ bd=d; bw=w; bi=i; } }
     return bw && { w:bw, i:bi }; };
   for(const c of W.xings||[]){
@@ -334,7 +340,7 @@ function updatePeds(dt0, live){
         case 'walk': case 'cross': {
           let tx, tz, spd=p.spd;
           if(p.st==='cross'){
-            if(p.wait){ p.t+=dt; if(!carThreat(p.tx,p.tz,38) || p.t>9) p.wait=false; else break; }
+            if(p.wait){ p.t+=dt; if(p.st==='cross' && p.lx && sigPedRed(p.lx)){ p.t=0; break; } if(!carThreat(p.tx,p.tz,38) || p.t>9) p.wait=false; else break; }
             tx=p.tx; tz=p.tz; spd*=1.25;
           }else{ const q=p.w.pts[p.i]; tx=q.x; tz=q.z; }
           const dx=tx-p.x, dz=tz-p.z, d=Math.hypot(dx,dz), step=spd*dt;
@@ -342,7 +348,7 @@ function updatePeds(dt0, live){
             if(p.st==='cross'){ p.st='walk'; p.w=p.nw; p.i=p.ni; p.dir=p.ndir; }
             else if(p.w.xg && p.w.xg.has(p.i) && (p.lxT<=0 || !p.lxT || p.lx!==p.w.xg.get(p.i)[0].c) && Math.random()<.5){
               const o=pick(p.w.xg.get(p.i)), q=o.w.pts[o.i];          // po zebre na druhú stranu ulice
-              Object.assign(p,{ st:'cross', tx:q.x, tz:q.z, nw:o.w, ni:o.i, ndir:Math.random()<.5?1:-1, wait:p.careful, t:0, lx:o.c, lxT:25 }); }
+              Object.assign(p,{ st:'cross', tx:q.x, tz:q.z, nw:o.w, ni:o.i, ndir:Math.random()<.5?1:-1, wait:p.careful||sigPedLive(o.c), t:0, lx:o.c, lxT:25 }); }
             else{ p.i+=p.dir;
               if(p.i<0 || p.i>=p.w.pts.length){ p.i-=p.dir; walkEnd(p); }
               else if(Math.random()<.004){ p.st='idle'; p.t=rnd(1.5,5); } }
@@ -406,8 +412,9 @@ function drawPed(p){
   _e.set(p.tilt+(run? .1 : 0), Math.PI/2-p.h, 0); _qt.setFromEuler(_e);
   p.gy=surfaceH(p.x,p.z,p.gy===undefined?groundH(p.x,p.z):p.gy,2.8).h;      // na moste po mostovke, pod mostom po zemi
   if(typeof waterPedY==='function') p.gy=waterPedY(p,p.gy);   // vo vode: hlboko pláva, zrazený leží na hladine
+  const kl=(!p.w || !p.w.deck) && p.st!=='fly' && p.st!=='down'? stKerbAt(p.x,p.z,.15).h : 0; p.kl=(p.kl||0)+(kl-(p.kl||0))*.15;   // skutočná výška obrubníka a dlažby pod nohami (streets.js)
   const drop=Math.min(.09,.8*(1-Math.cos(s)))*p.sc;           // rozkročené nohy siahajú nižšie – telo klesne, chodidlá ostanú na zemi
-  _v.set(p.x, p.gy+ROAD_Y+p.y-drop+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
+  _v.set(p.x, p.gy+ROAD_Y+p.kl+p.y-drop+.13*Math.abs(Math.sin(p.tilt)), p.z); _sv.set(p.sc*p.wd, p.sc, p.sc);
   R.B.compose(_v,_qt,_sv); R.on=true;
   const c=Math.cos(p.ph||0), bend=run? 1.5 : 1.15;            // koleno sa ohýba nohe, ktorá ide dopredu (sin klesá → cos < 0)
   q.lL=s+flail; q.lR=-s-flail; q.sp=limp? .25 : 0;

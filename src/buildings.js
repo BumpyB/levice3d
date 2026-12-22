@@ -23,10 +23,10 @@ function plaster(g,w,h,c){ g.fillStyle=c||'#f3f2ef'; g.fillRect(0,0,w,h);
 // okno: tieň špalety, sklo s odleskom, rám, priečky, parapet
 function win(g,x,y,w,h,o){
   o=o||{};
-  (g.canvas._win||(g.canvas._win=[])).push([x,y,w,h,!!o.light]);   // poloha okna – maska nočných okien (daynight.js)
+  { const k=g._k||1; (g.canvas._win||(g.canvas._win=[])).push([x*k,y*k,w*k,h*k,!!o.light]); }   // poloha okna – maska nočných okien (daynight.js)
   g.fillStyle='rgba(0,0,0,.25)'; g.fillRect(x-3,y-3,w+6,h+5);
   const gr=g.createLinearGradient(x,y,x+w*.6,y+h);
-  gr.addColorStop(0,o.light?'#8ea3b6':'#647a90'); gr.addColorStop(.5,o.light?'#4a5d70':'#2f3d4c'); gr.addColorStop(1,'#1c2530');
+  gr.addColorStop(0,o.light?'#9db3c6':'#8198ae'); gr.addColorStop(.45,o.light?'#566b7f':'#46586a'); gr.addColorStop(1,'#26313d');
   g.fillStyle=gr; g.fillRect(x,y,w,h);
   g.fillStyle='rgba(255,255,255,.10)'; g.beginPath(); g.moveTo(x+w*.2,y); g.lineTo(x+w*.55,y); g.lineTo(x+w*.15,y+h); g.lineTo(x,y+h); g.lineTo(x,y+h*.6); g.fill();
   if(o.curtain){ g.fillStyle='rgba(235,228,215,.55)'; g.fillRect(x+3,y+3,w*.22,h-6); g.fillRect(x+w-3-w*.22,y+3,w*.22,h-6); }
@@ -132,8 +132,9 @@ function buildingTextures(){
     for(let x=0;x<128;x+=16){ const gr=g.createLinearGradient(x,0,x+16,0); gr.addColorStop(0,'rgba(0,0,0,.26)'); gr.addColorStop(.5,'rgba(255,255,255,.2)'); gr.addColorStop(1,'rgba(0,0,0,.26)'); g.fillStyle=gr; g.fillRect(x,0,16,128); }
     g.fillStyle='rgba(0,0,0,.28)'; g.fillRect(0,124,128,4); g.fillRect(0,60,128,3);
     for(let i=0;i<220;i++){ g.fillStyle=Math.random()<.5? 'rgba(70,75,55,.12)' : 'rgba(255,255,255,.1)'; g.fillRect(Math.random()*128,Math.random()*128,3,4); } });
+  bdTextures(T);   // vlastné okná, dvere a vchody (bld-detail.js)
   return T.map((cv,i)=>{ const t=new THREE.CanvasTexture(cv);
-    t.wrapS=THREE.RepeatWrapping; t.wrapT=(i===1||i===3||i===5||i===7||i===8||i===12||i===15||i===16)?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;
+    t.wrapS=THREE.RepeatWrapping; t.wrapT=BD.front.has(i)?THREE.ClampToEdgeWrapping:THREE.RepeatWrapping;
     t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t; });
 }
 // najmenší obdĺžnik okolo pôdorysu (natočený podľa niektorej steny)
@@ -245,9 +246,11 @@ let BLD_MATS=null, BLD_CEN=null;
 let BLD_ARR=null;
 function bldArrayMat(){
   if(!renderer.capabilities.isWebGL2) return null;
-  const W=512, H=320, n=BLD_TEX.length, data=new Uint8Array(W*H*4*n), cv=texCanvas(W,H,()=>{}), g=cv.getContext('2d',{ willReadFrequently:true });
+  const W=512, H=IS_TOUCH? 320 : 512, n=BLD_TEX.length, data=new Uint8Array(W*H*4*n), cv=texCanvas(W,H,()=>{}), g=cv.getContext('2d',{ willReadFrequently:true });
   BLD_TEX.forEach((t,l)=>{ const im=t.image; g.imageSmoothingQuality='high'; g.drawImage(im,0,0,W,H);
     const d=g.getImageData(0,0,W,H).data, kx=W/im.width, ky=H/im.height, o=l*W*H*4; for(let i=3;i<d.length;i+=4) d[i]=0;
+    for(const [x,y,w,h] of im._win||[]){ const x0=Math.max(0,Math.round((x-2)*kx)), x1=Math.min(W,Math.round((x+w+2)*kx)), y1=Math.min(H,Math.round((y+h+2)*ky));   // rám okna leží v hĺbke spolu so sklom, v noci nesvieti
+      for(let j=Math.max(0,Math.round((y-2)*ky));j<y1;j++) for(let i=x0;i<x1;i++) d[(j*W+i)*4+3]=48; }
     for(const [x,y,w,h,shop] of im._win||[]){ const x1=Math.min(W,Math.round((x+w-4)*kx)), y1=Math.min(H,Math.round((y+h-4)*ky));
       for(let j=Math.max(0,Math.round((y+4)*ky));j<y1;j++) for(let i=Math.max(0,Math.round((x+4)*kx));i<x1;i++) d[(j*W+i)*4+3]=shop? 255 : 128; }
     for(let j=0;j<H;j++) data.set(d.subarray((H-1-j)*W*4,(H-j)*W*4), o+j*W*4); });   // riadky zdola (pole textúr sa neprevracia)
@@ -255,20 +258,21 @@ function bldArrayMat(){
   tex.magFilter=THREE.LinearFilter; tex.minFilter=THREE.LinearMipmapLinearFilter; tex.generateMipmaps=true; tex.anisotropy=BLD_TEX[0].anisotropy; tex.needsUpdate=true;
   const m=new THREE.MeshLambertMaterial({ vertexColors:true }); m.userData.shared=true; m.name='budovy';
   m.onBeforeCompile=sh=>{ sh.uniforms.uBldTex={ value:tex }; sh.uniforms.uDnNight=DN.uNight;
-    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aLay; varying vec3 vBuv; varying vec3 vDnW;')
-      .replace('#include <project_vertex>','#include <project_vertex>\nvBuv=vec3(uv,aLay); vDnW=(modelMatrix*vec4(transformed,1.0)).xyz;');
-    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uBldTex; uniform float uDnNight; varying vec3 vBuv; varying vec3 vDnW;')
-      .replace('#include <map_fragment>','vec4 bt=texture(uBldTex,vec3(vBuv.xy,floor(vBuv.z+.5))); diffuseColor.rgb*=bt.rgb;')
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aLay; varying vec3 vBuv; varying vec3 vDnW; varying vec3 vBnW;')
+      .replace('#include <project_vertex>','#include <project_vertex>\nvBuv=vec3(uv,aLay); vDnW=(modelMatrix*vec4(transformed,1.0)).xyz; vBnW=normal;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nprecision highp sampler2DArray; uniform sampler2DArray uBldTex; uniform float uDnNight; varying vec3 vBuv; varying vec3 vDnW; varying vec3 vBnW;\n'+bdGlsl(W,H))
+      .replace('#include <map_fragment>',`float bl=floor(vBuv.z+.5); vec3 bu=vec3(vBuv.xy,bl); if(vBuv.z-bl>.1) bu.y=max(bu.y,.012);   // prízemie: pod soklom sa textúra neopakuje
+  vec4 bt=${ IS_TOUCH? 'texture(uBldTex,bu)' : 'bdSample(uBldTex,bu,vDnW,normalize(vBnW),cameraPosition,vec3(.93))' }; diffuseColor.rgb*=bt.rgb;`)
       .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
-  if(uDnNight>.01 && bt.a>.25){ vec2 blk=floor(vDnW.xz/23.0);
+  if(uDnNight>.01 && bt.a>.35){ vec2 blk=floor(vDnW.xz/23.0);
     float h=fract(sin(dot(vec4(floor(vBuv.xy),blk),vec4(12.9898,78.233,37.719,4.581)))*43758.5453), p=bt.a>.75? .85 : .34;
     if(h<p) totalEmissiveRadiance+=uDnNight*(h<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; }`); };
   return m;
 }
-const BLD_PAL=[0xe3d9c6,0xd8cbb4,0xe6d6bd,0xcfc4b2,0xdedad2,0xe8dcc8,0xd2c0a6,0xc9ccd0,0xe0cfa8,0xf0e6d2,0xd9c9a3,0xc8d0c4];
+const BLD_PAL=[0xf1e8d4,0xf3dfae,0xe8c88f,0xf3f1ea,0xdfe6cd,0xefcdb2,0xe3b489,0xdbe1e4,0xf6ebc6,0xd9c8b0,0xcbd8bf,0xe7d1c6,0xeec08f,0xe9e2d4,0xc9bca8,0xf2e3c2];   // omietky rodinných domov (odhad – bežné odtiene)
 const BLD_PANEL_PAL=[0xf0efe9,0xe6e3dc,0xd9dde0,0xeadfca,0xd6e0d6,0xe8d7cf];
 const BLD_ROOFS=[0xa4503a,0x8e4636,0x7c4f40,0xb05c42,0x6f5e58,0x5e5a58];
-const _bWall=new THREE.Color(), _bRoof=new THREE.Color(), _bWall2=new THREE.Color();
+const _bWall=new THREE.Color(), _bRoof=new THREE.Color(), _bWall2=new THREE.Color(), _bEave=new THREE.Color();
 function bTri(B,p,q,r,n,uvp,uvq,uvr,C){ B.pos.push(...p,...q,...r); B.uv.push(...uvp,...uvq,...uvr);
   for(let k=0;k<3;k++){ B.nrm.push(n[0],n[1],n[2]); B.col.push(C.r,C.g,C.b); } }
 // stena a→c medzi výškami ya–yb s mapovaním textúry u0..u1, va..vb
@@ -282,6 +286,7 @@ function bldProps(b){ if(b._props || !bldListed(b)) return; bldEmit(b, ()=>BLD_S
 // geometria budov jednej dlaždice → siete s materiálom na každú textúru; po ~40 tis. vrcholoch nová sieť
 // (menšie nahrávanie do grafiky naraz → bez zásekov počas jazdy)
 function* buildBuildingsTile(t){
+  BD.lite=!!t.lite;
   const fresh=()=>BLD_TEX.map(()=>({pos:[],nrm:[],uv:[],col:[]}));
   let parts=fresh(), n=0;
   const bucket=(b,m)=>parts[m];
@@ -290,18 +295,18 @@ function* buildBuildingsTile(t){
     const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3), Y=BLD_ARR? new Float32Array(total) : null;
     let start=0;
     parts.forEach((B,m)=>{ const cnt=B.pos.length/3; if(!cnt) return;
-      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); if(Y) Y.fill(m,start,start+cnt); else geo.addGroup(start,cnt,m); start+=cnt; });
+      P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); if(Y) Y.fill(BD.front.has(m)? m+.25 : m,start,start+cnt); else geo.addGroup(start,cnt,m); start+=cnt; });
     if(Y) geo.setAttribute('aLay',new THREE.BufferAttribute(Y,1));
     geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
     geo.setAttribute('uv',new THREE.BufferAttribute(U,2)); geo.setAttribute('color',new THREE.BufferAttribute(C,3));
     geo.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geo,BLD_ARR||BLD_MATS); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
+    const mesh=new THREE.Mesh(geo,BLD_ARR||BLD_MATS); if(Y) mesh.customDepthMaterial=bdDepthMat(); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
     parts=fresh();
   };
   for(const b of t.blds){
-    bldEmit(b,bucket); b._props=true;
-    if(parts.reduce((s,B)=>s+B.pos.length,0)>120000){ flush(); yield; }
-    else if(++n%4===0) yield;
+    BD.lite=!!t.lite; bldEmit(b,bucket); b._props=true;
+    if(parts.reduce((s,B)=>s+B.pos.length,0)>120000){ yield; flush(); yield; }
+    else if(++n%2===0 || b.area>900) yield;
   }
   flush();
 }
@@ -434,11 +439,12 @@ function bldEmit(b, bucket){
         continue;
       }
       if(barn && L>6 && Math.abs(n[0]*o.ux+n[2]*o.uz)>.8) wallQuad(bucket(b,M_GATE),a,c,y0,yG,1,1-(yG-y0)/gf,1,n,wall);   // štít s vrátami
-      else wallQuad(bucket(b,S.gr),a,c,y0,yG,nb,1-(yG-y0)/gf,1,n,wall);
+      else bdGround(b,bucket,st,S,hs,i,a,c,L,n,nb,y0,yG,gf,wall,lv);
       if(w2){ wallQuad(bucket(b,S.up),a,c,yG,yS,nb,0,kW,n,wall); wallQuad(bucket(b,S.up),a,c,yS,yP,nb,kW,lv-1,n,w2); }
-      else if(lv>1) wallQuad(bucket(b,S.up),a,c,yG,yP,nb,0,lv-1,n,wall);
-      wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,w2||wall);
+      else if(lv>1) wallQuad(bucket(b,st==='house' && hs&8? M_HOUSE2U : S.up),a,c,yG,yP,nb,0,lv-1,n,wall);
+      wallQuad(bucket(b,S.pm),a,c,yP,yT,nb,S.pv[0],S.pv[1],n,(pitchedF||inset) && !BD.lite? _bEave.copy(w2||wall).multiplyScalar(.7) : w2||wall);   // tieň pod odkvapom
     }
+    if(!dry && st==='town' && yT-g1>4) bdCornice(b,bucket,pts,yT-((pitchedF||inset)? .16 : .02),wall);
     // klenutý tunel prejazdu (pri hrade z lomového kameňa)
     for(const q of dry? [] : b.passages||[]){
       const L=Math.hypot(q.bx-q.ax,q.bz-q.az), ux=(q.bx-q.ax)/L, uz=(q.bz-q.az)/L, w=q.hw, arch=w<=2.6;
@@ -463,7 +469,7 @@ function bldEmit(b, bucket){
       const ra=LD&&Lrs==='pyramidal'? 0 : hip? Math.max(0,A-Bw) : A, yr=yT+rh;
       const P=(u,v,y)=>[o.cx+ux*u+vx*v, y, o.cz+uz*u+vz*v];
       const c1=P(-A,-Bw,yT), c2=P(A,-Bw,yT), c3=P(A,Bw,yT), c4=P(-A,Bw,yT), r1=P(-ra,0,yr), r2=P(ra,0,yr);
-      const R=bucket(b,farmR? M_WAVE : M_TILE), sl=Math.hypot(Bw,rh);
+      const R=bucket(b,farmR? M_WAVE : M_TILE), sl=Math.hypot(Bw,rh); if(!dry) bdPitched(b,bucket,st,hs,o,ux,uz,A,Bw,ra,yT,yr,farmR);
       const face=(pts3,uvs)=>{   // n-uholník (vejár), normála smerom nahor
         const [p,q,r]=pts3, e1=[q[0]-p[0],q[1]-p[1],q[2]-p[2]], e2=[r[0]-p[0],r[1]-p[1],r[2]-p[2]];
         let n=[e1[1]*e2[2]-e1[2]*e2[1], e1[2]*e2[0]-e1[0]*e2[2], e1[0]*e2[1]-e1[1]*e2[0]]; const l=Math.hypot(...n)||1; n=n.map(x=>x/l);
@@ -483,7 +489,7 @@ function bldEmit(b, bucket){
       // strecha po obvode: od odkvapu po posunutý pôdorys + plošina
       roof.setHex(b.roofHex!==undefined? b.roofHex : b.station? 0x6a3a2c : st==='manor'? 0xa4503a : roofs[(hs>>>4)%roofs.length]);   // b.roofHex: farba z ortofota (kasárne)
       const R=bucket(b,farmR? M_WAVE : M_TILE), rise=LD? Lrh : insetD*Math.tan((st==='manor'?40:36)*Math.PI/180), yt2=yT+rise, ov=.35;
-      const out=insetPolygon(rp,-ov)||rp, sl=Math.hypot(insetD+ov,rise);
+      const out=insetPolygon(rp,-ov)||rp, sl=Math.hypot(insetD+ov,rise); if(!dry) bdHip(b,bucket,st,hs,out,rp,inset,yT,yt2,farmR);
       for(let i=0;i<rp.length;i++){
         const j=(i+1)%rp.length, p0=[out[i].x,yT,out[i].z], p1=[out[j].x,yT,out[j].z], q1=[inset[j].x,yt2,inset[j].z], q0=[inset[i].x,yt2,inset[i].z];
         const e1=[p1[0]-p0[0],0,p1[2]-p0[2]], e2=[q0[0]-p0[0],q0[1]-p0[1],q0[2]-p0[2]];
@@ -501,7 +507,8 @@ function bldEmit(b, bucket){
       }
     }else{
       // plochá strecha
-      if(b.roofHex!==undefined) roof.setHex(b.roofHex); else roof.copy(wall).multiplyScalar(st==='garage'?.62:.78);
+      if(b.roofHex!==undefined) roof.setHex(b.roofHex); else roof.copy(wall).lerp(_bEave.setHex(0xb4b5b4),st==='garage'? .5 : .75).multiplyScalar(st==='garage'?.62:.78);   // lepenka / plech, omietky len nádych
+      if(!dry) bdFlatRoof(b,bucket,st,hs,pts,yT,wall,lv);
       const R=bucket(b,M_FLAT), faces=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p.x,p.z)),[]);
       for(const f of faces){
         let p=pts[f[0]], q=pts[f[1]], r=pts[f[2]];
@@ -648,8 +655,22 @@ async function buildTrees(){
     for(const k of ['position','normal']){ const A=new Float32Array((n+nb)*3); A.set(a.attributes[k].array); if(b) A.set(b.attributes[k].array,n*3); g.setAttribute(k,new THREE.BufferAttribute(A,3)); }
     g.setAttribute('aTr',new THREE.BufferAttribute(new Float32Array(n+nb).fill(1,n),1)); return sph(g); };
   leafMat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aTr;')
-    .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n if(aTr>.5) vColor.xyz=vec3(.435,.298,.18);\n#endif'); };   // 0x6f4c2e
+    .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n if(aTr>.5) vColor.xyz=vec3(.435,.298,.18);\n#endif\n vLf=vec4(position,aTr);');   // 0x6f4c2e
+    // lístie: škvrny svetla a tieňa v troch rovinách, spodok koruny tmavší; kmeň s pozdĺžnou kôrou
+    sh.uniforms.uSt={ value:stTexture() }; sh.vertexShader=sh.vertexShader.replace('attribute float aTr;','attribute float aTr; varying vec4 vLf;');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uSt; varying vec4 vLf;').replace('#include <color_fragment>',`#include <color_fragment>
+  if(vLf.w>.5) diffuseColor.rgb*=.72+.56*texture2D(uSt,vec2(atan(vLf.z,vLf.x)*.9,vLf.y*.05)).g;
+  else { float n=(texture2D(uSt,vLf.xy*.17).g+texture2D(uSt,vLf.zy*.17+.37).g+texture2D(uSt,vLf.xz*.17+.71).g)/3.0, f=(texture2D(uSt,vLf.xy*.9).g+texture2D(uSt,vLf.zy*.9).g)*.5;
+    diffuseColor.rgb*=(.45+1.1*n)*(.62+.76*f); }`); };
   TREE_KIT={ crown:withTrunk(crownGeo,1,1), cone:withTrunk(coneGeo,1,1), bush:withTrunk(bushGeo,0), poplar:withTrunk(poplarGeo,1.3,2.55), leafMat };
+  TREE_KIT.near=TREE_KIT;
+  if(!IS_TOUCH){ // tvary pre najbližšie dlaždice: hrčovitá koruna, smrek z troch poschodí vetiev (tieň vrhá jednoduchý tvar)
+    const lump=(g,k,cy)=>{ const p=g.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i), y=p.getY(i)-cy, z=p.getZ(i), l=Math.hypot(x,y,z)||1, a=x/l, b=y/l, c=z/l, f=1+k*(Math.sin(a*5.1+c*3.7+1)*Math.cos(b*4.3-a*2.9)+.6*Math.sin(c*8.3+b*6.1)); p.setXYZ(i,x*f,cy+y*f,z*f); } g.computeVertexNormals(); return g; };
+    const c=new THREE.IcosahedronGeometry(2.85,1); c.scale(1,.86,1); c.translate(0,5.5,0); lump(c,.13,5.5);
+    const b=new THREE.IcosahedronGeometry(1.17,1); b.scale(1,.76,1); b.translate(0,.75,0); lump(b,.12,.75);
+    const tiers=[[2.15,3.1,2.95],[1.72,2.9,4.9],[1.2,3.0,7.4]].map(([r,h,y])=>{ const g=new THREE.ConeGeometry(r,h,9).toNonIndexed(); g.translate(0,y,0); return g; }), P=[], N=[]; for(const g of tiers){ P.push(...g.attributes.position.array); N.push(...g.attributes.normal.array); }
+    const con=new THREE.BufferGeometry(); con.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); con.setAttribute('normal',new THREE.Float32BufferAttribute(N,3));
+    TREE_KIT.near={ crown:withTrunk(c,1,1), cone:withTrunk(con,1,1), bush:withTrunk(b,0), poplar:TREE_KIT.poplar }; }
   { // jednoduché tvary pre vzdialené dlaždice (treesFarLod v shadows.js): o niečo širšie, aby silueta zostala rovnako plná
     const T=new THREE.CylinderGeometry(.18,.28,3.4,3,1,true); T.translate(0,1.7,0); const ball=(r,sy,y,n)=>{ const g=new THREE.SphereGeometry(r*1.1,5,n); g.scale(1,sy/1.06,1); g.translate(0,y,0); return g; };
     const cone=new THREE.ConeGeometry(2.2,7.6,5,1,true); cone.translate(0,5.2,0); const pop=ball(1,1,0,3); pop.translate(0,0,0); pop.scale(1.7,10.5,1.7); pop.translate(0,14.5,0);

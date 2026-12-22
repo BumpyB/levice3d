@@ -47,12 +47,13 @@ function treeShadowUpdate(){
   for(const k in T.im){ const m=T.im[k], n=N[k]; m.count=n; m.visible=n>0; T.n+=n; if(n){ m.instanceMatrix.updateRange.count=n*16; m.instanceMatrix.needsUpdate=true; } }
 }
 
-// vzdialené stromy: jednoduchší tvar (koruna 10 plôch namiesto 20, kmeň 3-boký) – prepína sa celá dlaždica (tilesLod), s rezervou proti preblikávaniu
+// tvar stromov podľa vzdialenosti dlaždice: 0 blízko (near – hrčovité koruny), 1 bežný, 2 jednoduchý; s rezervou proti preblikávaniu
 function treesFarLod(x,z){
-  const D=qual().tree; for(const g of TREE_SH.grps){ if(!g.parent) continue;
-    const d=Math.hypot(Math.max(0,Math.abs(g.position.x-x)-TILE_SIZE/2),Math.max(0,Math.abs(g.position.z-z)-TILE_SIZE/2)), low= g.userData.low? d>D-40 : d>D;
-    if(low===!!g.userData.low) continue; g.userData.low=low;
-    for(const [k,im] of g.userData.treeSh) im.geometry= low? TREE_KIT.low[k] : TREE_KIT[k]; }
+  const D=qual().tree, D0=Math.min(90,D*.3); for(const g of TREE_SH.grps){ if(!g.parent) continue;
+    const d=Math.hypot(Math.max(0,Math.abs(g.position.x-x)-TILE_SIZE/2),Math.max(0,Math.abs(g.position.z-z)-TILE_SIZE/2)), was=g.userData.lodT===undefined? 1 : g.userData.lodT;
+    const lv= d>D-(was===2? 40 : 0)? 2 : d<D0+(was===0? 30 : 0)? 0 : 1;
+    if(lv===was) continue; g.userData.lodT=lv; const K= lv===2? TREE_KIT.low : lv===0? TREE_KIT.near : TREE_KIT;
+    for(const [k,im] of g.userData.treeSh) im.geometry=K[k]; }
 }
 
 /* --- mobil: škvrna pod autom hráča --- */
@@ -68,7 +69,7 @@ function carBlobUpdate(){
   const B=CARBLOB; if(!B.o) carBlobInit();
   if(!carGroup || !carGroup.visible){ B.o.visible=false; return; }
   if(B.grp!==carGroup){ B.grp=carGroup; if(!B.off.has(carGroup)){ const L=[]; carGroup.traverse(o=>{ if(o.isMesh && o.castShadow){ o.castShadow=false; L.push(o); } }); B.off.set(carGroup,L); } }   // nové vozidlo: do tieňovej mapy nejde
-  const p=carGroup.position, y=surfaceH(p.x,p.z,p.y+1).h+ROAD_Y, up=Math.max(0,p.y-y), el=Math.max(.35,_shD.y), k=.45/el;
+  const p=carGroup.position, y=surfaceH(p.x,p.z,p.y+1).h+ROAD_Y+(KERBW.y[0]+KERBW.y[1]+KERBW.y[2]+KERBW.y[3])/4, up=Math.max(0,p.y-y), el=Math.max(.35,_shD.y), k=.45/el;
   B.o.position.set(p.x-_shD.x*k, y+.05, p.z-_shD.z*k);        // posunutá od slnka
   B.o.rotation.set(up>.3? 0 : carGroup.rotation.x, carGroup.rotation.y, up>.3? 0 : carGroup.rotation.z);
   B.o.scale.set((CAR_HW*2+.5)*64/40, 1, (CAR_HL*2+.5)*128/104);

@@ -309,6 +309,7 @@ async function ldRenderLoop(){
 }
 // fáza animácie scén (ms) – zvuk začne v rovnakom mieste slučky ako obraz
 function ldAnimPhase(){
+  const v=loadVideoPhase(); if(v!==null) return v;   // hrajú zábery z hry (load-video.js)
   try{ const el=document.querySelector('#ldStage .ldScene');
     const A=el && el.getAnimations? el.getAnimations().find(a=>a.animationName==='ldShow') : null;
     if(A && A.currentTime!=null) return ((A.currentTime%(LD_SND.T*1000))+LD_SND.T*1000)%(LD_SND.T*1000)/1000;
@@ -317,7 +318,7 @@ function ldAnimPhase(){
 }
 function ldSoundPlay(){
   const L=LD_SND; if(!L.ctx || !L.buf || L.src || L.done || L.ctx.state!=='running') return;
-  const c=L.ctx, s=c.createBufferSource(); s.buffer=L.buf; s.loop=true; s.connect(L.gain);
+  const c=L.ctx, s=c.createBufferSource(); s.buffer=L.buf; s.loop=true; if(LV.want) s.loopEnd=LV.order.length*LV.slot; s.connect(L.gain);
   const t=c.currentTime+.05; s.start(t, (ldAnimPhase()+.05)%L.T); L.src=s;
   L.gain.gain.setValueAtTime(0,t); L.gain.gain.linearRampToValueAtTime(.8,t+.4);
   const h=document.getElementById('ldSndHint'); if(h) h.style.display='none';

@@ -103,15 +103,20 @@ function cycFlush(){   // pred vykreslením, keď sú polohy hotové
   for(const im of [I.bike,I.crank]){ im.userData.nA=n; im.userData.nS=im.count=nS; im.visible=n>0;
     if(n) im.instanceMatrix.needsUpdate=im.instanceColor.needsUpdate=true; }
 }
+function cycPtInView(x,y,z){   // je bod v zábere kamery (záber z posledného cycFlush)? Podľa toho sa smie cyklista skryť, presunúť alebo objaviť
+  const S=CYC_IM.S; S.center.set(x,y+.8,z); S.radius=2; return !!CYC_IM.bike && CYC_IM.F.intersectsSphere(S);
+}
+function cycInView(c){ return cycPtInView(c.x,c.y===undefined? groundH(c.x,c.z) : c.y,c.z); }
 function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v okolí auta
   for(let tries=0;tries<(x0===undefined? 30 : 1);tries++){
-    let x=x0, z=z0; if(x===undefined){ const a=Math.random()*Math.PI*2, rr=40+Math.random()*CYC_R; x=car.x+Math.cos(a)*rr; z=car.z+Math.sin(a)*rr; }
+    let x=x0, z=z0, rr=0; if(x===undefined){ const a=Math.random()*Math.PI*2; rr=40+Math.random()*CYC_R; x=car.x+Math.cos(a)*rr; z=car.z+Math.sin(a)*rr; }
+    if(x0===undefined && tries<20 && rr<200 && cycPtInView(x,groundH(x,z),z)) continue;   // nový cyklista sa neobjaví blízko pred očami – radšej mimo záberu alebo ďaleko
     const nr=nearestRoad(x,z);
     if(!nr || !nr.seg.road || !CYC_HW.has(nr.seg.road.hw) || nr.seg.road.bridge) continue;
     const r=nr.seg.road, i=r.pts.findIndex((p,k)=>k<r.pts.length-1 && Math.abs(p.x-nr.seg.ax)<1e-6 && Math.abs(p.z-nr.seg.az)<1e-6); if(i<0) continue;
     if(x0===undefined) Object.assign(c,{ dir:Math.random()<.5? 1 : -1, wrong:Math.random()<.2, v:3.5+Math.random()*3 });   // asi každý piaty v protismere
     if(x0===undefined){ const vil=!inCity(x,z); if(c.P.village!==vil){ c.P.village=vil; colorPed(c.P); } c.P.lang= vil? 'sk' : pick(SAY_LANGS); }   // na vidieku domáci (ako chodci)
-    Object.assign(c,{ r, i, t:nr.t, st:'ride', fall:null }); c.P.st='ride'; cycReset(c); c.mesh.visible=true; return true;
+    Object.assign(c,{ r, i, t:nr.t, st:'ride', fall:null, px:undefined, pz:undefined, ox:0, oz:0, hd:undefined }); c.P.st='ride'; cycReset(c); c.mesh.visible=true; return true;   // nové miesto: bez plynulého dobehnutia zo starej polohy
   }
   if(x0===undefined){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
   return false;
@@ -161,7 +166,10 @@ function cycRider(c, dt, live){   // jazdec po páde: letí → leží → vstá
       if(d<.9){ P.st='lift'; P.t=.9; F.up=1; P.sw=0; break; }
       const s=Math.min(d,1.4*dt); P.x+=dx/d*s; P.z+=dz/d*s; P.h=Math.atan2(dz,dx); P.ph+=dt*7; P.sw=Math.sin(P.ph)*.5; break; }
     case 'lift': P.t-=dt; P.armS=.06+.3*Math.min(1,(.9-P.t)*2); if(P.t<=0){ P.armS=.06;   // nasadne: pokračuje z miesta, kde leží bicykel
-      if(!cycPlace(c,bx,bz)){ c.fall=null; cycPlace(c); } } break;
+      const h0=c.h;
+      if(!cycPlace(c,bx,bz)){ c.fall=null; cycPlace(c); }
+      else { if(c.back) c.dir=-c.dir; c.px=bx; c.pz=bz; c.h=h0; c.hd=1; }   // z miesta, kde ležal bicykel, plynulo do pruhu (po náraze do auta opačným smerom)
+      c.back=0; } break;
   }
   if(P.y>0 || P.vy>0){ P.vy-=9.8*dt; P.y+=P.vy*dt; if(P.y<0){ P.y=0; P.vy=0; } }
   if(P.st!=='ride' && c.fall) drawPed(P);
@@ -197,12 +205,13 @@ function updateCyclists(dt0, live){
     if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
     const cd=c.r? Math.hypot(c.x-car.x,c.z-car.z) : 1e9;
     if(ci>=nT){   // nadbytočný (málo ciest okolo): zmizne, keď je ďaleko alebo za autom mimo záberu
-      if((c.r || c.mesh.visible) && (cd>CYC_FAR || (cd>200 && (c.x-car.x)*Math.cos(car.h)+(c.z-car.z)*Math.sin(car.h)<0))){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
-    } else if(cd>CYC_FAR) cycPlace(c);
+      if((c.r || c.mesh.visible) && (cd>CYC_FAR*1.7 || (cd>200 && !cycInView(c)))){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
+    } else if(cd>CYC_FAR && (!c.r || cd>CYC_FAR*1.7 || !cycInView(c))) cycPlace(c);   // ďaleko: presun bližšie, len keď ho kamera nevidí (inak by zmizol pred očami)
     if(!c.r) continue;
     if(live){ dt=c.adt=(c.adt||0)+dt0; if(cd>140 && cd<1e8 && (updateCyclists.n+ci)&1) continue; c.adt=0; }   // ďaleko každý 2. snímok
     let a=c.r.pts[c.i], b=c.r.pts[c.i+1], L=Math.hypot(b.x-a.x,b.z-a.z)||1;
-    if(live){ c.t+=c.dir*c.v*dt/L; c.P.ped+=c.v*dt*1.6;
+    if(live){ const sl=sigLimit(c.x,c.z,c.h,.9,c.v), v=sl<.6? 0 : Math.min(c.v,sl);   // červená (signals.js)
+      c.t+=c.dir*v*dt/L; c.P.ped+=v*dt*1.6;
       while(c.t>1 || c.t<0){
         const ni=c.i+(c.t>1? 1 : -1);
         if(ni>=0 && ni<c.r.pts.length-1){ const over=(c.t>1? c.t-1 : -c.t)*L; c.i=ni; a=c.r.pts[c.i]; b=c.r.pts[c.i+1]; L=Math.hypot(b.x-a.x,b.z-a.z)||1; c.t= c.dir>0? over/L : 1-over/L; continue; }
@@ -221,9 +230,15 @@ function updateCyclists(dt0, live){
       const w= sm((d-(s0-9))/7.5)*(1-sm((d-(s0+1))/(Math.max(2,s1-s0-2))));   // 0 → 1 pred prvou závorou, späť na 0 pred druhou
       sd=side*(1-w*1.05);
       break; }   // na vlak nečaká – keď je na koľaji vo chvíli, keď ide vlak, zrazí ho
-    c.x=px-uz*sd; c.z=pz+ux*sd;
+    // otočka na konci ulice alebo prechod na nadväzujúcu ulicu posunie cieľ o celý pruh (5–7 m) – namiesto skoku tam cyklista plynulo prejde
+    const tx=px-uz*sd, tz=pz+ux*sd, kd=Math.exp(-dt*2.2); let ox=(c.ox||0)*kd, oz=(c.oz||0)*kd;
+    if(c.px!==undefined){ const jx=c.px-(tx+ox), jz=c.pz-(tz+oz), j2=jx*jx+jz*jz; if(j2>2.25 && j2<400){ ox=c.px-tx; oz=c.pz-tz; } }
+    c.ox=ox; c.oz=oz; c.x=tx+ox; c.z=tz+oz; c.px=c.x; c.pz=c.z;
     c.y=surfaceH(c.x,c.z,c.y===undefined? groundH(c.x,c.z)+1 : c.y+1).h+ROAD_Y;
-    c.h=Math.atan2(uz*c.dir,ux*c.dir);
+    const hr=Math.atan2(uz*c.dir,ux*c.dir);                               // smer ulice
+    if(c.hd===undefined) c.h=hr;
+    else { let dh=hr-c.h; dh-=Math.round(dh/(2*Math.PI))*2*Math.PI; c.h+=Math.sign(dh)*Math.min(Math.abs(dh),3.5*dt); }   // otočka do protismeru postupne, nie naraz
+    c.hd=1;
     c.mesh.position.set(c.x,c.y,c.z); c.mesh.rotation.set(0,Math.PI/2-c.h,0);
     drawRider(c);
     // vlak zrazí cyklistu na koľaji
@@ -242,5 +257,9 @@ function updateCyclists(dt0, live){
       NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
       thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
       cycKnock(c,csp); }
+    else if(cIn){   // stojace (alebo veľmi pomalé) auto: cyklista neprejde cez neho – narazí, odrazí sa a spadne
+      const hx=Math.cos(c.h), hz=Math.sin(c.h), v=Math.max(3,c.v);
+      thud(.25); cycKnock(c, v, { vx:-hx*v, vz:-hz*v, x:c.x+hx, z:c.z+hz }); c.back=1;   // po nasadnutí sa otočí, aby nenarazil znova
+    }
   }
 }

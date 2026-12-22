@@ -516,6 +516,7 @@ function farmTractorRoad(T, dt){
   const P0=farmPointAt(T.pts, T.s); let vT=T.pts[P0.i].v;
   for(let j=P0.i;j<T.pts.length && T.pts[j].c-T.s<30;j++) vT=Math.min(vT, Math.sqrt(T.pts[j].vmax**2+3*Math.max(0,T.pts[j].c-T.s)));
   const blk=farmRoadBlock(T); if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.8));
+  { const sl=sigLimit(T.x,T.z,T.h,T.hl+T.cz,T.v); if(sl<vT) vT=sl<.6? 0 : sl; }   // červená (signals.js)
   T.v+=Math.max(-4*dt, Math.min(1.2*dt, vT-T.v)); T.s+=T.v*dt;
   if(T.v<.3) T.stuckT+=dt; else T.stuckT=0;
   while(T.pts[T.pts.length-1].c-T.s<50) if(!farmTractorExtend(T)) break;

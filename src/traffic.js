@@ -152,6 +152,7 @@ function updateTraffic(dt, live){
     if(typeof truckBodies==='function') for(const o of truckBodies()){ if(Math.abs(o.x-C.x)>45 || Math.abs(o.z-C.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,40); if(a!==null) blk=Math.min(blk,a-C.hl-o.hl-2.5); }
     { const g=npcProbe(C,C.npcK||'car',C.x,C.z,C.h,C.hl,C.hw||TRAFFIC_HW,Math.max(2.5,Math.min(13,C.v*.9+2))); if(g<1e8) blk=Math.min(blk,g-1); }   // obrysy vozidiel (križujúce, zatáčajúce)
     if(blk<1e8) vT=Math.min(vT, Math.max(0,blk*.9));
+    const sl=sigLimit(C.x,C.z,C.h,C.hl,C.v); if(sl<vT) vT=sl<.6? 0 : sl;   // červená (signals.js)
     if(C.flat){ const n=C.flat[0]+C.flat[1]+C.flat[2]+C.flat[3]; if(n) vT=Math.min(vT, n>=2? 3 : 7); }   // prestrelené pneumatiky (onfoot.js): ide pomaly
     const yld=rescueYield(C); if(yld) vT=Math.min(vT,2.5); C.yo=(C.yo||0)+((yld? 1.5 : 0)-(C.yo||0))*Math.min(1,dt*1.8);   // sanitka / hasiči so sirénou: ku kraju a spomaliť (rescue.js)
     if(C.shockT>0){ C.shockT-=dt; vT=0; }                            // po náraze chvíľu stojí
@@ -159,7 +160,7 @@ function updateTraffic(dt, live){
     C.v+=Math.max(-6*dt, Math.min(2.2*dt, vT-C.v));
     C.s+=C.v*dt;
     // zaseknuté (napr. zrážka v križovatke) – mimo dohľadu zmizne
-    if(C.v<.3) C.stuckT+=dt; else C.stuckT=0;
+    if(C.v<.3 && sl>1e8) C.stuckT+=dt; else C.stuckT=0;
     if(C.stuckT>12 && !seen){ trafficDespawn(C); nAct--; continue; }
     // trasa vopred aspoň 60 m; prejdené body sa zahodia
     while(C.pts[C.pts.length-1].c-C.s<60) if(!trafficExtend(C)) break;

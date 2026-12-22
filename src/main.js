@@ -277,7 +277,7 @@ function placeCar(x,z,h){
   footEnter(true,false); footLeftClear();          // presun (štart, prepustenie…) ukončí chôdzu pešo, opustené auto zmizne
   if(TILES.list.length) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď
   cycTarget.at=0; pedTarget.at=0;                  // počet cyklistov a chodcov podľa nového okolia
-  jumpCancel(); car.air=false; car.yG0=undefined;   // rozostavaný skok sa neráta (jumps.js)
+  jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();   // rozostavaný skok sa neráta (jumps.js)
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0; car.flat=[0,0,0,0];   // nové miesto (prepustenie, nemocnica…) = celé pneumatiky
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
@@ -288,7 +288,7 @@ function resetCar(){
   if(!nr) return;
   const s=nr.seg; let h=Math.atan2(s.bz-s.az, s.bx-s.ax);
   if(Math.cos(h-car.h)<0) h+=Math.PI;
-  jumpCancel(); car.air=false; car.yG0=undefined;
+  jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();
   car.x=nr.x; car.z=nr.z; car.h=h; car.vx=car.vz=0; car.steer=0;
   car.y= s.road&&s.road.deckH? deckAtRoad(s.road,car.x,car.z) : groundH(car.x,car.z);
   showMsg('Auto je späť na ceste',1000);
@@ -339,6 +339,11 @@ function updateCamera(dt){
 }
 
 const carTilt={ p:0, r:0, br:0, bp:0, rv:0, pv:0, lon:0 };
+// otáčanie vo vzduchu: car.wr / car.wp = uhlová rýchlosť okolo pozdĺžnej / priečnej osi (rad/s), prevezme sa pri výskoku z toho, ako sa auto
+// nakláňalo na rampe (napr. len ľavé kolesá na rampe kamióna → auto sa vo vzduchu otáča okolo osi smeru jazdy); car.tumble = kotúľanie po dopade na bok/strechu
+const CAR_ROLL={ hc:.6, H:1.45, maxR:7, maxP:2.5, okLand:.9 };   // výška ťažiska, výška karosérie, max. rýchlosti, uhol pre bežný dopad
+function carRollReset(){ car.wr=car.wp=0; car.rr=car.pr=0; car.tumble=0; car.rRaw0=undefined; carTilt.r=0; carTilt.p=0; }
+function carWrapA(a){ return a-Math.round(a/(2*Math.PI))*2*Math.PI; }   // uhol do (-π, π]
 // plamene z výfuku pri podradení (len autá s backfire, t. j. BMW M5)
 function updateBackfire(dt, sp){
   const P=CAR.pops; if(!P) return;
@@ -358,6 +363,26 @@ function updateBackfire(dt, sp){
     const on=Math.random()<.7, k=(.7+Math.random()*.6)*(j.userData.s||1);
     j.visible=on; j.scale.set(k,k,.6+Math.random()*.9);
   }
+}
+// obrubníky pod kolesami (streets.js): každé koleso má vlastnú výšku KERBW.y. Do car.y sa nepripočítava – skoky, mosty a kamera ostávajú podľa terénu.
+const KERBW={ y:[0,0,0,0], px:[0,0,0,0], pz:[0,0,0,0], on:[false,false,false,false], snd:0 };
+function carKerbs(dt,ch,sh){
+  const K=KERBW, wr=CAR.wr||.32, r=Math.sqrt(2*wr*ST_KERB), free=car.air||car.onTruck||car.bridge||car.y-xcH(car.x,car.z)>.6;
+  let kick=0, side=0, loss=0, nx=0, nz=0;
+  for(let i=0;i<4;i++){
+    const lx=i%2? -CAR.wx : CAR.wx, lz=CAR.wz[i>>1], x=car.x+ch*lz+sh*lx, z=car.z+sh*lz-ch*lx; let h=0, qx=0, qz=0;
+    if(!free){ const d=Math.hypot(x-K.px[i],z-K.pz[i]), m=d<3? Math.min(6,Math.max(1,Math.ceil(d/.2))) : 1;   // v rýchlosti aj medzi snímkami – úzky kameň sa nepreskočí
+      for(let k=0;k<m;k++){ const q=stKerbAt(x+(K.px[i]-x)*k/m,z+(K.pz[i]-z)*k/m,r); if(q.h>h){ h=q.h; qx=q.nx; qz=q.nz; } } }
+    K.px[i]=x; K.pz[i]=z;
+    const up=h>.045, vn=up? Math.abs(car.vx*qx+car.vz*qz) : 0;
+    if(up!==K.on[i] && (up? h>.045 : h<.03)){ K.on[i]=up; const v=up? vn : Math.min(4,Math.hypot(car.vx,car.vz))*.4;
+      if(!free && v>.4){ const f=Math.min(1,v/7)*(up? 1 : -.5); kick+=i<2? f : -f; side+=i%2? -f : f; if(up && v>loss){ loss=v; nx=qx; nz=qz; } K.hit=Math.max(K.hit||0,Math.abs(f)); } }
+    K.y[i]+=(h-K.y[i])*Math.min(1,dt*30);
+  }
+  const heavy=physPlayerMass()>1.5? .35 : 1;
+  if(kick||side){ carTilt.pv-=kick*.32*heavy; carTilt.rv-=side*.22*heavy; }                      // úder do pruženia karosérie
+  if(loss){ const vn=car.vx*nx+car.vz*nz, k=.09*heavy; car.vx-=vn*k*nx; car.vz-=vn*k*nz; }       // nábeh na hranu zoberie časť rýchlosti kolmo na obrubník
+  K.snd-=dt; if(K.hit){ if(K.hit>.12 && K.snd<=0){ K.snd=.09; look.shake=Math.max(look.shake||0,K.hit*.22*heavy); rbLandSound(1+K.hit*3); } K.hit=0; }
 }
 function updateCarMesh(dt){
   const sp=Math.hypot(car.vx,car.vz);
@@ -380,20 +405,43 @@ function updateCarMesh(dt){
   if(car.air){
     if(state==='paused') dt=0;   // počas pauzy auto nepadá (poloha x, z vtedy stojí)
     car.vy-=9.81*dt; car.y+=car.vy*dt;
-    if(car.y<=yG){ const imp=-car.vy; car.y=yG; car.air=false; car.vy=0; car.vyG=0; jumpLand(); if(imp>2.5){ look.shake=Math.min(1,imp*.09); if(typeof rbLandSound==='function') rbLandSound(imp); } }
-    else carTilt.p+=(Math.max(-.25,Math.min(.25,-car.vy*.03))-carTilt.p)*Math.min(1,dt*3);   // vo vzduchu nos pomaly klesá
+    carTilt.r+=(car.wr||0)*dt; car.wr=(car.wr||0)*Math.max(0,1-.15*dt);    // otáčanie okolo osi smeru jazdy pokračuje (odpor vzduchu len málo)
+    car.wp=(car.wp||0)+((Math.max(-.25,Math.min(.25,-car.vy*.03))-carTilt.p)*3-(car.wp||0)*1.2)*dt; carTilt.p+=car.wp*dt;   // predklon: prevezme rýchlosť z rampy, potom nos pomaly klesá
+    if(car.y<=yG){ const imp=-car.vy; car.y=yG; car.air=false; car.vy=0; car.vyG=0; car.rRaw0=undefined; jumpLand();
+      const rn=carWrapA(carTilt.r); carTilt.r=rn; carTilt.p=Math.max(-.6,Math.min(.6,carTilt.p)); car.wp=0;
+      if(Math.abs(rn)>CAR_ROLL.okLand){   // dopad na bok alebo strechu: do pol otáčky spadne späť na kolesá, ďalej sa dokotúľa cez strechu
+        const s= Math.abs(rn)<Math.PI/2? -Math.sign(rn) : Math.sign(rn);
+        car.tumble=s; car.tumT= s>0? (rn>0? 2*Math.PI : 0) : (rn<0? -2*Math.PI : 0); car.wr=s*Math.max(4,Math.abs(car.wr||0)*.6);
+        look.shake=1; if(typeof rbLandSound==='function') rbLandSound(Math.max(imp,6));
+      } else { car.wr=0; if(imp>2.5){ look.shake=Math.min(1,imp*.09); if(typeof rbLandSound==='function') rbLandSound(imp); } }
+    }
   } else {
     const vg=car.yG0===undefined? 0 : (yG-car.yG0)/dtc, near=RB.length && rbNear(car.x,car.z,3), v=Math.hypot(car.vx,car.vz);
     // priecestie: rampa je miernejšia ako ostrov, preto sa porovnáva zvislá rýchlosť (nezávisle od počtu snímok); pomaly (do ~40 km/h) auto len prejde
     const hop=!near && v>11 && (car.vyG||0)>.5 && (car.vyG-vg)>.25+9.81*dt && xcNear(car.x,car.z);
-    if(hop || (near && v>5 || onTrk) && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; jumpStart(); }   // terén klesá rýchlejšie, ako by auto padalo; z rampy kamióna (onTrk) aj pomaly
-    else { const vh=v*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg)); }   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
-    carTilt.p+=(Math.atan2((fl+fr-rl-rr)/2,wf-wr)-carTilt.p)*kt;
-    carTilt.r+=(Math.atan2((fl+rl-fr-rr)/2,2*wx)-carTilt.r)*kt;
+    const pRaw=Math.atan2((fl+fr-rl-rr)/2,wf-wr), rRaw=Math.atan2((fl+rl-fr-rr)/2,2*wx), hv=physPlayerMass()>1.5? .35 : 1;
+    if(!car.tumble && (hop || (near && v>5 || onTrk) && ((car.vyG||0)*dt-4.9*dt*dt)>(yG-car.y)+.02)){ car.air=true; car.vy=car.vyG||0; car.y+=car.vy*dt; jumpStart();   // terén klesá rýchlejšie, ako by auto padalo; z rampy kamióna (onTrk) aj pomaly
+      car.wr=Math.max(-CAR_ROLL.maxR,Math.min(CAR_ROLL.maxR,car.rr||0))*hv; car.wp=Math.max(-CAR_ROLL.maxP,Math.min(CAR_ROLL.maxP,car.pr||0))*hv; car.rRaw0=undefined; }   // ťažké vozidlá sa točia menej
+    else { const vh=v*.3; car.y=yG; car.vyG=Math.max(-vh,Math.min(vh,vg));   // zvislá rýchlosť od terénu (max. sklon 30 % – skok na obrubníku nevystrelí)
+      // rýchlosť náklonu z predchádzajúcich snímok (bez skokov – hrana rampy pod jedným kolesom nie je otáčanie)
+      if(car.rRaw0!==undefined){ const dr=rRaw-car.rRaw0, dp=pRaw-car.pRaw0, kr=Math.min(1,dt*20);
+        car.rr=(car.rr||0)+((Math.abs(dr)<.25? dr/dtc : car.rr||0)-(car.rr||0))*kr; car.pr=(car.pr||0)+((Math.abs(dp)<.25? dp/dtc : car.pr||0)-(car.pr||0))*kr; }
+      car.rRaw0=rRaw; car.pRaw0=pRaw; }
+    carTilt.p+=(pRaw-carTilt.p)*kt;
+    if(car.tumble){   // kotúľanie po dopade: točí sa ďalej, kým nie je na kolesách; trenie o zem berie rýchlosť
+      const s=car.tumble, r0=carTilt.r; carTilt.r+=car.wr*dt; const fr=Math.max(0,1-1.4*dt); car.vx*=fr; car.vz*=fr;
+      if(Math.floor(r0/(Math.PI/2))!==Math.floor(carTilt.r/(Math.PI/2))){ look.shake=Math.max(look.shake||0,.6); if(typeof rbLandSound==='function') rbLandSound(5); }   // každá štvrťotáčka – úder o zem
+      if((car.tumT-carTilt.r)*s<=0){ carTilt.r=rRaw; car.tumble=0; car.wr=0; }
+    } else carTilt.r+=(rRaw-carTilt.r)*kt;
   }
   car.yG0=yG;
-  carGroup.position.set(car.x, car.y+ROAD_Y, car.z);
-  carGroup.rotation.set(-carTilt.p, Math.PI/2-car.h, carTilt.r, 'YXZ');
+  carKerbs(dt,ch,sh); const KY=KERBW.y;
+  carGroup.position.set(car.x, car.y+ROAD_Y+(KY[0]+KY[1]+KY[2]+KY[3])/4, car.z);
+  if(car.air){ const r=carTilt.r, hc=CAR_ROLL.hc, ox=hc*Math.sin(r);   // vo vzduchu sa auto otáča okolo ťažiska, nie okolo spodku
+    carGroup.position.x+=sh*ox; carGroup.position.z-=ch*ox; carGroup.position.y+=hc*(1-Math.cos(r)); }
+  else if(car.tumble){ const r=carTilt.r;   // kotúľanie: karoséria (šírka × výška) sa opiera najnižším rohom o zem – na boku aj na streche nezapadne
+    carGroup.position.y+=CAR_HW*Math.abs(Math.sin(r))+Math.max(0,-CAR_ROLL.H*Math.cos(r)); }
+  carGroup.rotation.set(-carTilt.p-Math.atan2((KY[0]+KY[1]-KY[2]-KY[3])/2,wf-wr), Math.PI/2-car.h, carTilt.r+Math.atan2((KY[0]+KY[2]-KY[1]-KY[3])/2,2*wx), 'YXZ');
   if(CAR.wheelie){ updateWheelie(dt);   // Zetor na zadných: otočenie okolo zadnej nápravy (cars.js)
     const a=CAR_WHEELIE.a; carGroup.rotation.x-=a; carGroup.position.y-=CAR.wz[1]*Math.sin(a); }
   // pruženie karosérie (pružina + tlmič): náklon von zo zákruty, predklon pri brzdení, záklon pri rozbehu
@@ -494,6 +542,7 @@ function loop(tms){
   updateFarm(dt, state!=='paused');      // kombajn a traktory (farm.js)
   updateTrucks(dt, state!=='paused');    // kamióny s návesom (trucks.js)
   updateTrains(dt, state!=='paused'); // vlaky
+  sigUpdate(state==='paused'? 0 : dt);   // semafory (signals.js)
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
   if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
@@ -554,6 +603,7 @@ function updateSkids(){
 async function bootYield(){ await new Promise(r=>setTimeout(r,0)); await texMemBoot(); }   // pustí prehliadač k slovu; na mobile zabalí textúry práve postavených stavieb
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
+  loadVideoPlay();  // zábery z hry na načítavacej obrazovke (load-video.js)
   ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – hrá aj popod hudbu úvodu
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
@@ -569,13 +619,15 @@ async function boot(){
       await new Promise(r=>setTimeout(r,30));
       const all=mergeRegionOsm(got.data);
       const {roadsData,restData}=splitOsm(all);
+      mcdPatchRoads(roadsData);      // cesty okolo McDonald's (mcdonald.js)
       WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm');
     }
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     memReleaseData('dem');
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
-    roadTerrainShape();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
+    biedLevel(); vinLevel(); hbLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
+    roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
@@ -585,13 +637,18 @@ async function boot(){
     fuelMark();            // benzínky: prístrešky a predajne podľa ortofota, doplnené stanice v okolí (fuel.js)
     vmMark();              // Kalvária, synagóga, farby historických domov (village-marks.js) – pred churchesMark
     rwMark();              // priehrada, hať, čističky, komíny, amfiteáter Tlmače, kaplnka (region-works.js) – pred churchesMark
+    hbMark();              // kláštor Hronský Beňadik: vlastný model podľa fotiek (benadik.js) – pred churchesMark
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
     nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     namMark();             // Námestie hrdinov: mestský úrad, hotely, Kleinov dom, Ditúria, Kanárik, pošta – vlastný model (namestie.js)
+    mcdMark();             // McDonald's pri pumpe Tesco (mcdonald.js)
     shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotely Atóm a Rozkvet – vlastný model (shops.js)
-    abbeyMark();           // kláštor Hronský Beňadik: krídla ako historická budova, brána vlastná (churches.js)
+    junMark();             // strieška vstupu CK Junior (junior.js)
+    biedMark();            // Biedronka na ulici Timravy – vlastný model podľa fotiek (biedronka.js)
+    vinMark();             // Vinohrady: Obchodná galéria s Billou a druhá Biedronka (vinohrady.js)
+    abbeyMark();           // severná brána kláštora Hronský Beňadik (churches.js)
     await bootYield();
     sesMark();             // SES Tlmače: haly, administratívna budova a pavilón – vlastný model (ses.js)
     mochInit();            // Mochovce: veže a komíny z OSM, výšky a farby budov areálu (pred dlaždicami)
@@ -616,7 +673,7 @@ async function boot(){
     artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
-    wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     vdClear();              // ESt Veľký Ďur: areál bez stromov (seps-dur.js)
@@ -673,6 +730,10 @@ async function boot(){
     await bootYield();
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotely Atóm a Rozkvet (shops.js)
+    staticBuild(biedBuild);           // Biedronka: priečelie, logo, dlažba, vozíky (biedronka.js)
+    staticBuild(junBuild);            // CK Junior podľa fotiek (junior.js)
+    staticBuild(mcdBuild);            // McDonald's (mcdonald.js)
+    staticBuild(vinBuild);            // Vinohrady: Billa a galéria, Biedronka, skatepark, ihrisko (vinohrady.js)
     await bootYield();
     staticBuild(buildRailHumps);      // rampy a násypy priecestí (rail-humps.js)
     staticBuild(buildRoundabouts);    // ostrovy kruhových objazdov (roundabouts.js)
@@ -689,7 +750,8 @@ async function boot(){
     staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)
     staticBuild(memBuild);            // vojnové pomníky v obciach (memorials.js)
     staticBuild(buildChurches);       // kostoly a kaplnky (churches.js)
-    staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: bašty, hradby, brána (churches.js)
+    staticBuild(buildHbAbbey);        // kláštor Hronský Beňadik: hradby a severná brána (churches.js)
+    staticBuild(hbBuild);             // bazilika, krídla, bašty, nádvorie (benadik.js)
     await bootYield();
     buildProtesters();
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
@@ -719,7 +781,7 @@ async function boot(){
     setLoad(95,'Púšťam chodcov na chodníky…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
     await bootYield();
-    buildWalkways();
+    buildWalkways(); sigInit();
     await bootYield();
     initPeds();
     rescueInit();              // sanitka a hasiči (rescue.js)
@@ -748,7 +810,7 @@ async function boot(){
     setLoad(100,'Hotovo!');
     await new Promise(r=>setTimeout(r,50));
     ldSoundStop();
-    document.getElementById('overlayLoad').style.display='none';
+    document.getElementById('overlayLoad').style.display='none'; loadVideoStop();
     document.body.classList.remove('loading');
     document.body.classList.add('inMenu');
     state='menu';

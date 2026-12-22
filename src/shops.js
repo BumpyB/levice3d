@@ -10,7 +10,7 @@
 //     vysoký pylón so menami obchodov.
 //   • Lidl (45258829) a Billa (58380636, 449998579) – typická predajňová hala; farby značky z BRANDS.
 //   • ODHAD (pôdorys + výška z dát, fotku nemáme): OD Pokrok (110300350),
-//     Mestské kultúrne stredisko / CK Junior (58381255), hotel Atóm (1378420771, Sv. Michala 4)
+//     hotel Atóm (1378420771, Sv. Michala 4)
 //     a hotel Rozkvet (1451570205, Ľ. Štúra 47). Fasáda je dobová typová, nápisy používajú iba
 //     skutočné názvy z dát (b.name) alebo názov prevádzky z OSM – nič sme nevymýšľali.
 // Poloha, pôdorys (b.pts) a výška (b.yT) ostávajú z dát. b.custom vypne generické kreslenie
@@ -33,7 +33,7 @@ const SHOP_SPEC = {
   lidl: { eave: 7.6, px: 13, front: [-.707, .707] },       // JZ strana k parkovisku
   billa: { eave: 6.6, px: 13, front: [.707, .707] },       // JV strana k Nádražnému radu
   billa2: { eave: 6.2, px: 13, front: [-.707, -.707] },    // SZ strana od ulice Ku Bratke
-  junior: { eave: 15.4, px: 15, tower: 22.4 },             // 4 podlažia + vyšší kubus (max z DMR 22,8 m)
+  junior: { eave: 15.4, px: 15 },                          // len označenie a výška; stavbu kreslí junior.js podľa fotiek
   atom: { eave: 21.4, px: 15, front: [.707, -.707] },      // 7 podlaží (Lidar 21,6 m); SV strana od dvora
   rozkvet: { eave: 9.2, px: 22, front: [-.707, -.707] },   // 3 podlažia (Lidar 9,0 m); SZ strana
 };
@@ -492,52 +492,6 @@ function buildMarketHall(key) {
   shRoofGear(b, yE - .35, 8);
 }
 
-// =============================== Mestské kultúrne stredisko (CK Junior) ===============================
-
-// ODHAD (fotku nemáme): bloková dispozícia z LLS – svetlá omietka, prízemie s vysokými oknami a
-// vstupom so strieškou do vnútorného nádvoria, nad východným krídlom vyšší kubus (22 m = najvyšší
-// bod budovy z DMR; kde presne stoja, sme z dát nezistili).
-// Nápis: názov budovy z OSM.
-function buildJunior() {
-  const b = SHOP.b.junior; if (!b) return;
-  const M = shopMats(), y0 = b.shY0, yE = b.shYE, GF = y0 + 4.6;
-  for (const e of b.shW) {
-    const front = e === b.shF, side = shopFrontSide(e);
-    facadeWall(e.a, e.c, y0, yE, SHOP_SPEC.junior.px, (g, W, H, sx, R, sy, L) => {
-      const at = shMeter(g, R, sx, sy);
-      facPlaster(g, W, H, '#e7e0d2'); namNoise(g, W, H, 80);
-      at(0, y0, L, .75, '#8d8781');
-      at(0, GF - .4, L, .4, '#d9d2c2');
-      at(0, yE - .85, L, .85, '#ddd6c6');
-      for (let u = 0; u < L; u += 6.2) at(u, GF - .4, .55, yE - GF + .4, '#efe9dc');   // piliere
-      for (let yB = GF; yB + 2.5 < yE - .8; yB += 2.9) for (let u = 1.5; u < L - 1.4; u += 3.1) {   // podlažia podľa výšky atiky
-        const w = Math.min(1.7, L - u - 1.2); if (w < .8) continue;
-        namWin(g, u * sx, R(yB + 2.25), w * sx, 2.05 * sy, '#f4f1ea');
-      }
-      if (side) for (let u = 1.5; u < L - 1.6; u += 4.3) {
-        const w = Math.min(2.9, L - u - 1.2); if (w < 1.2) continue;
-        glassRect(g, u * sx, R(GF - .5), w * sx, (GF - 1.7) * sy, '#4c4f53', 2);
-      } else for (let u = 2.2; u < L - 1.6; u += 4.3) at(u, y0 + 1.5, 1.7, 2.0, '#5d6873');
-      if (front) shFascia(g, R, sx, sy, L, yE - 2.75, 1.5, b.name || 'DOM KULTÚRY', '#f4eee1', '#3f3c34');
-    });
-    if (front) {
-      const gy = groundH(e.mx, e.mz);
-      shEdgeBox(e, gy + 3.9, .4, 3.0, 1.6, M.concrete, .3);                  // strieška hlavného vchodu
-      for (let i = 0; i < 4; i++) shEdgeBox(e, gy - .35 + i * .19, .2, .8 + i * .6, .4 + i * .32, M.granite, .34);
-    }
-  }
-  flatRoof(b.shopPts, yE - .5, 0x4d5157);
-  shRoofGear(b, yE - .5, 9);
-  // vyšší kubus nad východným krídlom (súradnice v rámi OBB z pôdorysu LLS)
-  const yT2 = b.shG0 + (SHOP_SPEC.junior.tower || 22);
-  shTowerFacade(b, 29, 41.5, -38, 0, yE - .5, yT2, 13, (g, W, H, sx, R, sy, L) => {
-    const at = shMeter(g, R, sx, sy);
-    facPlaster(g, W, H, '#e7e0d2'); namNoise(g, W, H, 110);
-    at(0, yE - .5, L, .35, '#d9d2c2'); at(0, yT2 - .5, L, .5, '#d9d2c2');
-    for (let u = 1.2; u < L - 1; u += 2.6) at(u, yE + 1.4, 1.1, yT2 - yE - 2.8, '#8fa0ad');   // zvislé pásy okien
-  });
-}
-
 // =============================== Hotely Atóm a Rozkvet ===============================
 
 // ODHAD (fotku nemáme): dobová turistická budova – omietkové pásy s oknami miestností (krátke
@@ -586,6 +540,6 @@ function buildHotel(key) {
 function buildShops() {
   buildPerec(); buildPokrok(); buildCityPark();
   buildMarketHall('lidl'); buildMarketHall('billa'); buildMarketHall('billa2');
-  buildJunior(); buildHotel('atom'); buildHotel('rozkvet');
+  buildHotel('atom'); buildHotel('rozkvet');
   console.log('Obchody, OC a hotely: ' + Object.keys(SHOP.b).length + ' stavieb (Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, Atóm, Rozkvet)');
 }

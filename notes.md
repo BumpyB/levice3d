@@ -1673,3 +1673,78 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Vynechané:** odklad kompilácie shaderov stíhačky (len 4 zo 113 sú jej vlastné), zjednodušenie vzdialených budov (malý podiel trojuholníkov). Pri štarte ostáva ~79 volaní buniek hradu (rôzne textúry). Jedno hľadanie trasy kamióna sa nedelí (špička ~15 ms pri 4× spomalení).
 - **Zostáva:** skutočný telefón (`?fps`); škvrna pod kamiónom, kombajnom a pri skoku nepozretá.
 - **Pneumatiky Smoly Patrície:** v dátach modelu boli prehodené materiály `tire` a `alloy` (svetlá pneumatika, tmavý disk). `carFixTyres` (cars.js) ich pri načítaní vymení, ak je `alloy` na obvode; opravené aj mapovanie v `tools/felicia/convert.js` (dáta nanovo negenerované).
+
+### 2026-12-22 – Claude Code: krajšie ulice, chodníky, budovy a stromy
+- **Dáta (`data/footways.js`, `tools/footways.py`):** 5 324 peších chodníkov, cyklochodníkov a schodov z OSM (Overpass), 265 kB. Ostatné dáta sa nemenili.
+- **Povrchy (`src/streets.js`, nový, za `lanes.js`):** `newBuilder(kind)` ukladá k vrcholom `sf` (vzdialenosť od osi, poloha pozdĺž, polovičná šírka); `stMesh` z toho spraví atribút `aSf` a shader `stPatch` kreslí asfalt so záplatami a prasklinami, dlažbu, betón, štrk, poľnú cestu s koľajami, ošúchané čiary. Vzor je z jednej šumovej textúry (`stTexture`). Cesty sú stále 3 siete na dlaždicu. `builderMeshLayers` zrušené.
+- **Obrubníky:** `stKerbRoad` (len mesto, nie `service`) – vyvýšené 11 cm, znížené pri priechodoch a na koncoch, prerušené v križovatkách (`stCovered`). Kde OSM má súbežný chodník, spojí sa s ním alebo ostane trávnik (`stPaveW`), inak pás dlažby 1,3 m. `stFillets` zaobľuje nárožia. Fyzika ho cíti od ďalšieho záznamu; chodci sa kreslia o 7 cm vyššie (`p.kl`).
+- **Parkoviská (`stParkTile`):** plocha po teréne s lemom a čiarami státí (rozmiestnenie je odhad).
+- **Terén:** `stGroundPatch` pridáva zblízka zrno trávy a hliny.
+- **Budovy (`src/bld-detail.js`, nový, za `buildings.js`):** nové vrstvy textúr 18–25 (dvere, široké okná, vchod paneláka, prízemie bez výkladu, brána, strešné okno, odkvap); dvere k najbližšej ceste (`bdFronts`), schody, striešky, odkvapy s podhľadom, komíny, strešné okná, atiky, rímsy, strojovne výťahov. Všetko v spoločnej sieti budov; `t.lite` dlaždice detaily nemajú. Okná a loggie majú hĺbku v shaderi (`bdSample`, len PC). Alfa textúry: 0 stena, 48 rám, 128 okno, 255 výklad. Prízemné vrstvy majú `aLay`+0,25, aby sa pod soklom neopakovala textúra. Odkvap (`M_EAVE`) nevrhá tieň (`bdDepthMat`) – robil na stene zuby. Dvere, farby omietok a komíny sú všeobecný odhad.
+- **Stromy:** listová kresba v shaderi, pre dlaždice do ~90 m hrčovitejší tvar (`TREE_KIT.near`, len PC), tieň vrhá pôvodný tvar.
+- **Overené:** `node --check`; pohľady v `?dev` (ulice, sídlisko, centrum, dedina, poľná cesta, námestie, parkoviská, noc), jazda, pád cyklistu a stromu, let 300/1 000/1 700 m so satelitom, emulácia mobilu; 0 chýb konzoly v konečnej verzii.
+- **Merané** (počítač bol počas testov silno zaťažený inou prácou, časy sú len orientačné): centrum PC – volania 355 → 269, tis. trojuholníkov 840 → 997, čas snímky vrátane grafiky medián 39 → 29 ms; emulácia mobilu – volania 351 → 308, tis. trojuholníkov 927 → 1 160, 38 → 32 FPS. Budovy dlaždice: priemer 1,7 → 12 ms, po krokoch najviac ~7 ms; vrcholov 5 900 → 18 200.
+- **Zostáva:** zmerať v pokoji (PC aj telefón); pozrieť chodcov zblízka na chodníku; obrubníky v obciach mimo mestského štvorca nie sú (cesty tam majú štrkovú krajnicu); ostrovčeky priechodov sa nekreslia. Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: auto cíti obrubník
+- **Dáta:** `stKerbStrip` ukladá rezy obrubníka aj do `t.kerbs` (`stKerbPhys`, bunky 4 m; `tileUnload` ich zahodí). `stKerbAt(x,z,r)` (streets.js) vráti výšku nad vozovkou a smer od nej; `r` = ako ďaleko pred hranou sa koleso oprie (podľa polomeru). Zníženia pri priechodoch a nárožia platia rovnako ako v sieti.
+- **Auto (`carKerbs`, `KERBW` v main.js):** každé koleso má vlastnú výšku, z nej je zdvih a náklon modelu. Nábeh na hranu: úder do pruženia, otras kamery, zvuk (`rbLandSound`) a strata 9 % rýchlosti kolmo na obrubník za každý náraz (ťažké vozidlá menej) – sila je odhad. Do `car.y` sa výška **nepripočítava**, aby sa nemenili skoky, mosty a kamera. Stopy pneumatík a škvrna pod autom na mobile sú na chodníku vyššie.
+- **Overené:** `node --check`; výška oproti nakreslenej sieti (342 bodov): priemerná odchýlka 5 mm, najviac 6 cm; prejazd 2/8/20 m/s kolmo a 8 m/s šikmo na PC aj v emulácii mobilu (auto nevzlietne), jazda po ceste bez zmeny, pád cyklistu a stromu; dotaz ~0,2 µs; 0 chýb konzoly.
+- **Zostáva:** NPC autá, polícia a hráč pešo obrubník necítia; autobus, kamión a kombajn na obrubníku neskúšané. Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: hlavné cesty podľa fotiek (Turecký rad, Kalnická), semafory
+- **Stred delenej cesty (`stMedian`, streets.js):** medzi súbežnými jednosmernými pásmi nie je dlažba ani chodci, len obrubník a tráva; pás užší ako 2,4 m (`ST_HATCH`) je asfalt so šikmými pruhmi (`stHatch`) bez obrubníka.
+- **Dlažba:** useknuté kusy vznikali pri nárožiach a krátkych zmenách. `stFootNear` predĺži zmapovaný chodník o 15 m, `stPaveSmooth` vyhodí krátke kusy a šírku mení plynulo. Hlavné cesty a nájazdy bez chodníka v OSM majú za obrubníkom trávu (`stNoPave`).
+- **Krajné čiary (`stEdgeLines`):** plné biele na cestách do triedy `secondary`, prerušené v križovatkách a pri priechodoch.
+- **Chodci:** `walkToFoot` ich vedie po zmapovanom chodníku namiesto trávnika; výška pod nohami je zo `stKerbAt`. Úsekov 7 514 → 7 272, využívaných priechodov 242 → 233 (hlavné cesty bez chodníka chodcov nemajú).
+- **Semafory (`src/signals.js`, `data/signals.js`, `tools/signals.py`):** 31 uzlov OSM → 5 križovatiek. `sigPlan` (ramená, stopčiary; volá ho prvá dlaždica), `sigBuild` (3 inštančné siete: 71 valcov, 301 kvádrov, 204 svetiel), `sigUpdate`. Cyklus 36 s, dve osi. Zastavia NPC autá, autobusy, kamióny, traktory, cyklisti a chodci; hráč, polícia a záchranári nie. **Odhad:** dĺžky fáz, poloha a vzhľad stĺpov, ktoré ramená majú výložník.
+- **Overené:** `node --check`; snímky Tureckého radu, Kalnickej a všetkých 5 križovatiek; auto zastaví ~0,6 m pred stopčiarou a na zelenú odíde (delená aj obojsmerná cesta); chodec čaká na zelenú; pád cyklistu a stromu; obrubník v emulácii mobilu; 0 chýb konzoly.
+- **Zostáva:** autobus, kamión, traktor a cyklista na červenej neskúšané jednotlivo; výkon nemeraný (počítač zaťažený inou prácou); zvýšené ostrovčeky s červenou dlažbou, zvodidlá a portál nad Tureckým radom nie sú. Nič nie je commitnuté.
+
+### 2026-12-22 – cyklisti miznú pred očami (Claude Opus 5.5)
+- **Príčina (zmeraná testom):** na konci ulice (otočka) alebo pri prechode na nadväzujúcu ulicu sa cieľ posunul o celý pruh a cyklista v jednom snímku skočil o 5–7 m do protismeru a otočil sa o 180° – v zábere to vyzeralo, akoby zmizol. Ďalej: nadbytočný cyklista sa skryl za 200 m podľa smeru auta (nie kamery) a vzdialený (> 420 m od auta) sa presunul aj keď bol v zábere.
+- **Oprava (`src/cyclists.js`):** v `updateCyclists` plynulé dobehnutie polohy (`c.ox/c.oz`, doznie za ~1 s) a postupné otočenie smeru (3,5 rad/s); `cycPlace` stav vynuluje (nové miesto bez dobehnutia). Nové `cycPtInView`/`cycInView` (záber z `cycFlush`): skrytie nadbytočného za 200 m a presun vzdialeného len mimo záberu (alebo nad 1,7 × `CYC_FAR`); nový cyklista sa neobjaví do 200 m v zábere (prvých 20 pokusov).
+- **Overené:** test sledujúci cyklistov v zábere do 150 m (stojace auto 20 s, jazda 40 s): predtým 4–7 skokov o 5–7 m, teraz 0; bicykle v zábere vždy v inštanciách (4 093 kontrol, 0 chýb); pád a opätovné nasadnutie 70/70 na mieste; 0 chýb konzoly.
+- Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: Biedronky, Billa Vinohrady, skatepark, McDonald's, CK Junior, vypnuté semafory
+- **Nové moduly (za `shops.js`):** `biedronka.js` (predajňa v centre), `vinohrady.js` (Billa s obchodnou galériou, druhá Biedronka, skatepark, ihrisko), `junior.js` (nahrádza odhadové `buildJunior` zo `shops.js`; označenie ostáva v `shopsMark`), `mcdonald.js`. Volania v `main.js`: `*Level` pred `roadTerrainShape`, `*Mark` pri `shopsMark`, `*Clear` pred `wtClear`, `*Build` cez `staticBuild`.
+- **McDonald's** v OSM nie je: poloha dopočítaná z uhlov na fotke (presnosť niekoľko metrov). `mcdPatchRoads` pred `buildWorld` posúva pár bodov ciest pri pumpe a pridáva pruh drive.
+- **CK Junior:** strieška vstupu (OSM 1376595135) sa kreslila ako veža, `junMark` ju vynechá.
+- **Semafory (`signals.js`):** `J.dead` = vypnutá križovatka (len M. R. Štefánika pri mostoch cez potok, podľa používateľa): stĺpy stoja, nesvietia, `sigLimit`, `sigPedRed` a `sigPedLive` ju ignorujú. Turecký rad svieti normálne.
+- **Mobil (`texmem.js`):** textúry do 250 m od hráča sa rozbaľujú prednostne (najviac 24 otvorených). Po presune k McDonald's / Junioru chýbalo po 10 s 26 / 72 blízkych textúr, teraz 2 / 0. Špička otvorených textúr medzi behmi kolíše (65–139), pred zmenou 65–94.
+- **`streets.js`:** `skFootSkip` vynechá chodníky cez cvičisko a bazén skateparku.
+- **Odhady:** hĺbka druhej Biedronky, výšky prekážok, bazén vyvýšený na násype, strany Junioru do parku, dĺžka McDonald's a poloha jeho stĺpa. Pumptrack nie je vymodelovaný.
+- **Overené:** `node --check`; snímky deň/noc na PC a v emulácii mobilu; náraz do McDonald's a Junioru, prejazd pruhu drive a parkoviska Biedronky; vypnutá križovatka nikoho neobmedzuje, ostatné áno; 0 chýb konzoly.
+- **Zostáva:** NPC autá na vypnutej križovatke počas testu neprešli, prejazd nepozorovaný; výkon pred/po nemeraný; skutočný telefón; satelitný pohľad na nové stavby. Nič nie je commitnuté.
+
+### 2026-12-22 – cyklista vs. stojace auto, otáčanie auta vo vzduchu (Claude Opus 5.5)
+- **Cyklisti (`src/cyclists.js`, `updateCyclists`):** do stojaceho/pomalého auta (≤ 2 m/s) cyklista už neprejde – narazí, odrazí sa dozadu a spadne (`cycKnock` so zdrojom v smere jeho jazdy, bez nitra a správy). Príznak `c.back`: po zdvihnutí bicykla sa otočí a ide opačným smerom (nenarazí znova). Po nasadnutí plynulý prechod z miesta, kde ležal bicykel (`c.px/c.pz`, `c.hd`). Overené testom: náraz 1,9 s, ležanie, vstávanie, nasadnutie s opačným smerom, 0 chýb.
+- **Skoky auta (`src/main.js`, `updateCarMesh`):** na zemi sa sleduje rýchlosť náklonu z výšok 4 kolies (`car.rr`, `car.pr`, bez skokov pri hrane pod jedným kolesom); pri výskoku sa prevezme ako uhlová rýchlosť `car.wr` (okolo osi smeru jazdy) a `car.wp` (predklon), ťažké vozidlá × 0,35. Vo vzduchu sa auto otáča okolo ťažiska (`CAR_ROLL.hc`). Dopad s náklonom do 0,9 rad = bežný; väčší → `car.tumble`: do pol otáčky spadne späť na kolesá, ďalej sa dokotúľa cez strechu, každá štvrťotáčka otrasie a zabúcha, trenie berie rýchlosť; karoséria sa opiera najnižším rohom o zem. `carRollReset()` pri presune auta a R.
+- **Overené:** pevná testová rampa 3,9 m len pod ľavými kolesami: pri 22 m/s náklon ~85° a dopad na bok → spadne späť, pri 26–30 m/s celá otáčka cez strechu; plná rampa → rovný skok bez náklonu. Snímky letu a kotúľania. Neoverené na idúcom kamióne s rampou v hre a pri ručnom riadení (headless nevie šoférovať klávesmi).
+- Poznámka: konzola hlási chýbajúci `media/nacitanie.mp4` (nie z tejto zmeny).
+- Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: zábery z hry na načítavacej obrazovke
+- **Video (`media/nacitanie.mp4`, H.264 1280×720, 30 FPS, 63 s, 8,9 MB):** 14 klipov po 4,5 s s prelínaním 0,5 s, koniec nadväzuje na začiatok. Nahráva ho `tools/loadclips.js` (`nahlad` → 3 snímky zo scény, `nahraj` → klipy, `spoj` → video) z režimu `?dev` pevným krokom 1/30 s; scény a dráhy kamery sú v `S` v `inPage()`.
+- **Prehrávanie (`src/load-video.js`, nový, hneď za `#ldStage`):** `<video id="ldVideo">` prekryje kreslené scény (`body.ldvid`), až keď má prvú snímku. `boot()` volá `loadVideoPlay` a `loadVideoStop` (uvoľní video). Prvé načítanie začína Mochovcami, ďalšie pokračuje klipom, kde minulé skončilo (`localStorage` `levice3dNacitanie`).
+- **Kreslené animácie ostali** ako záloha: chýbajúce alebo neprehrateľné video, šetrenie dát, jednosúborová verzia (video sa do nej nevkladá), `?kreslene`; aj ukážka v režime vývojára.
+- **Režim vývojára:** tlačidlo „🎥 Zábery z hry“ (`loadVideoShow`, `DEV.ldVideo()`) prehrá video na celú obrazovku so zvukom, výberom záberu a pauzou; Esc zatvorí.
+- **Zvuk:** slučka je tá istá, scény idú v poradí klipov (`LV.order` → `LD_ORDER`, `loopEnd` 63 s, `ldAnimPhase` berie čas videa). Zvuky boli skladané na kreslené scény, takže s pohybom v zábere sedia len približne.
+- **Overené:** headless Chromium cez GPU: PC, emulácia mobilu (aj prechod cez koniec slučky), pokračovanie od 6. klipu, chýbajúce video, `?kreslene`; video beží počas celého načítania (zahodených najviac 8 snímok z ~430); 0 chýb hry. Načítanie 11,6–12,5 s s videom, 11,6–11,7 s bez neho (po jednom behu).
+- **Zostáva:** Safari, skutočný telefón a pomalé pripojenie neskúšané (na webe sa video sťahuje súbežne s dátami hry). Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: kláštor Hronský Beňadik podľa fotiek
+- **Nový modul `src/benadik.js`** (za `mcdonald.js`) nahrádza všeobecný kostol, krídla `b.manor` a staré bašty; z `churches.js` ostali hradby a severná brána (`buildHbAbbey`), múr okolo záveru je nižší (1,5 m). Volania v `main.js`: `hbLevel` pred a `hbLevel2` po `roadTerrainShape`, `hbMark` pred `churchesMark`, `hbClear`, `hbBuild`.
+- **Zdroje:** ~60 fotiek z Wikimedia Commons (kategórie Hronský Beňadik Monastery a Basilica of Saint Benedict), pôdorysy OSM, ortofoto ZBGIS 2023 (náklon veží odpočítaný), výšky veží a hrebeňa z LLS.
+- **Stavby:** bazilika (loď, trojstranný záver, piliere, dve veže s galériou a vežičkami, portál, balkónik, krížová chodba), vstupné krídlo s prejazdom, sýpka, južné a východné krídlo, pavilón, dve delové bašty, dlažba, záhon, kríž s ohrádkou. Osi baziliky: `s` od veží k záveru, `t` od severnej steny na juh.
+- **Nádvorie** je `SURF_PADS` vo výške `HBN.Y`: uzol terénu (−3100, −14275) musí byť dolu pri hlavnej ceste a roh nádvoria by sa prepadol. `placeCar` berie `groundH`, takže v JV rohu nádvoria postaví auto pod plochu (v hre sa sem nepremiestňuje).
+- **Odhady:** terén areálu (voľné dáta majú 25 m), rozostupy okien, vonkajšia stena východného krídla sčasti, poloha a tvar podstavca v záhone (na ortofote len svetlý bod).
+- **Overené:** `node --check`; snímky zo všetkých strán, nádvorie, noc; prejazd bránou do nádvoria a nárazy do stien; emulácia mobilu; 0 chýb konzoly.
+- **Zostáva:** Marianeum, prachareň a hospodárske budovy kreslí všeobecný kód; interiér a zastavenia krížovej cesty nie sú; satelitný pohľad a výkon nemerané. Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: načítacie video s novým kláštorom
+- **`media/nacitanie.mp4`:** nanovo nahraný klip `benadik` (`tools/loadclips.js nahraj benadik`, potom `spoj`), kamera, poradie a dĺžka (63 s) bez zmeny. Ostatné klipy sú pôvodné: náhľady 9 ďalších scén ukázali len iné náhodné stromy, oblaky a polohu kombajnu (Mochovce, výbuch a letisko neporovnávané).
+- **Zálohy:** pôvodné video `/tmp/levice/nacitanie-povodne.mp4`, starý klip `/tmp/levice/klip-benadik-stary.mp4` (do reštartu).
+- **Overené:** snímky zo všetkých 14 záberov, viac z Beňadika a jeho susedov; samotné načítanie hry s novým súborom nespúšťané.
+- **Zostáva:** kreslená záložná scéna 13 v `levice-3d.html` má kláštor v pôvodnej podobe. Nič nie je commitnuté.

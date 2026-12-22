@@ -14,7 +14,6 @@ const CHURCH_PHOTO={
   58381059:{ wall:0xecd17c, roof:0xa24a32, spire:0xa63b2d, helm:'banna' },             // Levice, sv. Jozefa: žltý, červená banňa (Church of Saint Joseph, Levice)
   58388734:{ wall:0xe8dbbe, spire:0x3d4045, helm:'ihla' },                              // Levice, evanjelický a. v. (Levice-Evan. church-1)
   58398306:{ wall:0xf4f3ee, roof:0x5f6266, spire:0x3f4347, helm:'banna' },             // Levice, kalvínsky: biely, tmavá banňa (LV-Ref. church-back1)
-  58997928:{ wall:0xc98660, roof:0x4f7a6a, spire:0x3f4447, helm:'ihlan', towers:2 },   // Hronský Beňadik, bazilika: gotická, dve západné veže (LLS aj fotka), zelená strecha (Slovakia50)
   58894540:{ wall:0x8f8672, roof:0x5e5a54, tower:0xf3f1ea, spire:0x3b3d40, helm:'banna' },   // Kalinčiakovo, románsky kostolík: kamenná loď, biela veža (Hontvarsány templom)
   95993638:{ wall:0xeae6da, roof:0x9a4a36, spire:0x4a4a4a, helm:'ihlan' },              // Starý Tekov (Starý Tekov kostol 01)
   96888283:{ wall:0xf1efe8, roof:0x6a4a3e, spire:0x2f3236, helm:'banna' },              // Nový Tekov (Újbars)
@@ -159,27 +158,17 @@ function buildChurches(){
 }
 
 // --- Kláštor Hronský Beňadik (opátstvo pri bazilike) podľa fotiek z Commons a ortofota ---
-// Krídla kláštora (OSM building=monastery) kreslí všeobecný kód ako historickú budovu (b.manor: renesančné okná so
-// šambránou, bosáž v prízemí ako opátske krídlo, valbová škridlová strecha, výšky z LLS) – nie ako panelák.
-// Navyše: okrúhle delové bašty (JV a J, omietka s odhaleným kameňom a strieľňami, nízka kužeľová strecha),
-// kamenné hradby z OSM (barrier=city_wall) a severná brána (historic=city_gate) – kameň s tehlovým oblúkom.
+// Baziliku, krídla a bašty kreslí benadik.js podľa fotiek; tu sú kamenné hradby z OSM (barrier=city_wall) a severná
+// brána (historic=city_gate) – kameň s tehlovým oblúkom.
 const HB_ABBEY={
-  wings:{ 58997268:0xeee6d2, 58997640:0xe2cfa6, 58997734:0xeee6d2 },   // opátske a JV krídlo svetlé, západné krídlo (sýpka) okrové
   gate:1339960925,
-  bastions:[ { x:-3082, z:-14279, r:6.5, wing:58997268 }, { x:-3133, z:-14232, r:7, wing:58997640 } ],   // stred podľa ortofota (herné m)
   walls:[   // © OpenStreetMap contributors (cesty 116940482, 116940483, 255475703, 1339960926)
     [48.3447159,18.5585336,48.3448818,18.5584092,48.3450665,18.5582844,48.3451299,18.5582310,48.3451470,18.5581844,48.3452160,18.5576699,48.3452379,18.5574304,48.3452096,18.5569919],
     [48.3439882,18.5577241,48.3439793,18.5577269,48.3440360,18.5578991,48.3440877,18.5580647,48.3445540,18.5585717],
     [48.3452231,18.5568688,48.3451137,18.5567652,48.3450361,18.5567007,48.3449207,18.5566463,48.3447101,18.5565705,48.3445824,18.5565637,48.3444803,18.5565888,48.3443012,18.5567444,48.3442994,18.5567169,48.3442865,18.5566914,48.3442637,18.5566793,48.3442428,18.5566854,48.3442259,18.5567041,48.3442178,18.5567417,48.3442232,18.5567725,48.3442424,18.5567974,48.3441133,18.5569209,48.3440019,18.5570829,48.3439584,18.5571903,48.3439433,18.5573995,48.3439590,18.5576000,48.3439793,18.5577269],
-    [48.3442424,18.5567974,48.3442669,18.5568000,48.3442923,18.5567806,48.3443012,18.5567444] ],
-  n:0
+    [48.3442424,18.5567974,48.3442669,18.5568000,48.3442923,18.5567806,48.3443012,18.5567444] ]
 };
-function abbeyMark(){
-  for(const b of WORLD.buildings){
-    const c=HB_ABBEY.wings[b.id]; if(c!==undefined && !b.custom){ b.manor=true; b.wallHex=c; HB_ABBEY.n++;
-      if(b.lid) b.lid={ ...b.lid, rs:'hipped', rh:Math.min(7,b.lid.h*.4), across:false }; }   // strecha ako na fotkách (odhad z LLS by dal ~13 m)
-    if(b.id===HB_ABBEY.gate) b.custom='hb-gate'; }
-}
+function abbeyMark(){ for(const b of WORLD.buildings) if(b.id===HB_ABBEY.gate) b.custom='hb-gate'; }
 // lomový kameň hradieb (2 × 2 m na opakovanie)
 function abbeyStoneCanvas(w,h,base){ return texCanvas(w,h,g=>{ g.fillStyle=base||'#948f86'; g.fillRect(0,0,w,h);
   const cols=['#c4bfb4','#b5afa4','#a8a298','#cdc8bd','#b0aa9f','#bdb6aa'];
@@ -195,8 +184,9 @@ function buildHbAbbey(){
     const hw=(roadHW(r)||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
   const roadD=(x,z)=>{ let bd=1e9; for(const s of roads) bd=Math.min(bd, pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)-s.hw); return bd; };
   const stoneM=churchMat('hbStone',()=>new THREE.MeshLambertMaterial({ map:abbeyTex('stone',()=>abbeyStoneCanvas(128,128)), side:THREE.DoubleSide }));
-  const WB=chBuf(), WH=5, T=.5;
-  for(const W of HB_ABBEY.walls){ const pts=[]; for(let i=0;i<W.length;i+=2) pts.push(project(W[i],W[i+1]));
+  const WB=chBuf(), T=.5;
+  for(const W of HB_ABBEY.walls){ const pts=[], WH=W===HB_ABBEY.walls[0]? 1.5 : 5;   // múr pri ceste okolo záveru je zvnútra len po pás (fotka)
+    for(let i=0;i<W.length;i+=2) pts.push(project(W[i],W[i+1]));
     for(let i=0;i+1<pts.length;i++){ const a=pts[i], c=pts[i+1], dx=c.x-a.x, dz=c.z-a.z, len=Math.hypot(dx,dz); if(len<.1) continue;
       const n=Math.max(1,Math.ceil(len/3)), ux=dx/len, uz=dz/len, pl=len/n;
       for(let k=0;k<n;k++){ const A={ x:a.x+dx*k/n, z:a.z+dz*k/n }, C={ x:a.x+dx*(k+1)/n, z:a.z+dz*(k+1)/n }, mx=(A.x+C.x)/2, mz=(A.z+C.z)/2;
@@ -208,21 +198,6 @@ function buildHbAbbey(){
         WORLD.bldGrid.add(mx,mz,{ pts:[{x:A.x+uz*T,z:A.z-ux*T},{x:C.x+uz*T,z:C.z-ux*T},{x:C.x-uz*T,z:C.z+ux*T},{x:A.x-uz*T,z:A.z+ux*T}],
           cx:mx, cz:mz, area:pl*2*T, levels:0, type:'barrier', noRender:true, id:'hbwall'+Math.round(mx)+'_'+Math.round(mz), rad:pl/2+1, yT:Math.max(ga,gc)+WH }); } } }
   chMesh(WB,stoneM);
-  // delové bašty: valec z omietky s odhaleným kameňom a strieľňami, navrchu nízka kužeľová škridlová strecha
-  const basM=churchMat('hbBas',()=>new THREE.MeshLambertMaterial({ map:abbeyTex('bastion',()=>texCanvas(256,256,g=>{ plaster(g,256,256,'#d8cdb6');
-      for(let i=0;i<26;i++){ const x=Math.random()*256, y=Math.random()*256, rw=8+Math.random()*30, rh=5+Math.random()*16;   // opadaná omietka
-        g.fillStyle=['#a89e8e','#9c9182','#b4a894','#a2765e'][i%4]; g.beginPath(); g.ellipse(x,y,rw,rh,Math.random(),0,7); g.fill(); }
-      for(const [x,y] of [[40,70],[168,70],[104,190],[232,190]]){ g.fillStyle='#e6dccb'; g.beginPath(); g.moveTo(x-17,y+22); g.lineTo(x-17,y); g.arc(x,y,17,Math.PI,0); g.lineTo(x+17,y+22); g.fill();
-        g.fillStyle='#4a4038'; g.beginPath(); g.moveTo(x-12,y+18); g.lineTo(x-12,y); g.arc(x,y,12,Math.PI,0); g.lineTo(x+12,y+18); g.fill(); }   // strieľňa vo výklenku
-      g.fillStyle='rgba(0,0,0,.18)'; g.fillRect(0,0,256,5); }),4) }));
-  const roofM=churchMat('hbRoof',()=>new THREE.MeshLambertMaterial({ map:BLD_TEX[10], color:0xa4503a }));
-  for(const S of HB_ABBEY.bastions){ const wb=WORLD.buildings.find(b=>b.id===S.wing); if(wb) bldProps(wb);
-    let gl=1e9, gh=-1e9; for(let k=0;k<16;k++){ const a=k/16*Math.PI*2, g=groundH(S.x+Math.cos(a)*S.r,S.z+Math.sin(a)*S.r); gl=Math.min(gl,g); gh=Math.max(gh,g); }
-    const yt=Math.max(gh+5, wb && wb.yT? wb.yT-3.2 : gh+9), yb=gl-.6, H=yt-yb;
-    const cyl=new THREE.Mesh(new THREE.CylinderGeometry(S.r,S.r*1.04,H,28,1,true), basM); cyl.position.set(S.x,yb+H/2,S.z); cyl.castShadow=cyl.receiveShadow=true; scene.add(cyl);
-    const cap=new THREE.Mesh(new THREE.ConeGeometry(S.r+.45,2.4,28,1,true), roofM); cap.position.set(S.x,yt+1.2,S.z); cap.castShadow=true; scene.add(cap);
-    const pb={ pts:[0,1,2,3,4,5,6,7].map(i=>({ x:S.x+Math.cos(i*Math.PI/4)*S.r, z:S.z+Math.sin(i*Math.PI/4)*S.r })), cx:S.x, cz:S.z, area:Math.PI*S.r*S.r, levels:0, type:'barrier', noRender:true, id:'hbbast'+Math.round(S.x), rad:S.r+1, yT:yt+2.4 };
-    WORLD.buildings.push(pb); WORLD.bldGrid.add(S.x,S.z,pb); }
   // severná brána: kamenná veža, prejazd s tehlovým oblúkom (otvor tam, kde ju pretína cesta – G.passages), nad ním reliéf a dve okienka
   const G=WORLD.buildings.find(b=>b.id===HB_ABBEY.gate);
   if(G){ const pts=G.pts; let g0=1e9, g1=-1e9; for(const p of pts){ const h=groundH(p.x,p.z); g0=Math.min(g0,h); g1=Math.max(g1,h); }
@@ -258,5 +233,5 @@ function buildHbAbbey(){
     const top=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p.x,p.z)),[]);
     for(const f of top) chTri(SB,[pts[f[0]].x,yt,pts[f[0]].z],[pts[f[1]].x,yt,pts[f[1]].z],[pts[f[2]].x,yt,pts[f[2]].z],[0,1,0],[0,0],[1,0],[0,1]);
     chMesh(SB,stoneM); chMesh(TB,darkM); G.yT=yt; G.yG=g0; }
-  console.log('Kláštor Hronský Beňadik: krídla '+HB_ABBEY.n+', bašty '+HB_ABBEY.bastions.length+(G?', brána':''));
+  console.log('Kláštor Hronský Beňadik: hradby'+(G?', brána':''));
 }

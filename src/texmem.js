@@ -104,6 +104,8 @@ function texMemUpdate(){
   const M=TEXMEM; if(!M.on) return; M.frames++;
   if(!M.busy && M.queue.length) texMemPack(M.queue.shift());
   const n=M.list.length; if(!n) return; const D=texMemDist(); let up=false;
+  // prednosť má okolie hráča: po štarte alebo presune je v dohľade ~600 textúr a v poradí zoznamu by blízka stavba ostala sivá aj minútu
+  if(M.frames%6===0 && M.open<24){ let k=4; for(let i=0;i<n && k;i++){ const E=M.list[i], C=E.C; if(!C.blob || C.img || C.state || texMemUp(E.t) || !texMemNear(E,250)) continue; E.ph=true; texMemLoad(C); k--; } }
   for(let q=Math.ceil(n/20);q>0;q--){ const E=M.list[M.i=(M.i+1)%n], C=E.C; if(!C.blob) continue;
     if(texMemNear(E,D)){
       if(texMemUp(E.t)){ if(C.img && C.ents.every(e=>texMemUp(e.t) || !texMemNear(e,D))) texMemDrop(C); }

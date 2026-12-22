@@ -141,7 +141,7 @@ function buildWorld(roadsData, restData, boundsLL){
     } else if(/^(wood|scrub|heath)$/.test(t.natural||'') || /^(forest|orchard)$/.test(t.landuse||'')){
       const pts=ring(all); if(pts) woods.push({ pts, kind:t.natural||t.landuse });
     } else if(t.amenity==='parking'){
-      const pts=ring(all); if(pts) paved.push({ pts });
+      const pts=ring(all); if(pts) paved.push({ pts, park:true });
     } else if(/^(pitch|playground|stadium|sports_centre)$/.test(t.leisure||'')){
       const pts=ring(all); if(pts) sports.push({ pts, kind:t.leisure });
     } else if(t.landuse || t.leisure || t.amenity==='grave_yard' || /^(grassland|wetland)$/.test(t.natural||'')){

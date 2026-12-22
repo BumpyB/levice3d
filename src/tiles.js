@@ -83,7 +83,7 @@ function tileUnload(t){
     for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
   });
   treesTileOff(t);
-  t.group=null; t.fogG=null; t.fogB=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
+  t.group=null; t.kerbs=null; t.fogG=null; t.fogB=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
 }
 // hneď postav všetko do vzdialenosti r (štart, presun auta)
 function tilesEnsure(x,z,r){
