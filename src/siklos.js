@@ -41,9 +41,57 @@ function sklPlaqueTex(){ const t=new THREE.CanvasTexture(texCanvas(1024,560,(g,W
     tx('NA VEČNÚ PAMIATKU SLÁVNEJ SOVIETSKEJ ARMÁDE,',88,'600 40px serif'); tx('OSLOBODITEĽKE ČESKOSLOVENSKEJ REPUBLIKY.',142,'600 40px serif');
     tx('V týchto miestach bol v čase od 20. XII. 1944',330,'500 42px sans-serif'); tx('do 30. III. 1945 umiestnený hlavný štáb II.',384,'500 42px sans-serif'); tx('Ukrajinského frontu maršala Malinovského.',438,'500 42px sans-serif'); tx('9. mája 1960.',500,'500 34px sans-serif',W*.83); })); t.anisotropy=8; return t; }
 
+// nočné nasvietenie: svetlo reflektorov počíta shader materiálov pamätníka (skutočné svetlo by zdražilo všetky materiály v scéne). Všetko v osiach
+// pamätníka (s, y, w). Stĺpy sú z OSM; nízky reflektor pred hviezdou, farba a sila svetla sú odhad – fotku v noci nemáme.
+const SKL_POLES=[[-9,-11],[13,14]], SKL_SPOT=[-6.5,.45,0];
+function sklLocal(x,y,z){ const dx=x-SKL.x0, dz=z-SKL.z0; return new THREE.Vector3(dx*SKL.ux+dz*SKL.uz, y-SKL.gy, -dx*SKL.uz+dz*SKL.ux); }
+function sklLamps(c){ return [...SKL_POLES.map(([x,z])=>sklLocal(c.x+x,groundH(c.x+x,c.z+z)+7.1,c.z+z)), new THREE.Vector3(...SKL_SPOT)]; }
+function sklNightLit(m, lamps){
+  m.onBeforeCompile=sh=>{ Object.assign(sh.uniforms,{ uDnNight:DN.uNight, uSkL:{ value:lamps }, uSkO:{ value:new THREE.Vector3(SKL.x0,SKL.gy,SKL.z0) }, uSkA:{ value:new THREE.Vector4(SKL.ux,SKL.uz,SKL.L,SKL.H) } });
+    sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nuniform vec3 uSkO; uniform vec4 uSkA; varying vec3 vSkP, vSkN;\nvec3 skAx(vec3 v){ return vec3(v.x*uSkA.x+v.z*uSkA.y, v.y, -v.x*uSkA.y+v.z*uSkA.x); }')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\nvSkP=skAx((modelMatrix*vec4(transformed,1.)).xyz-uSkO); vSkN=skAx(mat3(modelMatrix)*normal);');
+    sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uDnNight; uniform vec3 uSkL[3]; uniform vec4 uSkA; varying vec3 vSkP, vSkN;')
+      .replace('#include <emissivemap_fragment>',`#include <emissivemap_fragment>
+  if(uDnNight>.01){ vec3 n=normalize(vSkN);
+    #ifdef DOUBLE_SIDED
+      if(!gl_FrontFacing) n=-n;
+    #endif
+    float I=0.;
+    for(int i=0;i<3;i++){ vec3 d=uSkL[i]-vSkP; float l=length(d), k=i==2? .55*smoothstep(3.2,1.2,abs(vSkP.z))*smoothstep(3.5,1.,vSkP.x) : 1.; I+=k*max(0.,dot(n,d/l)*.88+.12)*1.5/(1.+l*l/230.); }
+    // schodisko a plošina sú za múrikmi: reflektory zdola tam nedosvietia, ostane len odraz
+    float t=vSkP.x/uSkA.z, st=(t<.22? .942 : t<.57? mix(.942,.467,(t-.22)/.35) : mix(.467,0.,min(1.,(t-.57)/.365)))*uSkA.w, hw=1.88+.5*t, e=max(0.,1.5-vSkP.x)/1.28;
+    if(vSkP.y>st-.15 && e*e+vSkP.z*vSkP.z/(hw*hw)<1.) I=I*.18+.07;
+    totalEmissiveRadiance+=uDnNight*diffuseColor.rgb*vec3(1.,.86,.62)*I*.85; }`); };
+  return m;
+}
+// žiara šošoviek, lúče a svetlo na tráve: jedna aditívna sieť na typ, cez deň sa v shaderi zahodí, v hmle slabne
+function sklGlowMat(vs, fs, o){
+  return new THREE.ShaderMaterial(Object.assign({ transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:true, userData:{ glow:true },
+    uniforms:{ uDnNight:DN.uNight, fogColor:{ value:new THREE.Color() }, fogNear:{ value:1 }, fogFar:{ value:1000 } },
+    vertexShader:`uniform float uDnNight; varying vec2 vU; varying float vD; varying vec3 vN, vV;
+      void main(){ vU=uv; vec4 mv; ${vs} vD=-mv.z; gl_Position=uDnNight<.01? vec4(2.,2.,2.,1.) : projectionMatrix*mv; }`,
+    fragmentShader:`uniform float uDnNight, fogNear, fogFar; varying vec2 vU; varying float vD; varying vec3 vN, vV;
+      void main(){ float a; ${fs} gl_FragColor=vec4(vec3(1.,.87,.64)*a*uDnNight*(1.-smoothstep(fogNear,fogFar,vD)),1.); }` },o||{}));
+}
+function sklNightGlow(c, lamps){
+  const add=(g,m,x,y,z)=>{ const o=new THREE.Mesh(g,m); o.position.set(x,y,z); o.renderOrder=5; o.userData.noBatch=true; scene.add(o); return o; };
+  const halo=sklGlowMat('mv=modelViewMatrix*vec4(0.,0.,0.,1.); mv.xy+=position.xy; mv.z+=.4;','float r=length(vU-.5)*2.; a=pow(max(0.,1.-r),2.6)*.9;');
+  const beam=sklGlowMat('mv=modelViewMatrix*vec4(position,1.); vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz);','a=.13*pow(abs(dot(normalize(vN),normalize(vV))),1.6)*pow(vU.y,1.8);',{ side:THREE.DoubleSide });
+  const pool=sklGlowMat('mv=modelViewMatrix*vec4(position,1.);','float r=length(vU-.5)*2.; a=.075*pow(max(0.,1.-r*r),1.5);',{ polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 });
+  const hg=new THREE.PlaneGeometry(2.6,2.6), bg=dnBeamGeo(3.2,13), aim=[sklPt(SKL.L*.22,0),sklPt(SKL.L*.3,0)];
+  SKL_POLES.forEach(([x,z],i)=>{ const X=c.x+x, Z=c.z+z, y=groundH(X,Z)+7.12, a=aim[i], l=Math.hypot(a.x-X,a.z-Z), hx=(a.x-X)/l, hz=(a.z-Z)/l;
+    for(const k of [-.32,.32]) add(hg,halo,X+hx*.3-hz*k,y,Z+hz*.3+hx*k);
+    add(bg,beam,X+hx*.3,y,Z+hz*.3).lookAt(a.x,SKL.gy+SKL.H*.5,a.z);
+    // škvrna na tráve kopíruje terén
+    const g=new THREE.PlaneGeometry(26,26,16,16), p=g.attributes.position, mx=X+hx*5, mz=Z+hz*5, gy=groundH(mx,mz); g.rotateX(-Math.PI/2); for(let j=0;j<p.count;j++) p.setY(j,groundH(mx+p.getX(j),mz+p.getZ(j))-gy+.06); g.computeBoundingSphere();
+    add(g,pool,mx,gy,mz); });
+  const q=sklPt(SKL_SPOT[0]+.25,0); add(new THREE.PlaneGeometry(1.3,1.3),halo,q.x,groundH(q.x,q.z)+SKL_SPOT[1],q.z);
+}
+
 function buildSiklos(){
   const c=siklosAxis(), { L, H, D, T }=SKL; let gy=1e9; for(let s=0;s<=L;s+=2){ const p=sklPt(s,0); gy=Math.min(gy,groundH(p.x,p.z)); } SKL.gy=gy;
-  const wallM=new THREE.MeshLambertMaterial({ map:sklStuccoTex() }), stepM=new THREE.MeshLambertMaterial({ color:0xc2bdb2 }), riseM=new THREE.MeshLambertMaterial({ color:0x77726a }), baseM=new THREE.MeshLambertMaterial({ color:0x9b9a96 }), red=vmMat('sklRed',0xb3262a);
+  const wallM=new THREE.MeshLambertMaterial({ map:sklStuccoTex() }), stepM=new THREE.MeshLambertMaterial({ color:0xc2bdb2 }), riseM=new THREE.MeshLambertMaterial({ color:0x77726a }), baseM=new THREE.MeshLambertMaterial({ color:0x9b9a96 }), red=vmMat('sklRed',0xb3262a), lamps=sklLamps(c), lit=m=>sklNightLit(m,lamps);
+  for(const m of [wallM,stepM,riseM,baseM,red]) lit(m);
   const G=new THREE.Group(); G.position.set(SKL.x0,gy,SKL.z0); G.rotation.y=Math.atan2(-SKL.uz,SKL.ux); G.userData.sat=true; scene.add(G);   // lokálne x = s, z = w; vidno aj v satelitnom pohľade
   const B=chBuf(), S=chBuf(), V=chBuf(), U=3.6;                                                             // U = rozostup škár
   const uvP=p=>[p[0]/U,p[1]/U];
@@ -82,7 +130,7 @@ function buildSiklos(){
   put(B,wallM); put(S,stepM); put(V,riseM);
   // 6) hviezda a tabuľa na zaoblenom čele
   const curved=(tex,h0,h1,th,off,key)=>{ const b=chBuf(); for(let i=0;i<12;i++){ const t0=-th+2*th*i/12, t1=-th+2*th*(i+1)/12, a=ell(t0,D+off,hw0+off), q=ell(t1,D+off,hw0+off), n=[-Math.cos(t0),0,Math.sin(t0)*.7]; quad(b,[a[0],h0,a[1]],[q[0],h0,q[1]],[q[0],h1,q[1]],[a[0],h1,a[1]],n,[[(a[1]/hw0/Math.sin(th)+1)/2,0],[(q[1]/hw0/Math.sin(th)+1)/2,0],[(q[1]/hw0/Math.sin(th)+1)/2,1],[(a[1]/hw0/Math.sin(th)+1)/2,1]]); }
-    put(b,new THREE.MeshLambertMaterial(Object.assign({ map:tex },key? { alphaTest:.5 } : {}))); };
+    put(b,lit(new THREE.MeshLambertMaterial(Object.assign({ map:tex },key? { alphaTest:.5 } : {})))); };
   curved(sklStarTex(),H*.79,H*.79+3.3,.9,.03,true);
   curved(sklPlaqueTex(),1.7,3.5,.95,.05,false);
   // 7) zábradlia: na oboch múrikoch a v strede schodiska, na koncoch zahnuté
@@ -94,12 +142,12 @@ function buildSiklos(){
   for(const sd of [-1,1]){ const s=.1*L, w=sd*sklHw(s), a=w+sd*.5; rail([[s,H-3.2,w],[s,H-3.4,a],[s-.35,H-3.2,a],[s-.35,H-1.6,a],[s,H-1.4,w+sd*.12],[s,H+2.4,w+sd*.12]],.07); }
   { const s=.1*L, w=-(sklHw(s)+.12); R.rod(vmMat('sklPole',0xc9ccce),.035,[s,H+2.2,w],[s,H+5.2,w],6);   // vlajka SR (na niektorých fotkách sú vlajky dve, na leteckej žiadna – druhý držiak ostáva prázdny)
     const f=new THREE.PlaneGeometry(2.6,1.7,10,1), p=f.attributes.position; for(let i=0;i<p.count;i++) p.setZ(i,Math.sin((p.getX(i)+1.3)*2.4)*.16*(p.getX(i)+1.3)/2.6); f.computeVertexNormals();
-    const m=new THREE.Mesh(f,new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(namFlagCanvas('sk')), side:THREE.DoubleSide })); m.position.set(s+1.33,H+4.3,w); m.castShadow=true; G.add(m); }
+    const m=new THREE.Mesh(f,lit(new THREE.MeshLambertMaterial({ map:new THREE.CanvasTexture(namFlagCanvas('sk')), side:THREE.DoubleSide }))); m.position.set(s+1.33,H+4.3,w); m.castShadow=true; G.add(m); }
   // sokel zo sivého betónu a štrk pod oblúkom, vence pod tabuľou
   R.box(baseM,L*.96,1.2,sklHw(L/2)*2+2.6,L*.47,-.52,0); R.box(baseM,3.4,1.2,3.6,-.6,-.53,0);
   for(const [w,y,q] of [[-1.1,.55,.4],[-.2,.62,.1],[.75,.5,-.3]]){ R.geo(new THREE.TorusGeometry(.42,.14,6,14),vmMat('sklWr',0x2f5a34),-.42,y,w,0,-Math.PI/2+q,0); R.geo(new THREE.SphereGeometry(.12,6,5),red,-.55,y+.36,w); }
   { const g=R.build(); g.traverse(m=>{ if(m.isMesh){ m.castShadow=true; m.receiveShadow=true; } }); G.add(g); }
-  sklCollision(); sklSurround(c);
+  sklCollision(); sklSurround(c); sklNightGlow(c,lamps);
 }
 
 // kolízie: nohy, múriky po úsekoch (len vo svojej výške) a zákaz jazdy na schody; povrch schodov pre chôdzu
@@ -119,9 +167,11 @@ function sklCollision(){
 // okolie: polohy z OSM (posun od bodu rozhľadne v m), predmety pri päte schodov o 6 m ďalej, lebo pamätník je zväčšený; tvary z leteckej fotky, rozmery odhad
 function sklSurround(c){
   const wood=vmMat('sklWo',0x6b4a33), woodL=vmMat('sklWl',0xb9a888), roof=vmMat('sklRo',0x5d3f33), conc=vmMat('sklCo',0xb4b1a8), steel=vmMat('sklSt',0x9aa0a4), dark=vmMat('sklDk',0x2c2f31), green=vmMat('sklGr',0x2f8a56), stone=vmMat('sklSn',0x9d958a), lens=vmMat('sklLe',0xf4f1df), yel=vmMat('sklYe',0xf0c82a);
+  lens.onBeforeCompile=sh=>{ sh.uniforms.uDnNight=DN.uNight; sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uDnNight;').replace('#include <emissivemap_fragment>','#include <emissivemap_fragment>\ntotalEmissiveRadiance+=uDnNight*vec3(1.,.93,.76);'); };   // šošovky v noci svietia
   const at=(x,z,ry,fn,bar)=>{ const P=farmParts(), X=c.x+x, Z=c.z+z, g=groundH(X,Z); fn(P); vmPut(P,X,g,Z,ry); if(bar) artBarrier(X,Z,bar[0],bar[1],-ry,'siklos-okolie',g+(bar[2]||2)); };
   // reflektory na stožiaroch (severozápadne a južne od pamätníka), svetlá otočené k nemu
-  for(const [x,z] of [[-9,-11],[13,14]]) at(x,z,Math.atan2(-x+3,-z),P=>{ P.box(conc,1,1,1,0,.25,0); P.cyl(steel,.07,.1,6.6,8,0,3.8,0); P.box(steel,1,.08,.08,0,7,0); for(const a of [-.32,.32]){ P.box(dark,.5,.38,.22,a,7.15,.12,.25,0,0); P.box(lens,.42,.3,.03,a,7.12,.245,.25,0,0); } },[1,1,1.2]);
+  for(const [x,z] of SKL_POLES) at(x,z,Math.atan2(-x+3,-z),P=>{ P.box(conc,1,1,1,0,.25,0); P.cyl(steel,.07,.1,6.6,8,0,3.8,0); P.box(steel,1,.08,.08,0,7,0); for(const a of [-.32,.32]){ P.box(dark,.5,.38,.22,a,7.15,.12,.25,0,0); P.box(lens,.42,.3,.03,a,7.12,.245,.25,0,0); } },[1,1,1.2]);
+  { const q=sklPt(SKL_SPOT[0],0); at(q.x-c.x,q.z-c.z,Math.atan2(SKL.ux,SKL.uz),P=>{ P.box(conc,.7,.24,.5,0,.06,0); P.box(dark,.5,.34,.2,0,.4,0,-.5,0,0); P.box(lens,.42,.26,.03,0,.45,.1,-.5,0,0); }); }   // nízky reflektor na hviezdu a tabuľu (odhad)
   // ohnisko so štyrmi lavicami
   at(27,1,.1,P=>{ for(let i=0;i<12;i++){ const a=i*Math.PI/6; P.box(stone,.42,.3,.3,Math.sin(a)*.95,.1,Math.cos(a)*.95,0,a,0); } P.cyl(dark,.85,.85,.08,12,0,.04,0); for(let i=0;i<4;i++){ const a=i*Math.PI/2, s=Math.sin(a), k=Math.cos(a); P.box(woodL,1.9,.1,.42,s*2.5,.46,k*2.5,0,a,0); for(const e of [-.7,.7]) P.box(wood,.14,.44,.36,s*2.5+k*e,.2,k*2.5-s*e,0,a,0); } });
   // stôl s lavicami
