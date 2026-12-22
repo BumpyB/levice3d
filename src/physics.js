@@ -180,6 +180,8 @@ function physBldCollide(R) {
     if (b.knock && car.y - groundH(b.cx, b.cz) > 3) continue;                       // lampa / tabuľa pod mostom, auto ide po mostovke nad ňou
     if (b.type === 'pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
     if (b.yT !== undefined && b.yT < car.y + .2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
+    if (b.yB !== undefined && b.yB > car.y + 2) continue;            // prekážka vo výške nad hlavou (múriky schodiska Šiklóša nad oblúkom)
+    if (b.carOnly && FOOT.on) continue;                              // len pre vozidlá (vstup na schody)
     if (b.passages) {                                          // prejazd budovou: auto drží v tuneli
       let inP = false;
       for (const q of b.passages) {

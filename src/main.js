@@ -572,7 +572,7 @@ function loop(tms){
   updateSky(dt);
   updateSkids();
   if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
-  else { tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
+  else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   if(TILES.frame%60===0) memKeepPrograms();
   texMemUpdate();   // mobil: textúry blízko hráča rozbaliť, ďaleké uvoľniť (texmem.js)
   renderMiniStep();
@@ -626,7 +626,7 @@ async function boot(){
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     memReleaseData('dem');
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
-    biedLevel(); vinLevel(); hbLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
+    biedLevel(); vinLevel(); hbLevel(); siklosLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
     roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
@@ -637,6 +637,7 @@ async function boot(){
     fuelMark();            // benzínky: prístrešky a predajne podľa ortofota, doplnené stanice v okolí (fuel.js)
     vmMark();              // Kalvária, synagóga, farby historických domov (village-marks.js) – pred churchesMark
     rwMark();              // priehrada, hať, čističky, komíny, amfiteáter Tlmače, kaplnka (region-works.js) – pred churchesMark
+    siklosMark();          // Šiklóš: budova z LLS pod oblúkom pamätníka (siklos.js)
     hbMark();              // kláštor Hronský Beňadik: vlastný model podľa fotiek (benadik.js) – pred churchesMark
     churchesMark();        // kostoly a kaplnky: vlastný model (churches.js), nie všeobecná budova
     nspMark();             // pavilóny B a C nemocnice – vlastný model (landmarks.js)
@@ -702,7 +703,7 @@ async function boot(){
     staticBuild(buildHypernova);      // Hypernova z r. 2002 za Tescom – hala, vstup, rampa, stožiar (landmarks.js)
     staticBuild(buildSquare);
     staticBuild(buildDeskaBar);
-    staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (monuments.js)
+    staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (siklos.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
     staticBuild(artBuildStefanik);    // socha M. R. Štefánika v mestskom parku (public-art.js)
     staticBuild(artBuildMozaiky);     // dve fasádne mozaiky – rohová budova a hala ESt Levice

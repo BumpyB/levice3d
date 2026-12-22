@@ -1,56 +1,9 @@
 'use strict';
 // Pamätníky okolia podľa fotiek (Wikimedia Commons) a ortofota ZBGIS:
-//  - Šiklóš na vrchu Vápnik pri Mýtnych Ludanoch (OSM „Rozhľadňa Šiklóš“, 48.182837 N, 18.643163 E): betónový pamätník
-//    tvaru pravouhlého trojuholníka – zvislá hrana na západe (~12 m), šikmá hrana k východu je schodisko na vyhliadku,
-//    v stene oblúkový otvor, navrchu plošinka s anténami. Rozmery a natočenie z ortofota (11 m dlhý, ~1,8 m široký).
+//  - Šiklóš na vrchu Vápnik má vlastný modul siklos.js
 //  - Tank T-34-85 s číslom 253 v Kalnej nad Hronom (OSM historic=tank, 48.201517 N, 18.523911 E) na nízkom betónovom
 //    podstavci pri galérii neďaleko Hrona; hlaveň mieri na západ (fotky + ortofoto).
 // Sídlisko Vinohrady (Levice): paneláky dvojfarebne – spodné poschodia biele, horné bordové / okrové (vinohradyMark, bldEmit).
-
-// --- Šiklóš ---
-const SIKLOS_K=2;          // zväčšenie oproti odhadu z ortofota a fotky (na želanie používateľa; schody a zábradlie ostávajú v ľudskej mierke)
-const SIKLOS_CLEAR=38;     // m – čistina okolo pamätníka (les OSM aj stromy DMP)
-function siklosClearTrees(){
-  const c=project(48.182837,18.643163);
-  FOREST_CLEAR.push({ x:c.x, z:c.z, r:SIKLOS_CLEAR });
-  treesClearNear(c.x,c.z,SIKLOS_CLEAR);
-}
-function buildSiklos(){
-  const c=project(48.182837,18.643163), K=SIKLOS_K;
-  // os pamätníka: od zvislej hrany (3,6·K m západne od bodu OSM) k päte schodiska, mierne na sever
-  const ux=245/Math.hypot(245,18), uz=-18/Math.hypot(245,18), L=11.2*K, H=12*K, Wd=1.8*K;
-  const x0=c.x-ux*3.6*K, z0=c.z-uz*3.6*K;
-  let gy=1e9; for(let s=0;s<=L;s+=2) gy=Math.min(gy,groundH(x0+ux*s,z0+uz*s));
-  const conc=new THREE.MeshLambertMaterial({ color:0xd2cec4 }), dark=new THREE.MeshLambertMaterial({ color:0x8f8a80 }), steel=new THREE.MeshLambertMaterial({ color:0x5a5f63 });
-  const G=new THREE.Group(); G.position.set(x0,gy-.3,z0); G.rotation.y=Math.atan2(-uz,ux);   // lokálne +x = smer k päte schodiska
-  // stena: trojuholník (0,0)–(L,0)–(0,H) s oblúkovým otvorom; vytiahnutá na šírku (lokálne z)
-  const sh=new THREE.Shape(); sh.moveTo(0,0); sh.lineTo(L,0); sh.lineTo(1.0*K,H); sh.lineTo(0,H); sh.lineTo(0,0);
-  const hole=new THREE.Path(); const ha=1.9*K, hb=5.6*K, hh=6.4*K;   // otvor: lomený oblúk (podľa fotky)
-  hole.moveTo(ha,0.3); hole.lineTo(hb,0.3); hole.quadraticCurveTo(hb-.4*K,hh*.75,(ha+hb)/2-.3*K,hh); hole.quadraticCurveTo(ha+.1*K,hh*.7,ha,0.3);
-  sh.holes.push(hole);
-  const wg=new THREE.ExtrudeGeometry(sh,{ depth:Wd, bevelEnabled:false, curveSegments:10 }); wg.translate(0,0,-Wd/2);
-  const wall=new THREE.Mesh(wg,conc); wall.castShadow=true; wall.receiveShadow=true; G.add(wall);
-  // schody po šikmej hrane (od päty po plošinu), zábradlie po oboch stranách
-  const P1=1*K, n=Math.round(H/.2), slope=Math.atan2(H,L-P1);
-  for(let i=0;i<n;i++){ const t=(i+.5)/n, x=L-(L-P1)*t, y=H*t;
-    const st=new THREE.Mesh(new THREE.BoxGeometry((L-P1)/n+.02,.06,Wd-.1),dark); st.position.set(x,y+.03,0); G.add(st); }
-  for(const s of [-1,1]){
-    const len=Math.hypot(L-P1,H), rail=new THREE.Mesh(new THREE.BoxGeometry(len,.05,.05),steel);
-    rail.position.set((L+P1)/2,H/2+1.0,s*(Wd/2-.05)); rail.rotation.z=-slope+Math.PI; G.add(rail);
-    const NP=8*K; for(let k=0;k<=NP;k++){ const t=k/NP, p=new THREE.Mesh(new THREE.BoxGeometry(.04,1,.04),steel); p.position.set(L-(L-P1)*t,H*t+.5,s*(Wd/2-.05)); G.add(p); }
-    const top=new THREE.Mesh(new THREE.BoxGeometry(P1+.2,.05,.05),steel); top.position.set(P1/2,H+1,s*(Wd/2-.05)); G.add(top);
-  }
-  const back=new THREE.Mesh(new THREE.BoxGeometry(.05,.05,Wd),steel); back.position.set(.02,H+1,0); G.add(back);
-  // antény na vrchu
-  for(const [x,z,h] of [[.25*K,.5*K,3.2],[.4*K,-.4*K,2.4],[.15*K,0,4.2]]){ const a=new THREE.Mesh(new THREE.CylinderGeometry(.03,.03,h,5),steel); a.position.set(x,H+h/2,z); G.add(a); }
-  const dish=new THREE.Mesh(new THREE.CylinderGeometry(.35,.35,.12,12),new THREE.MeshLambertMaterial({ color:0xdedede })); dish.rotation.z=Math.PI/2; dish.position.set(-.1,H-1.2,0); G.add(dish);
-  scene.add(G); G.userData.sat=true;   // vidno aj v satelitnom pohľade
-  // kolízia: obdĺžnik pôdorysu
-  const P=(s,w)=>({ x:x0+ux*s-uz*w, z:z0+uz*s+ux*w });
-  const pts=[P(0,-Wd/2),P(L,-Wd/2),P(L,Wd/2),P(0,Wd/2)];
-  const b={ pts, cx:x0+ux*L/2, cz:z0+uz*L/2, area:L*Wd, levels:0, type:'barrier', noRender:true, id:'siklos', rad:L/2+2, yT:gy+H };
-  WORLD.buildings.push(b); WORLD.bldGrid.add(b.cx,b.cz,b);
-}
 
 // --- tank T-34-85 ---
 // predok +z; rozmery: korba 6,1 × 3,0 m (s blatníkmi), výška 2,7 m, hlaveň 85 mm presahuje ~2 m pred korbu

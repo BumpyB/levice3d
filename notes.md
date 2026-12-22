@@ -1748,3 +1748,13 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Zálohy:** pôvodné video `/tmp/levice/nacitanie-povodne.mp4`, starý klip `/tmp/levice/klip-benadik-stary.mp4` (do reštartu).
 - **Overené:** snímky zo všetkých 14 záberov, viac z Beňadika a jeho susedov; samotné načítanie hry s novým súborom nespúšťané.
 - **Zostáva:** kreslená záložná scéna 13 v `levice-3d.html` má kláštor v pôvodnej podobe. Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: hitboxy, piliere nadjazdu, Šiklóš
+- **Zobrazenie hitboxov (`src/hitbox.js`, nový, za `dev.js`):** F3 (jazda aj `?dev`), tlačidlo „Hitboxy“ v paneli, `DEV.hitbox(true)`. `hbxTick` kreslí obrysy budov, prekážok bez vlastnej budovy (červené), stromov, vozidiel (neviditeľné s kolíziou = červené), zábradlí mostov a kruhov hráča; sivé telá v tejto výške neplatia. Vpravo dole je výpis posledných nárazov so súradnicami (`HBX_FN`: názov kolíznej funkcie → popis; nový druh kolízie treba doplniť sem). Kým je vypnuté, fyzika beží bez obalu (`hbxWrap`/`hbxUnwrap`).
+- **Neviditeľná prekážka na nadjazde Kalnickej:** piliere (`type:'pier'`, bridges.js) nemali výšku a vynechali sa len pri `car.bridge`. Auto vo vzduchu viac ako 2,2 m nad mostovkou príznak stratilo a narazilo do nich (prvý pilier x −597, z 229). Pilier má teraz `yT` = spodok mostovky. Sken všetkých cestných mostov s piliermi: 1 303 bodov s nárazom vo výške +3 m → 0; pod mostom pilier auto ďalej zastaví. Iná pevná prekážka sa na nadjazde nenašla.
+- **Šiklóš (`src/siklos.js`, nový; `buildSiklos` a `siklosClearTrees` presunuté z monuments.js):** stav po obnove 2015 podľa fotiek z pamatnik-vapnik.sk, lialevice.sk, domalenka.sk – zaoblené čelo s hviezdou a tabuľou (text prepísaný z fotky), múriky, schody, tri zábradlia, držiaky vlajok, vence, reflektory, ohnisko, tabule, prístrešky, kameň Svet Slovanov, koše, smerovník (polohy OSM). Veľkosť 2× ostáva (`SIKLOS_K`). `siklosLevel` zarovná vrchol, `siklosMark` skryje budovu z LLS pod oblúkom. Vysielač vedľa je červeno-biely, 24 m (`RG_MASTS`; výška odhad z fotky).
+- **Výstup pešo:** `SURF_PADS` môže mať funkciu výšky `hf(x,z)`; kolízne telá môžu mať spodok `yB` (nad hlavou neprekážajú) a `carOnly`.
+- **Odhady:** šírka a jej rozšírenie k päte, rozmery predmetov okolo, nadpis druhej tabule, obsah tabúľ je len naznačený.
+- **`media/nacitanie.mp4`:** nanovo nahraný klip `siklos`. Zálohy v `/tmp/levice/` (`nacitanie-pred-siklosom.mp4`, `klip-siklos-stary.mp4`).
+- **Overené (GPU):** `node --check`; pešo hore na plošinu a dolu, múriky, prechod popod oblúk pešo aj autom, auto na schody nejde; súmrak a noc na PC aj emulácii mobilu; 0 chýb konzoly.
+- **Zostáva:** pamätník v noci nie je nasvietený (v skutočnosti je); satelitný pohľad, prelet a výkon nemerané.

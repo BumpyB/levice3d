@@ -440,7 +440,7 @@ function deckAtRoad(r,x,z){
 function roadTopH(x,z){ const nr=nearestRoad(x,z), r=nr && nr.d<1.5 && nr.seg.road; return r && r.deckH? deckAtRoad(r,x,z) : surfaceH(x,z,groundH(x,z)).h; }
 const _qbr=[];
 // výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
-// jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y
+// jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y, alebo šikmá s výškou hf(x,z) (schody Šiklóša)
 const SURF_PADS=[];
 function surfPadAt(x,z){ for(const p of SURF_PADS) if(x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
@@ -457,7 +457,7 @@ function surfaceH(x,z,refY,extra){
     const h=Math.max(g, s.ha+(s.hb-s.ha)*t);
     if(Math.abs(h-refY)<2.2 && (!best || Math.abs(h-refY)<Math.abs(best.h-refY))) best={ h, seg:s, d, ox, oz };
   }
-  if(SURF_PADS.length){ const P=surfPadAt(x,z); if(P){ const h=Math.max(g,P.y);
+  if(SURF_PADS.length){ const P=surfPadAt(x,z); if(P){ const h=Math.max(g,P.hf? P.hf(x,z) : P.y);
     if(Math.abs(h-refY)<2.2 && (!best || Math.abs(h-refY)<Math.abs(best.h-refY))) best={ h, seg:null, pad:P }; } }
   if(inCh && best && Math.abs(g-refY)<Math.abs(best.h-refY)) best=null;   // auto v koryte prejde popod nízky mostík
   return best || { h:g, seg:null };
@@ -505,7 +505,7 @@ function buildBridges(){
       quad(C(-.6,-hp,y0),C(.6,-hp,y0),C(.6,-hp,y1),C(-.6,-hp,y1)); quad(C(.6,hp,y0),C(-.6,hp,y0),C(-.6,hp,y1),C(.6,hp,y1));
       quad(C(-.6,hp,y0),C(-.6,-hp,y0),C(-.6,-hp,y1),C(-.6,hp,y1)); quad(C(.6,-hp,y0),C(.6,hp,y0),C(.6,hp,y1),C(.6,-hp,y1));
       const pts=[[-.6,-hp],[.6,-hp],[.6,hp],[-.6,hp]].map(([u,v])=>({ x:s.x+tx*u+s.nx*v, z:s.z+tz*u+s.nz*v }));
-      const pb={ pts, cx:s.x, cz:s.z, area:2.4*hp, levels:0, type:'pier', noRender:true, id:-5000-piers, rad:hp+3 };
+      const pb={ pts, cx:s.x, cz:s.z, area:2.4*hp, levels:0, type:'pier', noRender:true, id:-5000-piers, rad:hp+3, yT:y1 };   // yT: siaha len po mostovku – inak doň narazilo auto letiace nad mostom
       W.buildings.push(pb); W.bldGrid.add(s.x,s.z,pb);       // pilier je prekážka pre autá pod mostom
     }
   }
