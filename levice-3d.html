@@ -175,39 +175,39 @@
       display: block;
     }
 
-    #raceHud .rh-t {
+    :is(#raceHud, #misHud) .rh-t {
       font-weight: 800;
       font-size: 12px;
       letter-spacing: .6px;
       color: #ffd23f;
     }
 
-    #raceHud .rh-big {
+    :is(#raceHud, #misHud) .rh-big {
       font-weight: 900;
       font-size: 30px;
       line-height: 1.15;
     }
 
-    #raceHud .rh-big span {
+    :is(#raceHud, #misHud) .rh-big span {
       font-size: 18px;
       font-weight: 700;
       margin-left: 8px;
       font-variant-numeric: tabular-nums;
     }
 
-    #raceHud .rh-r {
+    :is(#raceHud, #misHud) .rh-r {
       font-size: 12px;
       color: #b8c4d2;
       margin-top: 2px;
     }
 
-    #raceHud .rh-off {
+    :is(#raceHud, #misHud) .rh-off {
       margin-top: 4px;
       font-weight: 800;
       color: #ff6a5a;
     }
 
-    #raceHud kbd {
+    :is(#raceHud, #misHud) kbd {
       background: #2a3444;
       border-radius: 4px;
       padding: 0 5px;
@@ -239,6 +239,63 @@
     @keyframes racePop {
       from { transform: translate(-50%, -50%) scale(1.8); opacity: .2; }
       to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+    }
+
+    /* misie s lietadlami (src/missions.js): úloha vľavo hore, v simulácii MiG-29 vedľa rýchlosti a uhla nábehu */
+    #misHud {
+      position: absolute;
+      left: 16px;
+      top: 14px;
+      display: none;
+      min-width: 210px;
+      max-width: 330px;
+      background: rgba(14, 18, 26, .82);
+      border-left: 4px solid #ffd23f;
+      border-radius: 10px;
+      padding: 8px 14px 9px;
+      color: #e6edf5;
+      font-size: 13px;
+    }
+
+    #misHud.on {
+      display: block;
+    }
+
+    #misHud.sim {
+      left: 150px;
+    }
+
+    #misHud .mh-b {
+      font-weight: 800;
+      font-size: 16px;
+      line-height: 1.25;
+      margin-top: 2px;
+    }
+
+    #misHud [data-m] {
+      pointer-events: auto;
+      display: inline-block;
+      padding: 5px 10px;
+      margin-top: 3px;
+      background: #2a3444;
+      border-radius: 6px;
+      cursor: pointer;
+    }
+
+    body.touch #misHud {
+      left: calc(150px + env(safe-area-inset-left));
+      top: 104px;
+      max-width: 180px;
+      padding: 5px 10px 6px;
+    }
+
+    body.touch #misHud .mh-b {
+      font-size: 13px;
+    }
+
+    /* L-39 má na dotykovom displeji prístroje a autopilota hore */
+    body.touch.l39fly #misHud {
+      top: 146px;
     }
 
     body.touch #raceHud {
@@ -294,7 +351,7 @@
       color: #c6d0dc;
     }
 
-    #jumpPanel {
+    :is(#jumpPanel, #misPanel) {
       position: fixed;
       left: 50%;
       top: 50%;
@@ -311,22 +368,22 @@
       color: #e6edf5;
     }
 
-    #jumpPanel.on {
+    :is(#jumpPanel, #misPanel).on {
       display: block;
     }
 
-    #jumpPanel h2 {
+    :is(#jumpPanel, #misPanel) h2 {
       margin: 0 40px 4px 0;
       font-size: 22px;
     }
 
-    #jumpPanel p {
+    :is(#jumpPanel, #misPanel) p {
       margin: 0 0 12px;
       font-size: 13px;
       color: #b8c4d2;
     }
 
-    #jumpPanel .jp-x {
+    :is(#jumpPanel, #misPanel) .jp-x {
       position: absolute;
       right: 12px;
       top: 12px;
@@ -340,13 +397,13 @@
       cursor: pointer;
     }
 
-    #jumpPanel .jp-l {
+    :is(#jumpPanel, #misPanel) .jp-l {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
       gap: 6px;
     }
 
-    #jumpPanel .jp-r {
+    :is(#jumpPanel, #misPanel) .jp-r {
       display: flex;
       align-items: center;
       gap: 10px;
@@ -360,33 +417,33 @@
       cursor: pointer;
     }
 
-    #jumpPanel .jp-r:hover, #jumpPanel .jp-r:focus-visible {
+    :is(#jumpPanel, #misPanel) .jp-r:hover, :is(#jumpPanel, #misPanel) .jp-r:focus-visible {
       background: #31405a;
     }
 
-    #jumpPanel .jp-r i {
+    :is(#jumpPanel, #misPanel) .jp-r i {
       width: 24px;
       font-style: normal;
       font-size: 20px;
       text-align: center;
     }
 
-    #jumpPanel .jp-r span {
+    :is(#jumpPanel, #misPanel) .jp-r span {
       flex: 1;
     }
 
-    #jumpPanel .jp-r b {
+    :is(#jumpPanel, #misPanel) .jp-r b {
       font-size: 14px;
     }
 
-    #jumpPanel .jp-r small {
+    :is(#jumpPanel, #misPanel) .jp-r small {
       display: block;
       font-size: 11px;
       font-weight: 400;
       color: #a3b0bf;
     }
 
-    #jumpPanel .jp-r em {
+    :is(#jumpPanel, #misPanel) .jp-r em {
       font-style: normal;
       font-weight: 800;
       text-align: right;
@@ -1663,11 +1720,22 @@
       display: none;
     }
 
+    .tsmall .misBtn {
+      display: none;
+    }
+
+    body.jet .tsmall .misBtn,
     body.jet .tsmall .l39Only,
     body.l39near .tsmall .l39Only {
       display: flex;
     }
 
+    /* v kabíne na PC sú rýchlosť a plyn na palubnej doske (cockpit.js) */
+    body.ckp #panel {
+      display: none;
+    }
+
+    body.jet .tsmall [data-key="KeyK"],   /* klaksón v lietadle netreba, miesto má tlačidlo kabíny */
     body.jet .tsmall .carOnly {
       display: none;
     }
@@ -3124,6 +3192,8 @@
       <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
       <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / pištoľ / samopal">🔁</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
+      <div class="tbtn misBtn" data-key="KeyJ" title="misie">🎯</div>
+      <div class="tbtn misBtn" data-key="KeyI" title="pohľad z kabíny / zvonku">👁️</div>
       <div class="tbtn l39Only" data-key="KeyN" title="nastúpiť / vystúpiť – L-39, MiG-29">🛩️</div>
       <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
       <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>
@@ -5163,6 +5233,7 @@
   <script src="src/seps-dur.js"></script>
   <script src="src/jet.js"></script>
   <script src="src/l39.js"></script>
+  <script src="src/cockpit.js"></script>
   <script src="src/moch-boom.js"></script>
   <script src="src/satellite.js"></script>
   <script src="src/cars.js"></script>
@@ -5231,6 +5302,7 @@
   <script src="src/menu.js"></script>
   <script src="src/race.js"></script>
   <script src="src/jumps.js"></script>
+  <script src="src/missions.js"></script>
   <script src="src/onfoot.js"></script>
   <script src="src/main.js"></script>
 </body>

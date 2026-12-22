@@ -51,9 +51,9 @@ function initTouch(){
     pts.set(e.pointerId,{x:e.clientX,y:e.clientY}); look.drag=true; look.idle=0;
     if(pts.size===2){ const [a,b]=[...pts.values()]; pinch=Math.hypot(a.x-b.x,a.y-b.y); } });
   cv.addEventListener('pointermove',e=>{ const p=pts.get(e.pointerId); if(!p) return;
-    if(pts.size===1){ look.yaw+=(e.clientX-p.x)*.008; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+(e.clientY-p.y)*.005)); }
+    if(pts.size===1){ look.yaw+=(e.clientX-p.x)*.008; look.pitch=Math.max(lookPitchMin(),Math.min(1.0,look.pitch+(e.clientY-p.y)*.005)); }
     p.x=e.clientX; p.y=e.clientY;
-    if(pts.size===2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch>0) look.zoom=Math.max(.55,Math.min(2.2,look.zoom*pinch/d)); pinch=d; } });
+    if(pts.size===2){ const [a,b]=[...pts.values()], d=Math.hypot(a.x-b.x,a.y-b.y); if(pinch>0) lookZoomBy(pinch/d); pinch=d; } });
   const lend=e=>{ if(!pts.delete(e.pointerId)) return; pinch=0; if(!pts.size){ look.drag=false; look.idle=0; } };
   cv.addEventListener('pointerup',lend); cv.addEventListener('pointercancel',lend);
 }
@@ -61,9 +61,12 @@ window.addEventListener('keydown', e=>{
   if(ASK.on){ askKey(e); return; }   // otvorená otázka áno/nie – klávesy len pre ňu
   if(e.ctrlKey && state==='drive' && /^(KeyW|KeyS|KeyA|KeyD|KeyQ|KeyE|KeyR|KeyP|KeyH|KeyK|KeyG|KeyB|KeyM|KeyV|KeyF|KeyX|Space|PageUp|PageDown)$/.test(e.code)) e.preventDefault();   // Ctrl = pohľad dozadu – nie skratky prehliadača
   if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','Tab'].includes(e.code)) e.preventDefault();   // Tab = veľká mapa (nie presun fokusu)
+  if(MIS.open){ misKey(e); return; }     // otvorený zoznam misií (missions.js)
   if(JUMP.open){ jumpKey(e); return; }   // otvorený zoznam skokových výziev (jumps.js)
   keys[e.code]=true;
   if(e.code==='KeyJ' && !e.repeat && state==='drive' && !FOOT.on && !JET.on){ jumpPanel(true); return; }   // pešo je J streľba
+  if(e.code==='KeyJ' && !e.repeat && state==='drive' && JET.on){ misPanel(true); return; }   // v lietadle misie
+  if(e.code==='KeyI' && !e.repeat && state==='drive' && JET.on) ckpToggle();   // pohľad z kabíny (cockpit.js)
   if(state==='menu') menuKey(e);   // výber vozidla a miesta (menu.js)
   if(e.code==='KeyM'){
     // M vypína len hudbu – motor, klaksón a efekty hrajú ďalej
@@ -128,7 +131,7 @@ function askKey(e){
 function gameToMenu(){
   if(state!=='drive' && state!=='paused') return;
   footEnter(true,true); footMenuReset(); FOOT.hp=100;   // pešo: späť do auta, ukradnuté auto do premávky (src/onfoot.js)
-  raceStop();
+  raceStop(); misStop();
   if(typeof l39TutEnd==='function') l39TutEnd();   // tutoriál autopilota L-39 (src/l39.js)
   if(POLICE.on){ sirenStop(); POLICE.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on'); chaseMusic(false); }
   hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';   // nová hra = nový počet
@@ -162,7 +165,9 @@ const START_PLACES=[
   { key:'mochovce', veh:'car', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
   { key:'letiskoCar', veh:'car', label:'TEKOVSKÝ HRÁDOK', info:'pri lietadlách – N nastúpiš', at:()=>L39.built? l39CarSpawn() : null },
   { key:'letisko', veh:'mig', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },
-  { key:'l39', veh:'l39', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>l39Spawn() } ];
+  { key:'migMis', veh:'mig', label:'🎯 MISIE', info:'ostrý štart, PVO, letecký deň', at:()=>letiskoSpawn() },   // missions.js: po štarte sa otvorí zoznam
+  { key:'l39', veh:'l39', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>l39Spawn() },
+  { key:'l39Mis', veh:'l39', label:'🎯 MISIE', info:'slalom, strelnica, letecký deň', at:()=>l39Spawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -185,16 +190,16 @@ function buildPlacePick(kind){
 }
 function setStartPlace(key){
   const P=START_PLACES.find(p=>p.key===key), s=P&&P.at(); if(!s) return;
-  startPlace=key;
+  startPlace=key; const l39p=P.veh==='l39', migp=P.veh==='mig';
   // na letisku sedíš hneď v lietadle – MiG-29, alebo L-39 Albatros (zdieľajú JET, src/l39.js)
-  if(key!=='l39'){ JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG; }
-  if(key==='l39'){ if(!l39Start()) placeCar(s.x,s.z,s.h); }   // sedíš v L-39 (auto odloží jetReset); keby stroj nie je, aspoň auto na ploche
+  if(!l39p){ JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG; }
+  if(l39p){ if(!l39Start()) placeCar(s.x,s.z,s.h); }   // sedíš v L-39 (auto odloží jetReset); keby stroj nie je, aspoň auto na ploche
   else { placeCar(s.x,s.z,s.h);
-    jetEnable(key==='letisko');   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
+    jetEnable(migp);   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
     // inde sa nelieta: L-39 späť na stojan (inak by ostalo, kde pristálo, alebo schované) – až po
     // vypnutí lietadla, aby l39Pose (píše zdieľané JET.pos) nepresunulo práve lietaný stroj
-    if(key!=='letisko' && L39.built) l39HomeStand(); }
-  raceStop();   // nové miesto = koniec rozbehnutých pretekov (race.js)
+    if(!migp && L39.built) l39HomeStand(); }
+  misStop(); raceStop();   // nové miesto = koniec rozbehnutých pretekov (race.js)
   spawnAllPeds();
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
   startOvlApply();
@@ -208,8 +213,8 @@ const START_OVL={
       '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> alebo <kbd>↑</kbd><kbd>↓</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
       '<div><b>Brzdy</b> <kbd>Ctrl</kbd> / <kbd>B</kbd> · <b>Podvozok</b> <kbd>G</kbd> · <b>Raketa</b> <kbd>R</kbd> (podrž = paľba) · <b>Klamné ciele</b> <kbd>F</kbd></div>'+
       '<div><b>Zámok rakety</b> drž <kbd>medzerník</kbd> pri cieli · <b>Arkáda / simulácia</b> <kbd>X</kbd></div>'+
-      '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
-    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>🔥</b> forsáž<br><b>🎯</b> zameraj (drž pri cieli) · <b>🚀</b> raketa (drž = paľba) · <b>🛬</b> podvozok<br>Ťahaj prstom po obrazovke – rozhliadanie',
+      '<div><b>Kabína / zvonku</b> <kbd>I</kbd> &nbsp; <b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>🔥</b> forsáž<br><b>🎯</b> zameraj (drž pri cieli) · <b>🚀</b> raketa (drž = paľba) · <b>🛬</b> podvozok<br><b>👁️</b> kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
     spots:'Stroj čaká na <b>prahu dráhy</b> (juhovýchodný koniec), smeruje na severozápad. <b>Plyn</b> na 100 % (podrž <kbd>PgUp</kbd>), po pár stovkách metrov <b>G</b> – podvozok hore, a stúpaj. Pri rýchlosti okolo <b>1 200 km/h</b> (M 1) sa ozve <b>sonický tresk</b>.<br>Nad Mochovcami je <b>zakázaný priestor</b> s batériami PVO – namieria si ťa rakety LZP-1. Proti nim máš klamné ciele (<kbd>F</kbd>) a let nízko za terénom.' },
   l39:{ machine:'AERO L-39 ALBATROS',
     keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Vyvažovanie</b> <kbd>T</kbd><kbd>R</kbd></div>'+
@@ -217,11 +222,13 @@ const START_OVL={
       '<div><b>Klapky</b> <kbd>F</kbd> 0/25/45° · <b>Podvozok</b> <kbd>G</kbd> · <b>Brzdy</b> <kbd>X</kbd> (vo vzduchu vzdušná brzda)</div>'+
       '<div><b>Autopilot</b> <kbd>Z</kbd> · panel nad prístrojmi: HDG / NAV / APR (ILS na dráhu) / ALT / VS / A/THR – koliesko alebo − + mení hodnotu, klik na číslo prevezme aktuálnu · tlačidlo <b>TUTORIÁL</b> na doske vpravo ukáže postup</div>'+
       '<div><b>Vystúpiť / nastúpiť</b> <kbd>N</kbd> (na zemi, do 9 km/h) · <b>Pauza</b> <kbd>P</kbd></div>'+
-      '<div><b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
-    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br>Ťahaj prstom po obrazovke – rozhliadanie',
+      '<div><b>Kabína / zvonku</b> <kbd>I</kbd> &nbsp; <b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br><b>👁️</b> kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
     spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – zakázaný priestor s batériami PVO.' } };
 // preteky: len iný popis (ovládanie a vozidlo ostávajú ako pri aute)
 START_OVL.race={ spots:'Stojíš na parkovisku pri <b>Tescu</b>. Vojdi do žltej <b>brány PRETEKY</b> – hra sa spýta, či chceš začať, a presunie ťa na rošt v Tlmačoch.<br><b>Preteky Tlmače → Kalná</b> (~17 km): z Tlmáč po Tlmačskej ceste do Levíc, cez mesto na Kalnickú cestu, po nadjazde a ďalej až do Kalnej nad Hronom. Proti tebe idú traja súperi.<br>Trasa je <b>žltá čiara</b> na minimape aj na veľkej mape (<kbd>Tab</kbd>), každý kilometer je modrá brána. Skratky sa nerátajú. <kbd>Backspace</kbd> vzdá preteky, po dojazde <kbd>Enter</kbd> = znova. Najlepší čas sa pamätá.' };
+START_OVL.migMis={ ...START_OVL.letisko, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Ostrý štart</b>: dobehni neznáme lietadlo skôr, než vletí nad Mochovce. <b>Umlčanie PVO</b>: znič batérie okolo elektrárne. <b>Letecký deň</b>: päť figúr nad letiskom.' };
+START_OVL.l39Mis={ ...START_OVL.l39, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Slalom nad Hronom</b>: prstence na čas, začínaš vo vzduchu. <b>Strelnica</b>: šesť terčov kanónom (<kbd>medzerník</kbd>). <b>Letecký deň</b>: päť figúr nad letiskom.' };
 const START_OVL_SAH={};   // pôvodné texty úvodnej obrazovky (auto), odložené pri prvom prepnutí
 function startOvlApply(){
   const card=document.getElementById('overlayStart'); if(!card) return;
@@ -268,6 +275,7 @@ function startDrive(){
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
   state='drive';
+  if(JET.on && /Mis$/.test(startPlace)){ misPanel(true); return; }   // miesto MISIE: rovno zoznam (missions.js)
   if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? '✈️ L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, 🛩️ vystúpiť' : '✈️ L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
   else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🔫 kanón, 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, V kanón, X arkáda/simulácia',6000);
   else if(startPlace==='race') showMsg('🏁 Vojdi do žltej brány PRETEKY pred sebou',3500);
@@ -304,11 +312,11 @@ const look={ yaw:0, pitch:0, zoom:1, drag:false, idle:9 };
     look.drag=true; look.idle=0; e.preventDefault(); });
   window.addEventListener('mouseup',()=>{ if(look.drag){ look.drag=false; look.idle=0; } });
   window.addEventListener('mousemove',e=>{ if(!look.drag) return;
-    look.yaw+=e.movementX*.006; look.pitch=Math.max(-.35,Math.min(1.0,look.pitch+e.movementY*.004)); });
+    look.yaw+=e.movementX*.006; look.pitch=Math.max(lookPitchMin(),Math.min(1.0,look.pitch+e.movementY*.004)); });
   cv.addEventListener('contextmenu',e=>e.preventDefault());
   cv.addEventListener('wheel',e=>{ if(state!=='drive'&&state!=='paused') return; e.preventDefault();
     if(FOOT.on){ if(state==='drive') footWheel(e.deltaY); return; }   // pešo koliesko prepína zbrane (onfoot.js)
-    look.zoom=Math.max(.55,Math.min(2.2,look.zoom*Math.exp(e.deltaY*.001))); },{ passive:false });
+    lookZoomBy(Math.exp(e.deltaY*.001)); },{ passive:false });
 })();
 function updateCamera(dt){
   const sp=Math.hypot(car.vx,car.vz);
@@ -553,6 +561,7 @@ function loop(tms){
   updateSafeHouses(dt);
   updateMochovce(dt);
   updateJumps(dt);   // skokové výzvy (jumps.js)
+  updateMissions(dt);   // misie s lietadlami (missions.js)
   updateKnock(dt);   // padajúce zrazené lampy, tabule a stromy (knock.js)
   fogCullUpdate();
 
@@ -573,7 +582,7 @@ function loop(tms){
   updateSky(dt);
   updateSkids();
   if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
-  else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
+  else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); ckpHide(); if(!satRender()) renderer.render(scene,camera); ckpRender(); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   if(TILES.frame%60===0) memKeepPrograms();
   texMemUpdate();   // mobil: textúry blízko hráča rozbaliť, ďaleké uvoľniť (texmem.js)
   renderMiniStep();

@@ -240,7 +240,7 @@ function samLaunch(S){
   if(S.kind==='rad') M.dir.set(0,1,0).applyQuaternion(wq).normalize();   // zvislý štart z kontajnera
   else M.dir.set(0,0,1).applyQuaternion(wq).normalize();                 // šikmo z rúry, striedavo vľavo/vpravo
   if(S.ammo<=0) showMsg(S.kind==='rad'? '📡 Radarová batéria PVO vystrieľala všetky rakety' : '🎯 Batéria PVO krátkeho dosahu vystrieľala všetky rakety',1800);
-  M.on=true; M.t=0; M.V=K.ign? 32 : 45; M.lit=!K.ign; M.trailAcc=0; M.tgt='jet'; M.emit=0; M.site=S; M.K=K; M.tries=0; M.lostT=0; M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.setFromUnitVectors(_sA.set(0,0,1),M.dir);
+  M.on=true; M.t=0; M.V=K.ign? 32 : 45; M.lit=!K.ign; M.trailAcc=0; M.tgt='jet'; M.emit=0; M.other=false; M.site=S; M.K=K; M.tries=0; M.lostT=0; M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.setFromUnitVectors(_sA.set(0,0,1),M.dir);
   const d=M.pos.distanceTo(JET.pos); jetSfx('launch', Math.max(.2,1-d/5000));
   samLaunchCloud(M,S); if(M.lit) samIgnite(M);
   if(SAM.launchMsgT<=0){ showMsg('🚀 Odpálenie rakety PVO!',1300); SAM.launchMsgT=3; }
@@ -403,7 +403,7 @@ function samUpdate(dt){
   SAM.launchMsgT-=dt; SAM.flareCD-=dt; SAM.gap=(SAM.gap||0)-dt;
   const alive=JET.crashT<=0 && JET.group.visible && !(typeof BOOM!=='undefined' && BOOM.on);
   // vstup do LZP1: upozornenie, po SAM_GRACE s paľba; po opustení ešte SAM_HOSTILE s
-  const inside=alive && samInLzp(JET.pos.x,JET.pos.y-(JET.gearH||2),JET.pos.z);
+  const inside=alive && !misCleared() && samInLzp(JET.pos.x,JET.pos.y-(JET.gearH||2),JET.pos.z);
   if(inside){ if(!SAM.inside){ SAM.inside=true; if(!SAM.hostile){ SAM.grace=SAM_GRACE; showMsg('⚠️ Vletel si do zakázaného priestoru LZP1 Mochovce – opusti ho!',2600); } }
     if(!SAM.hostile && (SAM.grace-=dt)<=0) SAM.hostile=true; SAM.hostT=SAM_HOSTILE; }
   else { SAM.inside=false; if(SAM.hostile && (SAM.hostT-=dt)<=0){ SAM.hostile=false; showMsg('PVO Mochovce prestala paľbu',1400); } }
@@ -476,7 +476,7 @@ function samWarn(W){
   // pozdĺž hranice alebo pri chvení rýchlosti výstraha inak stále zhasínala a znova sa zapínala (s tónom a hlasom)
   let near=false; samInit();
   const v=SAM.jvS||SAM.jv, now=performance.now()/1000;
-  if(!SAM.inside && Math.hypot(JET.pos.x-LZP1.x,JET.pos.z-LZP1.z)<LZP1.r+6000)
+  if(!SAM.inside && !misCleared() && Math.hypot(JET.pos.x-LZP1.x,JET.pos.z-LZP1.z)<LZP1.r+6000)
     for(let t=1;t<=16;t++){ if(samInLzp(JET.pos.x+v.x*t,JET.pos.y-(JET.gearH||2)+v.y*t,JET.pos.z+v.z*t)){ near=true; break; } }
   if(near) SAM.nearUntil=now+3;
   W.lzpnear=!SAM.inside && now<(SAM.nearUntil||0);
@@ -515,14 +515,18 @@ function samMapDraw(g,s,rot){
 // HUD: smer k raketám PVO (červené šípky po obvode stredu obrazovky) a počet svetlíc a chaffu
 function samHudDraw(g,W,H,S){
   const R=Math.min(W,H)*.36, cx=W/2, cy=H/2, v=_sA;
-  for(const M of SAM.mis){ if(!M.on) continue;   // aj odlákaná raketa – šípka zmizne až výbuchom pri svetlici / chaffe (alebo samodeštrukciou)
-    v.copy(M.pos).applyMatrix4(camera.matrixWorldInverse); const a=Math.atan2(-v.y,v.x), x=cx+Math.cos(a)*R, y=cy+Math.sin(a)*R;
-    const d=M.pos.distanceTo(JET.pos);
-    g.save(); g.translate(x,y); g.rotate(a); g.fillStyle=(performance.now()%300)<150? 'rgba(255,40,30,.95)' : 'rgba(255,200,180,.9)';
+  for(const M of SAM.mis){ if(!M.on || M.other) continue;   // other = letí na cudzie lietadlo (missions.js); aj odlákaná raketa – šípka zmizne až výbuchom pri svetlici / chaffe (alebo samodeštrukciou)
+    const d=M.pos.distanceTo(JET.pos), km=(d/1000).toFixed(1).replace('.',',')+' km', red=(performance.now()%300)<150? 'rgba(255,40,30,.95)' : 'rgba(255,200,180,.9)';
+    v.copy(M.pos).applyMatrix4(camera.matrixWorldInverse); const front=v.z<0, a=Math.atan2(-v.y,v.x), x=cx+Math.cos(a)*R, y=cy+Math.sin(a)*R;
+    // raketa v zábere: značka priamo na nej. Šípka by pri rakete vpredu pri zemi mierila nadol, akoby letela zozadu.
+    if(front){ v.copy(M.pos).project(camera); const px=(v.x+1)/2*W, py=(1-v.y)/2*H, q=11*S;
+      if(px>q && px<W-q && py>q && py<H-q){ g.strokeStyle=red; g.lineWidth=2.2*S; g.beginPath(); g.moveTo(px,py-q); g.lineTo(px+q,py); g.lineTo(px,py+q); g.lineTo(px-q,py); g.closePath(); g.stroke();
+        g.fillStyle='rgba(255,60,40,.95)'; g.font=`700 ${Math.round(11*S)}px Consolas,monospace`; g.textAlign='center'; g.fillText('RAKETA '+km,px,py-q-9*S); continue; } }
+    g.save(); g.translate(x,y); g.rotate(a); g.fillStyle=red;
     g.beginPath(); g.moveTo(14*S,0); g.lineTo(-6*S,-9*S); g.lineTo(-6*S,9*S); g.closePath(); g.fill(); g.restore();
     g.fillStyle='rgba(255,60,40,.95)'; g.font=`700 ${Math.round(11*S)}px Consolas,monospace`; g.textAlign='center';
-    g.fillText((d/1000).toFixed(1).replace('.',',')+' km', cx+Math.cos(a)*(R-24*S), cy+Math.sin(a)*(R-24*S)); }
+    const tx=cx+Math.cos(a)*(R-30*S), ty=cy+Math.sin(a)*(R-24*S); g.fillText(km,tx,ty); if(_sB.set(0,0,1).applyQuaternion(JET.q).dot(_sC.copy(M.pos).sub(JET.pos))<0) g.fillText('ZOZADU',tx,ty-13*S); }
   const n=JET.flares??SAM_FLARES, c=JET.chaff??SAM_CHAFF;
   g.fillStyle=n&&c? 'rgba(130,255,90,.95)' : 'rgba(255,90,60,.95)'; g.font=`600 ${Math.round(12*S)}px Consolas,monospace`; g.textAlign='center';
-  g.fillText('SVETLICE '+n+' · CHAFF '+c, cx, H-(IS_TOUCH? 150 : 40)*S);
+  if(!ckpPanelLive()) g.fillText('SVETLICE '+n+' · CHAFF '+c, cx, H-(IS_TOUCH? 150 : 40)*S);
 }

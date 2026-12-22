@@ -174,12 +174,14 @@ function buildJet(){
   // kabína ako na MiG-29 (bokorys z výkresu): nízky kryt na vyvýšenom trupe, zarámované čelné sklo, zadná časť krytu plynule
   // prechádza do chrbtového hrbu (nie samostatná bublina). Prierez = horná polovica superelipsy nad parapetom (y 0,5).
   const cs=(x,top,w)=>({ z:Z(x), w, h:top-.5, y:.5 });
+  const nC=G.children.length;
   add(jetLoftTop([cs(4.22,.58,.3),cs(4.45,.74,.31),cs(4.7,.9,.32),cs(4.95,1.03,.33)],16,2.6),glass);                      // čelné sklo
   add(jetLoftTop([cs(4.95,1.03,.33),cs(5.3,1.14,.34),cs(5.7,1.18,.34),cs(6.1,1.12,.34),cs(6.5,1.01,.33)],16,2.6),glass); // kryt
   add(jetLoftTop([cs(6.5,1.01,.33),cs(6.9,.9,.36),cs(7.4,.82,.4),cs(8.0,.75,.44),cs(8.6,.69,.46)],16,2.4),M);             // chrbtový hrb za krytom
   for(const [x,top,w] of [[4.95,1.03,.33],[6.5,1.01,.33]])                                                                 // rámy (len oblúk nad parapetom)
     add(jetLoftTop([cs(x-.04,top+.012,w+.012),cs(x+.04,top+.012,w+.012)],16,2.6),dark);
   add(new THREE.SphereGeometry(.17,10,8),dark,m=>m.position.set(0,.95,Z(5.75)));
+  JET.ckpHide=G.children.slice(nC).filter(m=>m.material!==M);   // sklo, rámy a hlava – v pohľade z kabíny sa nekreslia (cockpit.js)
   // podvozok: predné koleso (7,1 m od hrotu), hlavné (10,7 m, rozchod 3,1 m) – kolesá končia na y = −2
   for(const [x,z,r,top] of [[0,Z(7.1),.27,-.42],[1.55,Z(10.7),.41,-.6],[-1.55,Z(10.7),.41,-.6]]){
     const strut=top-(-2+r);
@@ -268,7 +270,7 @@ function jetEnable(on){
   if(on && JET.type==='l39' && !JET.parkedMig) jetStandParked(true);
   const hint=document.getElementById('hint');   // nápoveda ovládania vpravo dole: pre stíhačku iná (pôvodnú si odloží)
   if(hint){ if(!JET.hintCar) JET.hintCar=hint.innerHTML;
-    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>V</b> – kanón GŠ-30 · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>X</b> – arkáda / simulácia · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
+    hint.innerHTML= on? '<b>PgUp / PgDn</b> – plyn · <b>L-Shift</b> – forsáž<br><b>W / S</b> alebo <b>↑ / ↓</b> – nos dole / hore<br><b>A / D</b> alebo <b>← / →</b> – náklon · <b>Q / E</b> – smerovka<br><b>Ctrl</b> / <b>B</b> – brzdy · <b>G</b> – podvozok · <b>R</b> – raketa · <b>V</b> – kanón GŠ-30 · <b>F</b> – klamné ciele (svetlice / chaff podľa rakety)<br><b>Medzerník</b> (drž pri cieli) – zámok rakety<br><b>J</b> – misie · <b>X</b> – arkáda / simulácia · <b>I</b> – kabína / zvonku · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Myš</b> (drž a ťahaj) – rozhliadanie' : JET.hintCar; }
   document.body.classList.toggle('jet',on);
   const nb=document.getElementById('tNitro'); if(nb) nb.innerHTML= on? '<span>🔥</span>FORSÁŽ' : '<span>🔥</span>NITRO';
   const hb2=document.getElementById('tHand'); if(hb2) hb2.innerHTML= on? '<span>⛔</span>BRZDY' : '<span>⛔</span>RUČNÁ';   // panel vľavo dole: ukazovateľ plynu namiesto žltého pásu (levice-3d.html)
@@ -672,6 +674,7 @@ function jetFire(){
   M.on=true; M.t=0; M.V=JET.V+25; M.emit=0; M.tgt=JET_LOCK.locked? JET_LOCK.T : null;   // zamknutý cieľ – raketa ho sleduje
   JET.group.updateMatrixWorld(true); S.g.getWorldPosition(M.pos);   // štart presne z pylónu
   M.dir.copy(_jF); M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.copy(JET.q);
+  if(typeof misShotFired==='function') misShotFired();   // počet rakiet do hodnotenia misie
   jetSfx('launch',1);
 }
 // nové rakety na pylóny: arkáda 5 s po vystrelení poslednej, simulácia po zastavení na zemi
@@ -702,7 +705,7 @@ function jetMissilesUpdate(dt){
     if(M.tgt && M.t>.25){ const tp=jetLockPos(M.tgt, JET_LOCK.q, M.pos);
       if(!tp) M.tgt=null;
       else { // nad pozemný cieľ mieri trochu vyššie a na konci sa strmo spustí (neprelieta nízko cez strechy)
-        if(M.tgt.kind!=='sun'){ const hd=Math.hypot(tp.x-M.pos.x,tp.z-M.pos.z); tp.y+=Math.min(90,Math.max(0,hd-120)*.3); }
+        if(M.tgt.kind!=='sun' && M.tgt.kind!=='air' && M.tgt.kind!=='flare'){ const hd=Math.hypot(tp.x-M.pos.x,tp.z-M.pos.z); tp.y+=Math.min(90,Math.max(0,hd-120)*.3); }
         _jA.copy(tp).sub(M.pos).normalize(); const a=Math.acos(Math.max(-1,Math.min(1,M.dir.dot(_jA)))), mx=3*dt;
         if(a>1e-4) M.dir.lerp(_jA, Math.min(1,mx/a)).normalize();
         M.g.quaternion.setFromUnitVectors(_jU.set(0,0,1), M.dir); } }
@@ -711,8 +714,9 @@ function jetMissilesUpdate(dt){
       const gh=groundH(M.pos.x,M.pos.z);
       if(M.pos.y<gh+.3){ M.pos.y=gh+.5; hit={ kind:'ground' }; } else hit=jetObstacleAt(M.pos.x,M.pos.y,M.pos.z);
       // navádzaná raketa: zásah pri priblížení k pohyblivému cieľu
-      if(!hit && M.tgt && M.tgt.kind!=='sun' && jetLockPos(M.tgt, JET_LOCK.q) && JET_LOCK.q.distanceTo(M.pos)<4.5) hit={ kind:'lockhit' }; }
-    if(!hit && (M.t>7 || !pointInPoly(M.pos.x,M.pos.z,WORLD.bounds||[{x:-1e9,z:-1e9},{x:1e9,z:-1e9},{x:1e9,z:1e9},{x:-1e9,z:1e9}]))){ M.on=false; M.g.visible=false; continue; }
+      if(!hit && M.tgt && M.tgt.kind!=='sun' && jetLockPos(M.tgt, JET_LOCK.q) && JET_LOCK.q.distanceTo(M.pos)<(M.tgt.kind==='air'? 9 : 4.5)) hit={ kind:M.tgt.kind==='flare'? 'flare' : 'lockhit' };
+      if(!hit && typeof misAirNear==='function' && misAirNear(M.pos,8)) hit={ kind:'lockhit' }; }   // blízky zapaľovač aj bez zámku (missions.js)
+    if(!hit && (M.t>7 || !(M.tgt && M.tgt.kind==='air') && !pointInPoly(M.pos.x,M.pos.z,WORLD.bounds||[{x:-1e9,z:-1e9},{x:1e9,z:-1e9},{x:1e9,z:1e9},{x:-1e9,z:1e9}]))){ M.on=false; M.g.visible=false; continue; }
     M.g.position.copy(M.pos);
     if((M.emit-=dt)<=0 && M.t>.2){ M.emit=.025; jetMisPuff(M.pos); }
     if(hit){ M.on=false; M.g.visible=false; JET_MIS.lastHit=hit.kind;
@@ -720,7 +724,7 @@ function jetMissilesUpdate(dt){
       let B=JET_MIS.booms.find(b=>!b.g.visible); if(!B){ B=jetMakeBoom(); JET_MIS.booms.push(B); }
       jetBoomStart(B,M.pos,1.4); jetSfx('boom', Math.max(.25,1-Math.hypot(M.pos.x-JET.pos.x,M.pos.z-JET.pos.z)/3000));
       if(jetIsReactor(hit) && !JET.reactorHit){ JET.reactorHit=hit.b; JET.reactorHitT=1.8; showMsg('🎯 Zásah reaktorovej budovy!',2000); }
-      else { const w=jetWreckNear(M.pos.x,M.pos.y,M.pos.z); if(w) showMsg(JET_WRECK_MSG[w],1200); else if(hit.kind!=='ground') showMsg('🎯 Zásah!',900); } }
+      else { const w=jetWreckNear(M.pos.x,M.pos.y,M.pos.z); if(w) showMsg(JET_WRECK_MSG[w],1200); else if(hit.kind!=='ground' && hit.kind!=='flare') showMsg('🎯 Zásah!',900); } }
   }
   for(const B of JET_MIS.booms) jetBoomStep(B,dt);
   for(const K of JET_MIS.sparks){ if(!K.visible) continue; const k=(K.userData.t+=dt)/.45; if(k>=1){ K.visible=false; continue; }
@@ -751,7 +755,9 @@ function jetSfx(kind, vol){
 // kamera za stíhačkou: pri rozhliadaní myšou obieha (look z main.js), mierne sa nakláňa s krídlami
 function jetCamera(dt){
   if(typeof BOOM!=='undefined' && BOOM.on){ mochBoomCamera(dt); return; }
-  if(JET.crashT>0 && JET_BOOM.g){ camera.lookAt(JET_BOOM.g.position); return; }   // pri havárii kamera stojí a pozerá na výbuch
+  if(JET.crashT>0 && JET_BOOM.g){ ckpCrashCam(JET_BOOM.g.position); camera.lookAt(JET_BOOM.g.position); return; }   // pri havárii kamera stojí a pozerá na výbuch
+  if(ckpOn()){ ckpCamera(dt); jetCameraSun(); return; }   // pohľad z kabíny (cockpit.js)
+  if(CKP.was){ CKP.was=false; camera.fov=62+Math.min(16,JET.V*.06); }
   const F=_jF.set(0,0,1).applyQuaternion(JET.q), U=_jU.set(0,1,0).applyQuaternion(JET.q);
   const hd=Math.atan2(F.x,F.z)+look.yaw, cp=Math.cos(Math.asin(Math.max(-1,Math.min(1,F.y)))), dist=26*look.zoom;
   const tx=JET.pos.x-Math.sin(hd)*dist*cp, tz=JET.pos.z-Math.cos(hd)*dist*cp, ty=JET.pos.y-F.y*dist+6*look.zoom+look.pitch*15;
@@ -769,9 +775,10 @@ function jetCamera(dt){
   // bližšia rovina orezania podľa výšky kamery: pri dohľade 4 km a near 0,5 m nestačí presnosť hĺbky a vzdialené polia, cesty
   // a lesy preblikávajú (z-fighting); stíhačka je 26 m pred kamerou, takže near do 6 m nič neoreže
   const cagl=JET.cam.y-groundH(JET.cam.x,JET.cam.z); camera.near=Math.max(.5,Math.min(6,cagl*.3)); camera.updateProjectionMatrix();
-  const cy=JET.pos.y; sun.position.set(JET.pos.x+DN.off.x,cy+DN.off.y,JET.pos.z+DN.off.z); sun.target.position.set(JET.pos.x,cy,JET.pos.z);
+  jetCameraSun();
 }
-function jetCameraOff(){ camera.up.set(0,1,0); camera.near=.5; camera.updateProjectionMatrix(); qualFogBase(); }
+function jetCameraSun(){ const cy=JET.pos.y; sun.position.set(JET.pos.x+DN.off.x,cy+DN.off.y,JET.pos.z+DN.off.z); sun.target.position.set(JET.pos.x,cy,JET.pos.z); }
+function jetCameraOff(){ CKP.was=false; camera.up.set(0,1,0); camera.near=.5; camera.updateProjectionMatrix(); qualFogBase(); }
 function jetFogReset(){ qualFogBase(); }
 // zvuk motora: šum cez dolnú priepusť (hukot podľa plynu) + hlboké dunenie forsáže
 function jetSound(thr, ab){
@@ -1038,10 +1045,11 @@ function jetHudDraw(){
   const ok=H.v.z<=1, ax=(H.v.x+1)/2*W, ay=(1-H.v.y)/2*Hh;
   const locked=typeof jetLockDraw==='function' && jetLockDraw(g, C), red='rgba(255,40,30,.95)';
   g.save(); samHudDraw(g,W,Hh,S); g.restore();   // smer k raketám PVO, počet svetlíc
+  misHudDraw(g,W,Hh,S);   // ciele misie (missions.js)
   // kanón GŠ-30-1: zameriavací krúžok (dopad na 600 m s predsunom) a počet nábojov (l39.js)
   if(typeof l39GunSight==='function'){ g.save();
     l39GunSight(g,(x,y,z)=>{ _jA.set(x,y,z).project(camera); return _jA.z>1? null : { x:(_jA.x+1)/2*W, y:(1-_jA.y)/2*Hh }; },col,true);
-    const nG=L39_GUN.nMig; g.fillStyle=nG===0? red : col; g.font=font(13*S); g.textAlign='center'; g.fillText('GŠ-30  '+nG,W/2,Hh-70*S); g.restore(); }
+    const nG=L39_GUN.nMig; g.fillStyle=nG===0? red : col; g.font=font(13*S); g.textAlign='center'; if(!ckpPanelLive()) g.fillText('GŠ-30  '+nG,W/2,Hh-70*S); g.restore(); }
   g.strokeStyle=col; g.fillStyle=col; g.lineWidth=Math.max(1.3,1.6*S);
   if(JET.arcade){ if(ok){ if(locked) g.strokeStyle=red; g.setLineDash([6*C,4*C]); g.strokeRect(ax-22*C,ay-15*C,44*C,30*C); g.setLineDash([]); } return; }
   if(ok){

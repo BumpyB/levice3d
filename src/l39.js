@@ -800,10 +800,15 @@ function l39ApPanel(g,x,y,w,h,k){
   // kurzová značka na kompase (oranžová) – kreslí ju l39Compass podľa L39AP.hdg
   l39TutHighlight(g,k);
 }
+// miesto kurzora v súradniciach plochy, na ktorej sú ovládače: 2D doska, alebo palubná doska v kabíne (cockpit.js)
+function l39HitPt(e,cv){
+  if(ckpPanelLive()) return e.target===renderer.domElement? ckpPanelPt(e) : null;   // nie cez okno tutoriálu či mapu
+  const b=cv.getBoundingClientRect(); return { x:(e.clientX-b.left)*cv.width/b.width, y:(e.clientY-b.top)*cv.height/b.height };
+}
 function l39ApHit(e){
   const cv=L39HUD.cv;
   if(!cv || !JET.on || JET.type!=='l39' || state!=='drive' || JET.crashT>0 || keys['KeyC']) return null;
-  const b=cv.getBoundingClientRect(), px=(e.clientX-b.left)*cv.width/b.width, py=(e.clientY-b.top)*cv.height/b.height;
+  const P=l39HitPt(e,cv); if(!P) return null; const px=P.x, py=P.y;
   for(const H of L39AP.hits) if(px>=H.x && px<=H.x+H.w && py>=H.y && py<=H.y+H.h) return H;
   return null;
 }
@@ -1242,8 +1247,8 @@ function buildL39(){
   A0(l39DaeGeo('tank'),BL);                                     // koncové nádrže – na stroji tímu modré
   A0(l39DaeGeo('lens'),LN);                                     // kryty svetiel na prednom konci nádrží
   A0(l39DaeGeo('intake'),WL);                                   // obruby nasávaní za kabínou
-  A0(l39DaeGeo('frame'),WL);                                    // rám prekrytu kabíny
-  A0(l39DaeGeo('glass'),GL,m=>{ m.castShadow=false; m.renderOrder=2; });
+  L39.ckpHide=[A0(l39DaeGeo('frame'),WL)];                                    // rám prekrytu kabíny
+  L39.ckpHide.push(A0(l39DaeGeo('glass'),GL,m=>{ m.castShadow=false; m.renderOrder=2; }));   // z kabíny sa nekreslí (cockpit.js)
   A0(l39DaeGeo('nozzle'),MT);                                   // dýza
   for(const k of ['ail+','ail-']) L39.surf.push(l39DaeHinged(G,k,WG,'ail',UV_WING));
   for(const k of ['flp+','flp-']) L39.surf.push(l39DaeHinged(G,k,WG,'flp',UV_WING));
@@ -1260,8 +1265,10 @@ function buildL39(){
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.computeVertexNormals();
     A0(g,FR,m=>{ m.castShadow=false; }); }
   for(const d of [3.55,4.95]){
+    const n0=G.children.length;
     A0(new THREE.BoxGeometry(.36,.30,.40),FR,m=>m.position.set(0,.14,l39Z(d)));                  // vystreľovacie sedadlá
-    A0(new THREE.BoxGeometry(.26,.22,.16),FR,m=>m.position.set(0,.36,l39Z(d+.22))); }             // opierka hlavy pod sklom
+    A0(new THREE.BoxGeometry(.26,.22,.16),FR,m=>m.position.set(0,.36,l39Z(d+.22)));
+    if(d<4) L39.ckpHide.push(...G.children.slice(n0)); }             // opierka hlavy pod sklom
   A0(new THREE.BoxGeometry(.014,.15,.30),FR,m=>m.position.set(0,.775,l39Z(6.95)));                // listová anténa na chrbte (odhad)
 
   /* gondola kanóna GŠ-23L pod trupom za prednou kabínou (L-39ZA): brucho je tu ploché v y −0,89;
@@ -1420,17 +1427,30 @@ function l39HudDraw(cv,g){
   if(typeof JET_SIGHT!=='undefined') JET_SIGHT.on=true;   // plátno je popísané – pri vypnutí ho treba vymazať
   g.clearRect(0,0,w,h); g.textBaseline='middle'; g.textAlign='center';
   l39GunSight(g,l39HudProj,'rgba(255,140,50,.95)',false);
+  misHudDraw(g,w,h,Math.min(w,h)/720*1.3);   // ciele misie (missions.js)
   // doska: 6 okrúhlych prístrojov + stĺpec kontroliek; na PC medzi panelom jazdy vľavo a pravým okrajom
   const x0=IS_TOUCH? 10 : 272, x1=IS_TOUCH? w-240 : w-16, s=Math.max(56,Math.min(150,(x1-x0)/9.6)), ph=s+8;   // min. 56 px – pri úzkom okne (800 px) sa doska zmestí celá
   const pw=s*9.6, px0=x0+Math.max(0,(x1-x0-pw)/2), py0=IS_TOUCH? 8 : h-ph-12;
   // panel autopilota nad doskou (dotyk: pod ňou) – rovnako široký ako doska, najviac 620 px
   const aw=pw*.72, ah=s*.80;
+  if(ckpPanelLive()){ L39HUD.cv=cv; return; }   // z kabíny na PC je všetko na palubnej doske (cockpit.js)
   l39ApPanel(g,px0+(pw-aw)/2,IS_TOUCH? py0+ph+6 : py0-ah-6,aw,ah,s/140);
   g.textAlign='center'; g.textBaseline='middle';
   g.fillStyle='rgba(22,25,28,.86)'; l39RRect(g,px0,py0,pw,ph,10); g.fill();
   g.strokeStyle='rgba(120,128,134,.6)'; g.lineWidth=1.5; g.stroke();
   const r=s*.44, cy=py0+ph/2, X=i=>px0+s*(i+.5)+4, k=s/140;
-  const V=Math.max(0,L39.V), kmh=V*3.6, alt=l39AltM(), vs=L39.vs||0;
+  l39DialRow(g,X,cy,r,k);
+  // stĺpec kontroliek a údajov
+  l39Lamps(g,px0+s*7+6,py0+6,s*1.3-6,ph-12,k);
+  // páčkový vypínač tlmičov v poslednom stĺpci
+  l39SasSwitch(g,px0+s*8.3,py0,s*.6,ph,k);
+  // tlačidlo TUTORIÁL vedľa tlmičov (tutoriál autopilota a ILS)
+  l39TutButton(g,px0+s*8.95,py0,s*.6,ph,k);
+  L39HUD.cv=cv;
+}
+// sedem okrúhlych prístrojov v rade – doska HUD aj doska v kabíne (cockpit.js); X(i) = stred i-teho
+function l39DialRow(g,X,cy,r,k){
+  const kmh=Math.max(0,L39.V)*3.6, vs=L39.vs||0;
   // rýchlomer 0–1 000 km/h
   l39Dial(g,X(0),cy,r,k,'km/h',0,1000,50,100,v=>String(v/100));
   l39Needle(g,X(0),cy,r*.82,l39DialA(Math.min(kmh,1000),0,1000),2.6*k,'#f2f2f2');
@@ -1439,11 +1459,7 @@ function l39HudDraw(cv,g){
   // umelý horizont s guličkou sklzu
   l39Horizon(g,X(2),cy,r,k);
   // výškomer: dlhá ručička 1 000 m na otáčku, krátka 10 000 m, okienko s výškou
-  l39Dial(g,X(3),cy,r,k,'m',0,1000,20,100,v=>v===1000? '' : String(v/100),true);
-  g.fillStyle='#0b0d0f'; g.fillRect(X(3)-r*.42,cy+r*.22,r*.84,r*.30); g.fillStyle='#f2f2f2';
-  g.font=`700 ${Math.round(12*k)}px ui-monospace,monospace`; g.fillText(String(Math.max(0,Math.round(alt/10)*10)),X(3),cy+r*.37);
-  l39Needle(g,X(3),cy,r*.55,(alt/10000)*Math.PI*2,4*k,'#d8d8d8');
-  l39Needle(g,X(3),cy,r*.84,((alt%1000+1000)%1000)/1000*Math.PI*2,2.4*k,'#f2f2f2');
+  l39AltDial(g,X(3),cy,r,k,l39AltM());
   // variometer ±30 m/s (0 vľavo, stúpanie hore)
   l39VsDial(g,X(4),cy,r,k,vs);
   // kompas: otočná ružica, kurz hore, ručička ARK a vzdialenosť RSBN k majáku letiska
@@ -1451,13 +1467,13 @@ function l39HudDraw(cv,g){
   // otáčky motora (% N1)
   l39Dial(g,X(6),cy,r,k,'% ot.',0,110,5,20,v=>String(v/10));
   l39Needle(g,X(6),cy,r*.82,l39DialA(Math.min(110,(L39.spool||0)*100),0,110),2.6*k,'#f2f2f2');
-  // stĺpec kontroliek a údajov
-  l39Lamps(g,px0+s*7+6,py0+6,s*1.3-6,ph-12,k);
-  // páčkový vypínač tlmičov v poslednom stĺpci
-  l39SasSwitch(g,px0+s*8.3,py0,s*.6,ph,k);
-  // tlačidlo TUTORIÁL vedľa tlmičov (tutoriál autopilota a ILS)
-  l39TutButton(g,px0+s*8.95,py0,s*.6,ph,k);
-  L39HUD.cv=cv;
+}
+function l39AltDial(g,x,y,r,k,alt){
+  l39Dial(g,x,y,r,k,'m',0,1000,20,100,v=>v===1000? '' : String(v/100),true);
+  g.fillStyle='#0b0d0f'; g.fillRect(x-r*.42,y+r*.22,r*.84,r*.30); g.fillStyle='#f2f2f2';
+  g.font=`700 ${Math.round(12*k)}px ui-monospace,monospace`; g.fillText(String(Math.max(0,Math.round(alt/10)*10)),x,y+r*.37);
+  l39Needle(g,x,y,r*.55,(alt/10000)*Math.PI*2,4*k,'#d8d8d8');
+  l39Needle(g,x,y,r*.84,((alt%1000+1000)%1000)/1000*Math.PI*2,2.4*k,'#f2f2f2');
 }
 /* Páčkový vypínač (tumbler) tlmičov – na doskách L-39 sú páčkové vypínače, preto nie kolíska.
    Tlmiče sú doplnok hry (l39.py ich nemá), popis je vymyslený. Páčka hore = ZAP. Plocha na klik je
@@ -1486,7 +1502,7 @@ function l39SasSwitch(g,x,y,w,h,k){
 function l39SasPointer(e){
   const R=L39HUD.sasR, cv=L39HUD.cv;
   if(!R || !cv || !JET.on || JET.type!=='l39' || state!=='drive' || JET.crashT>0 || keys['KeyC']) return;
-  const b=cv.getBoundingClientRect(), px=(e.clientX-b.left)*cv.width/b.width, py=(e.clientY-b.top)*cv.height/b.height;
+  const P=l39HitPt(e,cv); if(!P) return; const px=P.x, py=P.y;
   if(px<R.x || px>R.x+R.w || py<R.y || py>R.y+R.h) return;
   e.stopPropagation(); e.preventDefault(); l39SasToggle();
 }
@@ -1808,7 +1824,7 @@ function l39Exit(){
 }
 function l39Hint(){
   const hint=document.getElementById('hint'); if(!hint) return;
-  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Y</b> – tlmiče · <b>Z</b> – autopilot · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>N</b> – vystúpiť (len na zemi) · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
+  hint.innerHTML='<b>PgUp / PgDn</b> – plyn · <b>T / R</b> – vyvažovanie<br><b>W / S</b> – nos dole / hore · <b>A / D</b> – náklon · <b>Q / E</b> – smerovka<br><b>F</b> – klapky 0/25/45° · <b>G</b> – podvozok · <b>Y</b> – tlmiče · <b>Z</b> – autopilot · <b>Medzerník</b> – kanón GŠ-23 · <b>X</b> / <b>B</b> – brzdy, vo vzduchu vzdušná brzda<br><b>J</b> – misie · <b>N</b> – vystúpiť (len na zemi) · <b>I</b> – kabína / zvonku · <b>C</b> – pohľad dozadu · <b>Tab</b> – mapa';
 }
 // jemná pozvánka vedľa odstaveného stroja (volá sa z hlavnej slučky, kedykoľvek ide auto)
 const L39_SIGN={ el:null };
@@ -1920,6 +1936,7 @@ function l39GunImpact(p,hit,dir,S){
   E.t=0; E.F.position.copy(p); E.D.position.copy(p); E.F.visible=E.D.visible=true;
   E.D.material.color.setHex(hit.kind==='ground'? 0x8d806c : hit.kind==='veh'||hit.kind==='farm'? 0x3d3a38 : 0x9a9690);
   let what=null;
+  if(hit.kind==='mis') misGunHit(hit.V); else if(hit.kind==='ground') misGunGround(p);
   if(hit.kind==='veh'){ const b=hit.V, key=b.kind==='train'? b.o.c : b.o, n=(G.hits.get(key)||0)+1; G.hits.set(key,n);
     if(n>=S.veh){ jetDestroy(b); what=b.kind; l39GunBoom(p,S.boom); } }
   else if(hit.kind==='farm'){ const n=(G.hits.get(hit.V)||0)+1; G.hits.set(hit.V,n);
@@ -1954,9 +1971,9 @@ function l39GunUpdate(dt){
   else G.refT=0;
   if(arc && G.nMig===0 && !fire){ if((G.arcT+=dt)>5){ G.nMig=G.max; G.arcT=0; showMsg('🔫 Kanón nabitý',1000); } } else G.arcT=0;
   // let striel (krok ≤ 3 m – auto ani stĺp sa nepreskočí)
-  let VB=null, FB=null, nTr=0; const P=G.tr.geometry.attributes.position.array;
+  let VB=null, FB=null, MB=null, nTr=0; const P=G.tr.geometry.attributes.position.array;
   for(const R of G.rounds){ if(!R.on) continue;
-    if(!VB){ VB=jetVehBoxes(); FB=typeof farmBodies==='function'? farmBodies() : []; }
+    if(!VB){ VB=jetVehBoxes(); FB=typeof farmBodies==='function'? farmBodies() : []; MB=misGunBoxes(); }
     R.t+=dt; const n=Math.max(1,Math.ceil(R.vel.length()*dt/3)), h=dt/n; let hit=null; _lgB.copy(R.pos);
     for(let i=0;i<n && !hit;i++){ R.pos.addScaledVector(R.vel,h); R.vel.y-=9.81*h; hit=l39GunHitAt(R.pos.x,R.pos.y,R.pos.z); }
     // vozidlá a stroje na úsečke od začiatku snímky po miesto dopadu (najbližší prienik vyhráva)
@@ -1965,6 +1982,8 @@ function l39GunUpdate(dt){
         const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl+.2,b.hw+.2,b.y,b.ht); if(t>=0 && t<bt){ bt=t; bh={ kind:'veh', V:b }; } }
       for(const b of FB){ if(Math.abs(b.x-mx)>rr+b.hl+1 || Math.abs(b.z-mz)>rr+b.hl+1) continue;
         const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl+.2,b.hw+.2,b.y,b.V.isCombine? 4.2 : 3); if(t>=0 && t<bt){ bt=t; bh={ kind:'farm', V:b.V }; } }
+      for(const b of MB){ if(Math.abs(b.x-mx)>rr+b.hl+b.hw || Math.abs(b.z-mz)>rr+b.hl+b.hw) continue;   // lietadlo a terče misie (missions.js)
+        const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl,b.hw,b.y,b.ht); if(t>=0 && t<bt){ bt=t; bh={ kind:'mis', V:b }; } }
       if(bh){ hit=bh; R.pos.lerpVectors(_lgB,R.pos,bt); } }
     if(hit){ R.on=false; _lgF.copy(R.vel).normalize(); if(hit.kind==='ground') R.pos.y=groundH(R.pos.x,R.pos.z)+.3; l39GunImpact(R.pos,hit,_lgF,R.S); continue; }
     if(R.t>G.life){ R.on=false; continue; }

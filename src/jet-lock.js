@@ -15,6 +15,8 @@ function jetLockPos(T, out, from){
   if(T.kind==='train'){ const c=o.c; if(o.T.gone || !c.mesh.visible || c.cx===undefined || !(TRAINS.moving.includes(o.T) || TRAINS.parked.includes(o.T))) return null;
     return out.set(c.cx, c.mesh.matrix.elements[13]+2, c.cz); }
   if(T.kind==='sam'){ if(!o.alive) return null; return out.set(o.x,o.y+2.5,o.z); }
+  if(T.kind==='air'){ return o.alive? out.copy(o.pos) : null; }   // neznáme lietadlo (missions.js)
+  if(T.kind==='flare'){ return o.on? out.copy(o.pos) : null; }   // raketa odlákaná svetlicou narušiteľa
   if(T.kind==='sun'){ if(!SKY.sunDir || !SKY.sun || !SKY.sun.visible) return null; const f=from||camera.position; return out.copy(f).addScaledVector(SKY.sunDir,3000); }
   return null;
 }
@@ -28,6 +30,7 @@ function jetLockTargets(){
   if(typeof FARM!=='undefined' && FARM.ok){ for(const C of FARM.combines) if(C.active) L.push({ kind:'farm', o:C }); for(const T of FARM.tractors) if(T.active) L.push({ kind:'farm', o:T }); }
   if(typeof TRUCKS!=='undefined' && TRUCKS.ok) for(const T of TRUCKS.list) if(T.active) L.push({ kind:'truck', o:T });   // kamión s návesom
   if(typeof samLockTargets==='function') samLockTargets(L);   // batérie PVO Mochoviec
+  if(typeof misLockTargets==='function') misLockTargets(L);   // lietadlo z misie (missions.js)
   if(SKY.sunDir && SKY.sun && SKY.sun.visible && SKY.sunDir.y>.02) L.unshift({ kind:'sun', o:SKY });   // slnko prvé (má prednosť)
   return L;
 }
@@ -116,6 +119,7 @@ function jetWreckNear(x,y,z){
     jetDestroy(b); what=what||b.kind; }
   if(typeof farmWreckNear==='function' && farmWreckNear(x,z)) what=what||'farm';
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
+  if(typeof misWreckNear==='function' && misWreckNear(x,y,z)) what='air';
   return what;
 }
-const JET_WRECK_MSG={ rescue:'🎯 Zásah – vozidlo záchranárov zničené!', police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };
+const JET_WRECK_MSG={ air:'🎯 Zásah – lietadlo zostrelené!', rescue:'🎯 Zásah – vozidlo záchranárov zničené!', police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

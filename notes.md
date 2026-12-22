@@ -1807,3 +1807,32 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Príčina:** plochy benzínok (`fuelPad`) volali `lztMesh` bez poradia, `renderOrder` bol `undefined`. Triedenie v Three.js dostalo NaN a poradie kreslenia celej scény sa náhodne rozhádzalo, len čo bola taká sieť v zábere – terén sa kreslil až po dráhe a prekryl ju. Chyba bola staršia, prejavil ju dlhší dohľad (benzínky v zábere z letiska).
 - **Oprava:** `lztMesh` (`src/letisko.js`) použije bez poradia 0. Pri nových sieťach nikdy nenechať `renderOrder` neurčený.
 - **Overené (GTX 1060):** 0 sietí s neplatným poradím, dráha stála v MiG-29 aj L-39, na zemi aj 60 m nad ňou, benzínka v Kalnej vyzerá v poriadku.
+
+### 2026-12-22 – Claude Code: misie s lietadlami
+- **Nový modul `src/missions.js`** (za `jumps.js`). Stav `MIS`, zoznam `MIS_LIST`, priebeh misií `MIS_RUN[key]` = `{ start, step(dt), hud(), marks() }`. Nová misia = položka v oboch. `updateMissions` volá `loop()` po fyzike. Rekordy: `localStorage` `levice-missions`.
+- **Spustenie:** J v lietadle (mobil 🎯), alebo miesto „MISIE“ v menu (`migMis`, `l39Mis` v `START_PLACES`; `setStartPlace` rozlišuje lietadlo podľa `P.veh`, nie podľa kľúča). Enter = znova, Backspace = koniec.
+- **Ostrý štart (`qra`):** neznáme lietadlo (`misBizjet`, vymyslený tvar bez značiek) letí z 24 km na LZP1. Identifikácia 5 s do 200 m, potom náhodne zablúdený pilot (zakývať krídlami, odprevadiť, samo pristane: `misTargetLand`) alebo narušiteľ (kľučkuje, 3 dávky svetlíc). `misCleared()` v `sam.js` vypne PVO voči hráčovi; po vlete do LZP1 odpáli PVO na cudzie lietadlo (`misQraSam`, `samTgt` berie každý cieľ s `on`, `pos`, `vel`). Test: `MIS.forceLost = true/false`.
+- **Umlčanie PVO (`sead`)**, **Slalom (`slalom`)**: prstence na vyhladenej osi `WATER.axis` (±840 m), výška nad drôty z `powerObstacleAt`. **Strelnica (`range`)**: terče na poli pri (-866, 4160), poloha je vymyslená. **Letecký deň (`show`)**: figúry sa poznajú z otáčania v osiach lietadla, zákruta sa za looping neráta.
+- **`misAirStart`:** L-39 rovno vo vzduchu, uhol nábehu a vyváženie sa počítajú z letového modelu.
+- **Napojenia:** `jet-lock.js` (ciele `air`, `flare`), `jet.js` (blízky zapaľovač pri lietadle), `l39.js` (`misGunBoxes`), `hud.js` (`misMapDraw`), `misHudDraw` na plátne HUD oboch lietadiel.
+- **Overené (GTX 1060):** `node --check`; odsimulované všetky misie vrátane zlyhaní; slalom čisto preletený letovým modelom pri 450 km/h za 82 s; figúry v L-39 aj MiG-29 (arkáda, simulácia); emulácia mobilu.
+- **Zostáva:** hranice medailí a obťažnosť sú odhad podľa simulovaného pilota, treba ich doladiť hraním. Skutočný telefón nemeraný.
+- **Doplnené:** povolenie v LZP1 (`misCleared`) platí v ostrom štarte aj po neúspechu, kým hráč misiu neukončí. Rakety PVO na cudzie lietadlo majú `M.other` a HUD ich neukazuje ako hrozbu.
+
+### 2026-12-22 – Claude Code: pohľad z kabíny, rakety PVO v misii
+- **Nový modul `src/cockpit.js`** (za `l39.js`): I v lietadle (mobil 👁️) prepína kabínu a pohľad zvonku, voľba je v `localStorage` `levice-cockpit`. `ckpOn()` = kabína práve platí (nie pri havárii, cutscéne a C). Kameru dáva `ckpCamera` (volá `jetCamera`), koliesko mení zorný uhol (`lookZoomBy`), myš rozhliada.
+- **Kreslenie:** `ckpHide` / `ckpRender` okolo vykreslenia sveta v `loop()`. Svet sa kreslí bez vlastného lietadla, potom sa zmaže hĺbka a cez vlastnú scénu `CKP.scene` sa kreslí lietadlo a nakoniec interiér. Kamera sveta má tak ďalej veľké `near` (bez preblikávania). Svetlá sú požičané z hlavnej scény, ich počet sa nemení.
+- **Prístroje:** plátno na doske (`ckpPanelDraw`), kreslia ich funkcie z `l39.js` (`l39DialRow`, `l39AltDial` sú vyčlenené z `l39HudDraw`). L-39 na PC má v kabíne dole len úzky pás s autopilotom, kontrolkami a vypínačmi; na dotyk ostáva celá 2D doska. Tvar interiéru, farby a rozloženie prístrojov sú odhad, nie podľa fotiek.
+- **Rakety PVO (`samHudDraw`):** raketa v zábere má kosoštvorec priamo na sebe. Predtým šípka pri rakete vpredu pri zemi mierila nadol a vyzeralo to, že letí zozadu. Nápis ZOZADU sa ukáže, len keď je naozaj za lietadlom.
+- **Umlčanie PVO:** paľba až 6,5 km od stredu LZP1 (`MIS_SEAD_R`, predtým 10 km = hneď po vzlete), 1,5 km predtým varovanie.
+- **Overené (GTX 1060):** `node --check`; oba stroje na zemi, v lete, v noci, nad 1 km, havária, C, rozhliadanie, koliesko; FPS s kabínou rovnaké ako zvonku (p50 16,7 ms); emulácia dotyku; odpálenie v misii.
+- **Zostáva:** skutočný telefón nemeraný. L-39 v HUD stále neukazuje prilietajúce rakety.
+
+### 2026-12-22 – Claude Code: krajšia kabína, autopilot L-39 na palubovke
+- **`src/cockpit.js`:** nový interiér (`ckpBuild`): široké oblúky so skrutkami, čalúnený kryt dosky, bočné pulty s ovládačmi, knipel, plyn, páka podvozka, pedále, sedadlo. Siete sa zlúčia podľa materiálu, tieň smerom k podlahe je vo farbách vrcholov. L-39 nemá v čelnom skle stĺpiky (podľa fotiek stroja).
+- **MiG-29** podľa fotiek z Wikimedia Commons (`MiG-29 cockpit 1, 2`, `Polski mig 29 kokpit`): sivomodrá doska, horizont nad kompasom (`CKP_MIG` = polohy prístrojov), výstražný prijímač SPO-15 (žltá = sleduje ťa batéria, červená = raketa z toho smeru), displej s výzbrojou, pásový ukazovateľ plynu, hodiny. Fotky v repozitári nie sú. Bočné pulty a rozloženie dosky L-39 sú odhad.
+- **Autopilot L-39 na PC** je v kabíne priamo na palubovke aj s kontrolkami, tlmičmi a tutoriálom (`ckpL39Draw`). `l39HitPt` prevedie kurzor na bod dosky lúčom z kamery (`ckpPanelPt`), plochy `L39AP.hits` sú vtedy v pixeloch plátna dosky. Na dotyk ostáva 2D doska.
+- V kabíne na PC je skrytý `#panel` (trieda `body.ckp`) a texty nábojov a svetlíc z HUD; tieto údaje sú na doske. Oranžový trojuholník na otáčkomere = páka plynu.
+- **Overené (GTX 1060):** `node --check`; klik na AP, A/THR, ALT, HDG, tlmiče a tutoriál, koliesko nad SPD; pohľady do strán, dole a dozadu, noc, emulácia dotyku; p50 16,6 ms.
+- **Zostáva:** skutočný telefón nemeraný.
+- **Doplnené:** kryt nad doskou už nie je prečnievajúca rúra; sadá tesne na dosku a po stranách sa oblými rohmi napája na parapet.
