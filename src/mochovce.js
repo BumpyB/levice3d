@@ -35,9 +35,10 @@ function mochTex(key, rx, ry){
 function mochHaze(m){
   m.onBeforeCompile=sh=>{ sh.fragmentShader=sh.fragmentShader.replace('#include <fog_fragment>',
     '#ifdef USE_FOG\n gl_FragColor.rgb=mix(gl_FragColor.rgb,fogColor,smoothstep(150.0,'+MOCH_NEAR.toFixed(1)+',fogDepth)*.45);\n#endif'); };
-  m.customProgramCacheKey=()=>'mochHaze';
+  m.customProgramCacheKey=()=>'mochHaze'; m.userData.haze=true;
   return m;
 }
+function mochHazed(m){ return !Array.isArray(m) && !!m.userData.haze; }   // vlastný opar: vidno ju aj za koncom hmly
 
 // pred stavbou dlaždíc: veže a komíny z OSM, výšky a farby budov areálu
 function mochInit(){
@@ -132,8 +133,9 @@ function buildMochovce(){
   buildMochBuildings(); buildMochSite();
   console.log('Mochovce: '+MOCH.towers.length+' veží, '+MOCH.chims.length+' komíny, '+MOCH.nBld+' budov areálu, plot '+(MOCH.fenceLen|0)+' m, '+MOCH.nGates+' brán, '+MOCH.nLift+' závor, '+(MOCH.nLamps|0)+' lámp');
 }
-// odkiaľ bližšie sa kreslia skutočné veže – pri ďalekom dohľade v lietadle (satellite.js) takmer po koniec hmly
-function mochNearR(){ return FARV.on? Math.max(MOCH_NEAR,FARV.r*.9) : MOCH_NEAR; }
+// odkiaľ bližšie sa kreslia skutočné veže – pri ďalekom dohľade v lietadle (satellite.js) vždy: zveličená silueta stojí pred kopcami,
+// takže by ju bolo vidno celú aj cez kopec; skutočné veže zakryje terén
+function mochNearR(){ return FARV.on? FARV_CAM : MOCH_NEAR; }
 // skutočné veže, komíny a budovy len nablízku (ďalej silueta); v satelitnom pohľade zo stíhačky z celej mapy (silueta je skrytá).
 // satRender (satellite.js) to pri prelínaní prepína pre každý z dvoch pohľadov zvlášť
 function mochSatVisible(sat){

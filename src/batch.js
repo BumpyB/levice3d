@@ -7,10 +7,11 @@ const STATIC_BATCH={ roots:[], before:0, after:0 };
 const STATIC_CELL=250;
 // objekty mimo dlaždíc, ktoré za hmlou netreba kresliť (napr. zaparkované auto v Kľačanoch – 49 volaní kreslenia aj z 3 km)
 const FOG_CULL=[];
+function fogFarTiles(){ return FARV.on? TILES.R_LOAD-100 : scene.fog? scene.fog.far : 950; }   // pokiaľ vidno 3D stavby (v lietadle aj pri zemi po koniec dlaždíc)
 function fogCullUpdate(){   // každú snímku: hrubé orezanie raz za 10 snímok, drobnosti po desatinách (naraz to bolo 3–7 ms = seknutie)
   FOG_CULL.frame=(FOG_CULL.frame|0)+1;
   if(FOG_CULL.frame%10===0){
-    const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
+    const c=camera.position, F=fogFarTiles()+50;
     for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }
     for(const G of STATIC_CELLS){ const b=G.userData.bs; G.visible=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<F; }
     if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
@@ -85,12 +86,12 @@ function detailCullUpdate(){
   if(D.job && D.job.next().done){ D.job=null; D.t=now; }
   const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
   // v lietadle: objekty satelitného pohľadu (Mochovce…) vidno až po koniec ďalekej hmly, ostatné len po dohľad dlaždíc
-  const F0=scene.fog? scene.fog.far+50 : Infinity, FS=SAT.on? Infinity : fogFarView()+50;
+  const F0=scene.fog? fogFarTiles()+50 : Infinity, FS=SAT.on? Infinity : fogFarView()+50;
   const end=Math.min(D.list.length, D.i+Math.ceil(D.list.length/(JET.on? 10 : 20)));   // celý zoznam za 20 snímok, v rýchlom lietadle za 10
   for(;D.i<end;D.i++){ const o=D.list[D.i], bs=o.userData.cullBS||o.geometry.boundingSphere;
     _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
     const F=(o.layers.mask|o.userData._dc)&(1<<SAT_LAYER)? FS : F0;
-    const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o));
+    const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o) && !(FARV.on && mochHazed(o.material)));
     if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } }
     else if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; } }
   if(D.i>=D.list.length) D.i=0;

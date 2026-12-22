@@ -74,7 +74,7 @@ function updateHorizon(dt){
   // kopcov pretínal krajinu pred autom (horizont prepočítaný podľa polohy: etapa 4)
   for(const L of HORIZON.layers){ let ox=c.x*(1-L.f), oz=c.z*(1-L.f); const l=Math.hypot(ox,oz), M=250;
     if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz);
-    L.o.scale.setScalar(scene.fog? Math.max(1,(fogFarView()+250)/1650) : 1); }   // pri väčšom dohľade (stíhačka) prstenec kopcov za koncom hmly
+    L.o.scale.setScalar(scene.fog? FARV.on? FARV_CAM*.95/1950 : Math.max(1,(scene.fog.far+250)/1650) : 1); }   // pri väčšom dohľade (stíhačka) prstenec kopcov za koncom hmly
   if(HORIZON.tw) horizonTowers(c);
 }
 // silueta veží: smer a vzdialenosť od kamery; k = 0 nablízku (skutočný vzhľad) … 1 z Levíc (zveličené ako kopce, rozostúpené)
@@ -88,7 +88,7 @@ function horizonTowers(c){
     for(const m of T.o) m.visible=on; for(const sp of T.puffs) sp.visible=on;
     if(!on) continue;
     if(T.gy===null) T.gy=groundH(T.x,T.z);
-    const k=Math.max(0,Math.min(1,(d-2500)/8000))*(FARV.on? Math.min(1,(d/near-1)/.35) : 1), g=gm[T.gi<0? 'all' : T.gi], m=Math.atan2(g.sx,-g.sz);
+    const k=Math.max(0,Math.min(1,(d-2500)/8000)), g=gm[T.gi<0? 'all' : T.gi], m=Math.atan2(g.sx,-g.sz);
     let da=Math.atan2(dx,-dz)-m; da=Math.atan2(Math.sin(da),Math.cos(da));
     const a=m+da*(1+1.4*k), s=Rt/d, sw=s*(1+.5*k), sh=s*(1+(EX*1.3-1)*k);
     const el=Math.atan2(T.gy-c.y,d)*(1+(EX-1)*k), x=c.x+Math.sin(a)*Rt, z=c.z-Math.cos(a)*Rt, y=c.y+Rt*Math.tan(el);

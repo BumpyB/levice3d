@@ -1787,3 +1787,10 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`src/satellite.js`:** komín z LLS (71,5 m, stavia ho dlaždica) zastúpi zjednodušený valec, kým dlaždica nie je postavená (`farViewUpdate`, `SAT.chim`).
 - **Overené (GTX 1060):** `node --check`, 6,8 km a 2,1 km od komína 118 m, satelit 1 300 m, emulácia mobilu; p50 ~16,7 ms.
 - **Zostáva:** skutočný telefón nemeraný.
+
+### 2026-12-22 – Claude Code: Mochovce z lietadla už nie sú kulisa
+- **Chyba (fotka používateľa):** pri nízkom lete (pod 60 m) ešte neplatil ďaleký dohľad a Mochovce kreslila zveličená silueta (`horizonTowers`) pred prstencom kopcov – bolo ich vidno celé cez kopec.
+- **Oprava:** ďaleký dohľad platí v lietadle už od zeme (`farViewUpdate`, nábeh 1,5 s; predošlý nábeh podľa výšky 60–360 m neplatí). Skutočné veže sa v lietadle kreslia vždy (`mochNearR`), zakrýva ich terén; za hmlou ostávajú v opare (`mochHazed`). Prstenec kopcov je až za nimi (`FARV_CAM` 30 km).
+- **`fogFarTiles()` (batch.js):** stavby mimo dlaždíc vidno aj pri zemi po koniec dlaždíc, nie len po krátku hmlu.
+- **Overené (GTX 1060):** 40 m a 500 m nad letiskom, dráha, 6 km od Mochoviec, 45 a 80 m nad Levicami: p50 ~16,7 ms (~+360 volaní); emulácia mobilu.
+- **Zostáva:** z auta a na mobile pri nízkej kvalite je to stále silueta. Skutočný telefón nemeraný.
