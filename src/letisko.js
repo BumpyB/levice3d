@@ -32,7 +32,7 @@ function lztStrip(a,b,hw,ext){ const L=Math.hypot(b.x-a.x,b.z-a.z)||1, ux=(b.x-a
 function lztMesh(B, mat, order){
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(B.pos,3));
   g.setAttribute('normal',new THREE.Float32BufferAttribute(B.nrm,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(B.uv,2));
-  const m=new THREE.Mesh(g,mat); m.renderOrder=order; m.receiveShadow=true; scene.add(m); return m;
+  const m=new THREE.Mesh(g,mat); m.renderOrder=order||0; m.receiveShadow=true; scene.add(m); return m;   // undefined by pokazilo poradie kreslenia celej scény (NaN v triedení)
 }
 function lztFlatMat(map, color, factor){
   return new THREE.MeshPhongMaterial({ map, color, specular:0x000000, shininess:1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:factor, polygonOffsetUnits:factor*3 });

@@ -1802,3 +1802,8 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`src/mochovce.js`:** `mochBehindHill` skryje aj skutočné veže (900–1 700 m), ak sú celé za kopcom; čiastočné zakrytie tu rieši len hĺbka.
 - **Overené (GTX 1060):** miesta zakryté / čiastočne / viditeľné porovnané s nezávislým výpočtom, jazda, noc, lietadlo; 60 FPS, `horizonTowers` ~0,03 ms.
 - **Zostáva:** lesy a budovy za hmlou sa do zakrytia nerátajú. Skutočný telefón nemeraný.
+
+### 2026-12-22 – Claude Code: preblikávanie dráhy na letisku
+- **Príčina:** plochy benzínok (`fuelPad`) volali `lztMesh` bez poradia, `renderOrder` bol `undefined`. Triedenie v Three.js dostalo NaN a poradie kreslenia celej scény sa náhodne rozhádzalo, len čo bola taká sieť v zábere – terén sa kreslil až po dráhe a prekryl ju. Chyba bola staršia, prejavil ju dlhší dohľad (benzínky v zábere z letiska).
+- **Oprava:** `lztMesh` (`src/letisko.js`) použije bez poradia 0. Pri nových sieťach nikdy nenechať `renderOrder` neurčený.
+- **Overené (GTX 1060):** 0 sietí s neplatným poradím, dráha stála v MiG-29 aj L-39, na zemi aj 60 m nad ňou, benzínka v Kalnej vyzerá v poriadku.
