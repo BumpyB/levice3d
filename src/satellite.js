@@ -13,6 +13,49 @@ const SAT={ on:false, mix:0, built:false, grp:null, mat:null, nKids:-1, scanT:0,
 function satAlt(){ return IS_TOUCH? 600 : 1000; }
 function satAvailable(){ return !!window.LEVICE_SAT; }
 
+// Ďaleký dohľad v lietadle pod satAlt(): za poslednou dlaždicou pokračuje terén satelitného pohľadu (celá mapa, pár volaní kreslenia).
+// Kde je dlaždica postavená, sa terén vynechá v shaderi podľa masky (inak by sa plochy prebíjali).
+// scene.fog ostáva počas snímky na dohľade dlaždíc – podľa nej vznikajú autá, kamióny a pod.; ďaleká hmla platí len pri kreslení.
+const FARV={ on:false, r:0, near:0, save:null, mask:null, uni:{ uFvMask:{ value:null }, uFvGrid:{ value:new THREE.Vector4() }, uFvCut:{ value:0 } } };
+function fogFarView(){ return FARV.on? FARV.r : scene.fog? scene.fog.far : 950; }   // koniec hmly, ako ho vidno na obrazovke
+function farViewUpdate(cagl,ok){
+  const far=qual().far; FARV.on=false;
+  if(ok && far && scene.fog){
+    if(!SAT.built){ satBuild(); satScan(true); }   // hneď po nástupe na dráhe, nie až počas letu (seknutie)
+    let t=Math.max(0,Math.min(1,(cagl-60)/300)); t=t*t*(3-2*t);
+    if(t>0){ const f=scene.fog; FARV.on=true; FARV.r=f.far+(Math.max(far,f.far)-f.far)*t; FARV.near=f.near+(FARV.r*.2-f.near)*t; }
+  }
+  if(SAT.grp) SAT.grp.visible=FARV.on || SAT.on;
+  // komín, ktorý inak stavia dlaždica: kým nie je postavená, zastúpi ho zjednodušený zo satelitu
+  if(FARV.on) for(const m of SAT.chim){ const t=tileAt(m.position.x,m.position.z); if(t.state===2 || t.oldGroup) m.layers.disable(0); else m.layers.enable(0); }
+}
+function farViewMask(){
+  const T=TILES, n=T.nx*T.nz; let M=FARV.mask;
+  if(!M){ M=FARV.mask=new THREE.DataTexture(new Uint8Array(n*4),T.nx,T.nz,THREE.RGBAFormat); M.magFilter=M.minFilter=THREE.NearestFilter; M.needsUpdate=true;
+    FARV.uni.uFvMask.value=M; FARV.uni.uFvGrid.value.set(T.x0,T.z0,T.nx*TILE_SIZE,T.nz*TILE_SIZE); }
+  const a=M.image.data; let ch=false;
+  for(let i=0;i<n;i++){ const t=T.list[i], v=t.state===2 || t.oldGroup? 255 : 0; if(a[i*4]!==v){ a[i*4]=v; ch=true; } }
+  if(ch) M.needsUpdate=true;
+}
+function farViewPatch(sh){
+  Object.assign(sh.uniforms,FARV.uni);
+  sh.vertexShader='varying vec2 vFv;\n'+sh.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n vFv=position.xz;');
+  // 12 m presah pod okraj krajnej dlaždice, aby v spoji nepresvitala obloha
+  sh.fragmentShader='varying vec2 vFv; uniform sampler2D uFvMask; uniform vec4 uFvGrid; uniform float uFvCut;\n'+
+    'float fvT(vec2 o){ vec2 q=(vFv+o-uFvGrid.xy)/uFvGrid.zw; return q.x<0.||q.y<0.||q.x>1.||q.y>1.? 0. : texture2D(uFvMask,q).r; }\n'+
+    sh.fragmentShader.replace('void main() {','void main() {\n if(uFvCut>.5 && min(min(fvT(vec2(12.,12.)),fvT(vec2(-12.,12.))),min(fvT(vec2(12.,-12.)),fvT(vec2(-12.,-12.))))>.5) discard;');
+}
+// pohľad s dlaždicami na obrazovku, s ďalekým dohľadom, ak je zapnutý
+function farViewRender(){
+  if(!FARV.on){ renderer.render(scene,camera); return; }
+  const f=scene.fog, n0=f.near, f0=f.far, c0=camera.far, e0=SAT.mat.emissive.r;
+  SAT.mat.emissive.setScalar(e0*.45);   // v noci by ďaleké obce svietili silnejšie než blízke dlaždice
+  farViewMask(); FARV.uni.uFvCut.value=1; f.near=FARV.near; f.far=FARV.r;
+  camera.far=Math.max(c0,(FARV.r+250)*1.25); camera.updateProjectionMatrix();   // až za prstenec kopcov (sky.js)
+  renderer.render(scene,camera);
+  SAT.mat.emissive.setScalar(e0); FARV.uni.uFvCut.value=0; f.near=n0; f.far=f0; camera.far=c0; camera.updateProjectionMatrix();
+}
+
 function satBuild(){
   const D=window.LEVICE_SAT; if(SAT.built || !D) return; SAT.built=true;
   const img=GROUND_ORTHO.img? (GROUND_ORTHO.img.Y? memOrthoSat(GROUND_ORTHO.img) : GROUND_ORTHO.img) : new Image(), tex=new THREE.Texture(img);   // ten istý dekódovaný obrázok ako farby polí (scene.js)
@@ -22,6 +65,7 @@ function satBuild(){
   // ortofoto už má tiene a jas zo slnka – Lambert ho len jemne tieňuje podľa sklonu (kopce) a stmaví v noci
   SAT.mat=new THREE.MeshLambertMaterial({ map:tex, color:GROUND_ORTHO.graded? 0xffffff : 0xc0c0c0,   // zosvetlené ortofoto (scene.js) – ako polia dlaždíc
     emissiveMap:satNightLights(D), emissive:0x000000 });
+  SAT.mat.onBeforeCompile=farViewPatch;
   const grp=new THREE.Group(); grp.userData.sat=true; SAT.grp=grp; scene.add(grp);
   // mriežka: vnútri po SAT_STEP m, za okrajom ortofota niekoľko veľkých krokov von
   const xs=[], zs=[];
@@ -54,7 +98,7 @@ function satBuild(){
     grp.add(new THREE.Mesh(g,SAT.mat));
   }
   satBuildChimneys(grp);
-  grp.traverse(c=>c.layers.set(SAT_LAYER)); grp.userData.satL=true;   // len vo vrstve satelitu – v pohľade s dlaždicami by sa kreslil navyše
+  grp.traverse(c=>{ c.layers.set(SAT_LAYER); if(c.material===SAT.mat) c.layers.enable(0); }); grp.userData.satL=true;   // terén aj v pohľade s dlaždicami (farViewUpdate), komíny len kým nie je dlaždica
   console.log('Satelitný pohľad: '+nx+' × '+nz+' vrcholov, ortofoto '+D.w+' × '+D.h+' px, nočné svetlá '+SAT.nLights);
 }
 // nočné svetlá na satelitnom teréne: plátno 12 m/px – pouličné lampy z hry (dnInitLamps, priradené dlaždiciam) ako oranžové
@@ -81,11 +125,11 @@ function satNightLights(D){
   SAT.nLights=lamps.length+ML.length;
   return tex;
 }
-// komíny mimo Mochoviec (tie kreslí mochovce.js aj vo vrstve satelitu): komín Textilky z LLS a nižšie komíny z OSM
+// komíny mimo Mochoviec (mochovce.js), SES (ses.js) a továrenských (region-works.js), ktoré sú vo vrstve satelitu samy: komín z LLS a nižšie komíny z OSM
 function satBuildChimneys(grp){
   const brick=new THREE.MeshLambertMaterial({ color:0x9c5f48 }), grey=new THREE.MeshLambertMaterial({ color:0xb8b4ac });
-  const add=(x,z,r0,h,mat)=>{ const gy=groundH(x,z), m=new THREE.Mesh(new THREE.CylinderGeometry(r0*.55,r0,h,16,1),mat); m.position.set(x,gy+h/2-.5,z); grp.add(m); };
-  let n=0;
+  const add=(x,z,r0,h,mat)=>{ const gy=groundH(x,z), m=new THREE.Mesh(new THREE.CylinderGeometry(r0*.55,r0,h,16,1),mat); m.position.set(x,gy+h/2-.5,z); grp.add(m); SAT.chim.push(m); };
+  let n=0; SAT.chim=[];
   if(typeof bldIsChimney==='function') for(const b of WORLD.buildings) if(b.lid && b.pts && bldIsChimney(b)){ add(b.cx,b.cz,Math.sqrt(b.area/Math.PI)*.85,b.lid.h,brick); n++; }
   const moch=typeof MOCH!=='undefined'? MOCH.chims : [];
   for(const C of WORLD.chimneys||[]) if(!moch.includes(C)){ add(C.x,C.z,Math.min(C.r,4),C.h,grey); n++; }
@@ -119,21 +163,22 @@ function satUpdate(dt){
   if(m>0 && !SAT.built) satBuild();
   if(m>0 && !SAT.on) satScan(true);
   SAT.on=m>0; SAT.mix=m;
+  farViewUpdate(cagl,ok);
+  // nočné svetlá ako pouličné lampy (rovnaký nábeh), za súmraku slabšie
+  if(SAT.grp && SAT.grp.visible){ const lo=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.3)/.45)) : 0; SAT.mat.emissive.setScalar(lo*1.15); }
   if(!SAT.on){ if(camera.layers.mask!==1){ camera.layers.set(0); camera.far=satTileFar(); camera.updateProjectionMatrix(); } return; }
   SAT.scanT-=dt; satScan(false);
-  // hmla satelitu: na začiatku pásma nadväzuje na hmlu dlaždíc (TILES.R_LOAD−100), do satAlt() sa odsunie na SAT_FOG
+  // hmla satelitu: na začiatku pásma nadväzuje na hmlu pohľadu s dlaždicami, do satAlt() sa odsunie na SAT_FOG
   // (z 1 km je vidieť ~15 km krajiny), potom ďalej s výškou (v 6 km ~41 km)
-  // nočné svetlá ako pouličné lampy (rovnaký nábeh), za súmraku slabšie
-  const lo=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.3)/.45)) : 0; SAT.mat.emissive.setScalar(lo*1.15);
   const fg=scene.fog; SAT.fogT=fg? [fg.near,fg.far] : [0,0];
-  const R0=TILES.R_LOAD-100, u=Math.max(0,Math.min(1,(cagl-(T-SAT_BAND))/SAT_BAND)), uu=u*u*(3-2*u);
-  const F=Math.min(42000,R0+(SAT_FOG-R0)*uu+Math.max(0,cagl-T)*5); SAT.fogS=[F*.45,F]; SAT.farS=F+3000;
+  const R0=fogFarView(), N0=FARV.on? FARV.near : fg? fg.near : 0, u=Math.max(0,Math.min(1,(cagl-(T-SAT_BAND))/SAT_BAND)), uu=u*u*(3-2*u);
+  const F=Math.min(42000,R0+(SAT_FOG-R0)*uu+Math.max(0,cagl-T)*5); SAT.fogS=[N0+(F*.45-N0)*uu,F]; SAT.farS=F+3000;
 }
 // vykreslenie namiesto renderer.render (main.js): celý satelit, alebo prelínanie – satelitný pohľad do cieľa vykreslenia,
 // pohľad s dlaždicami na obrazovku a cez neho satelit s priehľadnosťou SAT.mix (stíhačka a obloha sú v oboch rovnaké).
 // Potom vráti hmlu a dohľad dlaždíc (jetUpdate ich počíta každý snímok, v pauze by inak ostali satelitné). false = nekreslí.
 function satRender(){
-  if(!SAT.on) return false;
+  if(!SAT.on){ if(!FARV.on) return false; farViewRender(); return true; }
   if(SAT.mix>=1){ satView(true); renderer.render(scene,camera); satView(false); return true; }
   const sz=renderer.getDrawingBufferSize(SAT.sz||(SAT.sz=new THREE.Vector2()));
   if(!SAT.rt){
@@ -147,7 +192,7 @@ function satRender(){
   }
   if(SAT.rt.width!==sz.x || SAT.rt.height!==sz.y) SAT.rt.setSize(sz.x,sz.y);
   satView(true); renderer.setRenderTarget(SAT.rt); renderer.clear(); renderer.render(scene,camera); renderer.setRenderTarget(retroTarget());   // späť do cieľa retra (mobil) alebo na plátno
-  satView(false); renderer.render(scene,camera);
+  satView(false); farViewRender();
   SAT.quadM.uniforms.op.value=SAT.mix;
   const ac=renderer.autoClear; renderer.autoClear=false; renderer.render(SAT.quadS,SAT.quadC); renderer.autoClear=ac;
   return true;

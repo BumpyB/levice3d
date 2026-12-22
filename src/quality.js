@@ -1,16 +1,17 @@
 'use strict';
 // Levice 3D – kvalita obrazu (nízka / stredná / vysoká), voľba v menu, pamätá sa v localStorage
 // Predvolené je to, čo hra robila doteraz: počítač vysoká, mobil stredná. shadow: 0 bez tieňov, 1 tieňová mapa každý 2. snímok, 2 každý.
+// jet: dlaždice v lietadle (m), far: dohľad v lietadle vo výške – za dlaždicami terén s ortofotom (satellite.js, farViewUpdate), 0 = vypnuté.
 // Materiály sa neprekompilujú: tiene sa nevypínajú, len sa tieňová mapa raz vymaže a ďalej sa nekreslí (shadowStep).
 // (IS_TOUCH je až v main.js, preto sa tabuľka vyberá pri prvom použití)
 let QUAL_LV=null;
 function qualLevels(){ return QUAL_LV||(QUAL_LV= IS_TOUCH? {
-  low :{ load:600,  fog:550, jet:1200, peds:80,  cars:4,  cyc:10, px:1,   shadow:0, map:1024, tree:140 },
-  mid :{ load:900,  fog:950, jet:1500, peds:180, cars:7,  cyc:30, px:1.5, shadow:1, map:1024, tree:220 },
-  high:{ load:1300, fog:950, jet:1500, peds:260, cars:7,  cyc:30, px:2,   shadow:2, map:2048, tree:300 } } : {
-  low :{ load:800,  fog:700, jet:2000, peds:110, cars:6,  cyc:12, px:1,   shadow:0, map:1024, tree:160 },
-  mid :{ load:1100, fog:850, jet:3000, peds:200, cars:10, cyc:22, px:1.5, shadow:2, map:1024, tree:240 },
-  high:{ load:1300, fog:950, jet:4000, peds:280, cars:14, cyc:30, px:2,   shadow:2, map:2048, tree:320 } }); }
+  low :{ load:600,  fog:550, jet:1200, far:0, peds:80,  cars:4,  cyc:10, px:1,   shadow:0, map:1024, tree:140 },
+  mid :{ load:900,  fog:950, jet:1500, far:4000, peds:180, cars:7,  cyc:30, px:1.5, shadow:1, map:1024, tree:220 },
+  high:{ load:1300, fog:950, jet:1500, far:6000, peds:260, cars:7,  cyc:30, px:2,   shadow:2, map:2048, tree:300 } } : {
+  low :{ load:800,  fog:700, jet:2000, far:6000, peds:110, cars:6,  cyc:12, px:1,   shadow:0, map:1024, tree:160 },
+  mid :{ load:1100, fog:850, jet:3000, far:9000, peds:200, cars:10, cyc:22, px:1.5, shadow:2, map:1024, tree:240 },
+  high:{ load:1300, fog:950, jet:4000, far:14000, peds:280, cars:14, cyc:30, px:2,   shadow:2, map:2048, tree:320 } }); }
 const QUAL_NAMES=[['low','NÍZKA','plynulejšie, bez tieňov'],['mid','STREDNÁ','vyvážená'],['high','VYSOKÁ','najkrajšia']];
 const QUAL={ key:null };
 function qual(){

@@ -1772,3 +1772,18 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`src/police.js`:** spoločná `arrestScene(cls, nadpis, text, ms)` namiesto dvoch kópií v `arrestSequence` a `footDie`. Kláves V počas týchto scén nemení vozidlo.
 - **Overené (GPU):** `node --check`; 3 m/s nevybuchne, 14 m/s vybuchne; všetkých 10 vozidiel vrátane kamióna s návesom; deň, noc, emulácia mobilu; zatknutie, Phantom a smrť pešo cez spoločnú scénu.
 - **Zostáva:** stojan ani prístrešok sa výbuchom nezničia (sú v zlúčenej sieti), nádrž LPG nevybuchuje; náraz ukradnutým autom, počas naháňačky a počas rozbehnutých pretekov neskúšaný. Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: ďaleký dohľad v lietadle
+- **Čo sa zmenilo:** v MiG-29 aj L-39 bolo pod 1 km vidieť len po koniec dlaždíc (PC 3,9 km). Teraz za poslednou dlaždicou pokračuje terén satelitného pohľadu s ortofotom: PC vysoká 14 km, stredná 9, nízka 6; mobil vysoká 6 km, stredná 4, nízka bez zmeny (`far` v `qualLevels()`). Nabieha medzi 60 a 360 m nad terénom. Dlaždice (3D budovy) ostali po 4 km, mobil 1,5 km.
+- **`src/satellite.js`:** `farViewUpdate` (volá `satUpdate`), `farViewRender` (volá `satRender`), `farViewMask` + `farViewPatch` – terén sa v shaderi vynechá tam, kde je postavená dlaždica. `satBuild` beží už po nástupe do lietadla (~95 ms na PC).
+- **Pozor:** `scene.fog` ostáva počas snímky na dohľade dlaždíc (podľa nej vznikajú autá, kamióny…), ďaleká hmla platí len pri kreslení. Koniec hmly, ako ho vidno na obrazovke, vracia `fogFarView()` – používa ho horizont, dym rakiet a orezanie dlaždíc.
+- **Mochovce:** pri ďalekom dohľade sa kreslia skutočné veže takmer po koniec hmly (`mochNearR`), silueta až za ním. Ostatné pamätihodnosti mimo dlaždíc končia na dohľade dlaždíc (`detailCullUpdate`) – inak +500 volaní a v pásme prelínania 21 ms na snímku.
+- **Overené (GTX 1060, 1280 × 720):** `node --check`; 400 m nad Levicami, pri Mochovciach, prelínanie 990 m a satelit 1 200 m: p50 ~16,7 ms; noc, L-39, návrat do auta (hmla 950 m), emulácia mobilu.
+- **Zostáva:** skutočný telefón nemeraný; za 4 km sú obce len na ortofote, budovy tam vyskočia pri priblížení.
+
+### 2026-12-22 – Claude Code: komíny z diaľky
+- **Čo sa zmenilo:** továrenské komíny z `region-works.js` (`RW_CHIM`, BAXI) sa v lietadle strácali na dohľade dlaždíc (4 km) a v satelitnom pohľade neboli vôbec. Majú `userData.sat`, takže ich vidno až po koniec ďalekej hmly aj nad 1 km; pod ~1,4 px sa ďalej nekreslia (`detailCullUpdate`).
+- **`src/batch.js`:** `staticBatchRun` zlučuje siete so `sat` zvlášť a zlúčená sieť značku zdedí. Predtým sa značka pri zlúčení stratila (platí pre všetky objekty so `sat` postavené cez `staticBuild`).
+- **`src/satellite.js`:** komín z LLS (71,5 m, stavia ho dlaždica) zastúpi zjednodušený valec, kým dlaždica nie je postavená (`farViewUpdate`, `SAT.chim`).
+- **Overené (GTX 1060):** `node --check`, 6,8 km a 2,1 km od komína 118 m, satelit 1 300 m, emulácia mobilu; p50 ~16,7 ms.
+- **Zostáva:** skutočný telefón nemeraný.

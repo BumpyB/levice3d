@@ -117,7 +117,7 @@ function tileFogBox(t){   // obal zo sietí (dlhé budovy a vodiče presahujú o
   return B;
 }
 function tilesFogCull(){
-  const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+10 : Infinity, c=camera.position; let made=0;
+  const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? fogFarView()+10 : Infinity, c=camera.position; let made=0;
   camera.getWorldDirection(_tfD); const dx=_tfD.x, dy=_tfD.y, dz=_tfD.z;
   for(const t of TILES.list){ const g=t.group; if(!g) continue;
     if(t.state!==2){ g.visible=true; continue; }

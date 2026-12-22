@@ -12,7 +12,7 @@ function fogCullUpdate(){   // každú snímku: hrubé orezanie raz za 10 snímo
   if(FOG_CULL.frame%10===0){
     const c=camera.position, F=(scene.fog? scene.fog.far : 950)+50;
     for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }
-    const sat=typeof SAT!=='undefined' && SAT.on; for(const G of STATIC_CELLS){ const b=G.userData.bs; G.visible= sat || Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<F; }
+    for(const G of STATIC_CELLS){ const b=G.userData.bs; G.visible=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<F; }
     if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
   }
   detailCullUpdate();
@@ -84,10 +84,12 @@ function detailCullUpdate(){
   if(!D.job && now-D.t>(JET.on? 2000 : 4000)) D.job=detailCullCollect();
   if(D.job && D.job.next().done){ D.job=null; D.t=now; }
   const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
-  const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+50 : Infinity;
+  // v lietadle: objekty satelitného pohľadu (Mochovce…) vidno až po koniec ďalekej hmly, ostatné len po dohľad dlaždíc
+  const F0=scene.fog? scene.fog.far+50 : Infinity, FS=SAT.on? Infinity : fogFarView()+50;
   const end=Math.min(D.list.length, D.i+Math.ceil(D.list.length/(JET.on? 10 : 20)));   // celý zoznam za 20 snímok, v rýchlom lietadle za 10
   for(;D.i<end;D.i++){ const o=D.list[D.i], bs=o.userData.cullBS||o.geometry.boundingSphere;
     _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
+    const F=(o.layers.mask|o.userData._dc)&(1<<SAT_LAYER)? FS : F0;
     const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o));
     if(cull){ if(!o.userData._dc && o.layers.mask){ o.userData._dc=o.layers.mask; o.layers.mask=0; } }
     else if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; } }
@@ -162,8 +164,8 @@ function staticBatchRun(){
       const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere();
       _c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
       const sig=Object.keys(g.attributes).sort().map(k=>k+g.attributes[k].itemSize).join(',');
-      const fm=staticFlatMat(o.material), key=[fm? 'farba'+o.material.side : o.material.uuid, fm? '' : sig,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
-      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:fm||o.material, flat:!!fm, list:[], o0:o }); B.list.push(o); }); }
+      const fm=staticFlatMat(o.material), key=[fm? 'farba'+o.material.side : o.material.uuid, fm? '' : sig,r.userData.sat?1:0,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
+      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:fm||o.material, flat:!!fm, list:[], o0:o, sat:!!r.userData.sat }); B.list.push(o); }); }
   STATIC_BATCH.before=0; STATIC_BATCH.after=0;
   const nm=new THREE.Matrix3(), v=new THREE.Vector3();
   for(const B of buckets.values()){
@@ -193,6 +195,7 @@ function staticBatchRun(){
     for(const k of names) geo.setAttribute(k,new THREE.BufferAttribute(out[k],B.o0.geometry.attributes[k].itemSize));
     geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere(); if(MEM_SMALL) memCompactGeo(geo);
     const m=new THREE.Mesh(geo,B.mat); m.castShadow=B.o0.castShadow; m.receiveShadow=B.o0.receiveShadow; m.renderOrder=B.o0.renderOrder; m.frustumCulled=B.o0.frustumCulled;
+    if(B.sat) m.userData.sat=true;   // viditeľné z diaľky a v satelitnom pohľade ako pôvodné diely
     m.name='static batch'; scene.add(m); STATIC_BATCH.roots.push(m); STATIC_BATCH.after++;
   }
   console.log('Statické zlúčenie: '+STATIC_BATCH.before+' sietí → '+STATIC_BATCH.after);

@@ -195,7 +195,7 @@ function samFxStep(S, dt){
   S.was=live>0; S.P.visible=live>0;
   const u=S.P.material.uniforms;
   u.uLight.value=typeof DN!=='undefined'? .22+.78*(DN.L??1) : 1;
-  if(scene.fog){ u.fogColor.value.copy(scene.fog.color); u.fogNear.value=scene.fog.near; u.fogFar.value=scene.fog.far; }
+  if(scene.fog){ u.fogColor.value.copy(scene.fog.color); u.fogNear.value=FARV.on? FARV.near : scene.fog.near; u.fogFar.value=fogFarView(); }
 }
 const SAM_SMOKE_C=[.86,.85,.82];
 // mrak pri štarte: studený štart – oblak plynu z kontajnera dole okolo vozidla a stĺp; horúci štart – oblak dozadu

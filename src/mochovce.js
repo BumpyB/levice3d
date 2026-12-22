@@ -132,14 +132,16 @@ function buildMochovce(){
   buildMochBuildings(); buildMochSite();
   console.log('Mochovce: '+MOCH.towers.length+' veží, '+MOCH.chims.length+' komíny, '+MOCH.nBld+' budov areálu, plot '+(MOCH.fenceLen|0)+' m, '+MOCH.nGates+' brán, '+MOCH.nLift+' závor, '+(MOCH.nLamps|0)+' lámp');
 }
+// odkiaľ bližšie sa kreslia skutočné veže – pri ďalekom dohľade v lietadle (satellite.js) takmer po koniec hmly
+function mochNearR(){ return FARV.on? Math.max(MOCH_NEAR,FARV.r*.9) : MOCH_NEAR; }
 // skutočné veže, komíny a budovy len nablízku (ďalej silueta); v satelitnom pohľade zo stíhačky z celej mapy (silueta je skrytá).
 // satRender (satellite.js) to pri prelínaní prepína pre každý z dvoch pohľadov zvlášť
 function mochSatVisible(sat){
   if(!MOCH.towers.length) return;
-  const c=camera.position;
-  for(const T of MOCH.towers) T.grp.visible=sat || Math.hypot(T.x-c.x,T.z-c.z)<MOCH_NEAR;
-  for(const C of MOCH.chims) C.mesh.visible=sat || Math.hypot(C.x-c.x,C.z-c.z)<MOCH_NEAR+400;
-  if(MOCH.site){ const v=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z)<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v || sat; }
+  const c=camera.position, R=mochNearR();
+  for(const T of MOCH.towers) T.grp.visible=sat || Math.hypot(T.x-c.x,T.z-c.z)<R;
+  for(const C of MOCH.chims) C.mesh.visible=sat || Math.hypot(C.x-c.x,C.z-c.z)<R+400;
+  if(MOCH.site){ const d=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z), v=d<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v || sat || (FARV.on && d<R); }
   for(const sp of MOCH.puffs) sp.visible=sp.userData.T.grp.visible;
   if(MOCH.steam) puffFlush(MOCH.steam);   // aj pri prelínaní so satelitom – každý pohľad má viditeľné iné veže
 }

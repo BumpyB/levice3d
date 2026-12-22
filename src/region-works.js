@@ -48,7 +48,8 @@ function rwFoam(P,u0,u1,v0,v1,y0,y1){ const g=new THREE.BufferGeometry(), n=(u1-
 function rwFoamNoShadow(G){ G.traverse(m=>{ if(m.isMesh && m.material===VM.M.rwFoam) m.castShadow=false; }); }
 
 /* ---------------- komíny ----------------
-   Výška, tvar a farby podľa KODA; polomer päty z ortofota, polomer vrchu a výška ochodzí podľa fotiek (odhad). */
+   Výška, tvar a farby podľa KODA; polomer päty z ortofota, polomer vrchu a výška ochodzí podľa fotiek (odhad).
+   userData.sat: z lietadla ich vidno aj za dlaždicami a v satelitnom pohľade (satellite.js). */
 function rwBrick(key,hex){ return VM.M[key]||(VM.M[key]=(()=>{ const t=new THREE.CanvasTexture(texCanvas(256,256,(g,w,h)=>{ g.fillStyle='#fff'; g.fillRect(0,0,w,h); const r=artRnd(5); for(let y=0;y<32;y++) for(let x=-1;x<16;x++){ const v=205+r()*50|0; g.fillStyle=`rgb(${v},${v},${v})`; g.fillRect(x*16+(y%2)*8+1,y*8+1,14,6); } })); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.repeat.set(4,14); t.anisotropy=4; return new THREE.MeshLambertMaterial({ map:t, color:hex }); })()); }
 function rwBuildChimneys(){
   const conc=vmMat('rwChC',0xbdb9b0), red=vmMat('rwChR',0xb0524c), white=vmMat('rwChW',0xeeeae4), dark=vmMat('rwChD',0x25221f), steel=vmMat('rwChS',0x6f6a66);
@@ -60,12 +61,12 @@ function rwBuildChimneys(){
       if(k==='h') for(let y=3;y<h-1;y+=1.9) P.cyl(steel,R(y)+.035,R(y)+.035,.11,seg,0,y,0); }
     P.cyl(dark,r1*.72,r1*.72,.1,seg,0,h+.04,0);
     for(let y=2.5;y<h-1;y+=.9) P.box(steel,.42,.04,.3,0,y,R(y)+.13);                                                                         // stúpačky
-    vmPut(P,x,g,z,k==='c'? .4 : 1.1); artBarrier(x,z,r0*1.8,r0*1.8,.4,'rw-komin'+i,g+h); });
+    vmPut(P,x,g,z,k==='c'? .4 : 1.1).userData.sat=true; artBarrier(x,z,r0*1.8,r0*1.8,.4,'rw-komin'+i,g+h); });
   // BAXI, Dopravná: nízka hala s hranatým betónovým komínom 20 m (LLS dalo výšku komína celej budove)
   const b=RW.B[RW_BAXI]; if(b){ const P=farmParts(), [g0,g1]=rgGround(b), q=b.pts.map(p=>[p.x-b.cx,p.z-b.cz]), h=5.6, w=vmMat('rwBxW',0xcfc8b8), gl=vmMat('rgGl',0x2c3640); vmPrism(P,w,q,g0-g1-1,h); const o=(insetPolygon(b.pts,-.25)||b.pts).map(p=>[p.x-b.cx,p.z-b.cz]); vmPrism(P,vmMat('rgAmT',0x55575a),o,h,h+.3);
     for(let i=0;i<q.length;i++){ const a=q[i], c=q[(i+1)%q.length], l=Math.hypot(c[0]-a[0],c[1]-a[1]); if(l<8) continue; const n=Math.floor(l/4), nx=(c[1]-a[1])/l, nz=-(c[0]-a[0])/l; for(let k=0;k<n;k++){ const t=(k+.5)/n; P.box(gl,2,1.2,.08,a[0]+(c[0]-a[0])*t+nx*.02,3.4,a[1]+(c[1]-a[1])*t+nz*.02,0,Math.atan2(nx,nz),0); } }
     const cx=-199-b.cx, cz=827.5-b.cz, cw=vmMat('rwBxC',0xd9d7d0); P.box(cw,2.6,20,3.6,cx,10,cz,0,.416,0); P.box(steel,2.8,.12,3.8,cx,19.4,cz,0,.416,0); P.box(dark,1.9,.1,2.9,cx,20.02,cz,0,.416,0);
-    vmPut(P,b.cx,g1,b.cz,0); b.yT=g1+h; b.yG=g1+3; artBarrier(-199,827.5,2.6,3.6,-.416,'rw-baxi',g1+20); }
+    vmPut(P,b.cx,g1,b.cz,0).userData.sat=true; b.yT=g1+h; b.yG=g1+3; artBarrier(-199,827.5,2.6,3.6,-.416,'rw-baxi',g1+20); }
 }
 
 /* ---------------- solárne elektrárne Mochovce a Drženice ----------------
