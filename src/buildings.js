@@ -638,9 +638,8 @@ async function buildTrees(){
   const coneGeo=new THREE.ConeGeometry(2.1,7.6,7); coneGeo.translate(0,5.2,0);
   const bushGeo=new THREE.IcosahedronGeometry(1.15,0); bushGeo.scale(1,.75,1); bushGeo.translate(0,.75,0);
   const leafMat=new THREE.MeshPhongMaterial({ color:0xffffff, flatShading:true, shininess:4 });
-  // guľa obaľujúca celú dlaždicu (InstancedMesh sa orezáva podľa nej)
-  const RAD=TILE_SIZE*.75+20;
-  const sph=g=>{ const c=g.clone(); c.boundingSphere=new THREE.Sphere(new THREE.Vector3(), RAD); c.userData.shared=true; return c; };
+  // skutočná guľa jedného stromu – guľu všetkých stromov dlaždice z nej počíta imCullOn (predtým umelých 320 m → stromy sa mimo záberu neorezali)
+  const sph=g=>{ const c=g.clone(); c.computeBoundingSphere(); c.userData.shared=true; return c; };
   leafMat.userData.shared=true;
   const poplarGeo=new THREE.IcosahedronGeometry(1,1); poplarGeo.scale(1.7,10.5,1.7); poplarGeo.translate(0,14.5,0);   // stĺpovitá koruna topoľa (~4–25 m)
   // kmeň je súčasť siete koruny (aTr = 1 → farba kmeňa namiesto farby koruny): polovica volaní kreslenia stromov, aj v tieňoch
@@ -693,7 +692,7 @@ function buildTreesTile(t){
   if(!TREE_KIT) return; if(!t.trees) treesTileOn(t); const list=t.trees; if(!list.length) return;
   const K=TREE_KIT, cx=t.x0+TILE_SIZE/2, cz=t.z0+TILE_SIZE/2, cy=groundH(cx,cz);
   const cnt=f=>list.filter(f).length, grp=new THREE.Group(); grp.position.set(cx,cy,cz);
-  const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; m.castShadow=true; grp.add(m); return m; };
+  const mk=(geo,mat,n)=>{ if(!n) return null; const m=new THREE.InstancedMesh(geo,mat,n); m.userData.n=0; grp.add(m); return m; };   // tieň vrhajú kópie blízkych stromov (shadows.js)
   const crowns=mk(K.crown,K.leafMat,cnt(t=>t.type==='leaf'||t.type==='fruit')),
         cones=mk(K.cone,K.leafMat,cnt(t=>t.type==='conifer')), bushes=mk(K.bush,K.leafMat,cnt(t=>t.type==='bush')), poplars=mk(K.poplar,K.leafMat,cnt(t=>t.type==='poplar'));
   const m4=new THREE.Matrix4(), q=new THREE.Quaternion(), s=new THREE.Vector3(), p=new THREE.Vector3(), col=new THREE.Color(), up=new THREE.Vector3(0,1,0);
@@ -709,6 +708,7 @@ function buildTreesTile(t){
   }
   if(typeof knockRegister==='function') for(const [t,ps,pv] of reg) knockRegister(t,'tree',ps,pv);
   for(const im of [crowns,cones,bushes,poplars]) if(im){ im.count=im.userData.n; im.instanceMatrix.needsUpdate=true; if(im.instanceColor) im.instanceColor.needsUpdate=true; imCullOn(im); }   // za kamerou sa nekreslia
+  treeShadowAdd(grp,[['crown',crowns],['cone',cones],['bush',bushes],['poplar',poplars]].filter(q=>q[1]));
   t.group.add(grp); (t.lod||(t.lod=[])).push(grp);   // ďaleko sa skryje (tilesLod)
 }
 

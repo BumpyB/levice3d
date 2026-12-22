@@ -12,19 +12,96 @@ function cycPrep(){
   cycEnds=new Map();
   for(const r of cycRoads) for(const [end,p] of [[0,r.pts[0]],[1,r.pts[r.pts.length-1]]]){ const k=cycKey(p); if(!cycEnds.has(k)) cycEnds.set(k,[]); cycEnds.get(k).push({ r, end }); }
 }
-function cycModel(){   // len bicykel (jazdca kreslí model chodca)
-  if(!cycModel.k) cycModel.k={ wheel:new THREE.TorusGeometry(.32,.045,6,14), frame:new THREE.BoxGeometry(.05,.05,1.0), bar:new THREE.BoxGeometry(.5,.04,.04),
-    post:new THREE.BoxGeometry(.04,.32,.04), seat:new THREE.BoxGeometry(.12,.05,.24), dark:new THREE.MeshLambertMaterial({ color:0x222222 }) };
-  const K=cycModel.k, g=new THREE.Group(), bike=new THREE.Group(); g.add(bike);
-  const paint=new THREE.MeshLambertMaterial({ color:[0x3366cc,0xcc3333,0x33aa55,0xdddddd,0x222222][(Math.random()*5)|0] });
-  for(const z of [-.5,.5]){ const w=new THREE.Mesh(K.wheel,K.dark); w.rotation.y=Math.PI/2; w.position.set(0,.4,z); bike.add(w); }   // spodok pneumatiky ~2 cm nad cestou
-  const fr=new THREE.Mesh(K.frame,paint); fr.position.set(0,.68,0); bike.add(fr);
-  const sp=new THREE.Mesh(K.post,paint); sp.position.set(0,.8,-.2); bike.add(sp);
-  const st=new THREE.Mesh(K.seat,K.dark); st.position.set(0,.97,-.22); bike.add(st);
-  const fk=new THREE.Mesh(K.post,paint); fk.position.set(0,.86,.42); bike.add(fk);
-  const hb=new THREE.Mesh(K.bar,K.dark); hb.position.set(0,1.02,.42); bike.add(hb);
-  flatMergeNode(bike,'bicykel'+paint.color.getHex());   // 7 dielov → jedna sieť
-  g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); scene.add(g); g.userData.bike=bike; return g;
+function cycModel(){   // len bicykel typu BMX: 20" kolesá s drôtovými lúčami, nízky rám, vysoké riadidlá, nízke sedlo (jazdca kreslí model chodca)
+  if(!cycModel.k){ const M=c=>new THREE.MeshLambertMaterial({ color:c, userData:{ shared:true } });
+    cycModel.k={ tube:new THREE.CylinderGeometry(1,1,1,6), tire:new THREE.TorusGeometry(.235,.035,6,16), rim:new THREE.TorusGeometry(.2,.011,4,18),
+      spoke:new THREE.BoxGeometry(.006,.4,.006), disc:new THREE.CylinderGeometry(1,1,1,12), dark:M(0x222222), tireM:M(0x1b1b1b), chrome:M(0xc8ccd2), black:M(0x2c2c2c),
+      seat:new THREE.BoxGeometry(.11,.045,.23), crankArm:new THREE.BoxGeometry(.018,.17,.025), pedal:new THREE.BoxGeometry(.09,.022,.07) }; }
+  const K=cycModel.k, g=new THREE.Group(), bike=new THREE.Group(), crankG=new THREE.Group(); g.add(bike); crankG.position.set(0,.36,.06); bike.add(crankG);
+  g.userData.bike=bike; g.userData.crank=crankG; g.userData.paint=new THREE.Color([0x3366cc,0xcc3333,0x33aa55,0xdddddd,0x222222,0xf0a020][(Math.random()*6)|0]);
+  if(CYC_IM.bike) return g;                                // tvar je spoločný (InstancedMesh), skupina nesie len polohu bicykla a kľúk
+  const paint=new THREE.MeshLambertMaterial({ color:0xff00ff });   // značka laku – cycInstanced ju nahradí farbou kópie
+  const Y=new THREE.Vector3(0,1,0);
+  // trubka medzi dvoma bodmi (polomer r); rovnaký jednotkový valec pre všetky, mierka a natočenie podľa dĺžky
+  const tube=(a,b,r,mat)=>{ const d=new THREE.Vector3(b[0]-a[0],b[1]-a[1],b[2]-a[2]), L=d.length(), m=new THREE.Mesh(K.tube,mat);
+    m.position.set((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2); m.quaternion.setFromUnitVectors(Y,d.normalize()); m.scale.set(r,L,r); bike.add(m); return m; };
+  const disc=(c,axisX,r,t,mat)=>{ const m=new THREE.Mesh(K.disc,mat); m.position.set(c[0],c[1],c[2]); m.rotation.z=axisX? Math.PI/2 : 0; m.scale.set(r,t,r); bike.add(m); return m; };
+  // kolesá: 20" pneumatika, ráfik, 12 lúčov (každý ako priemer) a náboj
+  const HUB_Y=.29;
+  for(const z of [-.5,.5]){
+    const t=new THREE.Mesh(K.tire,K.tireM); t.rotation.y=Math.PI/2; t.position.set(0,HUB_Y,z); bike.add(t);
+    const r=new THREE.Mesh(K.rim,K.chrome); r.rotation.y=Math.PI/2; r.position.set(0,HUB_Y,z); bike.add(r);
+    for(let i=0;i<12;i++){ const s=new THREE.Mesh(K.spoke,K.chrome); s.rotation.x=i*Math.PI/12; s.position.set(0,HUB_Y,z); bike.add(s); }
+    tube([-.06,HUB_Y,z],[.06,HUB_Y,z],.02,K.chrome);
+  }
+  // rám: os riadenia sklonená ~74° (predĺžená os mieri do predného náboja), nízka horná trubka, dvojité zadné vzpery
+  const HB=[0,.55,.43], HT=[0,.73,.38], BB=[0,.36,.06], SEAT=[0,.70,-.15], RH=[0,HUB_Y,-.5];   // hlavová trubka dole/hore, stred kľúk, sedlový uzol
+  tube(HB,HT,.032,paint);                                // hlavová trubka
+  tube([0,.70,.39],SEAT,.024,paint);                     // horná trubka
+  tube([0,.60,.42],BB,.027,paint);                       // spodná trubka
+  tube(BB,SEAT,.024,paint);                              // sedlová trubka
+  tube([-.05,.55,.43],[.05,.55,.43],.02,paint);          // korunka vidlice
+  for(const s of [-1,1]){
+    tube([s*.05,.55,.43],[s*.05,HUB_Y,.5],.016,paint);                       // vidlica v osi riadenia
+    tube([s*.04,.36,.06],[s*.05,HUB_Y,-.5],.016,paint);                      // reťazové vzpery
+    tube([s*.03,.69,-.15],[s*.05,HUB_Y,-.5],.014,paint);                     // sedlové vzpery
+    tube([s*.06,HUB_Y,-.5],[s*.16,HUB_Y,-.5],.017,K.chrome);                 // pegy na zadnej osi
+  }
+  // prevodník, reťaz a zadné koliesko na pravej strane (-x; kľuky s pedálmi sa točia zvlášť – nižšie)
+  disc([-.045,.36,.06],true,.09,.01,K.black);                                // prevodník
+  disc([-.045,HUB_Y,-.5],true,.04,.01,K.black);                              // zadné koliesko
+  tube([-.045,.45,.06],[-.045,HUB_Y+.04,-.5],.006,K.black);                   // reťaz hore
+  tube([-.045,.27,.06],[-.045,HUB_Y-.04,-.5],.006,K.black);                   // reťaz dole
+  // riadenie: krátky predstavec a BMX riadidlá (dve stúpačky do V, priečka, rukoväte) – úchop vo výške rúk jazdca
+  tube(HT,[0,.77,.43],.024,K.chrome);                                       // predstavec
+  for(const s of [-1,1]){
+    tube([0,.77,.43],[s*.26,1.02,.40],.014,K.chrome);                       // stúpačka riadidiel
+    tube([s*.25,1.02,.40],[s*.36,1.02,.40],.026,K.dark);                    // rukoväť
+  }
+  tube([-.14,.90,.415],[.14,.90,.415],.011,K.chrome);                       // priečka medzi stúpačkami
+  // sedlo: krátka tyčka a malé BMX sedlo
+  tube(SEAT,[0,.79,-.19],.015,K.chrome);
+  const seat=new THREE.Mesh(K.seat,K.dark); seat.position.set(0,.81,-.21); seat.rotation.x=-.08; bike.add(seat);
+  bike.remove(crankG); CYC_IM.bike=cycInstanced(flatMergeNode(bike)); bike.add(crankG);
+  // kľuky s pedálmi: samostatná malá sieť, točí sa podľa šliapania jazdca (drawRider)
+  const crank=new THREE.Group();
+  for(const s of [-1,1]){
+    const arm=new THREE.Mesh(K.crankArm,K.chrome); arm.position.set(s*.09,s*.075,0); crank.add(arm);   // rameno kľuky (.15 m)
+    const ped=new THREE.Mesh(K.pedal,K.black); ped.position.set(s*.13,s*.15,0); crank.add(ped);         // pedál
+  }
+  CYC_IM.crank=cycInstanced(flatMergeNode(crank));
+  return g;
+}
+/* --- všetky bicykle dvoma volaniami kreslenia (rám, kľuky) + dvoma do tieňov --- */
+const CYC_IM={ bike:null, crank:null, F:new THREE.Frustum(), M:new THREE.Matrix4(), S:new THREE.Sphere(), far:[] };
+function cycInstanced(mesh){
+  const g=mesh.geometry, c=g.attributes.color, n=c.count, P=new Float32Array(n);
+  mesh.parent.remove(mesh);
+  for(let i=0;i<n;i++) P[i]= c.getX(i)>.99 && c.getY(i)<.01 && c.getZ(i)>.99? 1 : 0;   // vrcholy laku
+  g.setAttribute('aPaint',new THREE.BufferAttribute(P,1));
+  const mat=new THREE.MeshLambertMaterial({ vertexColors:true });
+  mat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aPaint;')
+    .replace('#include <color_vertex>','vColor=mix(color,instanceColor,aPaint);'); };
+  const im=new THREE.InstancedMesh(g,mat,CYC_N); im.frustumCulled=false; im.castShadow=true; im.count=0; im.visible=false;
+  for(let i=0;i<CYC_N;i++) im.setColorAt(i,new THREE.Color());
+  // tieňová mapa kreslí len prvých nS kópií (blízke), obrazovka všetky nA
+  im.onBeforeRender=()=>{ im.count=im.userData.nA; }; im.onAfterRender=()=>{ im.count=im.userData.nS; };
+  scene.add(im); return im;
+}
+function cycPut(c,i){
+  const U=c.mesh.userData; c.mesh.updateMatrixWorld();
+  CYC_IM.bike.setMatrixAt(i,U.bike.matrixWorld); CYC_IM.bike.setColorAt(i,U.paint); CYC_IM.crank.setMatrixAt(i,U.crank.matrixWorld);
+}
+function cycFlush(){   // pred vykreslením, keď sú polohy hotové
+  const I=CYC_IM; if(!I.bike) return; let n=0; I.far.length=0;
+  camera.updateMatrixWorld(); I.F.setFromProjectionMatrix(I.M.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse));
+  const s=sun.target.position, R=sun.shadow.camera.right*1.5;
+  for(const c of CYCLISTS){ if(!c.mesh.visible) continue; const p=c.mesh.position, b=c.mesh.userData.bike.position;
+    if(Math.hypot(p.x-s.x,p.z-s.z)<R){ cycPut(c,n++); continue; }          // vrhá tieň, aj keď je mimo záberu
+    I.S.center.set(p.x+b.x,p.y+b.y+.5,p.z+b.z); I.S.radius=1.2; if(I.F.intersectsSphere(I.S)) I.far.push(c); }
+  const nS=n; for(const c of I.far) cycPut(c,n++);
+  for(const im of [I.bike,I.crank]){ im.userData.nA=n; im.userData.nS=im.count=nS; im.visible=n>0;
+    if(n) im.instanceMatrix.needsUpdate=im.instanceColor.needsUpdate=true; }
 }
 function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v okolí auta
   for(let tries=0;tries<(x0===undefined? 30 : 1);tries++){
@@ -42,7 +119,7 @@ function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v o
 function cycReset(c){ const o=c.mesh.userData.bike; o.position.set(0,0,0); o.rotation.set(0,0,0); }
 // jazdec na bicykli: model chodca v sede – nohy šliapu, ruky na riadidlách, mierne predklonený
 function drawRider(c){
-  const P=c.P, ph=P.ped, R=PRS.rec[P.k], q=R.q, LEAN=.45, sc=P.sc, HY=.99, HZ=-.2;       // bedrá na sedadle (výška, posun od stredu bicykla)
+  const P=c.P, ph=P.ped, R=PRS.rec[P.k], q=R.q, LEAN=.45, sc=P.sc, HY=.82, HZ=-.2;       // bedrá na nízkom BMX sedle (výška sedla ~0,81 m) (výška, posun od stredu bicykla)
   _e.set(0, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
   _v.set(c.x+Math.cos(c.h)*HZ, c.y+HY-PRS.HIP*sc, c.z+Math.sin(c.h)*HZ); _sv.set(sc*P.wd, sc, sc); R.B.compose(_v,_qt,_sv); R.on=true;
   const leg=a=>prsIK((.36+.15*Math.cos(a)-HY)/sc, (.06+.15*Math.sin(a)-HZ)/sc, PRS.THIGH, PRS.SHIN, 1);      // chodidlo na pedáli
@@ -50,6 +127,7 @@ function drawRider(c){
   const sh=PRS.SHY-PRS.HIP, cs=Math.cos(LEAN), sn=Math.sin(LEAN), ty=(1.05-HY)/sc-sh*cs, tz=(.4-HZ)/sc-sh*sn;    // od ramena k riadidlám, v sústave predkloneného trupu
   const H=prsIK(ty*cs+tz*sn, tz*cs-ty*sn, PRS.UPARM, PRS.HANDL, -1); q.aL=q.aR=H.a; q.eL=q.eR=H.b; q.sL=.05; q.sR=-.05;
   q.lean=LEAN; q.hx=-.38; q.hy=0;
+  const ck=c.mesh.userData.crank; if(ck) ck.rotation.x=ph;   // kľuky v rovnakej fáze ako chodidlá (pedál na kružnici r=.15 okolo stredu kľúk)
 }
 function cycKnock(c, sp, src){   // src: kto zrazil (predvolene hráčovo auto; autobus: { vx, vz, x, z })
   const S=src||car, ux=S.vx/sp, uz=S.vz/sp, ly=(c.x-S.x)*-uz+(c.z-S.z)*ux, side=Math.sign(ly)||1;

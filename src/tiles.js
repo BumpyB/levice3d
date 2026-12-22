@@ -83,7 +83,7 @@ function tileUnload(t){
     for(const m of ms) if(!m.userData.shared){ if(m.map) m.map.dispose(); m.dispose(); }
   });
   treesTileOff(t);
-  t.group=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
+  t.group=null; t.fogG=null; t.fogB=null; t.ftrees=null; t.canopy=null; t.lod=null; t.lodOn=undefined; t.state=0; if(TILES.cur===t) TILES.cur=null;
 }
 // hneď postav všetko do vzdialenosti r (štart, presun auta)
 function tilesEnsure(x,z,r){
@@ -104,6 +104,25 @@ async function tilesBoot(x,z,onProgress){
 function tilesLod(x,z){
   const R=Math.min(1150,(scene.fog? scene.fog.far : 950)+100);
   for(const t of TILES.list){ if(!t.lod) continue; const on=tileDist(t,x,z)<R; if(t.lodOn===on) continue; t.lodOn=on; for(const o of t.lod) o.visible=on; }
+}
+// Celá dlaždica za koncom hmly má farbu oblohy – nekreslí sa. Hmla sa počíta podľa hĺbky pred kamerou (nie podľa vzdialenosti),
+// takže na krajoch obrazu je vidieť ďalej; preto sa porovnáva najmenšia hĺbka obalu dlaždice. Volá sa pred vykreslením, po kamere.
+const _tfD=new THREE.Vector3();
+function tileFogBox(t){   // obal zo sietí (dlhé budovy a vodiče presahujú okraj dlaždice)
+  const B=new THREE.Box3(), b=new THREE.Box3(), g=groundH(t.x0+TILE_SIZE/2,t.z0+TILE_SIZE/2);
+  B.min.set(t.x0,g-40,t.z0); B.max.set(t.x0+TILE_SIZE,g+60,t.z0+TILE_SIZE);
+  t.group.updateMatrixWorld(true);
+  t.group.traverse(o=>{ if(!o.geometry || o.isInstancedMesh) return; if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); b.copy(o.geometry.boundingBox); if(!b.isEmpty()) B.union(b.applyMatrix4(o.matrixWorld)); });
+  return B;
+}
+function tilesFogCull(){
+  const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+10 : Infinity, c=camera.position; let made=0;
+  camera.getWorldDirection(_tfD); const dx=_tfD.x, dy=_tfD.y, dz=_tfD.z;
+  for(const t of TILES.list){ const g=t.group; if(!g) continue;
+    if(t.state!==2){ g.visible=true; continue; }
+    if(t.fogG!==g){ if(made++) continue; t.fogG=g; t.fogB=tileFogBox(t); }   // najviac jeden obal za snímku
+    const a=t.fogB.min, b=t.fogB.max;
+    g.visible=((dx>0? a.x : b.x)-c.x)*dx+((dy>0? a.y : b.y)-c.y)*dy+((dz>0? a.z : b.z)-c.z)*dz<F; }
 }
 function updateTiles(x,z,budget){
   const T=TILES;

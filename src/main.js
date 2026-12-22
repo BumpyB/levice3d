@@ -421,16 +421,17 @@ function lookBackCamera(){
   const fo=CAR_HL+4.8, x=car.x+dx*fo, z=car.z+dz*fo; camera.up.set(0,1,0);
   camera.position.set(x, Math.max(cy+2.6*(CAR.cam||1), groundH(x,z)+1.5), z); camera.lookAt(car.x-dx*25, cy+1, car.z-dz*25);
 }
+function hudText(el,s){ s=String(s); if(el._t!==s) el.textContent=el._t=s; }   // zápis do DOM len pri zmene (inak prepočet rozloženia každý snímok)
 function updateHUD(){
   const sp=JET.on? JET.V : FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz);
-  elKm.textContent=Math.round(sp*3.6);
-  elOdo.textContent=(odo/1000).toFixed(2).replace('.',',')+' km';
+  hudText(elKm,Math.round(sp*3.6));
+  hudText(elOdo,(odo/1000).toFixed(2).replace('.',',')+' km');
   const t=Math.floor(driveT);
-  elDrvT.textContent=Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
-  if(DEM.ok) elAlt.textContent='≈ '+Math.round(car.y+DEM.base-GEOID_N)+' m';   // aj na moste
-  elNitro.style.width=(NITRO.tank*100).toFixed(1)+'%';
+  hudText(elDrvT,Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));
+  if(DEM.ok) hudText(elAlt,'≈ '+Math.round(car.y+DEM.base-GEOID_N)+' m');   // aj na moste
+  const nw=(NITRO.tank*100).toFixed(1)+'%'; if(elNitro._w!==nw) elNitro.style.width=elNitro._w=nw;
   elNitro.classList.toggle('charging',NITRO.locked); elNitro.classList.toggle('active',NITRO.active);
-  elNitroTxt.textContent= NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? (IS_TOUCH?'':'L-Shift') : 'pripravené';
+  hudText(elNitroTxt, NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? (IS_TOUCH?'':'L-Shift') : 'pripravené');
 }
 const elNitro=document.getElementById('nitroFill'), elNitroTxt=document.getElementById('nitroTxt');
 
@@ -521,11 +522,11 @@ function loop(tms){
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
   updateSkids();
-  if(menuVeh){ retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
-  else { prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
+  if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
+  else { tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); if(!satRender()) renderer.render(scene,camera); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   if(TILES.frame%60===0) memKeepPrograms();
   texMemUpdate();   // mobil: textúry blízko hráča rozbaliť, ďaleké uvoľniť (texmem.js)
-  renderMini();
+  renderMiniStep();
   updateHUD();
   FPSMETER.cpu+=performance.now()-FPSMETER.t0; DYNRES.cpu+=performance.now()-LOOP_T0;
   requestAnimationFrame(loop);
@@ -682,6 +683,7 @@ async function boot(){
     staticBuild(fntBuild);            // fontána so súsoším anjelov v Kozárovciach (fountain.js)
     staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
     staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)
+    staticBuild(grfBuild);            // graffiti (dosa, dyspo, sahr) na panelákoch Vinohrady (graffiti.js)
     await bootYield();
     staticBuild(siloBuild);           // obilné silá Levice (silo.js)
     staticBuild(wtBuild);             // vežové vodojemy (water-towers.js)

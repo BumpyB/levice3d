@@ -175,6 +175,11 @@ function renderMini(){
   mctx.fillStyle='#fff'; mctx.font='700 11px Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='middle';
   mctx.fillText('S',sx,sy+.5);
   miniScaleBar(s, H);
+}
+// minimapa stačí 30× (mobil 20×) za sekundu, veľká mapa každý snímok
+function renderMiniStep(){
+  const now=performance.now(), gap=IS_TOUCH? 48 : 31;
+  if(!(now-renderMiniStep.t<gap)){ renderMiniStep.t=now; renderMini(); }
   renderBigMap();
 }
 // mierka vľavo dole: najväčšia „okrúhla“ dĺžka do ~70 px

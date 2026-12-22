@@ -1626,3 +1626,38 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Overené:** 16 postavených, snímky stanice Kozárovce, zastávky a pohľad z výšky; 0 chýb konzoly. Kolízia budov a mobil netestované.
 - Nič nie je commitnuté.
 - **Oprava:** fontána z OSM 2971728152 (48.3182, 18.5190) je v **Kozárovciach**, nie v Tlmačoch. Názov a komentáre v `fountain.js`, `main.js`, `AGENTS.md` a `notes.md` sú opravené; poloha sa nemení.
+
+### 2026-12-21 – graffiti na panelákoch (Claude Haiku 5.5)
+- **Zmena:** nový modul `src/graffiti.js` (prefix `grf`): na 6 paneláků sídliska Vinohrady (Levice, do 420 m od 48.2154082 N, 18.6240723 E) nástrek s pezdami `dosa`, `dyspo`, `sahr` (rotácia, 2 na pezdo). Vyberajú sa deterministicky podľa `hashStr(b.id)`, len budovy s `buildingStyle` = `panel`, výška ≥ 8 m a plocha ≥ 300 m².
+- **Umiestnenie:** najdlhšia stena budovy, 0,12 m von, výška stredu cca 2,4 m nad terénom, šírka 2,6–5,2 m. Ploška je priehľadná (`MeshLambertMaterial`, `depthWrite:false`), `noBatch`, pridaná cez `scene.add` ako `artPlace`.
+- **Boot:** `staticBuild(grfBuild)` v `main.js` za `stnBuild`; `<script src="src/graffiti.js">` v `levice-3d.html` za `stations.js`.
+- **Overené:** 6 postavených, 0 chýb konzoly, snímka z blízka (`grf-near.jpg`) zobrazuje „dosa“ na fasáde.
+- **Štýl:** bublinové písmená (tmavý obrys, okraj, výplň, lesk), steky a rozstrek; inšpirácia: bubble letters podľa [Wikipedia – Piece (graffiti)](https://en.wikipedia.org/wiki/Piece_(graffiti)). Písmo je kreslené na plátne, nie zo súboru písma (hra je offline); bez presnej predlohy.
+- **Odhad:** farby nástreku a tvar sú odhad; pezdá sú zadané používateľom.
+- Nič nie je commitnuté.
+- **Dosa podľa fotiek (2026-12-21):** pre `dosa` nová funkcia `grfBlockTex` – blokové roztiahnuté písmená, tmavý tieň, čierny obrys so žltým okrajom, žlté vlnité pásy vo výplni (destination-in). `dyspo` a `sahr` zostávajú v bublinovom štýle. Overené: textúra uložená do PNG, snímka z blízka, 0 chýb konzoly.
+
+### 2026-12-21 – BMX model cyklistu (Claude Haiku 5.5)
+- **Zmena:** `cycModel()` v `src/cyclists.js` je prepísaný na BMX: 20" kolesá (polomer ~0,27 m, pneumatika, ráfik, 12 lúčov), nízky rám (horná a spodná trubka, sedlová trubka, dvojité vzpery, vidlica), prevodník, zadná kazeta, pedále na zadnej osi, vysoké riadidlá s rukoväťami a nízke malé sedlo. Všetko sa zlúči do jednej siete (`flatMergeNode`, kľúč `bmx`+farba).
+- **Jazdec:** výška sedla v `drawRider` upravená z `HY=.99` na `HY=.82` (sedlo ~0,81 m), aby jazdec sedel na nízkom BMX. Ostatné konštanty pozy ostali.
+- **Overené:** headless test (GPU), snímka zblízka bicykla s jazdcom (`bmx-close.jpg`), 0 chýb konzoly. Nie je overený výkon pri 30 cyklistoch na mobile ani pád a zdvihnutie bicykla.
+- Nič nie je commitnuté.
+
+### 2026-12-21 – oprava graffiti a BMX (Claude Opus 5.5)
+- **Graffiti (`src/graffiti.js`, prepísaný):** namiesto písma Arial Black vlastné písmená na mriežke (`GRF_GLYPH`: d, o, s, a, y, p, h, r) kreslené vrstvami tieň → okraj → obrys → výplň → vlnky/lesk → otvory, takže sa susedné písmená zlejú ako v skutočnom piece. Štýly `GRF_STYLE`: `dosa0` podľa fotky 1 (biela výplň, čierny obrys, žltý okraj), `dosa1` podľa fotky 2 (oranžová, modrý okraj, žlté vlnky), `dyspo` a `sahr` bublinové (odhad farieb). Bez umelého rozstreku.
+- **Opravené chyby:** ploška mala iný pomer strán ako plátno (písmo bolo zdeformované); nástrek visel 2,4 m vysoko cez okná – teraz 1,3 m vysoký od 0,3 m nad najvyšším terénom pod ním (pod oknami pivníc, ako na fotkách); smer von zo steny cez test bodu v pôdoryse (aj nekonvexné budovy); bez `DoubleSide` (zozadu nebol zrkadlovo otočený nápis); nie vždy v strede steny.
+- **BMX (`cycModel`, `drawRider`):** os riadenia sklonená ~74° s vidlicou mieriacou do predného náboja, korunka vidlice, krátky predstavec, riadidlá so stúpačkami do V, priečkou a rukoväťami vo výške rúk; prevodník, reťaz a zadné koliesko na pravej strane; pegy na zadnej osi. Kľuky s pedálmi sú samostatná malá sieť (`g.userData.crank`), ktorú `drawRider` otáča podľa fázy šliapania – chodidlá sú na pedáloch. Geometrie sedla, kľuky a pedálu sú zdieľané v `cycModel.k`.
+- **Overené:** textúry všetkých pezdí uložené do PNG, snímky všetkých 6 nástrekov z ulice, BMX zboku z oboch strán a v dvoch fázach šliapania; 0 chýb konzoly. Neoverené: výkon (o 1 volanie kreslenia viac na cyklistu), pád bicykla.
+- Nič nie je commitnuté.
+
+### 2026-12-22 – Claude Code: výkon (tiene stromov, dlaždice za hmlou, cyklisti, HUD)
+- **Tiene stromov (`src/shadows.js`, nový modul za `knock.js`):** stromy dlaždíc (`buildTreesTile`) už nemajú `castShadow`; tieň vrhajú 4 pomocné `InstancedMesh` (`TREE_SH.im`, strop `CAP` 4 096 na druh) s kópiami stromov, ktoré zasahujú do tieňovej kamery. Výber sa prepočíta po posune o 8 m, pri zmene slnka, pri páde stromu a každé 2 s. Na obrazovku sa nekreslia (`onBeforeRender` dá `count=0`; tieňová mapa v r128 tento háčik nevolá).
+- **Guľa stromu:** geometrie `TREE_KIT` mali umelú guľu 320 m, takže `imCullOn` stromy mimo záberu prakticky neorezal. Teraz je skutočná.
+- **Mobil:** tieňová mapa každý 2. snímok (`shadowStep`; hneď pri posune nad 6 m). Auto hráča do nej nejde, má mäkkú škvrnu (`carBlobUpdate`). Tiene ostatných vozidiel môžu o snímok meškať.
+- **Dlaždice za hmlou (`tilesFogCull`, tiles.js):** celá dlaždica s najmenšou hĺbkou pred kamerou za `fog.far+10` sa skryje (obal `t.fogB` zo sietí, najviac jeden za snímku). Pri satelite nie.
+- **Cyklisti:** všetky bicykle sú 2 `InstancedMesh` (`CYC_IM`, `cycFlush` pred vykreslením), farba laku cez atribút `aPaint`. `c.mesh` je len nosič polohy, nie je v scéne.
+- **HUD:** `hudText` zapisuje text len pri zmene; `renderMiniStep` kreslí minimapu ~30× (mobil ~20×) za sekundu, veľkú mapu každý snímok.
+- **Autobusy:** stará špička ~70 ms sa nepotvrdila (4× spomalený procesor, 70 zmien linky: `updateBuses` najviac 2,9 ms) – bez zmeny.
+- **Merané** (headless GPU; štart / centrum / Vinohrady / Kozárovce): PC volania 814/591/548/583 → 657/407/415/483, tis. trojuholníkov 1492/1818/1701/1048 → 867/1000/915/702. Emulácia mobilu volania 655/476/455/478 → 515/344/336/370, tis. trojuholníkov 1271/1615/1521/934 → 713/927/745/551. Mobil so 4× spomaleným procesorom počas pohybu, čas JS na snímku (medián; centrum / Vinohrady / Kozárovce): 27,8/20,7/17,7 → 24,0/15,3/14,1 ms.
+- **Overené:** `node --check`; 10 pohľadov v `?dev` novým a pôvodným spôsobom v tej istej stránke: tiene stromov zhodné (najviac 14 px), za hmlou sa líši do ~600 px na horizonte (kopce, ktoré predtým odrezal zahmlený terén), nočné rozdiely robí animácia. Cyklista (pád, tieň), pád stromu, let v 300 / 1 000 / 1 700 m so satelitom, 0 chýb konzoly.
+- **Zostáva:** skutočný telefón (`?fps`); škvrna pod kamiónom, kombajnom a pri skoku nepozretá. Nič nie je commitnuté.
