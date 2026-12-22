@@ -861,7 +861,7 @@ function buildShopDetails(){
     const np=Math.max(1,Math.min(3,Math.floor(ca*2/6)));
     for(let k=0;k<np;k++){ const u=(k-(np-1)/2)*6, x=cx+ux*u, z=cz+uz*u, g=groundH(x,z);
       box(x,z,nx,nz,.55,.3,g,g+1.75,col.setHex(0xf2f3f4)); box(x,z,nx,nz,.57,.32,g+1.75,g+2.05,col.setHex(br.band));
-      const pb={ pts:[[-.6,-.35],[.6,-.35],[.6,.35],[-.6,.35]].map(([a,t])=>({ x:x+nx*a+ux*t, z:z+nz*a+uz*t })), cx:x, cz:z, area:.8, levels:0, type:'pump', noRender:true, id:-7000-nFuel*10-k, rad:1.5 };
+      const pb={ pts:[[-.6,-.35],[.6,-.35],[.6,.35],[-.6,.35]].map(([a,t])=>({ x:x+nx*a+ux*t, z:z+nz*a+uz*t })), cx:x, cz:z, area:.8, levels:0, type:'pump', pump:true, noRender:true, id:-7000-nFuel*10-k, rad:1.5 };
       W.buildings.push(pb); W.bldGrid.add(x,z,pb); }
     // cenový pylón pri ceste
     if(nr){ const dx=cx-nr.x, dz=cz-nr.z, d=Math.hypot(dx,dz)||1, tx=nr.x+dx/d*(nr.seg.hw+3.2), tz=nr.z+dz/d*(nr.seg.hw+3.2), g=groundH(tx,tz);

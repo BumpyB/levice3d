@@ -213,6 +213,7 @@ function physBldCollide(R) {
       else { const push = R - md; car.x += nx * push; car.z += nz * push; }
       const vn = car.vx * nx + car.vz * nz;
       if (vn < 0) { car.vx -= vn * 1.5 * nx; car.vz -= vn * 1.5 * nz; }
+      if (b.pump && vn < 0) fuelPumpHit(b, -vn);               // tankovací stojan vybuchne (fuel.js)
     }
   }
 }

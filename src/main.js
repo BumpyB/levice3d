@@ -86,7 +86,7 @@ window.addEventListener('keydown', e=>{
   if(e.code==='KeyR' && state==='drive' && FOOT.on){ if(!e.repeat) footReload(); }   // pešo: prebiť pištoľ
   if(state==='drive' && FOOT.on && !e.repeat){ if(e.code==='KeyQ') footWeapon(1); else if(/^Digit[123]$/.test(e.code)) footWeapon(FOOT_WPN_ORDER[+e.code[5]-1]); }   // pešo: Q / 1–3 = zbraň
   else if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
-  if(e.code==='KeyV' && !e.repeat && !JET.on && state!=='dev'){ if(FOOT.on) showMsg('Najprv nastúp do auta (E)',1400); else if(RACE.phase==='count'||RACE.phase==='run') showMsg('Počas pretekov sa vozidlo nemení',1400); else nextCar(); }                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
+  if(e.code==='KeyV' && !e.repeat && !JET.on && !arrestBusy && state!=='dev'){ if(FOOT.on) showMsg('Najprv nastúp do auta (E)',1400); else if(RACE.phase==='count'||RACE.phase==='run') showMsg('Počas pretekov sa vozidlo nemení',1400); else nextCar(); }                     // prepnúť auto: Peugeot 307 → BMW M5 → M5 Camo → Felicia → Zetor
   if(e.code==='KeyN' && !e.repeat && state==='drive'){                     // L-39 / MiG-29: nastúpiť z auta pri stojane / vystúpiť na zemi (src/l39.js, src/jet.js)
     if(JET.on){ if(JET.type==='l39') l39Exit(); else jetExit(); }
     else if(FOOT.on && (l39Near() || jetNear())){ footEnter(true,false); if(l39Near()) l39Enter(); else jetEnter(); }   // pešo k lietadlu: auto sa presunie k stroju pri vystúpení
@@ -558,7 +558,8 @@ function loop(tms){
 
   if(JET.on){ if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; jetCamera(dt); }
   else if(FOOT.on){ footMesh(dt); footCamera(dt); }   // auto stojí zaparkované, motor nebeží
-  else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); }
+  else { updateTransmission(dt); updateEngine(); updateCarMesh(dt); updateCamera(dt); fuelCamera(); }
+  fuelFx(dt);   // výbuch benzínky (fuel.js)
   footFx(dt);   // stopovka, dopady a výbuchy pištole dohasnú aj po nastúpení
   const menuVeh= state==='menu' && MENU.phase==='veh' && MENU.cards.length>0;   // výber vozidla: kreslí sa len showroom
   if(state==='menu' && MENU.phase==='place') menuOrbitCam(dt);                 // výber miesta: kamera krúži okolo vozidla

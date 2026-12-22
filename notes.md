@@ -1757,4 +1757,18 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Odhady:** šírka a jej rozšírenie k päte, rozmery predmetov okolo, nadpis druhej tabule, obsah tabúľ je len naznačený.
 - **`media/nacitanie.mp4`:** nanovo nahraný klip `siklos`. Zálohy v `/tmp/levice/` (`nacitanie-pred-siklosom.mp4`, `klip-siklos-stary.mp4`).
 - **Overené (GPU):** `node --check`; pešo hore na plošinu a dolu, múriky, prechod popod oblúk pešo aj autom, auto na schody nejde; súmrak a noc na PC aj emulácii mobilu; 0 chýb konzoly.
-- **Zostáva:** pamätník v noci nie je nasvietený (v skutočnosti je); satelitný pohľad, prelet a výkon nemerané.
+- **Zostáva:** satelitný pohľad, prelet a výkon nemerané.
+
+### 2026-12-22 – Claude Code: nočné nasvietenie Šiklóša
+- `src/siklos.js`: `sklNightLit(mat, lamps)` pridá materiálom pamätníka (steny, schody, sokel, zábradlia, hviezda, tabuľa, vlajka) v shaderi svetlo troch reflektorov podľa vzdialenosti a normály, riadené `DN.uNight`. Žiadne nové svetlo v scéne nepribudlo. Schodisko a plošina za múrikmi dostanú len slabý odraz.
+- `sklNightGlow` / `sklGlowMat`: žiara šošoviek, viditeľné lúče a škvrna na tráve (aditívne, cez deň sa vo vertex shaderi zahodia, v hmle slabnú).
+- Dva stožiare sú z OSM (`SKL_POLES`). Nízky reflektor pred hviezdou a tabuľou (`SKL_SPOT`), farba a sila svetla sú **odhad**, nočnú fotku nemáme.
+- Overené: `node --check`, snímky noc / súmrak / deň na PC a noc v emulácii mobilu (GTX 1060), konzola bez chýb. Pozor: v `?dev` stojí auto pri kamere a jeho reflektor môže stenu presvietiť.
+- Zostáva: výkon a skutočný telefón nemerané; osvetlenie nevrhá tiene.
+
+### 2026-12-22 – Claude Code: výbuch benzínky po náraze do stojana
+- **Správanie:** náraz vozidlom do ostrovčeka s tankovacím stojanom rýchlosťou aspoň 18 km/h kolmo naň (`FUEL_BOOM_V` = 5 m/s) → výbuch, po ňom do 3 susedných stojanov (do 22 m), horiaci vrak, scéna „VÝBUCH“ a pokračovanie pred nemocnicou s opraveným autom. Pomalšie ťuknutie auto len odrazí. Naháňačka skončí, počítadlo chodcov sa vynuluje, rozbehnuté preteky sa zrušia.
+- **`src/fuel.js`:** `fuelPumpHit` (volá `physBldCollide`), `fuelExplode`, `fuelFx` a `fuelCamera` (volá `loop`; záber zboku, lebo kamera za autom je nad prístreškom). Kolízne telo stojana má `pump:true` (aj všeobecné benzínky v `buildings.js`).
+- **`src/police.js`:** spoločná `arrestScene(cls, nadpis, text, ms)` namiesto dvoch kópií v `arrestSequence` a `footDie`. Kláves V počas týchto scén nemení vozidlo.
+- **Overené (GPU):** `node --check`; 3 m/s nevybuchne, 14 m/s vybuchne; všetkých 10 vozidiel vrátane kamióna s návesom; deň, noc, emulácia mobilu; zatknutie, Phantom a smrť pešo cez spoločnú scénu.
+- **Zostáva:** stojan ani prístrešok sa výbuchom nezničia (sú v zlúčenej sieti), nádrž LPG nevybuchuje; náraz ukradnutým autom, počas naháňačky a počas rozbehnutých pretekov neskúšaný. Nič nie je commitnuté.

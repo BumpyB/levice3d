@@ -159,7 +159,7 @@ function fuelCanopy(F, br){
   const at=(u,v)=>({ x:o.cx+o.ux*u-o.uz*v, z:o.cz+o.uz*u+o.ux*v }), bad=(u,v)=>{ let d=1e9; for(const k of [-2,0,2]){ const p=at(u+k,v), nr=nearestRoad(p.x,p.z); if(nr) d=Math.min(d,nr.d-nr.seg.hw-.6); } return Math.max(0,-d); };
   for(let r=0;r<rows;r++){ const v0=rows>1? (r? 1 : -1)*o.b*.48 : 0; let sv=v0, sc=1e9;
     for(let k=0;k<9;k++){ const v=v0+(k%2? 1 : -1)*Math.ceil(k/2)*.5; if(Math.abs(v)>o.b-1) continue; if(rows>1 && Math.abs(v)<2) continue; let s=0; for(let i=0;i<n;i++) s+=bad((i-(n-1)/2)*gap,v); if(s<sc-.01){ sc=s; sv=v; } }
-    for(let i=0;i<n;i++){ const p=at((i-(n-1)/2)*gap,sv); let inside=pointInPoly(p.x,p.z,pts); if(!inside) continue; const g=groundH(p.x,p.z), P=farmParts(); fuelIsland(P,br,y1-g,!F.small,F.lpg); vmPut(P,p.x,g,p.z,ry); artBarrier(p.x,p.z,4.5,1.2,ang,'fuel-is'+(FUEL_ST.isl++),g+2); } }
+    for(let i=0;i<n;i++){ const p=at((i-(n-1)/2)*gap,sv); let inside=pointInPoly(p.x,p.z,pts); if(!inside) continue; const g=groundH(p.x,p.z), P=farmParts(); fuelIsland(P,br,y1-g,!F.small,F.lpg); vmPut(P,p.x,g,p.z,ry); artBarrier(p.x,p.z,4.5,1.2,ang,'fuel-is'+(FUEL_ST.isl++),g+2).pump=true; } }
   if(F.small) for(const p of pts){ const dx=o.cx-p.x, dz=o.cz-p.z, l=Math.hypot(dx,dz), x=p.x+dx/l*.4, z=p.z+dz/l*.4, g=groundH(x,z), P=farmParts(); P.box(fuelMat('st',0xc8ccd0),.16,y1-g,.16,0,(y1-g)/2,0); vmPut(P,x,g,z,ry); }
   // svietidlá v podhľade
   for(let u=-o.a+1.6;u<=o.a-1.4;u+=F.small? 2 : 4) for(let v=-o.b+1.5;v<=o.b-1.3;v+=F.small? 2 : 3.4){ const p=at(u,v); if(pointInPoly(p.x,p.z,pts)) L.box(lamp,.8,.05,.8,u,-.02,v); }
@@ -207,10 +207,67 @@ function fuelSpill(F){
 function buildFuel(){
   let n=0; for(const F of FUEL){ try{ const br=fuelBrand(F); let c={ x:F.x, z:F.z }; fuelPad(F);
     if(F.C) fuelSpill(F);
-    if(F.C) c=fuelCanopy(F,br); else if(F.at){ const x=F.x+F.at[0], z=F.z+F.at[1], g=groundH(x,z), P=farmParts(); fuelIsland(P,br,0,false); vmPut(P,x,g,z,0); artBarrier(x,z,4.5,1.2,0,'fuel-is'+(FUEL_ST.isl++),g+2); }   // samostatný výdajný stojan bez prístrešku
+    if(F.C) c=fuelCanopy(F,br); else if(F.at){ const x=F.x+F.at[0], z=F.z+F.at[1], g=groundH(x,z), P=farmParts(); fuelIsland(P,br,0,false); vmPut(P,x,g,z,0); artBarrier(x,z,4.5,1.2,0,'fuel-is'+(FUEL_ST.isl++),g+2).pump=true; }   // samostatný výdajný stojan bez prístrešku
     if(!F.small) fuelShop(F,br,c.x,c.z); else if(F.b) fuelShop(F,br,c.x,c.z);
     for(const k of F.kiosk||[]){ const x=F.x+k[0], z=F.z+k[1], g=groundH(x,z), P=farmParts(); P.box(fuelMat('wall2',0xe9eaea),4,2.9,3.4,0,1.3,0); P.box(fuelMat('b'+br.band,br.band),4.3,.4,3.7,0,2.9,0); P.box(fuelMat('pd',0x2b3035),1.6,1.1,.05,-.8,1.6,1.72); P.box(fuelMat('pd',0x2b3035),.9,2,.05,1.1,1.0,1.72); vmPut(P,x,g,z,Math.atan2(c.x-x,c.z-z)); artBarrier(x,z,4,3.4,-Math.atan2(c.x-x,c.z-z),'fuel-ki'+(FUEL_ST.n++),g+3); }
     if(F.tank) fuelTank(F,F.x+F.tank[0],F.z+F.tank[1],F.tank[2]);
     fuelPylon(F,br); n++; }catch(e){ console.warn('Benzínka '+F.name+' '+F.where+': '+e.message); } }
   console.log('Benzínky: '+n+', ostrovčeky '+FUEL_ST.isl);
 }
+
+// --- náraz auta do ostrovčeka so stojanom: výbuch, horiaci vrak a pokračovanie pred nemocnicou ---
+const FUEL_BOOM_V=5;                                  // m/s kolmo na stojan (18 km/h) – pomalé ťuknutie pri parkovaní nevybuchne
+const FUEL_FX={ booms:[], queue:[], cam:null, wreck:null };
+// volá physBldCollide (physics.js); v = rýchlosť nárazu smerom do prekážky
+function fuelPumpHit(b, v){
+  if(v<FUEL_BOOM_V || state!=='drive' || arrestBusy || FOOT.on || JET.on) return;
+  fuelExplode(b);
+}
+function fuelBoom(x, z, k){
+  let B=FUEL_FX.booms.find(q=>!q.g.visible); if(!B){ B=jetMakeBoom(); FUEL_FX.booms.push(B); }
+  jetBoomStart(B,new THREE.Vector3(x,groundH(x,z)+1.2,z),k); jetSfx('boom',Math.min(1,.6*k)); look.shake=1;
+}
+// volá loop(): naplánované ďalšie výbuchy a dohasínanie
+function fuelFx(dt){
+  for(let i=FUEL_FX.queue.length-1;i>=0;i--){ const q=FUEL_FX.queue[i]; if((q.t-=dt)<=0){ FUEL_FX.queue.splice(i,1); fuelBoom(q.x,q.z,q.k); } }
+  for(const B of FUEL_FX.booms) jetBoomStep(B,dt);
+  if(FUEL_FX.cam && RESCUE.wrecks.includes(FUEL_FX.wreck)) rescueWreckStep(FUEL_FX.wreck,dt);   // updateRescue mimo jazdy vraky nehýbe – oheň by nebolo vidno
+}
+// záber na výbuch zboku a zdola: bežná kamera za autom je nad prístreškom a ten by všetko zakryl
+function fuelCamStart(b){
+  let best=null; const a0=car.h+Math.PI;
+  for(const k of [.5,-.5,1,-1,1.6,-1.6,2.2,-2.2,3]) for(const R of [30,22]){ const x=b.cx+Math.cos(a0+k)*R, z=b.cz+Math.sin(a0+k)*R;
+    if(!inBuilding(x,z) && !losBlocked(x,z,b.cx,b.cz)){ best=best||{ x, z }; } }
+  if(!best) best={ x:b.cx+Math.cos(a0)*22, z:b.cz+Math.sin(a0)*22 };
+  FUEL_FX.cam={ x:best.x, z:best.z, tx:b.cx, tz:b.cz, y:Math.max(groundH(best.x,best.z),groundH(b.cx,b.cz))+3, ty:groundH(b.cx,b.cz)+2.6 };
+}
+// volá loop() po updateCamera
+function fuelCamera(){
+  const C=FUEL_FX.cam; if(!C) return; const s=look.shake*.5, r=()=>(Math.random()-.5)*s;
+  camera.position.set(C.x+r(),C.y+r(),C.z+r()); camera.lookAt(C.tx,C.ty,C.tz);
+}
+async function fuelExplode(b){
+  arrestBusy=true; hornOff();
+  if(RACE.phase!=='off') raceStop('');                // skôr než state='arrest' – inak by preteky hlásili zatknutie
+  state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
+  fuelCamStart(b); fuelBoom(b.cx,b.cz,1);
+  // susedné stojany tej istej stanice chytia od prvého
+  const near=WORLD.buildings.filter(o=>o.pump && o!==b && Math.hypot(o.cx-b.cx,o.cz-b.cz)<22).sort((p,q)=>Math.hypot(p.cx-b.cx,p.cz-b.cz)-Math.hypot(q.cx-b.cx,q.cz-b.cz)).slice(0,3);
+  near.forEach((o,i)=>FUEL_FX.queue.push({ t:.45+i*.4, x:o.cx, z:o.cz, k:.9 }));
+  // z auta ostane horiaci vrak (rescue.js), skutočné auto sa skryje, kým hráč nie je v nemocnici
+  if(carGroup){ updateCarMesh(.016);                  // model presne na mieste nárazu (kreslí sa až po fyzike)
+    const W=FUEL_FX.wreck=rescueWreck([carGroup,...(CAR.extra||[])],{ x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW },1); if(W) W.burn=.6; fuelCarShow(false); }
+  // ľudia naokolo: blízkych zhodí, ostatní utekajú (do počítadla sa neráta – v nemocnici sa aj tak vynuluje)
+  const d=new THREE.Vector3(); for(const H of footHumans()){ const dx=H.x-b.cx, dz=H.z-b.cz, l=Math.hypot(dx,dz); if(l<10) H.hit(d.set(l>.1? dx/l : 1,0,l>.1? dz/l : 0),3); }
+  footPanic(b.cx,b.cz,60);
+  showMsg('💥 Narazil si do tankovacieho stojana!',2400);
+  await new Promise(r=>setTimeout(r,2800));           // výbuch ešte vidno
+  stopPolice();
+  await arrestScene('dead','💥 VÝBUCH','Narazil si do <b>tankovacieho stojana</b> a benzínka vyletela do vzduchu.<br>Záchranka ťa odviezla do nemocnice…',3200);
+  footMenuReset(); phantomHospitalRelease();          // ukradnuté auto zhorelo – späť vlastné, pred nemocnicou; počítadlo chodcov od nuly
+  fuelCarShow(true); FUEL_FX.cam=FUEL_FX.wreck=null;
+  await arrestScene('s3','🏥 Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – popálený, ale živý.<br>Pred vchodom ťa čaká opravené auto. Pri stojanoch nabudúce brzdi!',3800);
+  document.getElementById('arrest').className=''; state='drive'; arrestBusy=false;
+  showMsg('🚗 Jazdíme ďalej – od nemocnice',2500);
+}
+function fuelCarShow(on){ if(carGroup) carGroup.visible=on; for(const o of CAR.extra||[]) o.visible=on; }

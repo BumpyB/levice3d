@@ -88,31 +88,35 @@ function policeBeacons(K){
 }
 // zatknutie: 3 scény (zatknutý → facka → prepustenie pri Kostole sv. Michala), potom jazda pokračuje
 let arrestBusy=false;
+// jedna scéna cez celú obrazovku (zatknutie, smrť pešo, výbuch benzínky); ťuknutie, medzerník alebo Enter ju preskočí
+function arrestScene(cls, b, t, ms){
+  const el=document.getElementById('arrest');
+  return new Promise(res=>{ el.className='on '+cls; el.querySelector('.big').textContent=b; el.querySelector('.txt').innerHTML=t;
+    let done=false; const fin=()=>{ if(done) return; done=true; clearTimeout(to); el.removeEventListener('pointerdown',fin); window.removeEventListener('keydown',kf); res(); };
+    const kf=e=>{ if(e.code==='Space'||e.code==='Enter') fin(); };
+    const to=setTimeout(fin,ms); setTimeout(()=>{ if(done) return; el.addEventListener('pointerdown',fin); window.addEventListener('keydown',kf); },400); });
+}
 async function arrestSequence(){
   if(arrestBusy) return; arrestBusy=true;
   const P=POLICE, n=hits; sirenStop(); P.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on');
   state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; hornOff();
   arrestMusicStart();
-  const el=document.getElementById('arrest'), big=el.querySelector('.big'), txt=el.querySelector('.txt');
-  const scene=(cls,b,t,ms)=>new Promise(res=>{ el.className='on '+cls; big.textContent=b; txt.innerHTML=t;
-    let done=false; const fin=()=>{ if(done) return; done=true; clearTimeout(to); el.removeEventListener('pointerdown',fin); window.removeEventListener('keydown',kf); res(); };
-    const kf=e=>{ if(e.code==='Space'||e.code==='Enter') fin(); };
-    const to=setTimeout(fin,ms); setTimeout(()=>{ el.addEventListener('pointerdown',fin); window.addEventListener('keydown',kf); },400); });
+  const el=document.getElementById('arrest');
   if(P.phantom){   // náraz do Rolls-Royce Phantom: prefackajú ťa tak, že sa preberieš v nemocnici
     P.phantom=false; P.MAX=3;
-    await scene('s1','🚔 ZATKNUTÝ!', 'Narazil si do <b>Rolls-Royce Phantom</b>.<br>Majiteľ už volal svojim známym na polícii…', 3200);
+    await arrestScene('s1','🚔 ZATKNUTÝ!', 'Narazil si do <b>Rolls-Royce Phantom</b>.<br>Majiteľ už volal svojim známym na polícii…', 3200);
     slapSound(); setTimeout(slapSound,260); setTimeout(slapSound,520);
-    await scene('s2','👋👋👋 PLESK! PLESK! PLESK!', 'Policajti a šofér Phantomu ti vylepili toľko faciek,<br>že sa ti zatmelo pred očami…', 3600);
+    await arrestScene('s2','👋👋👋 PLESK! PLESK! PLESK!', 'Policajti a šofér Phantomu ti vylepili toľko faciek,<br>že sa ti zatmelo pred očami…', 3600);
     phantomHospitalRelease();
-    await scene('s3','🏥 Nemocnica Levice', 'Prebral si sa pred <b>nemocnicou</b> s obviazanou hlavou.<br>Počítadlo zrazených chodcov je vynulované. Phantomy obchádzaj!', 3800);
+    await arrestScene('s3','🏥 Nemocnica Levice', 'Prebral si sa pred <b>nemocnicou</b> s obviazanou hlavou.<br>Počítadlo zrazených chodcov je vynulované. Phantomy obchádzaj!', 3800);
     el.className=''; state='drive'; arrestBusy=false; arrestMusicStop();
     showMsg('🚗 Jazdíme ďalej – od nemocnice', 2500); return;
   }
-  await scene('s1','🚔 ZATKNUTÝ!', 'Polícia ťa zadržala za zrazenie <b>'+n+'</b> chodcov.<br>Ruky na kapotu!', 3200);
+  await arrestScene('s1','🚔 ZATKNUTÝ!', 'Polícia ťa zadržala za zrazenie <b>'+n+'</b> chodcov.<br>Ruky na kapotu!', 3200);
   slapSound();
-  await scene('s2','👋 PLESK!', 'Pani podporučíčka ti na stanici vylepila poriadnu facku.<br><i>„Aby si si to zapamätal!“</i>', 3400);
+  await arrestScene('s2','👋 PLESK!', 'Pani podporučíčka ti na stanici vylepila poriadnu facku.<br><i>„Aby si si to zapamätal!“</i>', 3400);
   releaseAtChurch();
-  await scene('s3','⛪ Prepustený', 'Pustili ťa pred policajnou stanicou na <b>ulici Sv. Michala</b> pri kostole.<br>Počítadlo zrazených chodcov je vynulované. Jazdi opatrne!', 3600);
+  await arrestScene('s3','⛪ Prepustený', 'Pustili ťa pred policajnou stanicou na <b>ulici Sv. Michala</b> pri kostole.<br>Počítadlo zrazených chodcov je vynulované. Jazdi opatrne!', 3600);
   el.className=''; state='drive'; arrestBusy=false;
   arrestMusicStop();
   showMsg('🚗 Jazdíme ďalej – zo Sv. Michala', 2500);

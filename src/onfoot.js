@@ -675,16 +675,12 @@ async function footDie(why){
   await new Promise(r=>setTimeout(r,1800));                                 // pád na zem ešte vidno
   stopPolice();                                                             // koniec naháňačky (siréna, hudba, vrtuľník letí domov)
   state='arrest'; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
-  const el=document.getElementById('arrest'), big=el.querySelector('.big'), txt=el.querySelector('.txt');
-  const scn=(cls,b,t,ms)=>new Promise(res=>{ el.className='on '+cls; big.textContent=b; txt.innerHTML=t;
-    let done=false; const fin=()=>{ if(done) return; done=true; clearTimeout(to); el.removeEventListener('pointerdown',fin); window.removeEventListener('keydown',kf); res(); };
-    const kf=e=>{ if(e.code==='Space'||e.code==='Enter') fin(); };
-    const to=setTimeout(fin,ms); setTimeout(()=>{ el.addEventListener('pointerdown',fin); window.addEventListener('keydown',kf); },400); });
-  await scn('dead','💀 ZASTRELENÝ',why+'<br>Záchranka ťa odviezla do nemocnice…',3200);
+  const el=document.getElementById('arrest');
+  await arrestScene('dead','💀 ZASTRELENÝ',why+'<br>Záchranka ťa odviezla do nemocnice…',3200);
   F.downT=0; F.tilt=0; F.dead=false; F.hp=100;
   footEnter(true,false); footMenuReset();                                   // späť do vlastného auta (ukradnuté sa vráti do premávky)
   phantomHospitalRelease();                                                 // auto pred nemocnicou, počítadlo chodcov vynulované
-  await scn('s3','🏥 Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – lekári ťa zošili.<br>Polícia ťa už nehľadá, počítadlo zrazených chodcov je vynulované.',3800);
+  await arrestScene('s3','🏥 Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – lekári ťa zošili.<br>Polícia ťa už nehľadá, počítadlo zrazených chodcov je vynulované.',3800);
   el.className=''; state='drive'; arrestBusy=false;
   showMsg('🚗 Jazdíme ďalej – od nemocnice',2500);
 }
