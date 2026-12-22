@@ -99,6 +99,7 @@ function railCrossingsOnRoute(R){
 }
 function updateCrossings(dt){
   const C=CROSSINGS; if(!C.groups.length) return;
+  C.acc=(C.acc||0)+dt; if(C.acc<.045 && dt>0) return; dt=C.acc; C.acc=0;   // závory sa hýbu pomaly – stačí ~20× za sekundu
   C.t+=dt; const cars=[];
   for(const T of TRAINS.moving) for(const c of T.cars) if(c.cx!==undefined && c.mesh.visible) cars.push(c);
   const m=new THREE.Matrix4(), Z0=new THREE.Matrix4().makeScale(0,0,0), on=(C.t%1)<.5;

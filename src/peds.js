@@ -211,7 +211,7 @@ function pedTarget(){
     let k=0; for(const p of w.pts){ const dx=p.x-car.x, dz=p.z-car.z; if(dx*dx+dz*dz<R2) k++; }
     len+=k*WALK_STEP*(w.rural? .1 : 1);
   }
-  return pedTarget.n=Math.min(IS_TOUCH? 180 : PED_N, Math.round(len/PED_PER_M));   // mobil: menej chodcov (procesor)
+  return pedTarget.n=Math.min(PED_N, qual().peds, Math.round(len/PED_PER_M));   // počet podľa kvality obrazu (procesor)
 }
 function spawnAllPeds(){   // len toľko, koľko patrí k okoliu auta (pedTarget), ostatní sa skryjú
   pedTarget.at=0; const nT=pedTarget();
@@ -289,10 +289,13 @@ function hornScare(){
 const _e=new THREE.Euler(0,0,0,'YXZ'), _qt=new THREE.Quaternion(),
       _v=new THREE.Vector3(), _sv=new THREE.Vector3();
 let spawnBudget=0;
-function updatePeds(dt, live){
+// vzdialený chodec, ktorý len kráča, sa počíta každý 3. snímok s nazbieraným časom (updatePeds)
+let PED_TICK=0;
+function updatePeds(dt0, live){
+  PED_TICK++;
   if(!pedIM) return;
   const sp=Math.hypot(car.vx,car.vz), fx=Math.cos(car.h), fz=Math.sin(car.h);
-  spawnBudget=Math.min(spawnBudget+dt*60, 6);
+  spawnBudget=Math.min(spawnBudget+dt0*60, 6);
   const nT=pedTarget();
   for(let pi=0;pi<PEDS.length;pi++){ const p=PEDS[pi];
     if(pi>=nT && p.active && p.st==='walk'){   // nadbytočný (málo chodníkov – dedina): zmizne ďaleko alebo za autom
@@ -302,7 +305,11 @@ function updatePeds(dt, live){
       if(pi<nT && spawnBudget>=1){ spawnBudget--; if(!spawnPed(p, 150, PED_R)) p.active=false; } else p.active=false;
       if(!p.active){ hidePed(p.k); continue; }
     }
-    let mx=0, mz=0, moved=0;
+    let mx=0, mz=0, moved=0, dt=dt0;
+    if(live){ const ax=p.x-car.x, az=p.z-car.z, al=ax*fx+az*fz;
+      dt=p.adt=(p.adt||0)+dt0;
+      if((p.st==='walk'||p.st==='idle'||p.st==='cross') && p.y===0 && (PED_TICK+pi)%3 && (al<-45 || ax*ax+az*az>100*100)) continue;
+      p.adt=0; }
     if(live){
       // --- auto: zrážka / uhýbanie ---
       const px=p.x-car.x, pz=p.z-car.z;
@@ -389,7 +396,7 @@ function updatePeds(dt, live){
     }
     drawPed(p);
   }
-  updateBubble(dt);
+  updateBubble(dt0);
 }
 function hidePed(k){ PRS.rec[k].on=false; }
 // obálka švihu nôh: pri kroku drží ohyb kolien, po zastavení doznie

@@ -113,7 +113,7 @@ function trafficDespawn(C){ C.flat=null; C.crashV=0; C.yo=0; C.active=false; C.g
 // počet áut podľa dennej doby (v noci menej) – ako autobusy
 function trafficCap(){
   const L=typeof DN!=='undefined' && DN.L!==undefined? DN.L : 1;
-  return L<.35? Math.ceil(TRAFFIC.N*.3) : L<.6? Math.ceil(TRAFFIC.N*.6) : TRAFFIC.N;
+  const N=Math.min(TRAFFIC.N,qual().cars); return L<.35? Math.ceil(N*.3) : L<.6? Math.ceil(N*.6) : N;
 }
 function updateTraffic(dt, live){
   if(!TRAFFIC.ok){ if(WORLD && WORLD.roadGrid && CAR_MODELS.police && CAR_MODELS.police.kit) trafficInit(); if(!TRAFFIC.ok) return; }

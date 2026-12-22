@@ -112,8 +112,9 @@ function buildMochovce(){
       sp.position.set(Math.cos(a)*rt,T.h+1,Math.sin(a)*rt); grp.add(sp); }
     // para: obláčiky stúpajú z koruny, vietor ich unáša na východ (ako na siluete)
     if(T.steam) for(let k=0;k<12;k++){ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:ptex, fog:false, transparent:true, depthWrite:false }));
-      sp.userData={ T, ph:k/12+Math.random()*.04, w:.85+Math.random()*.3, sat:true }; sp.frustumCulled=false; scene.add(sp); MOCH.puffs.push(sp); }
+      sp.userData={ T, ph:k/12+Math.random()*.04, w:.85+Math.random()*.3, sat:true }; sp.frustumCulled=false; MOCH.puffs.push(sp); }
   }
+  if(MOCH.puffs.length){ MOCH.steam=puffMesh(ptex,MOCH.puffs); MOCH.steam.userData.sat=true; }   // celá para jedným volaním kreslenia (sky.js); sprity sú len nosiče polohy
   // komíny: kužeľ s červeno-bielymi pruhmi (textúra z mochovce.skp), navrchu prekážkové svetlá
   const chTex=mochTex('chimney',3,1), chM=mochHaze(new THREE.MeshPhongMaterial({ map:chTex, shininess:0 }));
   for(const C of MOCH.chims){
@@ -140,6 +141,7 @@ function mochSatVisible(sat){
   for(const C of MOCH.chims) C.mesh.visible=sat || Math.hypot(C.x-c.x,C.z-c.z)<MOCH_NEAR+400;
   if(MOCH.site){ const v=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z)<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v || sat; }
   for(const sp of MOCH.puffs) sp.visible=sp.userData.T.grp.visible;
+  if(MOCH.steam) puffFlush(MOCH.steam);   // aj pri prelínaní so satelitom – každý pohľad má viditeľné iné veže
 }
 // každý snímok: viditeľnosť (mochSatVisible), lampy, para
 function updateMochovce(dt){
@@ -285,7 +287,9 @@ function buildMochSite(){
   // cesty okolo (otvor v plote, kde ho cesta pretína)
   const roads=[]; for(const r of WORLD.roads){ if(!r.pts.some(q=>Math.hypot(q.x-MOCH.cx,q.z-MOCH.cz)<MOCH_SITE_R)) continue;
     const hw=(roadHW(r)||3); for(let i=0;i+1<r.pts.length;i++) roads.push({ a:r.pts[i], b:r.pts[i+1], hw }); }
-  const roadDist=(x,z)=>{ let bd=1e9, best=null; for(const s of roads){ const d=pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)-s.hw; if(d<bd){ bd=d; best=s; } } return { d:bd, s:best }; };
+  // úseky ciest v mriežke: susedné bunky dajú každú cestu do 40 m, ďalej na výsledku nezáleží (porovnáva sa s ≤ 6 m)
+  const rg=makeGrid(40), rq=[]; for(const s of roads){ const n=Math.max(1,Math.ceil(Math.hypot(s.b.x-s.a.x,s.b.z-s.a.z)/20)); for(let k=0;k<=n;k++) rg.add(s.a.x+(s.b.x-s.a.x)*k/n, s.a.z+(s.b.z-s.a.z)*k/n, s); }
+  const roadDist=(x,z)=>{ let bd=1e9, best=null; for(const s of rg.query(x,z,rq)){ const d=pointSegDist(x,z,s.a.x,s.a.z,s.b.x,s.b.z)-s.hw; if(d<bd){ bd=d; best=s; } } return { d:bd, s:best }; };
   const nearGate=(x,z,r)=>gates.some(g=>Math.hypot(g.x-x,g.z-z)<r);
   const fTex=mochFenceTex(), fMat=new THREE.MeshLambertMaterial({ map:fTex, transparent:true, alphaTest:.08, side:THREE.DoubleSide, depthWrite:false });
   // nízky prah: zmenšená textúra (mipmapa) má priehľadnosť pletiva ~0,28 – pri vyššom prahu by plot zďaleka zmizol, takto je z diaľky ako sivý závoj

@@ -186,12 +186,13 @@ function cycTarget(){
       if(!sg.road || !CYC_HW.has(sg.road.hw) || sg.road.bridge) continue;
       const mx=(sg.ax+sg.bx)/2-car.x, mz=(sg.az+sg.bz)/2-car.z; if(mx*mx+mz*mz>CYC_R*CYC_R) continue;
       len+=Math.hypot(sg.bx-sg.ax,sg.bz-sg.az); } }
-  return cycTarget.n=Math.min(CYC_N, Math.round(len/CYC_PER_M));
+  return cycTarget.n=Math.min(CYC_N, qual().cyc, Math.round(len/CYC_PER_M));
 }
-function updateCyclists(dt, live){
+function updateCyclists(dt0, live){
+  updateCyclists.n=(updateCyclists.n|0)+1;
   if(!cycRoads) return;
   const csp=Math.hypot(car.vx,car.vz), nT=cycTarget();
-  for(let ci=0;ci<CYCLISTS.length;ci++){ const c=CYCLISTS[ci];
+  for(let ci=0;ci<CYCLISTS.length;ci++){ const c=CYCLISTS[ci]; let dt=dt0;
     if(c.fall && c.P.shot && Math.hypot(c.x-car.x,c.z-car.z)>CYC_FAR){ c.P.shot=false; c.P.tilt=0; c.P.y=0; c.P.vy=0; cycPlace(c); continue; }   // zastrelený: keď hráč odíde, nový cyklista inde
     if(c.fall){ if(live) cycBike(c,dt); cycRider(c,dt,live); continue; }
     const cd=c.r? Math.hypot(c.x-car.x,c.z-car.z) : 1e9;
@@ -199,6 +200,7 @@ function updateCyclists(dt, live){
       if((c.r || c.mesh.visible) && (cd>CYC_FAR || (cd>200 && (c.x-car.x)*Math.cos(car.h)+(c.z-car.z)*Math.sin(car.h)<0))){ c.r=null; c.mesh.visible=false; hidePed(c.P.k); }
     } else if(cd>CYC_FAR) cycPlace(c);
     if(!c.r) continue;
+    if(live){ dt=c.adt=(c.adt||0)+dt0; if(cd>140 && cd<1e8 && (updateCyclists.n+ci)&1) continue; c.adt=0; }   // ďaleko každý 2. snímok
     let a=c.r.pts[c.i], b=c.r.pts[c.i+1], L=Math.hypot(b.x-a.x,b.z-a.z)||1;
     if(live){ c.t+=c.dir*c.v*dt/L; c.P.ped+=c.v*dt*1.6;
       while(c.t>1 || c.t<0){

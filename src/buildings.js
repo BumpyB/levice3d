@@ -643,13 +643,17 @@ async function buildTrees(){
   leafMat.userData.shared=true;
   const poplarGeo=new THREE.IcosahedronGeometry(1,1); poplarGeo.scale(1.7,10.5,1.7); poplarGeo.translate(0,14.5,0);   // stĺpovitá koruna topoľa (~4–25 m)
   // kmeň je súčasť siete koruny (aTr = 1 → farba kmeňa namiesto farby koruny): polovica volaní kreslenia stromov, aj v tieňoch
-  const withTrunk=(crown,sx,sy)=>{ const a=crown.index? crown.toNonIndexed() : crown, n=a.attributes.position.count, g=new THREE.BufferGeometry();
-    let b=null, nb=0; if(sx){ b=trunkGeo.toNonIndexed(); b.scale(sx,sy,sx); nb=b.attributes.position.count; }
+  const withTrunk=(crown,sx,sy,trunk)=>{ const a=crown.index? crown.toNonIndexed() : crown, n=a.attributes.position.count, g=new THREE.BufferGeometry();
+    let b=null, nb=0; if(sx){ b=(trunk||trunkGeo).toNonIndexed(); b.scale(sx,sy,sx); nb=b.attributes.position.count; }
     for(const k of ['position','normal']){ const A=new Float32Array((n+nb)*3); A.set(a.attributes[k].array); if(b) A.set(b.attributes[k].array,n*3); g.setAttribute(k,new THREE.BufferAttribute(A,3)); }
     g.setAttribute('aTr',new THREE.BufferAttribute(new Float32Array(n+nb).fill(1,n),1)); return sph(g); };
   leafMat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aTr;')
     .replace('#include <color_vertex>','#include <color_vertex>\n#ifdef USE_INSTANCING_COLOR\n if(aTr>.5) vColor.xyz=vec3(.435,.298,.18);\n#endif'); };   // 0x6f4c2e
   TREE_KIT={ crown:withTrunk(crownGeo,1,1), cone:withTrunk(coneGeo,1,1), bush:withTrunk(bushGeo,0), poplar:withTrunk(poplarGeo,1.3,2.55), leafMat };
+  { // jednoduché tvary pre vzdialené dlaždice (treesFarLod v shadows.js): o niečo širšie, aby silueta zostala rovnako plná
+    const T=new THREE.CylinderGeometry(.18,.28,3.4,3,1,true); T.translate(0,1.7,0); const ball=(r,sy,y,n)=>{ const g=new THREE.SphereGeometry(r*1.1,5,n); g.scale(1,sy/1.06,1); g.translate(0,y,0); return g; };
+    const cone=new THREE.ConeGeometry(2.2,7.6,5,1,true); cone.translate(0,5.2,0); const pop=ball(1,1,0,3); pop.translate(0,0,0); pop.scale(1.7,10.5,1.7); pop.translate(0,14.5,0);
+    TREE_KIT.low={ crown:withTrunk(ball(2.8,.85,5.5,2),1,1,T), cone:withTrunk(cone,1,1,T), bush:withTrunk(ball(1.15,.75,.75,2),0), poplar:withTrunk(pop,1.3,2.55,T) }; }
   const cnt=[0,0,0,0,0,0]; for(let i=0;i<TREES.n;i++) cnt[TREES.type[i]]++;
   console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+TREES.n+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+cnt[TI[t]]).join(', ')+')');
 }

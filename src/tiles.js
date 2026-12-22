@@ -38,7 +38,7 @@ function tilesInit(){
   treesSort();   // rozsahy stromov dlaždíc (buildings.js)
   // lesy okolia (v meste sú stromy z lidaru)
   for(const wd of W.woods){ const bb=bboxOf(wd,FOREST_CELL); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>{ if(!tileIsCity(t)) t.woods.push(wd); }); }
-  if(IS_TOUCH){ T.R_LOAD=900; T.R_KEEP=1150; }      // mobil: kratší dohľad (výkon, pamäť)
+  qualApply();      // dohľad podľa kvality obrazu (quality.js); mobil kratší
 }
 
 // stavba dlaždice po krokoch (generátor – každé yield = kúsok práce na jednu snímku)
@@ -102,6 +102,7 @@ async function tilesBoot(x,z,onProgress){
 // drobnosti dlaždice (stromy, lampy) sa ďaleko skryjú – za hmlou ich takmer nevidno a stoja veľa trojuholníkov a volaní kreslenia
 // (hlavne v lietadle, kde je postavených ~160 dlaždíc); hranica = koniec hmly + 100 m, najviac 1 150 m od okraja dlaždice
 function tilesLod(x,z){
+  treesFarLod(x,z);
   const R=Math.min(1150,(scene.fog? scene.fog.far : 950)+100);
   for(const t of TILES.list){ if(!t.lod) continue; const on=tileDist(t,x,z)<R; if(t.lodOn===on) continue; t.lodOn=on; for(const o of t.lod) o.visible=on; }
 }

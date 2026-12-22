@@ -47,8 +47,17 @@ function treeShadowUpdate(){
   for(const k in T.im){ const m=T.im[k], n=N[k]; m.count=n; m.visible=n>0; T.n+=n; if(n){ m.instanceMatrix.updateRange.count=n*16; m.instanceMatrix.needsUpdate=true; } }
 }
 
+// vzdialené stromy: jednoduchší tvar (koruna 10 plôch namiesto 20, kmeň 3-boký) – prepína sa celá dlaždica (tilesLod), s rezervou proti preblikávaniu
+function treesFarLod(x,z){
+  const D=qual().tree; for(const g of TREE_SH.grps){ if(!g.parent) continue;
+    const d=Math.hypot(Math.max(0,Math.abs(g.position.x-x)-TILE_SIZE/2),Math.max(0,Math.abs(g.position.z-z)-TILE_SIZE/2)), low= g.userData.low? d>D-40 : d>D;
+    if(low===!!g.userData.low) continue; g.userData.low=low;
+    for(const [k,im] of g.userData.treeSh) im.geometry= low? TREE_KIT.low[k] : TREE_KIT[k]; }
+}
+
 /* --- mobil: škvrna pod autom hráča --- */
-const CARBLOB={ o:null, grp:null };
+const CARBLOB={ o:null, grp:null, off:new Map() };   // off: vozidlo → siete, ktorým sa vypol tieň
+function carBlobOff(){ const B=CARBLOB; if(B.o) B.o.visible=false; if(B.grp){ for(const L of B.off.values()) for(const o of L) o.castShadow=true; B.off.clear(); B.grp=null; } }
 function carBlobInit(){
   const cv=document.createElement('canvas'); cv.width=64; cv.height=128; const g=cv.getContext('2d');
   g.filter='blur(7px)'; g.fillStyle='#000'; g.fillRect(13,13,38,102);
@@ -58,7 +67,7 @@ function carBlobInit(){
 function carBlobUpdate(){
   const B=CARBLOB; if(!B.o) carBlobInit();
   if(!carGroup || !carGroup.visible){ B.o.visible=false; return; }
-  if(B.grp!==carGroup){ B.grp=carGroup; carGroup.traverse(o=>{ if(o.isMesh) o.castShadow=false; }); }   // nové vozidlo: do tieňovej mapy nejde
+  if(B.grp!==carGroup){ B.grp=carGroup; if(!B.off.has(carGroup)){ const L=[]; carGroup.traverse(o=>{ if(o.isMesh && o.castShadow){ o.castShadow=false; L.push(o); } }); B.off.set(carGroup,L); } }   // nové vozidlo: do tieňovej mapy nejde
   const p=carGroup.position, y=surfaceH(p.x,p.z,p.y+1).h+ROAD_Y, up=Math.max(0,p.y-y), el=Math.max(.35,_shD.y), k=.45/el;
   B.o.position.set(p.x-_shD.x*k, y+.05, p.z-_shD.z*k);        // posunutá od slnka
   B.o.rotation.set(up>.3? 0 : carGroup.rotation.x, carGroup.rotation.y, up>.3? 0 : carGroup.rotation.z);
@@ -67,12 +76,18 @@ function carBlobUpdate(){
 }
 
 /* --- pred vykreslením scény (loop v main.js, devLoop v dev.js) --- */
-const SHSTEP={ n:0, x:1e9, z:1e9 };
+const SHSTEP={ n:0, x:1e9, z:1e9, cleared:false };
+const _shCol=new THREE.Color();
 function shadowStep(){
-  const M=renderer.shadowMap, S=SHSTEP;
-  if(IS_TOUCH){
+  const M=renderer.shadowMap, S=SHSTEP, mode=qual().shadow;
+  if(mode===2){ M.autoUpdate=true; if(CARBLOB.grp) carBlobOff(); }
+  else {
     const c=sun.target.position, far=Math.hypot(c.x-S.x,c.z-S.z)>6;          // presun auta alebo otočenie kamery: hneď
     M.autoUpdate=false; _shD.subVectors(sun.position,c).normalize(); carBlobUpdate();
+    if(mode===0){ const T=sun.shadow.map;                                     // bez tieňov: mapa sa raz vymaže na „všade svetlo“ (biela = najväčšia hĺbka)
+      if(!T) M.needsUpdate=true;
+      else if(!S.cleared){ const a=renderer.getClearAlpha(), t=renderer.getRenderTarget(); renderer.getClearColor(_shCol); renderer.setClearColor(0xffffff,1); renderer.setRenderTarget(T); renderer.clear(); renderer.setRenderTarget(t); renderer.setClearColor(_shCol,a); S.cleared=true; }
+      return; }
     if(!far && (++S.n&1)) return;
     S.x=c.x; S.z=c.z; M.needsUpdate=true; }
   treeShadowUpdate();

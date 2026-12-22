@@ -516,11 +516,12 @@ function* buildRoadsTile(t){
 }
 
 // voľné miesto (mimo ciest a budov)
+const _freeQ=[];
 function isFree(x,z,margin){
   const nr=nearestRoad(x,z); if(nr && nr.d < nr.seg.hw+margin) return false;
-  const out=[]; WORLD.bldGrid.query(x,z,out);
-  for(const b of out){
-    if(Math.hypot(b.cx-x,b.cz-z)>b.rad+margin) continue;
+  WORLD.bldGrid.query(x,z,_freeQ);   // spoločné pole a štvorce vzdialeností: pri štarte sa volá pre státisíce stromov
+  for(const b of _freeQ){ const dx=b.cx-x, dz=b.cz-z, R=b.rad+margin;
+    if(dx*dx+dz*dz>R*R) continue;
     if(pointInPoly(x,z,b.pts)) return false;
     for(let i=0;i<b.pts.length;i++){ const a=b.pts[i], c=b.pts[(i+1)%b.pts.length];
       if(pointSegDist(x,z,a.x,a.z,c.x,c.z)<margin) return false; }

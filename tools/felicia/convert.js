@@ -22,7 +22,7 @@ const { chromium } = require('playwright'); const open=require('./serve.js'); co
       headLens:['#f3f6f8',1,.15,0], chromeLight:['#d9dcdf',1,.3,.6], trim:['#2a2c2f',1,.7,0], trimDark:['#18191b',1,.75,0],
       alloy:['#b9bdc2',1,.35,.6], badgeGreen:['#2f6b2f',1,.4,0], badgeBlue:['#1d3f9c',1,.4,0], interior:['#303436',1,.9,0], tire:['#1b1c1e',1,.9,0],
       beaconL:['#ff1a1a',.92,.2,0], beaconR:['#ff1a1a',.92,.2,0], lightbar:['#141414',1,.5,.2] };
-    const matFor=(n,wheel)=>wheel? ({ material:'tire', Color_006:'alloy', Color_004:'trimDark' }[n]||'alloy') : n==='material'? 'paint' : (MAP[n]||'interior');
+    const matFor=(n,wheel)=>wheel? ({ material:'alloy', Color_006:'tire', Color_004:'trimDark' }[n]||'alloy') : n==='material'? 'paint' : (MAP[n]||'interior');
     // kabína: trojuholníky vnútri sa vynechajú (cez tónované sklá nie sú vidno)
     const inCabin=(x,y,z)=>x>2.29+.16&&x<3.89-.16&&y>.3&&y<1.38&&z>-3.86&&z<-1.42;
     const parts={};   // part -> mat -> {pos:[], nor:[]}

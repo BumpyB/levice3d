@@ -43,11 +43,29 @@ function buildHorizon(){
         sp.userData={ ph:k/nP+Math.random()*.05, w:.8+Math.random()*.4 }; sp.frustumCulled=false; grp.add(sp); T.puffs.push(sp);
       }
     }
+    // kreslenie: všetky veže 2 volaniami, všetka para 1 volaním (bolo ~66 volaní každý snímok, aj za kamerou); siete vyššie sú len nosiče polohy
+    const L=HORIZON.tw.slice(); HORIZON.im=[0,1].map(k=>{ const im=new THREE.InstancedMesh(geo,k? shade : mat,L.length); im.frustumCulled=false; for(const T of L) grp.remove(T.o[k]); scene.add(im); return im; }); HORIZON.imT=L;
+    HORIZON.steam=puffMesh(ptex,L.reduce((a,T)=>a.concat(T.puffs),[])); for(const p of HORIZON.steam.userData.list) grp.remove(p);
     // hlavné výrobné bloky elektrárne (reaktorové budovy) – kvádre pri vežiach
     if(typeof MOCH!=='undefined') for(const B of MOCH.sil){
       const m=new THREE.Mesh(new THREE.BoxGeometry(B.w,B.h,B.d).translate(0,B.h/2,0), new THREE.MeshBasicMaterial({ color:new THREE.Color(B.col).multiplyScalar(.92).lerp(sky,.42), fog:false }));
       m.rotation.y=-B.rot; const T=add(B.x,B.z,-1,[m]); T.hh=B.h; }
   }
+}
+// obláčiky (nosiče Sprite: poloha, mierka, nepriehľadnosť) v jednej sieti štvorcov otočených ku kamere
+function puffMesh(tex,list){
+  const n=list.length, g=new THREE.BufferGeometry(), P=new Float32Array(n*12), C=new Float32Array(n*16).fill(1), U=new Float32Array(n*8), I=new Uint16Array(n*6);
+  for(let i=0;i<n;i++){ U.set([0,0,1,0,1,1,0,1],i*8); I.set([0,1,2,0,2,3].map(k=>k+i*4),i*6); }
+  g.setAttribute('position',new THREE.BufferAttribute(P,3)); g.setAttribute('color',new THREE.BufferAttribute(C,4)); g.setAttribute('uv',new THREE.BufferAttribute(U,2)); g.setIndex(new THREE.BufferAttribute(I,1));
+  const src=list[0] && list[0].material, m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({ map:tex, vertexColors:true, transparent:true, depthWrite:false, fog:src? src.fog : false }));
+  m.name='para'; m.frustumCulled=false; m.userData.list=list; scene.add(m); return m;
+}
+function puffFlush(m){
+  camera.updateMatrixWorld(); const L=m.userData.list, e=camera.matrixWorld.elements, P=m.geometry.attributes.position, C=m.geometry.attributes.color; let n=0;
+  const o=L.find(s=>s.visible); m.visible=!!o; if(!o) return; m.position.copy(o.position);   // poloha siete rozhoduje o poradí medzi priehľadnými
+  for(const s of L){ if(!s.visible) continue; const w=s.scale.x/2, h=s.scale.y/2, x=s.position.x-o.position.x, y=s.position.y-o.position.y, z=s.position.z-o.position.z;
+    for(let k=0;k<4;k++){ const a=(k===1||k===2? w : -w), b=(k>1? h : -h), j=n*4+k; P.setXYZ(j,x+e[0]*a+e[4]*b,y+e[1]*a+e[5]*b,z+e[2]*a+e[6]*b); C.array[j*4+3]=s.material.opacity; } n++; }
+  m.geometry.setDrawRange(0,n*6); P.needsUpdate=C.needsUpdate=true;
 }
 function updateHorizon(dt){
   if(!HORIZON.layers.length) return;
@@ -62,7 +80,7 @@ function updateHorizon(dt){
 // silueta veží: smer a vzdialenosť od kamery; k = 0 nablízku (skutočný vzhľad) … 1 z Levíc (zveličené ako kopce, rozostúpené)
 // stojí tesne pred koncom hmly (920 m, v lietadle ďalej) – zakryť ju môže len viditeľný terén, nie ten skrytý v hmle (má farbu oblohy)
 function horizonTowers(c){
-  const Rt=scene.fog? Math.max(920,scene.fog.far-30) : 920, EX=HORIZON.EX, near=typeof MOCH_NEAR!=='undefined'? MOCH_NEAR : 0, gm={};
+  const Rt=scene.fog? scene.fog.far-30 : 920, EX=HORIZON.EX, near=typeof MOCH_NEAR!=='undefined'? MOCH_NEAR : 0, gm={};
   for(const T of HORIZON.tw){ const k=T.gi<0? 'all' : T.gi, d=Math.hypot(T.x-c.x,T.z-c.z), g=gm[k]||(gm[k]={ sx:0, sz:0 });
     g.sx+=(T.x-c.x)/d; g.sz+=(T.z-c.z)/d; if(T.gi>=0){ const a=gm.all||(gm.all={ sx:0, sz:0 }); a.sx+=(T.x-c.x)/d; a.sz+=(T.z-c.z)/d; } }
   for(const T of HORIZON.tw){
@@ -80,6 +98,10 @@ function horizonTowers(c){
       sp.position.set(x+q*q*380*s, topY+q*330*s*1.4, z+q*q*130*s);   // stúpa a vietor ho unáša na východ
       const sz=(70+230*q)*s; sp.scale.set(sz*1.2,sz,1); sp.material.opacity=.85*Math.min(1,q*6)*(1-q); }
   }
+  if(!HORIZON.im) return; let n=0;
+  for(const T of HORIZON.imT){ if(!T.o[0].visible) continue; T.o[0].updateMatrix(); for(const im of HORIZON.im) im.setMatrixAt(n,T.o[0].matrix); n++; }
+  for(const im of HORIZON.im){ im.count=n; im.visible=n>0; im.instanceMatrix.needsUpdate=true; }
+  puffFlush(HORIZON.steam); if(MOCH.steam) puffFlush(MOCH.steam);   // po konečnej polohe kamery
 }
 // obloha ako detská kresba: usmievavé slniečko a obláčiky nakreslené „voskovkou“ (Sprite mimo hmly, idú s kamerou)
 const SKY={ sun:null, clouds:[], t:0 };

@@ -1151,6 +1151,21 @@
       padding: 6px 8px;
     }
 
+    #qualPick {
+      margin-top: 6px;
+      gap: 6px;
+    }
+
+    #qualPick button {
+      min-width: 0;
+      padding: 6px 4px;
+    }
+
+    #qualPick button b {
+      font-size: 12.5px;
+      letter-spacing: .5px;
+    }
+
     #placePage .pickHint {
       margin-top: 12px;
     }
@@ -3128,6 +3143,8 @@
       </div>
       <div id="placeCap"></div>
       <div class="card side menuR">
+      <div class="pickHint">Kvalita obrazu<span class="kbOnly"> · Q</span></div>
+      <div class="pick" id="qualPick"></div>
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
@@ -5133,6 +5150,7 @@
   <script src="src/power.js"></script>
   <script src="src/knock.js"></script>
   <script src="src/shadows.js"></script>
+  <script src="src/quality.js"></script>
   <script src="src/monuments.js"></script>
   <script src="src/public-art.js"></script>
   <script src="src/barracks.js"></script>

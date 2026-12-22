@@ -1,0 +1,39 @@
+'use strict';
+// Levice 3D – kvalita obrazu (nízka / stredná / vysoká), voľba v menu, pamätá sa v localStorage
+// Predvolené je to, čo hra robila doteraz: počítač vysoká, mobil stredná. shadow: 0 bez tieňov, 1 tieňová mapa každý 2. snímok, 2 každý.
+// Materiály sa neprekompilujú: tiene sa nevypínajú, len sa tieňová mapa raz vymaže a ďalej sa nekreslí (shadowStep).
+// (IS_TOUCH je až v main.js, preto sa tabuľka vyberá pri prvom použití)
+let QUAL_LV=null;
+function qualLevels(){ return QUAL_LV||(QUAL_LV= IS_TOUCH? {
+  low :{ load:600,  fog:550, jet:1200, peds:80,  cars:4,  cyc:10, px:1,   shadow:0, map:1024, tree:140 },
+  mid :{ load:900,  fog:950, jet:1500, peds:180, cars:7,  cyc:30, px:1.5, shadow:1, map:1024, tree:220 },
+  high:{ load:1300, fog:950, jet:1500, peds:260, cars:7,  cyc:30, px:2,   shadow:2, map:2048, tree:300 } } : {
+  low :{ load:800,  fog:700, jet:2000, peds:110, cars:6,  cyc:12, px:1,   shadow:0, map:1024, tree:160 },
+  mid :{ load:1100, fog:850, jet:3000, peds:200, cars:10, cyc:22, px:1.5, shadow:2, map:1024, tree:240 },
+  high:{ load:1300, fog:950, jet:4000, peds:280, cars:14, cyc:30, px:2,   shadow:2, map:2048, tree:320 } }); }
+const QUAL_NAMES=[['low','NÍZKA','plynulejšie, bez tieňov'],['mid','STREDNÁ','vyvážená'],['high','VYSOKÁ','najkrajšia']];
+const QUAL={ key:null };
+function qual(){
+  if(!QUAL.key){ let k=null; try{ k=localStorage.getItem('levice3dKvalita'); }catch(e){} QUAL.key= k && qualLevels()[k]? k : IS_TOUCH? 'mid' : 'high'; }
+  return qualLevels()[QUAL.key];
+}
+function qualFogBase(){ if(scene.fog){ scene.fog.far=qual().fog; scene.fog.near=qual().fog*260/950; } }   // hmla na zemi (v lietadle ju riadi jetUpdate)
+function qualApply(){
+  const Q=qual(), keep=Q.load+(IS_TOUCH? 250 : 300);
+  JET.tilesR=[Q.load,keep]; if(!JET.on){ TILES.R_LOAD=Q.load; TILES.R_KEEP=keep; qualFogBase(); }
+  else { TILES.R_LOAD=Q.jet; TILES.R_KEEP=Q.jet+300; }
+  const px=Math.min(window.devicePixelRatio,Q.px); DYNRES.max=DYNRES.cur=px;
+  if(renderer.getPixelRatio()!==px){ renderer.setPixelRatio(px); renderer.setSize(innerWidth,innerHeight,false); }
+  if(sun.shadow.mapSize.x!==Q.map){ sun.shadow.mapSize.setScalar(Q.map); if(sun.shadow.map){ sun.shadow.map.dispose(); sun.shadow.map=null; } }
+  SHSTEP.x=1e9; SHSTEP.cleared=false; cycTarget.at=0; pedTarget.at=0; TREE_SH.dirty=true;
+}
+function qualSet(k){
+  if(!qualLevels()[k]) return; QUAL.key=k; try{ localStorage.setItem('levice3dKvalita',k); }catch(e){}
+  qualApply(); for(const bt of document.querySelectorAll('#qualPick button')) bt.classList.toggle('sel', bt.dataset.q===k);
+}
+function qualNext(){ const i=QUAL_NAMES.findIndex(q=>q[0]===QUAL.key); qualSet(QUAL_NAMES[(i+1)%QUAL_NAMES.length][0]); }
+function buildQualPick(){
+  const box=document.getElementById('qualPick'); if(!box) return; box.innerHTML='';
+  for(const [k,label,info] of QUAL_NAMES){ const bt=document.createElement('button'); bt.type='button'; bt.dataset.q=k; bt.title=info; bt.innerHTML='<b>'+label+'</b>';
+    bt.addEventListener('click',e=>{ e.stopPropagation(); qualSet(k); }); if(k===QUAL.key) bt.classList.add('sel'); box.appendChild(bt); }
+}

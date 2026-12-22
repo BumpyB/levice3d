@@ -154,19 +154,23 @@ function prsCrowdInit(n){
   for(let i=0;i<n;i++) PRS.rec.push({ on:false, B:new THREE.Matrix4(), q:prsPose(), L:null });
   return G;
 }
+let PRS_TICK=0;
 const _pF=new THREE.Frustum(), _pSph=new THREE.Sphere(), _pM=PRS_M();
 function prsPut(m, M, c){ const i=m.count++; M.toArray(m.instanceMatrix.array,i*16); c.toArray(m.instanceColor.array,i*3); }
 // pred vykreslením: len viditeľné postavy, hustou radou za sebou (skryté inštancie by GPU počítala zbytočne)
 function prsFlush(){
-  if(!PRS.im) return;
+  if(!PRS.im) return; PRS_TICK++; let ri=0;
   for(const S of PRS.im) for(const k in S) S[k].count=0;
   camera.updateMatrixWorld(); _pT.multiplyMatrices(camera.projectionMatrix,camera.matrixWorldInverse); _pF.setFromProjectionMatrix(_pT);
   const cp=camera.position, zoom=camera.fov/60;
-  for(const R of PRS.rec){ if(!R.on || !R.L) continue;
+  for(const R of PRS.rec){ ri++; if(!R.on || !R.L) continue;
     const e=R.B.elements, d=Math.hypot(e[12]-cp.x,e[13]-cp.y,e[14]-cp.z);
     _pSph.center.set(e[12],e[13]+.9,e[14]); _pSph.radius= d<60? 5 : 1.6;          // blízko väčšia rezerva – tieň postavy tesne mimo záberu
     if(!_pF.intersectsSphere(_pSph)) continue;
-    const near=d*zoom<PRS.NEAR, S=PRS.im[near?1:0], L=R.L, M=prsMatrices(R.B,R.q,L.fem,L.skirt,_pM);
+    const near=d*zoom<PRS.NEAR, S=PRS.im[near?1:0], L=R.L; let M=_pM;
+    // ďaleko (nad 60 m): matice dielov sa prepočítajú každý 3. snímok, medzitým sa použijú uložené (posun ~5 cm nevidno)
+    if(d*zoom>60){ M=R.M||(R.M=PRS_M()); if(!((PRS_TICK+ri)%3) || !(PRS_TICK-R.mt<4) || Math.abs(e[12]-R.mx)+Math.abs(e[13]-R.my)+Math.abs(e[14]-R.mz)>.6){ prsMatrices(R.B,R.q,L.fem,L.skirt,M); R.mt=PRS_TICK; R.mx=e[12]; R.my=e[13]; R.mz=e[14]; } }
+    else prsMatrices(R.B,R.q,L.fem,L.skirt,M);
     for(const [k,i,c] of PRS_PARTS) if(S[k]) prsPut(S[k],M[i],L[c]);
     prsPut(S[L.torso],M[0],L.vest); if(L.gun) prsPut(S.gun,M[9],L.gun); if(L.hs) prsPut(S[L.hs],M[1],L.hair); if(L.capOn) prsPut(S.cap,M[1],L.cap); if(L.skirt) prsPut(S.skirt,M[10],L.bottom);
   }

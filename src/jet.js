@@ -283,8 +283,8 @@ function jetEnable(on){
   const tf=document.getElementById('tFire');
   if(tf && tf._l39!==l39){ tf._l39=l39; tf.dataset.key= l39? 'Space' : 'KeyR'; tf.innerHTML= l39? '<span>🔫</span>KANÓN' : '<span>🚀</span>RAKETA'; }
   // väčší dohľad v lietadle: dlaždice ďalej (hmla v jetUpdate podľa výšky), auto má pôvodné polomery
-  if(!JET.tilesR) JET.tilesR=[TILES.R_LOAD,TILES.R_KEEP];
-  TILES.R_LOAD= on? (IS_TOUCH? 1500 : 4000) : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1];
+  if(!JET.tilesR) qualApply();
+  TILES.R_LOAD= on? qual().jet : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1];
   TILES.R_FULL= on && !IS_TOUCH? 2500 : Infinity;   // 2,5–4 km zjednodušené dlaždice (terén, cesty, budovy, lesy)
   camera.far= on && !IS_TOUCH? 4500 : 4000; camera.updateProjectionMatrix();
   if(on){ jetReset(); if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
@@ -771,8 +771,8 @@ function jetCamera(dt){
   const cagl=JET.cam.y-groundH(JET.cam.x,JET.cam.z); camera.near=Math.max(.5,Math.min(6,cagl*.3)); camera.updateProjectionMatrix();
   const cy=JET.pos.y; sun.position.set(JET.pos.x+DN.off.x,cy+DN.off.y,JET.pos.z+DN.off.z); sun.target.position.set(JET.pos.x,cy,JET.pos.z);
 }
-function jetCameraOff(){ camera.up.set(0,1,0); camera.near=.5; camera.updateProjectionMatrix(); if(scene.fog){ scene.fog.far=950; scene.fog.near=260; } }
-function jetFogReset(){ if(scene.fog){ scene.fog.far=950; scene.fog.near=260; } }
+function jetCameraOff(){ camera.up.set(0,1,0); camera.near=.5; camera.updateProjectionMatrix(); qualFogBase(); }
+function jetFogReset(){ qualFogBase(); }
 // zvuk motora: šum cez dolnú priepusť (hukot podľa plynu) + hlboké dunenie forsáže
 function jetSound(thr, ab){
   if(!audio.ctx) return;

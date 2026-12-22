@@ -902,6 +902,7 @@ async function loadCarKit(key, env){
     m.needsUpdate=true;
   });
   if(mats.tail && mats.tail.emissive && mats.tail.emissive.getHex()===0) mats.tail.emissive.setRGB(1,.07,.07);   // Felicia má v modeli čierne emissive → brzdové svetlá by nesvietili
+  if(M.npc) carFixTyres(wheelsK, mats);
   if(M.plate) setCarPlates(M, body, bodyP, mats);
   if(M.debadge) carDebadge(M, body, wheelsK, mats);
   if(M.e46Extras) carE46Extras(M, body, wheelsK, W, mats);
@@ -932,8 +933,8 @@ async function loadCarKit(key, env){
   // koleso je ~9 dielov s vlastným materiálom (36 volaní na auto + tiene) → jedna sieť: farba, drsnosť a kov vo vrcholoch
   for(const n in W){ const sp=wheelsK[['frontLeft','frontRight','rearLeft','rearRight'].indexOf(n)]; carMergeParts(sp,null,env); carMergeParts(W[n],sp,env); }
   if(!M.npc) carMergeParts(body,null,env,/^(plastic|mirrorGlass|rubberSeal|glassInner|chrome|chromeTrim|caliper|darkMetal|alloy)$/);   // policajná súprava sa prerába na civilnú podľa mien materiálov – nechať
-  // drobné diely karosérie (znaky, svetlá, ŠPZ) tieň nevrhajú – na tvare tieňa ich nevidno
-  group.traverse(o=>{ if(!o.isMesh || !o.castShadow || o.material.name==='diely') return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if(o.geometry.boundingSphere.radius<.45) o.castShadow=false; });
+  // drobné diely karosérie (znaky, svetlá, ŠPZ) a kolesá (~60 tis. trojuholníkov, sú pod karosériou) tieň nevrhajú – na tvare tieňa ich nevidno
+  group.traverse(o=>{ if(!o.isMesh || !o.castShadow) return; if(!o.geometry.boundingSphere) o.geometry.computeBoundingSphere(); if(o.geometry.boundingSphere.radius<.45) o.castShadow=false; });
   // rozmery: kolesá z uzlov, dĺžka/šírka z laku (bez zrkadiel a plameňov)
   const fl=W.frontLeft.position, rl=W.rearLeft.position, bb=new THREE.Box3();
   group.updateMatrixWorld(true);
@@ -965,10 +966,11 @@ function carMergeMat(side, env){
   return m;
 }
 function carMergeParts(node, skip, env, only){
+  // normály bývajú Int8 (zmenšené modely): getX vráti −127…127, dĺžku vyrovná normalize() nižšie
   node.updateMatrixWorld(true); const inv=new THREE.Matrix4().copy(node.matrixWorld).invert(), S=new Map();
   const go=o=>{ if(o===skip || !o.visible) return; const m=o.material, a=o.geometry && o.geometry.attributes;
     if(o!==node && o.isMesh && !o.children.length && m.type==='MeshStandardMaterial' && !m.map && !m.normalMap && !m.roughnessMap && !m.metalnessMap && !m.transparent && m.opacity===1 && !m.vertexColors && !m.flatShading && !m.alphaTest && m.depthWrite && m.envMapIntensity===1 && !m.emissive.getHex()
-      && (only? only.test(m.name) : !/paint|tail|brake|amber|Reflector/i.test(m.name)) && a.position.array instanceof Float32Array && a.normal && a.normal.array instanceof Float32Array){ if(!S.has(m.side)) S.set(m.side,[]); S.get(m.side).push(o); }
+      && (only? only.test(m.name) : !/paint|tail|brake|amber|Reflector/i.test(m.name)) && a.position.array instanceof Float32Array && a.normal && (a.normal.array instanceof Float32Array || a.normal.array instanceof Int8Array)){ if(!S.has(m.side)) S.set(m.side,[]); S.get(m.side).push(o); }
     for(const c of o.children) go(c); }; go(node);
   for(const [side,L] of S){ if(L.length<2) continue;
     let nv=0, ni=0; for(const o of L){ nv+=o.geometry.attributes.position.count; ni+=o.geometry.index? o.geometry.index.count : o.geometry.attributes.position.count; }
@@ -979,6 +981,19 @@ function carMergeParts(node, skip, env, only){
       for(let i=0;i<cnt;i++){ const k=flip? i-i%3+[0,2,1][i%3] : i; I[io++]=vo+(ix? ix.getX(k) : k); } vo+=n; }
     const geo=new THREE.BufferGeometry(); for(const [k,A,z] of [['position',P,3],['normal',N,3],['color',C,3],['aRm',R,2]]) geo.setAttribute(k,new THREE.BufferAttribute(A,z)); geo.setIndex(new THREE.BufferAttribute(I,1)); geo.computeBoundingSphere();
     const w=new THREE.Mesh(geo,carMergeMat(side,env)); w.castShadow=L.some(o=>o.castShadow); for(const o of L) o.parent.remove(o); node.add(w); }
+}
+// model Felície má v dátach prehodené materiály: pneumatika „alloy“, disk „tire“ → vymeniť, len ak je „alloy“ naozaj na obvode
+function carFixTyres(wheels, mats){
+  if(!mats.tire || !mats.alloy) return;
+  const v=new THREE.Vector3();
+  for(const sp of wheels){
+    const R={ tire:0, alloy:0 }, L=[]; sp.updateMatrixWorld(true);
+    const inv=new THREE.Matrix4().copy(sp.matrixWorld).invert();
+    sp.traverse(o=>{ if(!o.isMesh || (o.material!==mats.tire && o.material!==mats.alloy)) return;
+      L.push(o); const p=o.geometry.attributes.position, m=new THREE.Matrix4().multiplyMatrices(inv,o.matrixWorld), k=o.material.name;
+      for(let i=0;i<p.count;i++){ v.set(p.getX(i),p.getY(i),p.getZ(i)).applyMatrix4(m); R[k]=Math.max(R[k],Math.hypot(v.y,v.z)); } });
+    if(R.alloy>R.tire) for(const o of L) o.material= o.material===mats.tire? mats.alloy : mats.tire;
+  }
 }
 async function buildCarModel(){
   if(!THREE.GLTFLoader || typeof DecompressionStream==='undefined') throw new Error('prehliadač nevie načítať model');

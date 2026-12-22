@@ -235,7 +235,7 @@ function truckInit(){
   TRUCKS.cap=IS_TOUCH? 2 : 4;                             // naraz jazdiace kamióny (na mobile menej – výkon)
   for(let i=0;i<TRUCKS.cap+2;i++) TRUCKS.list.push({ free:true, active:false, M:null, x:0, z:0, y:0, h:0, hT:0, v:0, s:0, mx:0, mz:0 });
   TRUCKS.ok=true;
-  truckEnsureRoutes(car.x,car.z);                          // prvé trate hneď pri štarte (nie až v snímku)
+  for(const _ of truckEnsureRoutes(car.x,car.z));                          // prvé trate hneď pri štarte (nie až v snímku)
 }
 // trieda najširšej cesty v uzle
 function truckNodeHW(n){
@@ -247,14 +247,15 @@ function truckNodeHW(n){
 /* Trasy sa nestavajú raz pri štarte: kamión potrebuje trať, ktorá vedie okolo hráča,
    inak nikde nevznikne (jedna dlhá trať nemôže prechádzať každým smerom). Preto sa
    udržiava pár tratí okolo hráča a nepoužívané vzdialené sa zahodia. */
-function truckEnsureRoutes(x,z){
+// generátor: každé yield = koniec kúska práce na jeden snímok (naraz to bolo ~19 ms na mobile = seknutie)
+function* truckEnsureRoutes(x,z){
   const keep=[];
   for(const R of TRUCKS.routes){
     if(TRUCKS.list.some(t=>t.active && t.R===R) || truckRouteNear(R,x,z)) keep.push(R);
   }
   TRUCKS.routes.length=0; for(const R of keep) TRUCKS.routes.push(R);
   for(let i=0; i<2 && TRUCKS.routes.length<TRUCKS.want; i++){
-    const p=truckBuildRouteNear(x,z);
+    const p=yield* truckBuildRouteNear(x,z);
     if(!p) break;
     TRUCKS.routes.push(...p);                              // trať tam aj späť (každá po svojich pásoch)
   }
@@ -266,7 +267,7 @@ function truckRouteNear(R,x,z){
 }
 /* Trať okolo hráča: uzol najbližšie k nemu a druhý 5–9 km ďaleko, medzi nimi A*.
    A* stojí desiatky ms, preto sa volá len zriedkavo (nie v každom snímku). */
-function truckBuildRouteNear(x,z){
+function* truckBuildRouteNear(x,z){
   const G=TRUCKS.G; if(!G || !G.X.length) return null;
   let s=-1, bd=1e18;
   for(let n=0;n<G.X.length;n++){ const d=Math.hypot(G.X[n]-x,G.Z[n]-z); if(d<bd){ bd=d; s=n; } }
@@ -286,9 +287,9 @@ function truckBuildRouteNear(x,z){
     }
   }
   if(best<0) return null;
-  const p=roadPath(s,best,G,90000); if(!p || p.length<6) return null;
-  const pb=roadPath(best,s,G,90000);                       // späť zvlášť: obrátená trasa by na delenej ceste išla v protismere
-  const A=truckRoute(p), B=pb && pb.length>=6? truckRoute(pb) : null;
+  yield; const p=roadPath(s,best,G,90000); yield; if(!p || p.length<6) return null;
+  const pb=roadPath(best,s,G,90000); yield;                       // späť zvlášť: obrátená trasa by na delenej ceste išla v protismere
+  const A=truckRoute(p); yield; const B=pb && pb.length>=6? truckRoute(pb) : null;
   const out=[A,B].filter(Boolean); return out.length? out : null;
 }
 /* Trasa: uzly grafu → husté body prilepené na os cesty → posun do pravého pruhu → zaoblené rohy.
@@ -540,7 +541,8 @@ function updateTrucks(dt,live){
   const show=live || (typeof DEV!=='undefined' && DEV.on && DEV.npcOn);   // v dev režime (tlačidlo NPC) sa kamióny objavia tiež
   if(show){
     TRUCKS.routeT-=dt;                                            // trate okolo hráča – stavia sa podľa potreby (A* je drahý)
-    if(TRUCKS.routeT<=0){ TRUCKS.routeT=25; truckEnsureRoutes(car.x,car.z); }
+    if(TRUCKS.routeT<=0){ TRUCKS.routeT=25; TRUCKS.job=truckEnsureRoutes(car.x,car.z); }
+    else if(TRUCKS.job && TRUCKS.job.next().done) TRUCKS.job=null;
     TRUCKS.spawnT-=dt;
     if(nAct<TRUCKS.cap && TRUCKS.spawnT<=0){
       TRUCKS.spawnT=4+Math.random()*5;                                            // častejšie (viac kamiónov, rampy na skoky)

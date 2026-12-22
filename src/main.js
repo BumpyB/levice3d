@@ -742,11 +742,11 @@ async function boot(){
     const signPre=new THREE.Mesh(new THREE.PlaneGeometry(1,1), citySignMat('Levice','','',false)); signPre.receiveShadow=true; scene.add(signPre);   // tabuľa obce vznikne až s dlaždicou – shader vopred
     jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     scene.remove(signPre); signPre.geometry.dispose(); memKeepPrograms();
-    buildTimePick();
+    buildTimePick(); buildQualPick();
     menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
     memFreeBldTex(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
     setLoad(100,'Hotovo!');
-    await new Promise(r=>setTimeout(r,400));
+    await new Promise(r=>setTimeout(r,50));
     ldSoundStop();
     document.getElementById('overlayLoad').style.display='none';
     document.body.classList.remove('loading');

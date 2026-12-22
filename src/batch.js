@@ -81,11 +81,11 @@ THREE.Object3D.prototype.updateMatrixWorld=function(force){
 function detailCullFogOk(o){ const m=o.material; return Array.isArray(m)? m.every(x=>x.fog) : !!(m && m.fog); }   // bez hmly (obzor, obloha, veže) sa vidí aj ďalej
 function detailCullUpdate(){
   const D=DETAIL_CULL, now=performance.now();
-  if(!D.job && now-D.t>2000) D.job=detailCullCollect();
+  if(!D.job && now-D.t>(JET.on? 2000 : 4000)) D.job=detailCullCollect();
   if(D.job && D.job.next().done){ D.job=null; D.t=now; }
   const c=camera.position, K=(innerHeight/2)/Math.tan(camera.fov*Math.PI/360);
   const F=scene.fog && !(typeof SAT!=='undefined' && SAT.on)? scene.fog.far+50 : Infinity;
-  const end=Math.min(D.list.length, D.i+Math.ceil(D.list.length/10));   // celý zoznam za 10 snímok
+  const end=Math.min(D.list.length, D.i+Math.ceil(D.list.length/(JET.on? 10 : 20)));   // celý zoznam za 20 snímok, v rýchlom lietadle za 10
   for(;D.i<end;D.i++){ const o=D.list[D.i], bs=o.userData.cullBS||o.geometry.boundingSphere;
     _dcV.copy(bs.center).applyMatrix4(o.matrixWorld); const r=bs.radius*o.matrixWorld.getMaxScaleOnAxis(), d=_dcV.distanceTo(c);
     const cull=(!o.isInstancedMesh && r<D.rMax && d>150 && r/d*K<D.px) || (d-r>F && detailCullFogOk(o));

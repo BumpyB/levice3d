@@ -137,6 +137,7 @@ function menuKey(e){
   if((c==='Escape'||c==='Backspace') && !e.repeat){ e.preventDefault(); menuPhase('veh'); return; }
   if((c==='Space'||c==='Enter'||c==='NumpadEnter') && !e.repeat){ e.preventDefault(); startDrive(); return; }
   if(e.repeat) return;
+  if(c==='KeyQ'){ qualNext(); return; }   // kvalita obrazu (quality.js)
   if(/^(ArrowDown|ArrowUp|KeyS|KeyW)$/.test(c)){
     const bs=[...document.querySelectorAll('#placePick button')], i=bs.findIndex(b=>b.dataset.place===startPlace);
     if(bs.length>1){ const n=bs[(i+(/Down|KeyS/.test(c)? 1 : -1)+bs.length)%bs.length]; setStartPlace(n.dataset.place); n.focus({ preventScroll:true }); } }
