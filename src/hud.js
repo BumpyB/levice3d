@@ -129,6 +129,7 @@ function renderMini(){
   if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,160/s,0,LY)) mctx.drawImage(c, (i*LY.ch-car.x)*s, (j*LY.ch-car.z)*s);
   if(jet && typeof samMapDraw==='function') samMapDraw(mctx, s, rot);   // zakázaný priestor LZP1, rakety PVO
   if(jet) miniFarMarks(mctx, s, rot, 170);
+  if(jet) alnMapDraw(mctx, s, rot, 72, false);   // dopravné lietadlá (airliners.js)
   if(jet) misMapDraw(mctx, s, rot, 72);   // ciele misie (missions.js)
   if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
   if(!jet) jumpMapDraw(mctx, s, rot, 150);   // skokové výzvy (jumps.js)
@@ -236,6 +237,7 @@ function renderBigMap(){
     B.forEach((p,i)=> i? g.lineTo((p.x-car.x)*s,(p.z-car.z)*s) : g.moveTo((p.x-car.x)*s,(p.z-car.z)*s)); g.closePath(); g.stroke(); g.setLineDash([]); }
   if(jet && typeof samMapDraw==='function') samMapDraw(g, s, 0);
   miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
+  alnMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // dopravné lietadlá aj pre vodiča (airliners.js)
   if(jet) misMapDraw(g, s, 0, Math.min(W,H)/2-14);
   raceMapDraw(g, s, true);   // trasa pretekov a súperi (race.js)
   if(!jet) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2);   // skokové výzvy (jumps.js)

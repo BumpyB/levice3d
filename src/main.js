@@ -227,8 +227,8 @@ const START_OVL={
     spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – zakázaný priestor s batériami PVO.' } };
 // preteky: len iný popis (ovládanie a vozidlo ostávajú ako pri aute)
 START_OVL.race={ spots:'Stojíš na parkovisku pri <b>Tescu</b>. Vojdi do žltej <b>brány PRETEKY</b> – hra sa spýta, či chceš začať, a presunie ťa na rošt v Tlmačoch.<br><b>Preteky Tlmače → Kalná</b> (~17 km): z Tlmáč po Tlmačskej ceste do Levíc, cez mesto na Kalnickú cestu, po nadjazde a ďalej až do Kalnej nad Hronom. Proti tebe idú traja súperi.<br>Trasa je <b>žltá čiara</b> na minimape aj na veľkej mape (<kbd>Tab</kbd>), každý kilometer je modrá brána. Skratky sa nerátajú. <kbd>Backspace</kbd> vzdá preteky, po dojazde <kbd>Enter</kbd> = znova. Najlepší čas sa pamätá.' };
-START_OVL.migMis={ ...START_OVL.letisko, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Ostrý štart</b>: dobehni neznáme lietadlo skôr, než vletí nad Mochovce. <b>Umlčanie PVO</b>: znič batérie okolo elektrárne. <b>Letecký deň</b>: päť figúr nad letiskom.' };
-START_OVL.l39Mis={ ...START_OVL.l39, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Slalom nad Hronom</b>: prstence na čas, začínaš vo vzduchu. <b>Strelnica</b>: šesť terčov kanónom (<kbd>medzerník</kbd>). <b>Letecký deň</b>: päť figúr nad letiskom.' };
+START_OVL.migMis={ ...START_OVL.letisko, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Ostrý štart</b>: dobehni neznáme lietadlo skôr, než vletí nad Mochovce. <b>Umlčanie PVO</b>: znič batérie okolo elektrárne. <b>Wild Weasel</b>: vyprovokuj skryté radary a kry prieskumnú dvojicu. <b>Obrana Levíc</b>: v noci zostreľ Shahedy a Kalibry skôr, než doletia na mesto, a nevleť do paľby vlastných ZU-23. <b>Letecký deň</b>: päť figúr nad letiskom.' };
+START_OVL.l39Mis={ ...START_OVL.l39, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Slalom nad Hronom</b>: prstence na čas, začínaš vo vzduchu. <b>Strelnica</b>: šesť terčov kanónom (<kbd>medzerník</kbd>). <b>Obrana Levíc</b>: v noci zostreľ Shahedy a Kalibry skôr, než doletia na mesto. <b>Letecký deň</b>: päť figúr nad letiskom.' };
 const START_OVL_SAH={};   // pôvodné texty úvodnej obrazovky (auto), odložené pri prvom prepnutí
 function startOvlApply(){
   const card=document.getElementById('overlayStart'); if(!card) return;
@@ -580,6 +580,7 @@ function loop(tms){
   updateHorizon(dt);
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt);
+  updateAirliners(dt, state!=='paused'); alnHit();   // dopravné lietadlá vo výške (airliners.js)
   updateSkids();
   if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
   else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); ckpHide(); if(!satRender()) renderer.render(scene,camera); ckpRender(); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
@@ -778,6 +779,7 @@ async function boot(){
     await bootYield();
     buildHorizon();
     buildSky();
+    alnInit();                 // dopravné lietadlá podľa skutočných preletov (airliners.js)
     dnInit();                  // deň a noc: hviezdy, mesiac, reflektory, okná
     farmInit();                // kombajn CLAAS a traktory Zetor (reflektor kombajnu je v scéne od začiatku)
     truckInit();               // kamióny s návesom – vlastný graf širokých ciest a trasy cez mesto

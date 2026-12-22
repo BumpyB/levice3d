@@ -1836,3 +1836,30 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Overené (GTX 1060):** `node --check`; klik na AP, A/THR, ALT, HDG, tlmiče a tutoriál, koliesko nad SPD; pohľady do strán, dole a dozadu, noc, emulácia dotyku; p50 16,6 ms.
 - **Zostáva:** skutočný telefón nemeraný.
 - **Doplnené:** kryt nad doskou už nie je prečnievajúca rúra; sadá tesne na dosku a po stranách sa oblými rohmi napája na parapet.
+
+### 2026-12-23 – Claude Code: misie Wild Weasel a Obrana Levíc
+- **Wild Weasel (`MIS_RUN.weasel` v `src/missions.js`, MiG-29):** hráč vyprovokuje radary PVO Mochoviec, zamkne vysielajúci radar (dosah 9 km) a kryje prieskumnú dvojicu. Obsluha môže radar vypnúť (`S.quiet` v `sam.js`), raketa potom letí na poslednú známu polohu s chybou. Prázdna batéria sa po 40 s nabije. Zmeny sú aj v `jet-lock.js` (druh cieľa `spot`), `jet.js` (`M.arm`) a `cockpit.js` (SPO-15).
+- **Obrana Levíc (`src/shahed.js`, kľúč `shahed`, MiG-29 aj L-39):** 10 Shahedov v troch vlnách (55 m/s) a 4 Kalibry (200 m/s, 85 m nad terénom) od východu. Ciele `SHD_TGT`: stanica, obchody, úrad, športoviská, paneláky, k tomu rozvodňa ESt Levice. Budovy sa neničia, na mieste zásahu horí. Päť zásahov mesta = neúspech.
+- **Noc:** `shdNight` počas misie drží `DN.t` na noci, po misii vráti pôvodný čas.
+- **ZU-23-2** na šiestich plochých panelákoch (`shdRoofs`, miesto medzi strojovňami výťahov `shdSpot`) len počas misie, s obsluhou, stopovkami (jedna InstancedMesh) a tromi svetlometmi (iba kužele, žiadne nové svetlo v scéne). Strely zasiahnu aj hráča: výstraha pri palebnej čiare, piaty zásah = havária. Modely, výkony aj ciele sú odhad pre hru.
+- **Body:** Shahed 8, Kalibr 12, zostrel ZU-23 4, trosky na mesto −2, pristátie do 20; zlato od 100, striebro od 65.
+- **Overené (GTX 1060):** `node --check`; simulácia Wild Weasel (nečinný hráč prehrá, útok na radary funguje); bez hráča mesto v Obrane padne 8× z 8 (ZU-23 zostrelia 3–8); raketa MiG-u aj kanón L-39 zostrelia oba druhy cieľov; štart všetkých 7 misií; p50 16,7 ms a p95 33,4 ms rovnako s misiou aj bez nej.
+- **Zostáva:** obe misie nikto neodohral ručne od štartu po pristátie, obťažnosť a body sú nastavené zo simulácie; skutočný telefón nemeraný.
+
+### 2026-12-23 – Claude Code: dopravné lietadlá podľa skutočných preletov
+- **Nový modul `src/airliners.js`** (za `missions.js`), dáta `data/airliners.js` (90 kB): 379 skutočných letov nad Levicami z pondelka 21. 12. 2026, z archívu ADS-B adsb.lol (ODbL 1.0, uvedené v úvodnej obrazovke). Flightradar24 voľné dáta nemá.
+- **`tools/airliners.py`:** `fetch DEŇ súbor` prečíta denný archív prúdom (~3,5 GB, 5 min, neukladá ho), `build súbor` vyrobí dáta. Vynecháva vojenské a súkromné stroje, neznáme typy a lety pod 9 000 ft. Trasa odkiaľ – kam je z VRS standing data a berie sa, len ak sedí so smerom letu (318 z 379).
+- **Čas:** lietajú podľa hodín počítača (nie podľa herného dňa), medzi 0. a 6. h beží prevádzka posunutá o 12 h, lebo vtedy takmer nič nelieta. Test: `ALN.t = 12.5*3600; ALN.scanT = 0`.
+- **Kreslenie:** `updateAirliners` po konečnej kamere. Ďalej než `ALN_R` (2 030 m) sa lietadlo zmenší a posunie ku kamere v tom istom smere, bližšie je v skutočnej polohe. Jedno lietadlo = 1 volanie, všetky stopy 1, všetky svetlá 1.
+- **V lietadle:** menovky (`alnHudDraw`, okrem misií), ikony na minimape a veľkej mape (`alnMapDraw`, Tab ukáže prelety aj vodičovi), zrážka = havária (`alnHit`).
+- **Zostrelenie:** zámok a rakety MiG-29, kanóny oboch strojov. Napojené cez háčiky v `missions.js` (`misLockTargets`, `misAirNear`, `misWreckNear`, `misGunBoxes`, `misGunHit`). Raketa zničí hneď, kanón po 8 – 13 zásahoch podľa veľkosti (odhad). Vrak padá a dymí po dopad (`alnWreckStep`), let sa do obnovenia stránky nevráti. Počas misie sa nedajú zamknúť, PVO na ne nestrieľa.
+- **Odhad:** tvary (rozmery podľa typu), nátery a znaky na kýloch, výskyt a dĺžka stôp. Dopravca, ktorý nie je v `ALN_AIR`, je biely bez nápisu.
+- **Overené (GTX 1060):** `node --check`; osem typov zblízka, deň, noc, MiG-29 aj L-39 vedľa Ryanairu v 10,9 km, mapa, zrážka, emulácia dotyku; p50 16,5 ms, modul ~0,1 ms.
+- **Zostáva:** bez zvuku; okná v noci nesvietia. Skutočný telefón neoverený.
+
+### 2026-12-23 – Claude Code: policajné MiGy po zostrelení dopravného lietadla
+- **Nový modul `src/police-migs.js`** (za `airliners.js`), stav `PMG`. `alnKill` → `pmgAlert` → po 3 s dva klony MiGu-29 v policajnom nátere (vymyslený) 5,2 km za hráčom. Volá ho `alnHit` → `pmgStep`. Počas misie nelietajú.
+- **Priebeh:** výzva na pristátie do 3,5 km, po `PMG_WARN` (14 s) tepelné rakety, naraz jedna. Rakety letia cez `SAM.mis` (`M.pmg`), takže platia svetlice (F) aj HUD. Nové `K.air` v `samMissileStep` vypína prudké natočenie po štarte zo zeme, batérií PVO sa netýka.
+- **Koniec:** zatknutie (stáť na zemi 3 s, MiG do 4 km → nový štart z dráhy), havária, zostrelenie oboch, útek (nad 9 km, alebo pod 150 m a nad 2,5 km, spolu 12 s).
+- **Obťažnosť (simulácia, 14 pokusov po 75 s, zostrelený):** MiG-29 rovno 11, len zákruta 11, svetlice 9; L-39 rovno 10, zákruta pri rakete 0 (svetlice nemá, preto má raketa len 5 g). Simulovaný pilot nekombinuje svetlice so zákrutou ani neuniká. Doladiť hraním: `PMG_K.gmax` a pauza `PMG.cd` (15 – 22 s).
+- **Overené (GTX 1060):** zostrelenie raketou aj kanónom, obe MiGy, zatknutie, útek, počet svetiel v scéne sa nemení, p50 16,6 ms. Skutočný telefón neoverený.

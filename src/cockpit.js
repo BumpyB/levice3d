@@ -216,7 +216,7 @@ function ckpMigDraw(g){
     g.fillStyle='#e6e9ea'; g.beginPath(); for(const [a,b] of [[0,-44],[7,-22],[9,-4],[36,16],[36,25],[9,20],[8,32],[18,42],[18,48],[0,44],[-18,48],[-18,42],[-8,32],[-9,20],[-36,25],[-36,16],[-9,-4],[-7,-22]]) g.lineTo(x+a,y+b); g.fill();
     const n=12, L=new Array(n).fill(0), F=_ckF.set(0,0,1).applyQuaternion(JET.q), h=Math.atan2(F.x,-F.z);
     const mark=(p,v)=>{ const a=Math.atan2(p.x-JET.pos.x,-(p.z-JET.pos.z))-h, i=((Math.round(a/(2*Math.PI)*n)%n)+n)%n; L[i]=Math.max(L[i],v); };
-    if(typeof SAM!=='undefined'){ for(const S of SAM.sites) if(S.alive && S.track>0) mark(S,1); for(const m of SAM.mis) if(m.on && !m.other) mark(m.pos,2); }
+    if(typeof SAM!=='undefined'){ for(const S of SAM.sites) if(S.alive && (S.track>0 || misEmit(S))) mark(S,1); for(const m of SAM.mis) if(m.on && !m.other) mark(m.pos,2); }
     const bl=performance.now()%300<150; for(let i=0;i<n;i++){ const a=i/n*2*Math.PI; g.fillStyle=L[i]===2? (bl? '#ff3a2a' : '#6a1a14') : L[i]? '#ffc83c' : '#3b3520'; g.beginPath(); g.arc(x+Math.sin(a)*r*.80,y-Math.cos(a)*r*.80,10,0,7); g.fill(); } }
   // displej: výzbroj a klamné ciele
   { g.fillStyle='#06140c'; g.fillRect(1166,52,364,262); g.strokeStyle='#1f4a30'; g.lineWidth=3; g.strokeRect(1166,52,364,262);

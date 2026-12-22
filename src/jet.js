@@ -671,7 +671,7 @@ function jetFire(){
   JET_MIS.cd=.35; S.on=false; S.g.visible=false; JET_MIS.reload=0;
   _jF.set(0,0,1).applyQuaternion(JET.q);
   let M=JET_MIS.list.find(m=>!m.on && !!m.big===S.big); if(!M){ M={ g:jetMissileMesh(S.big), big:S.big, pos:new THREE.Vector3(), dir:new THREE.Vector3() }; JET_MIS.list.push(M); }
-  M.on=true; M.t=0; M.V=JET.V+25; M.emit=0; M.tgt=JET_LOCK.locked? JET_LOCK.T : null;   // zamknutý cieľ – raketa ho sleduje
+  M.on=true; M.t=0; M.V=JET.V+25; M.emit=0; M.tgt=JET_LOCK.locked? JET_LOCK.T : null; M.arm=!!(M.tgt && M.tgt.arm); M.rt=0;   // zamknutý cieľ – raketa ho sleduje
   JET.group.updateMatrixWorld(true); S.g.getWorldPosition(M.pos);   // štart presne z pylónu
   M.dir.copy(_jF); M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.copy(JET.q);
   if(typeof misShotFired==='function') misShotFired();   // počet rakiet do hodnotenia misie
@@ -716,7 +716,7 @@ function jetMissilesUpdate(dt){
       // navádzaná raketa: zásah pri priblížení k pohyblivému cieľu
       if(!hit && M.tgt && M.tgt.kind!=='sun' && jetLockPos(M.tgt, JET_LOCK.q) && JET_LOCK.q.distanceTo(M.pos)<(M.tgt.kind==='air'? 9 : 4.5)) hit={ kind:M.tgt.kind==='flare'? 'flare' : 'lockhit' };
       if(!hit && typeof misAirNear==='function' && misAirNear(M.pos,8)) hit={ kind:'lockhit' }; }   // blízky zapaľovač aj bez zámku (missions.js)
-    if(!hit && (M.t>7 || !(M.tgt && M.tgt.kind==='air') && !pointInPoly(M.pos.x,M.pos.z,WORLD.bounds||[{x:-1e9,z:-1e9},{x:1e9,z:-1e9},{x:1e9,z:1e9},{x:-1e9,z:1e9}]))){ M.on=false; M.g.visible=false; continue; }
+    if(!hit && (M.t>(M.arm? 14 : 7) || !M.arm && !(M.tgt && M.tgt.kind==='air') && !pointInPoly(M.pos.x,M.pos.z,WORLD.bounds||[{x:-1e9,z:-1e9},{x:1e9,z:-1e9},{x:1e9,z:1e9},{x:-1e9,z:1e9}]))){ M.on=false; M.g.visible=false; continue; }
     M.g.position.copy(M.pos);
     if((M.emit-=dt)<=0 && M.t>.2){ M.emit=.025; jetMisPuff(M.pos); }
     if(hit){ M.on=false; M.g.visible=false; JET_MIS.lastHit=hit.kind;
@@ -1046,6 +1046,7 @@ function jetHudDraw(){
   const locked=typeof jetLockDraw==='function' && jetLockDraw(g, C), red='rgba(255,40,30,.95)';
   g.save(); samHudDraw(g,W,Hh,S); g.restore();   // smer k raketám PVO, počet svetlíc
   misHudDraw(g,W,Hh,S);   // ciele misie (missions.js)
+  alnHudDraw(g,W,Hh,S);   // menovky dopravných lietadiel (airliners.js)
   // kanón GŠ-30-1: zameriavací krúžok (dopad na 600 m s predsunom) a počet nábojov (l39.js)
   if(typeof l39GunSight==='function'){ g.save();
     l39GunSight(g,(x,y,z)=>{ _jA.set(x,y,z).project(camera); return _jA.z>1? null : { x:(_jA.x+1)/2*W, y:(1-_jA.y)/2*Hh }; },col,true);

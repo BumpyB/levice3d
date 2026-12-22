@@ -273,7 +273,7 @@ function samMissileStep(M,dt){
   if(T && M.lit && M.t-(K.ign||0)>.25){
     _sA.copy(T.p).sub(M.pos); const d=_sA.length(), close=Math.max(250, M.V-T.v.dot(_sA)/Math.max(d,1)), tgo=Math.min(8,d/close);
     _sB.copy(T.p).addScaledVector(T.v,tgo*.85).sub(M.pos).normalize();   // predstih – mieri, kde cieľ bude
-    const a=Math.acos(Math.max(-1,Math.min(1,M.dir.dot(_sB)))), w=M.t-(K.ign||0)<1.4? 2.6 : K.gmax*9.81*Math.min(1,M.V/700)/M.V;   // po štarte rýchle natočenie, potom do K.gmax g
+    const a=Math.acos(Math.max(-1,Math.min(1,M.dir.dot(_sB)))), w=M.t-(K.ign||0)<1.4 && !K.air? 2.6 : K.gmax*9.81*Math.min(1,M.V/700)/M.V;   // po štarte zo zeme rýchle natočenie (K.air = odpálená z lietadla, police-migs.js), potom do K.gmax g
     if(a>1e-4) M.dir.lerp(_sB, Math.min(1,w*dt/a)).normalize(); }
   M.vel.copy(M.dir).multiplyScalar(M.V);
   // blízky zápalník: najmenšia vzdialenosť k cieľu počas kroku (relatívny pohyb)
@@ -434,6 +434,7 @@ function samUpdate(dt){
       if(S.kind==='rad' && agl<600){ const vr=(SAM.jv.x*(JET.pos.x-S.x)+SAM.jv.y*(JET.pos.y-S.y)+SAM.jv.z*(JET.pos.z-S.z))/Math.max(1,d3); notch=Math.abs(vr)<35 && SAM.jv.length()>60; }
       see=agl>=SAM_MIN_AGL && S.los && !notch; }
     else S.los=false;
+    if(S.quiet>0){ S.quiet-=dt; see=false; }   // vypnutý radar (misia Wild Weasel): nevidí a nenavádza
     S.see=see;
     const engage=see && SAM.hostile && d3<S.K.range;
     const yaw=Math.atan2(JET.pos.x-S.x,JET.pos.z-S.z)-S.g.rotation.y;
@@ -446,7 +447,7 @@ function samUpdate(dt){
     if(engage && S.track>(S.trackNeed||(S.trackNeed=1.5+Math.random()*2)) && S.cd<=0 && SAM.gap<=0 && inAir<SAM_MAXAIR && S.ammo>0){ samLaunch(S); inAir++; S.cd=S.K.reload+Math.random()*4; S.trackNeed=0; SAM.gap=2+Math.random()*3; }
   }
   // hláška pri strate radarového kontaktu (len keď ho predtým mal aspoň jeden radar)
-  if(SAM.hostile && alive){ if(SAM.tracking) SAM.wasTracked=true; else if(SAM.wasTracked){ SAM.wasTracked=false; showMsg('📡 Radary PVO ťa stratili – drž sa nízko za terénom',1600); } }
+  if(SAM.hostile && alive){ if(SAM.tracking) SAM.wasTracked=true; else if(SAM.wasTracked){ SAM.wasTracked=false; if(!SAM.sites.some(S=>S.quiet>0)) showMsg('📡 Radary PVO ťa stratili – drž sa nízko za terénom',1600); } }
   else SAM.wasTracked=false;
   for(const M of SAM.mis) if(M.on) samMissileStep(M,dt);
   for(const F of SAM.flares) if(F.on) samFlareStep(F,dt);
@@ -460,7 +461,7 @@ function samReset(){
   for(const F of SAM.flares){ F.on=false; F.g.visible=false; }
   for(const C of SAM.chaff){ C.on=false; C.g.visible=false; }
   for(const S of [SAM_FX.smoke,SAM_FX.fire]) if(S){ S.age.fill(1e9); samFxStep(S,0); }
-  for(const S of SAM.sites){ S.revealed=false; S.ammo=S.K.ammo; for(const r of S.rounds) r.mesh.visible=true; }   // nová stíhačka = batérie znova nabité
+  for(const S of SAM.sites){ S.quiet=0; S.strT=0; S.revealed=false; S.ammo=S.K.ammo; for(const r of S.rounds) r.mesh.visible=true; }   // nová stíhačka = batérie znova nabité
   for(const S of SAM.sites) if(!S.alive){ S.alive=true; S.g.traverse(o=>{ if(o.isMesh) o.material=o.userData.mat0; }); S.piv.rotation.x=S.pivRest; }
   SAM.cmQ=null; SAM.hostile=false; SAM.inside=false; SAM.hostT=0; SAM.jOk=false; SAM.nearUntil=0; if(SAM.jvS) SAM.jvS.set(0,0,0); SAM.flareMsg=false;
 }
@@ -483,7 +484,7 @@ function samWarn(W){
 }
 // všetky batérie zničené – priestor nikto nebráni, hlasové hlásenia LZP1 mlčia (do novej stíhačky, samReset)
 function samAllDead(){ return SAM.built && SAM.sites.length>0 && SAM.sites.every(S=>!S.alive); }
-function samLockTargets(L){ for(const S of SAM.sites) if(S.alive && S.g.visible) L.push({ kind:'sam', o:S }); }
+function samLockTargets(L){ for(const S of SAM.sites) if(S.alive && S.g.visible && !(S.kind==='rad' && misIs('weasel'))) L.push({ kind:'sam', o:S }); }
 function samWreckNear(x,y,z){
   let hit=false;
   for(const S of SAM.sites){ if(!S.alive || Math.hypot(x-S.x,z-S.z)>18 || y>S.y+14) continue;

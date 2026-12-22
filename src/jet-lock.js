@@ -14,12 +14,14 @@ function jetLockPos(T, out, from){
   if(T.kind==='truck'){ if(!o.active) return null; return out.set(o.x+Math.cos(o.h)*1.2,o.y+2.2,o.z+Math.sin(o.h)*1.2); }
   if(T.kind==='train'){ const c=o.c; if(o.T.gone || !c.mesh.visible || c.cx===undefined || !(TRAINS.moving.includes(o.T) || TRAINS.parked.includes(o.T))) return null;
     return out.set(c.cx, c.mesh.matrix.elements[13]+2, c.cz); }
-  if(T.kind==='sam'){ if(!o.alive) return null; return out.set(o.x,o.y+2.5,o.z); }
+  if(T.kind==='spot') return out.copy(o);   // posledná známa poloha vypnutého radaru (missions.js)
+  if(T.kind==='sam'){ if(!o.alive || (T.arm && o.quiet>0)) return null; return out.set(o.x,o.y+2.5,o.z); }
   if(T.kind==='air'){ return o.alive? out.copy(o.pos) : null; }   // neznáme lietadlo (missions.js)
   if(T.kind==='flare'){ return o.on? out.copy(o.pos) : null; }   // raketa odlákaná svetlicou narušiteľa
   if(T.kind==='sun'){ if(!SKY.sunDir || !SKY.sun || !SKY.sun.visible) return null; const f=from||camera.position; return out.copy(f).addScaledVector(SKY.sunDir,3000); }
   return null;
 }
+function jetLockRange(T){ return T.arm? 9000 : JET_LOCK_RANGE; }   // protiradarová raketa počuje vysielajúci radar z diaľky
 function jetLockSame(a,b){ return a && b && a.kind===b.kind && (a.kind==='train'? a.o.c===b.o.c : a.o===b.o); }
 // všetky možné ciele
 function jetLockTargets(){
@@ -53,12 +55,12 @@ function jetLockUpdate(dt){
   if(L.locked){
     // zámok drží, kým cieľ existuje a je v kuželi pred nosom (slnko kdekoľvek pred nosom)
     if(jetLockPos(L.T, L.p)){ L.q.copy(L.p).sub(JET.pos); const d=L.q.length();
-      if((L.T.kind==='sun' || d<JET_LOCK_RANGE*1.3) && L.q.dot(_jF)/d>Math.cos(JET_LOCK_CONE)){ if(jetLockScreen(L.p,sp)){ L.cx=sp.x; L.cy=sp.y; } return; } }
+      if((L.T.kind==='sun' || d<jetLockRange(L.T)*1.3) && L.q.dot(_jF)/d>Math.cos(JET_LOCK_CONE)){ if(jetLockScreen(L.p,sp)){ L.cx=sp.x; L.cy=sp.y; } return; } }
     L.locked=false; L.T=null; L.cand=null; L.t=0; showMsg('Zámok stratený',700); return; }
   // najbližší cieľ k zameriavaču
   let best=null, bd=px;
   for(const T of jetLockTargets()){ if(!jetLockPos(T, L.p)) continue;
-    const d=L.p.distanceTo(JET.pos); if(T.kind!=='sun' && d>JET_LOCK_RANGE) continue;
+    const d=L.p.distanceTo(JET.pos); if(T.kind!=='sun' && d>jetLockRange(T)) continue;
     if(!jetLockScreen(L.p,sp)) continue; const e=Math.hypot(sp.x-cs.x,sp.y-cs.y);
     // tepelná hlavica: slnko v okolí zameriavača prebije každé vozidlo
     if(T.kind==='sun' && e<px*1.6){ best=T; L.cx=sp.x; L.cy=sp.y; break; }
@@ -66,7 +68,7 @@ function jetLockUpdate(dt){
   if(!best){ L.cand=null; L.t=0; return; }
   if(jetLockSame(best,L.cand)) L.t+=dt; else { L.cand=best; L.t=0; }
   if((L.beepT-=dt)<=0){ L.beepT=.22; jetLockTone('seek'); }
-  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? '🔒 Zamknuté na slnko – tepelná hlavica 🔥' : L.T.kind==='sam'? '🔒 Zamknutá batéria PVO' : '🔒 Cieľ zamknutý',1000); }
+  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? '🔒 Zamknuté na slnko – tepelná hlavica 🔥' : L.T.kind==='sam'? (L.T.arm? '🔒 Zamknutý vysielajúci radar' : '🔒 Zamknutá batéria PVO') : '🔒 Cieľ zamknutý',1000); }
 }
 // HUD: štvorec okolo cieľa (pri hľadaní sa sťahuje), pri zámku červený kosoštvorec; vráti true, ak je zamknuté (zameriavač sa sfarbí na červeno)
 function jetLockDraw(g, C){
@@ -119,7 +121,7 @@ function jetWreckNear(x,y,z){
     jetDestroy(b); what=what||b.kind; }
   if(typeof farmWreckNear==='function' && farmWreckNear(x,z)) what=what||'farm';
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
-  if(typeof misWreckNear==='function' && misWreckNear(x,y,z)) what='air';
+  const mw=misWreckNear(x,y,z); if(mw) what=mw;   // lietadlo alebo dron z misie
   return what;
 }
 const JET_WRECK_MSG={ air:'🎯 Zásah – lietadlo zostrelené!', rescue:'🎯 Zásah – vozidlo záchranárov zničené!', police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };

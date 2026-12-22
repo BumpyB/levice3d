@@ -1428,6 +1428,7 @@ function l39HudDraw(cv,g){
   g.clearRect(0,0,w,h); g.textBaseline='middle'; g.textAlign='center';
   l39GunSight(g,l39HudProj,'rgba(255,140,50,.95)',false);
   misHudDraw(g,w,h,Math.min(w,h)/720*1.3);   // ciele misie (missions.js)
+  alnHudDraw(g,w,h,Math.min(w,h)/720*1.3);   // menovky dopravných lietadiel (airliners.js)
   // doska: 6 okrúhlych prístrojov + stĺpec kontroliek; na PC medzi panelom jazdy vľavo a pravým okrajom
   const x0=IS_TOUCH? 10 : 272, x1=IS_TOUCH? w-240 : w-16, s=Math.max(56,Math.min(150,(x1-x0)/9.6)), ph=s+8;   // min. 56 px – pri úzkom okne (800 px) sa doska zmestí celá
   const pw=s*9.6, px0=x0+Math.max(0,(x1-x0-pw)/2), py0=IS_TOUCH? 8 : h-ph-12;

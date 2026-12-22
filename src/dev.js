@@ -165,6 +165,7 @@ function devLoop(dt){
   dnUpdate(dt, DEV.cycleOn);
   if(!DEV.fogOn && scene.fog){ if(!DEV.fogSave) DEV.fogSave=[scene.fog.near,scene.fog.far]; scene.fog.near=1e5; scene.fog.far=1e6; }
   updateSky(dt);
+  updateAirliners(dt,true);   // dopravné lietadlá (airliners.js)
   hbxTick();   // hitboxy (hitbox.js)
   tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); renderer.render(scene,camera); retroEnd();   // mobil / ?retrogl: retro jedným priechodom WebGL
   texMemUpdate();
