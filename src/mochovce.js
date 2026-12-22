@@ -38,6 +38,8 @@ function mochHaze(m){
   m.customProgramCacheKey=()=>'mochHaze'; m.userData.haze=true;
   return m;
 }
+// celá za kopcom (horizonTowers) – kopec medzi 950 m a vežou môže byť skrytý v hmle, takže by ju hĺbka nezakryla
+function mochBehindHill(T){ return !!T.hz && T.hz.hid>=1 && !FARV.on; }
 function mochHazed(m){ return !Array.isArray(m) && !!m.userData.haze; }   // vlastný opar: vidno ju aj za koncom hmly
 
 // pred stavbou dlaždíc: veže a komíny z OSM, výšky a farby budov areálu
@@ -141,7 +143,7 @@ function mochNearR(){ return FARV.on? FARV_CAM : MOCH_NEAR; }
 function mochSatVisible(sat){
   if(!MOCH.towers.length) return;
   const c=camera.position, R=mochNearR();
-  for(const T of MOCH.towers) T.grp.visible=sat || Math.hypot(T.x-c.x,T.z-c.z)<R;
+  for(const T of MOCH.towers) { const d=Math.hypot(T.x-c.x,T.z-c.z); T.grp.visible=sat || (d<R && !(d>900 && mochBehindHill(T))); }
   for(const C of MOCH.chims) C.mesh.visible=sat || Math.hypot(C.x-c.x,C.z-c.z)<R+400;
   if(MOCH.site){ const d=Math.hypot(MOCH.cx-c.x,MOCH.cz-c.z), v=d<MOCH_SITE_R; MOCH.site.visible=v; if(MOCH.bldGrp) MOCH.bldGrp.visible=v || sat || (FARV.on && d<R); }
   for(const sp of MOCH.puffs) sp.visible=sp.userData.T.grp.visible;

@@ -1794,3 +1794,11 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`fogFarTiles()` (batch.js):** stavby mimo dlaždíc vidno aj pri zemi po koniec dlaždíc, nie len po krátku hmlu.
 - **Overené (GTX 1060):** 40 m a 500 m nad letiskom, dráha, 6 km od Mochoviec, 45 a 80 m nad Levicami: p50 ~16,7 ms (~+360 volaní); emulácia mobilu.
 - **Zostáva:** z auta a na mobile pri nízkej kvalite je to stále silueta. Skutočný telefón nemeraný.
+
+### 2026-12-22 – Claude Code: Mochovce z auta sa schovajú za kopec
+- **`src/sky.js`:** silueta Mochoviec (`horizonTowers`) rešpektuje skutočný terén. `horizonLos` nájde najvyšší uhol terénu medzi kamerou a vežou (dve veže za snímku), časť pod ním sa v shaderi nekreslí (`horizonClipPatch`, atribút `aClip`), celkom zakrytá veža aj s parou pod hrebeňom zmizne. Veže už nie sú umelo rozostúpené; výška je zveličená rovnako ako kopce (`EX` 1,8).
+- `horizonRidge`: prstenec kopcov je počítaný z Levíc, preto `horizonShift` posunie celú skupinu veží na nakreslený hrebeň (bloky elektrárne priemerom oboch skupín).
+- `horizonPair`: polohy veží v dátach horizontu sú zaokrúhlené (aj cez 250 m vedľa), pri prvej snímke sa priradia ku skutočným vežiam.
+- **`src/mochovce.js`:** `mochBehindHill` skryje aj skutočné veže (900–1 700 m), ak sú celé za kopcom; čiastočné zakrytie tu rieši len hĺbka.
+- **Overené (GTX 1060):** miesta zakryté / čiastočne / viditeľné porovnané s nezávislým výpočtom, jazda, noc, lietadlo; 60 FPS, `horizonTowers` ~0,03 ms.
+- **Zostáva:** lesy a budovy za hmlou sa do zakrytia nerátajú. Skutočný telefón nemeraný.
