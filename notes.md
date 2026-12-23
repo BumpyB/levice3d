@@ -2058,4 +2058,17 @@ Používateľ upravil v `scenar.md` prvých osemnásť misií, ďalšie ešte pr
 
 **Overené (headless Chromium, GTX 1060):** `node --check`; `screenplay.py` hlási 0 rozdielov; štart všetkých 28 misií bez chyby slučky; snímky úvodu, garáže, závodu, facok, domácej scény v oboch verziách, častí za súmraku a naháňačky vo finále; náraz aj s preskočením a opakovaním misie; nahrávku má všetkých 845 viet a prepis cez Whisper tým novým rozumie, najhoršie „Riť Paľova“, „Nula.“ a „synak“.
 
-**Zostáva:** nahrávky nikto nepočul. Veta náčelníka „Jedného lúpežkára neviete chytiť?“ znie aj pri fackách, keď Beťára práve chytili (je spoločná pre obe miesta). Vlado stále hovorí „naviac práce“, hoci misia je Nachtrag. „Felíciu“ v Nočnom vlaku si používateľ nechal. Pred zverejnením zvážiť „Na stráž!“ (pozdrav Hlinkovej gardy) a „na cigáňov“. Nič nie je v commite.
+**Zostáva:** nahrávky nikto nepočul. Veta náčelníka „Jedného lúpežkára neviete chytiť?“ znie aj pri fackách, keď Beťára práve chytili (je spoločná pre obe miesta). Vlado stále hovorí „naviac práce“, hoci misia je Nachtrag. „Felíciu“ v Nočnom vlaku si používateľ nechal. Pred zverejnením zvážiť „Na stráž!“ (pozdrav Hlinkovej gardy) a „na cigáňov“. (Zverejnené v commite 7dc2364.)
+
+### 2026-12-24 – Claude Code: inverzná kinematika postáv (celé telo)
+
+Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v dave ostali pri jednoduchej chôdzi. Schválené boli kroky 1 (nohy) a 2 (celé telo). Reakcie na zásah a potknutie (3) a mäkké kĺby jednej siete (4) sa nerobili.
+
+- **`src/ik.js` (nový, `ik*`):** `ikStep` – fáza kroku a miesta dostúpenia vo svete (dĺžka kroku podľa rýchlosti, do svahu a schodov kratší; v pokoji postava prešľapuje po jednej nohe), `ikProbe`/`ikGround` – výška a sklon povrchu (svah, obrubník, schod), `ikApply` – panva, 3D riešenie nôh, členky, odvíjanie cez pätu a špičku, `ikHands` – dlane na cieľoch, trup pomôže predklonom a vytočením, `ikHold` a `ikLocal` – pomôcky pre ciele dlaní.
+- **`actors.js`:** `actMake` má 15 dielov (11, 12 = topánky, 13, 14 = dlane, len s `fists`); `q.tw` = vytočenie trupu; `actGrip` – zbraň `smg`/`gun` a škatuľa `parcel` držaná oboma rukami; pohľad (`A.look`) berie so sebou aj trup. IK beží v pózach zo zoznamu `IK_STAND` do 48 m od kamery (na dotyku 26 m); vypne ju `A.fk`, `A.ride` alebo uhly nôh v `A.over`. Ruky zadané uhlami v `A.over` ostanú na mieste, aj keď panva klesne (gauč, facky).
+- **`onfoot.js`:** hráč je tá istá postava z `actMake` (`FOOT.A`), vlastné kĺby zmizli; pohľad hlavy za kamerou, päsť letí k súperovi (`punchAt`), dopad zo skoku do kolien, zvuk kroku presne pri dostúpení, po schodoch 60 % rýchlosti.
+- **Schody:** plocha v `SURF_PADS` môže mať `ft(x,z)` = skutočná výška stupňa pre chodidlá; zatiaľ ju má len Šiklóš.
+
+**Overené (headless Chromium, GTX 1060):** miesto stojaceho chodidla sa vo svete nepohne (bod dotyku v priemere 0,03–0,09 m/s pri chôdzi 1–5 m/s); snímky chôdze, behu, mierenia, úderov, nosenia, skoku a schodov; štart všetkých 28 misií bez chyby slučky; úvod s gaučom, závod, facky, BMX a menu; 12 postáv stojí 0,13 ms na snímku (bez IK 0,04); pešo v centre 60 fps ako predtým.
+
+**Zostáva:** na dotykovom zariadení neskúšané. Na dlaždenej ploche pri Jožovi Dlžobovi (Splátkový kalendár) sú topánky zapustené v dlažbe – výška postavy je rovnaká ako pred IK, plocha sa kreslí vyššie než `surfaceH`.

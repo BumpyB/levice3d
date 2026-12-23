@@ -3,8 +3,8 @@
 /* Kostra a diely sú z person.js (prsKit 2), ale postava nie je v dave: každá z 11 častí je vlastná sieť, takže sa dá doplniť
    okuliarmi, fúzmi, kravatou alebo vecou v ruke a pri reči otvára ústa. A.q = póza ako prsPose(); actPose(A) ju prepíše do sietí.
    Skupina A.g sa umiestňuje ako celok (počiatok pri nohách, predok +z). A.mode vyberá pohyb, A.x/z/h sú poloha vo svete. */
-const ACT={ I:new THREE.Matrix4(), R:new THREE.Matrix4() };
-function actRest(){ return Object.assign(prsPose(),{ fL:0, fR:0, bow:0, oL:0, oR:0 }); }
+const ACT={ I:new THREE.Matrix4(), R:new THREE.Matrix4(), F:new THREE.Matrix4().makeScale(1.7,.5,.95).setPosition(0,-.1175,0) };      // F: dlaň zovretá v päsť (zápästie ostáva)
+function actRest(){ return Object.assign(prsPose(),{ fL:0, fR:0, bow:0, oL:0, oR:0, tw:0 }); }
 
 // rúrka po bodoch [x,y,z,polomer,odtieň]; prierezy sú kolmo na smer, takže môže ísť aj vodorovne (prsLoft vie len zdola nahor)
 function actTube(pts, seg){
@@ -89,9 +89,9 @@ function actFlatCap(add, col, hair){
 /* o: vzhľad ako prsLook + doplnky { glasses, shades, stache, beard, tie, white, belly, chain, epaul, pcap, bald, sc, wd, dreads,
    varsity: rozopnutá bunda s nášivkami a tričkom s lebkou, fcap: farba šiltovky nakrivo, band: farba čelenky, mane: vlasy po krk sčesané dozadu, stub: strnisko, eyes: farba očí, sleepy: privreté oči, num: číslo na drese, trim: farba lemu a čísla } */
 function actMake(o){
-  const L=prsLook(o), K=prsKit(2), by=Array.from({ length:11 },()=>[]), W=new THREE.Color(0xffffff), H=new THREE.Color(o.hair||0x2a1d14);
+  const L=prsLook(o), K=prsKit(2), by=Array.from({ length:15 },()=>[]), W=new THREE.Color(0xffffff), H=new THREE.Color(o.hair||0x2a1d14);
   const add=(i,g,c,m)=>by[i].push({ g, c:c||W, m });
-  for(const [k,i,c] of PRS_PARTS) if(K[k]) add(i,K[k],L[c]);
+  for(const [k,i,c] of PRS_PARTS) if(K[k]) add(k==='shoe'? i+7 : k==='hand' && o.fists? i+5 : i,K[k],L[c]);      // diely 11, 12 = topánky (členok, ik.js), 13, 14 = dlane zvlášť (hráč ich v garde zovrie)
   const bl= o.belly? new THREE.Matrix4().makeScale(1+.1*o.belly,1,1+.34*o.belly) : null, zc=.128*(1+.34*(o.belly||0));   // zc: predok hrude
   add(0,K[L.torso],L.vest,bl);
   if(o.bald) add(1,prsLoft([[.055,.07,.07,-.03],[.09,.088,.09,-.024],[.15,.09,.092,-.024],[.178,.08,.086,-.02]],14),H);          // vlasy len po bokoch a vzadu
@@ -121,18 +121,20 @@ function actMake(o){
   if(o.chain) add(0,prsLoft([[.5,.085,.075,.04],[.507,.09,.08,.04],[.514,.085,.075,.036]],14),new THREE.Color(0xe0b030));
   if(o.epaul) for(const e of [-1,1]) add(0,prsBox(.1,.014,.055,e*.145,.547,-.006,[1,1,1]),new THREE.Color(o.epaul));
   const G=new THREE.Group(), P=[];
-  for(let i=0;i<11;i++) if(by[i].length){ const m=new THREE.Mesh(prsMerge(by[i]),prsMat()); m.matrixAutoUpdate=false; m.castShadow=!IS_TOUCH; G.add(m); P[i]=m; }
+  for(let i=0;i<15;i++) if(by[i].length){ const m=new THREE.Mesh(prsMerge(by[i]),prsMat()); m.matrixAutoUpdate=false; m.castShadow=!IS_TOUCH; G.add(m); P[i]=m; }
   if(!ACT.mouth){ ACT.mouth=new THREE.SphereGeometry(1,8,6); ACT.mouth.userData.shared=true; ACT.mouthM=new THREE.MeshBasicMaterial({ color:0x2a0f0f }); ACT.mouthM.userData.shared=true; }
   const mo=new THREE.Mesh(ACT.mouth,ACT.mouthM); mo.position.set(0,.0675,.0905); mo.scale.set(.015,.0008,.006); mo.visible=false; P[1].add(mo);
   const s=o.sc||1; G.scale.set(s*(o.wd||1),s,s);
-  const A={ g:G, P, L, q:actRest(), M:PRS_M(), w:actRest(), mode:'idle', t:Math.random()*9, talk:0, mouth:mo, sp:0, ph:0, x:0, z:0, y:0, h:0, dy:0, tilt:0, sc:s, look:null, path:null, held:[] };
+  const A={ g:G, P, L, q:actRest(), M:Array.from({ length:15 },()=>new THREE.Matrix4()), w:actRest(), mode:'idle', t:Math.random()*9, talk:0, mouth:mo, sp:0, ph:0, x:0, z:0, y:0, h:0, dy:0, tilt:0, sc:s, wd:o.wd||1, ik:null, hand:null, look:null, path:null, held:[] };
   actPose(A); return A;
 }
 function actPose(A){
   const L=A.L, q=A.q; prsMatrices(ACT.I,q,L.fem,L.skirt,A.M);
   if(q.fL) A.M[8].multiply(ACT.R.makeRotationZ(q.fL)); if(q.fR) A.M[9].multiply(ACT.R.makeRotationZ(q.fR));      // predlaktie do strany (prekrížené ruky, ruky vbok) – dav v person.js to nepotrebuje
   if(q.bow || A.tp) actBow(A,q); if(q.oL) actElbow(A.M,6,8,q.oL); if(q.oR) actElbow(A.M,7,9,-q.oR);
-  for(let i=0;i<11;i++) if(A.P[i]){ A.P[i].matrix.copy(A.M[i]); A.P[i].matrixWorldNeedsUpdate=true; }
+  if(q.tw) ikTorso(A.M,PRS.HIP,0,q.tw,1);
+  A.M[11].copy(A.M[4]); A.M[12].copy(A.M[5]); ikApply(A); if(A.P[13]){ A.M[13].copy(A.M[8]); A.M[14].copy(A.M[9]); if(A.fist) for(const i of [13,14]) A.M[i].multiply(ACT.F); }
+  for(let i=0;i<15;i++) if(A.P[i]){ A.P[i].matrix.copy(A.M[i]); A.P[i].matrixWorldNeedsUpdate=true; }
 }
 /* Ohnutý chrbát: q.bow = o koľko radiánov je hrudník predklonený viac než panva. Trup je jedna sieť, preto sa jeho vrcholy ohnú po oblúku medzi
    pásom (a) a plecami (b); plecia sa pritom posunú dopredu, ruky a hlava idú s hrudníkom a hlava sa zakláňa od spodku krku (n). */
@@ -176,6 +178,7 @@ function actProp(kind){   // jednoduché veci do ruky
   else if(kind==='cup'){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.028,.1,12),M(0xf0ede6)); m.rotation.x=Math.PI/2; m.position.set(0,-.02,.03); g.add(m); }
   else if(kind==='cigar'){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.009,.008,.12,8),M(0x6b4a2c)); m.rotation.x=1.2; m.position.set(0,-.05,.05); g.add(m); }
   else if(kind==='radio') box(.03,.16,.05,0x15171a,0,-.03,.03);
+  g.userData.kind=kind;
   return g;
 }
 
@@ -193,8 +196,8 @@ function actTarget(A, dt){
   const w=Object.assign(A.w,ACT_REST), t=A.t, s=Math.sin; A.wdy=0; A.wtilt=0;
   w.lean=.015*s(t*1.7); w.aL=.05+.03*s(t*.9); w.aR=.05-.03*s(t*.8); w.eL=-.18; w.eR=-.2; w.sp=.05; w.hx=.03*s(t*.7); w.hy=.12*s(t*.37);
   switch(A.mode){
-    case 'walk': { const v=A.sp, run=v>4.2; A.ph+=v*dt/(run? 1.9 : 1.3)*Math.PI; const a=(run? .9 : .5)*Math.min(1,v/1.5), sw=s(A.ph)*a, c=Math.cos(A.ph), b=run? 1.5 : 1.15;
-      w.lL=sw; w.lR=-sw; w.kL=.04+Math.max(0,-c)*a*b; w.kR=.04+Math.max(0,c)*a*b; w.aL=-sw*.85; w.aR=sw*.85; w.eL=w.eR=run? -1.35 : -.3; w.lean=run? .16 : .04; w.sp=0; w.hy=0; A.wdy=-Math.min(.09,.8*(1-Math.cos(sw))); break; }
+    case 'walk': { const I=A.ik, ik=I? I.w : 0, v=A.sp, run=v>4.2, z=I&&I.go? I.om/(A.rate||9) : 0; if(ik>.5 && I.go) A.ph=2*Math.PI*I.cyc+4.71+Math.atan(z); else A.ph+=v*dt/(run? 1.9 : 1.3)*Math.PI; const a=Math.sqrt(1+z*z)*(run? .9 : .5)*Math.min(1,v/1.5), sw=s(A.ph)*a, c=Math.cos(A.ph), b=run? 1.5 : 1.15;
+      w.lL=sw; w.lR=-sw; w.kL=.04+Math.max(0,-c)*a*b; w.kR=.04+Math.max(0,c)*a*b; w.aL=-sw*.85; w.aR=sw*.85; w.eL=w.eR=run? -1.35 : -.3; w.lean=run? .22 : .05; w.sp=0; w.hy=0; w.tw=-sw*.2; A.wdy=-Math.min(.09,.8*(1-Math.cos(sw)))*(1-ik); break; }
     case 'sit': w.lL=w.lR=-1.5; w.kL=w.kR=1.5; w.sp=.12; w.aL=w.aR=-.55; w.eL=w.eR=-.75; w.sL=.1; w.sR=-.1; w.lean=-.06; A.wdy=-.41; break;
     case 'drive': w.lL=w.lR=-1.35; w.kL=w.kR=1.05; w.aL=w.aR=-1.05; w.eL=w.eR=-.55; w.lean=-.1; A.wdy=-.5; break;
     case 'point': w.aR=-1.5; w.eR=-.05; w.sR=.05; break;
@@ -216,7 +219,8 @@ function actTarget(A, dt){
     const g=.5+.5*s(t*1.3), k=A.mode==='idle'? 1 : A.mode==='sit'? .6 : .25;
     w.aR+=(-.55-.3*s(t*2.9))*k*g; w.eR+=(-.95-.35*s(t*4.1+1))*k*g; w.aL+=(-.3-.2*s(t*2.3+2))*k*(1-g); w.eL+=(-.7-.3*s(t*3.7))*k*(1-g); w.hx+=.06*s(t*5.3); w.hy+=.1*s(t*2.1); }
   else if(A.talk>0 && /hips|cross|phone/.test(A.mode)){ w.hx+=.07*s(t*5.3); w.hy+=.12*s(t*2.1); w.lean+=.03*s(t*2.7); }                  // ruky majú prácu – hovorí hlavou
-  if(A.look){ let d=Math.atan2(A.look.z-A.z,A.look.x-A.x)-A.h; d=Math.atan2(Math.sin(d),Math.cos(d)); w.hy=Math.max(-1.1,Math.min(1.1,-d)); }   // hlava za tým, na koho sa díva
+  if(A.look){ let d=Math.atan2(A.look.z-A.z,A.look.x-A.x)-A.h; d=Math.atan2(Math.sin(d),Math.cos(d)); d=Math.max(-1.45,Math.min(1.45,-d));
+    if(IK_STAND.test(A.mode) && A.mode!=='aim' && !(A.over && (A.over.aL!==undefined || A.over.aR!==undefined))){ const t=Math.sign(d)*Math.max(0,Math.abs(d)-.3)*.4; w.tw+=t; d-=t; } w.hy=Math.max(-1.1,Math.min(1.1,d)); }   // hlava za tým, na koho sa díva
   if(A.over) Object.assign(w,A.over);
   return w;
 }
@@ -224,11 +228,19 @@ function actStep(A, dt, world){
   A.t+=dt; A.talk=Math.max(0,A.talk-dt);
   if(A.mode==='phone' && !A.tel && !A.held.length) A.tel=actHold(A,actProp('phone'),-1); else if(A.tel) A.tel.visible=A.mode==='phone';      // kto telefonuje, má v ruke telefón
   if(A.path) actPathStep(A,dt);
+  if(world!==false){ if(actNear(A)) ikStep(A,dt); else if(A.ik){ A.ik.w=0; A.ik.on=false; } actGrip(A,dt); }
   const w=actTarget(A,dt), q=A.q, k=1-Math.exp(-dt*(A.rate||9)); for(const n in q) q[n]+=(w[n]-q[n])*k;
-  A.dy+=(A.wdy-A.dy)*k; A.tilt+=(A.wtilt-A.tilt)*k;
+  A.dy+=(A.wdy-A.dy)*k; A.tilt= A.tl!==undefined? A.tl : A.tilt+(A.wtilt-A.tilt)*k;
   const m=A.mouth, op=A.talk>0? Math.abs(Math.sin(A.t*13.7)*.7+Math.sin(A.t*21.3)*.5) : 0; m.visible=op>.12; if(m.visible) m.scale.set(.013+.004*op,.001+.0095*op,.006);
   actPose(A);
   if(world!==false){ A.g.position.set(A.x,A.y+A.dy*A.sc,A.z); A.g.rotation.set(A.tilt,Math.PI/2-A.h,0,'YXZ'); }
+}
+function actNear(A){ const c=camera.position, dx=A.x-c.x, dz=A.z-c.z, r=IK.NEAR*(IS_TOUCH? .55 : 1)*(camera.fov<30? 1.8 : 1); return A.self || dx*dx+dz*dz<r*r; }      // ďalej od kamery stačí chôdza z uhlov
+// čo drží oboma rukami: zbraň pri mierení, škatuľa pri nosení
+function actGrip(A, dt){
+  if(A.self) return; const o=A.held.length? A.held[0].userData.kind : null, on=A.mode==='aim' && (o==='gun' || o==='smg'); A.aimK=(A.aimK||0)+((on? 1 : 0)-(A.aimK||0))*(1-Math.exp(-dt*9)); if(A.aimK<.01) A.aimK=0;
+  if(on){ const G=A.aim||(A.aim={ d:0, p:0, two:'smg', rec:0 }); G.p=-(A.pitch||0); G.two=o==='smg'? 'smg' : 'pistol'; }
+  if(o==='parcel' && A.mode==='carry' || A.boxK){ const h=o==='parcel' && A.mode==='carry'? _ikT.set(.385,-PRS.HANDL-.1,-.13).applyMatrix4(A.M[9]) : null; ikHold(A,0,h? [h.x,h.y,h.z] : null,dt,10); A.boxK=!!h; }
 }
 // chôdza po bodoch [{x,z}], na konci then()
 function actGo(A, pts, sp, then){ A.path={ pts:pts.slice(), sp:sp||1.5, then:then||null }; A.back=A.mode==='walk'? (A.back||'idle') : A.mode; A.mode='walk'; A.sp=sp||1.5; }
@@ -239,7 +251,7 @@ function actPathStep(A, dt){
   A.y=actGround(A.x,A.z,A.y);
 }
 function actGround(x, z, y){ return surfaceH(x,z,y===undefined? groundH(x,z) : y).h+ROAD_Y; }
-function actPut(A, x, z, h, y){ A.x=x; A.z=z; if(h!==undefined) A.h=h; A.y= y===undefined? actGround(x,z) : y; if(!A.g.parent) scene.add(A.g); A.g.visible=true; }
+function actPut(A, x, z, h, y){ if(A.ik && Math.hypot(x-A.x,z-A.z)>.6) A.ik.on=false; A.x=x; A.z=z; if(h!==undefined) A.h=h; A.y= y===undefined? actGround(x,z) : y; if(!A.g.parent) scene.add(A.g); A.g.visible=true; }
 function actFree(A){ if(A.g.parent) A.g.parent.remove(A.g); actDrop(A); for(const m of A.P) if(m) m.geometry.dispose(); }
 
 // hrdina: rovnaký vzhľad ako postava pešo (onfoot.js footBuild)

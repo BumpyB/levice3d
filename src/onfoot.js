@@ -19,15 +19,8 @@ function footBuild(){
   const F=FOOT, L=c=>new THREE.MeshLambertMaterial({ color:c });
   const mGun=L(0x1e1f22);
   const box=(w,h,d,m,x,y,z)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); o.castShadow=!IS_TOUCH; return o; };
-  // telo z dielov spoločného modelu (person.js, najjemnejšia sada); nohy a ruky visia z kĺbov (bedro, koleno, rameno, lakeť)
-  const g=new THREE.Group(), P={}, K=prsKit(2), LK=prsLook({ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, shoe:0x3a3a3e, cap:0xb5161b });
-  const limb=(par,x,y,parts)=>{ const j=new THREE.Group(); j.position.set(x,y,0); par.add(j);
-    const m=new THREE.Mesh(prsMerge(parts.map(([k,c])=>({ g:K[k], c:LK[c] }))),prsMat()); m.castShadow=!IS_TOUCH; j.add(m); return j; };
-  limb(g,0,PRS.HIP,[['torsoJ','shirt']]); P.head=limb(g,0,PRS.HEADY,[['head','skin'],['hairS','hair'],['cap','cap']]);   // bunda; hlava s červenou šiltovkou
-  for(const [n,e] of [['L',1],['R',-1]]){
-    P['leg'+n]=limb(g,e*PRS.HIPX,PRS.HIP,[['thigh','pants']]); P['knee'+n]=limb(P['leg'+n],0,-PRS.THIGH,[['shin','pants'],['shoe','shoe']]);
-    P['arm'+n]=limb(g,e*.203,PRS.SHY,[['upArm','shirt']]); P['elb'+n]=limb(P['arm'+n],0,-PRS.UPARM,[['fore','shirt']]);
-    const h=P['hand'+n]=limb(P['elb'+n],0,-.235,[['hand','skin']]); h.children[0].position.y=.235; }   // dlaň zvlášť – v garde sa zovrie v päsť
+  // telo je postava z actors.js (rovnaká ako hrdina vo filmových scénach), kroky a dlane rieši ik.js; dlane má zvlášť – v garde sa zovrú v päsť
+  const A=F.A=actMake(Object.assign({ fists:true },ACT_HERO)), g=A.g, P={ elbR:A.P[9] }; A.self=true;
 
   // pištoľ v pravej ruke: hlaveň v smere ruky (−y kĺbu), rukoväť „dole“ (−z kĺbu, pri vystretej ruke je to dole)
   P.gun=new THREE.Group(); P.gun.position.set(0,-PRS.HANDL,0); P.elbR.add(P.gun);
@@ -160,7 +153,7 @@ function footUpdate(dt){
   const st=(keys['KeyD']?1:0)-(keys['KeyA']?1:0), run=!!(keys['ShiftLeft']||keys['ShiftRight']);
   const fx=Math.cos(F.aim), fz=Math.sin(F.aim);
   let wx=fx*fw-fz*st, wz=fz*fw+fx*st; const wl=Math.hypot(wx,wz);
-  let spd= run? FOOT_RUN : FOOT_WALK; if(fw<0 && !run) spd*=.8; if(F.aimHeld) spd=Math.min(spd,2.2);
+  let spd= run? FOOT_RUN : FOOT_WALK; if(fw<0 && !run) spd*=.8; if(F.aimHeld) spd=Math.min(spd,2.2); if(F.stair) spd*=.6;                          // po schodoch pomalšie, inak by nohy preskakovali stupne
   if(wl>0){ wx*=spd/wl; wz*=spd/wl; }
   if(F.downT>0){ F.downT-=dt; const fr=Math.max(0,1-4*dt); F.vx*=fr; F.vz*=fr;   // ležíš po zrazení
     F.tilt+=(-Math.PI/2-F.tilt)*Math.min(1,dt*8); }
@@ -176,7 +169,7 @@ function footUpdate(dt){
   footCollide();
   F.vx=car.vx; F.vz=car.vz;
   // výška: terén alebo mostovka, pád z hrany, skok
-  const gy=surfaceH(car.x,car.z,car.y,1.0).h;
+  const gs=surfaceH(car.x,car.z,car.y,1.0), gy=gs.h; F.stair=!!(gs.pad && gs.pad.ft && gs.pad.ft(car.x,car.z)>gs.h+.005);
   if(F.air){ F.vy-=9.81*dt; car.y+=F.vy*dt; if(car.y<=gy){ car.y=gy; F.air=false; F.vy=0; } }
   else if(gy<car.y-.7){ F.air=true; F.vy=0; }
   else car.y=gy;
@@ -230,38 +223,25 @@ function footStepSound(run){
 
 /* ---------- animácia postavy ---------- */
 function footMesh(dt){
-  const F=FOOT, P=F.P; if(!P) return;
-  const sp=Math.hypot(F.vx,F.vz), running=sp>4.2;
-  F.ph+=sp*dt/(running? 1.9 : 1.3)*Math.PI; const stp=Math.floor(F.ph/Math.PI+.5); if(stp!==F.stepN){ F.stepN=stp; if(sp>.9 && !F.air && F.downT<=0) footStepSound(running); }   // päta dopadne pri najväčšom rozkročení
-  const amp= F.air? 0 : sp>.3? (running? .9 : .5)*Math.min(1,sp/1.5) : 0;
-  F.sw+=(Math.sin(F.ph)*amp-F.sw)*Math.min(1,dt*14);
-  const s=F.sw, g=F.g, aiming=F.aimHeld || F.aimT>0;
-  g.position.set(car.x, car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt))-Math.min(.09,.8*(1-Math.cos(s))), car.z);   // pri kroku telo klesne, chodidlá ostanú na zemi
-  g.rotation.set(F.tilt, Math.PI/2-F.body, 0, 'YXZ');
-  const air=F.air && F.downT<=0? .45 : 0;
-  P.legL.rotation.x=s+air; P.legR.rotation.x=-s-air;
-  const ke=F.ke=Math.max(Math.abs(s),(F.ke||0)*Math.max(0,1-dt*2)), cph=Math.cos(F.ph), bend=running? 1.5 : 1.15;   // koleno sa ohýba nohe, ktorá ide dopredu
-  P.kneeL.rotation.x=.04+Math.max(0,-cph)*ke*bend+air*1.6; P.kneeR.rotation.x=.04+Math.max(0,cph)*ke*bend+air*2;
-  // pravá ruka: so zbraňou pri mierení vystretá v smere mieridla (+ spätný ráz), päsťou úder; inak voľne kýva
-  const fist=F.wpn==='fist', up=F.downT<=0, punch=fist && F.punchT>0? Math.sin((1-F.punchT/.3)*Math.PI) : 0;
-  const gunAim=!fist && aiming && up, guard=fist && aiming && up;
-  const pR=F.punchSide>0? punch : 0, pL=F.punchSide<0? punch : 0;                 // päste: úder striedavo pravou a ľavou
-  const want= gunAim? -(Math.PI/2+F.pitch)-F.recoil*(F.wpn==='smg'? .12 : .25) : guard? -.65-pR*.95 : s*.8;
-  P.armR.rotation.x+=(want-P.armR.rotation.x)*Math.min(1,dt*(gunAim||guard? (pR? 40 : 22) : 10));
-  P.armR.rotation.z= gunAim? 0 : guard? .25*(1-pR) : -.07;
-  P.armR.rotation.y= gunAim? angWrap(F.aim-F.body)*-.9 : 0;                 // ruka dorovná, kým sa telo dotočí
-  // ľavá ruka: samopal drží oboma rukami, päste v garde, inak kýva
-  const smgAim=F.wpn==='smg' && gunAim;
-  const wantL= smgAim? -(Math.PI/2+F.pitch)+.15 : guard? -.65-pL*.95 : -s*.8;
-  P.armL.rotation.x+=(wantL-P.armL.rotation.x)*Math.min(1,dt*(smgAim||guard? (pL? 40 : 22) : 10));
-  P.armL.rotation.z= smgAim? -.55 : guard? -.3*(1-pL) : running? .14 : .07;
-  P.armL.rotation.y= smgAim? angWrap(F.aim-F.body)*-.9 : 0;
-  // lakte: pri mierení vystreté, v garde päste pri brade, pri behu ohnuté
-  const elb=(j,w)=>{ j.rotation.x+=(w-j.rotation.x)*Math.min(1,dt*(gunAim||guard? 34 : 10)); }, loose= !up? -.3 : running? -1.35 : -.16-ke*.4;
-  elb(P.elbR, gunAim? 0 : guard? -1.75*(1-pR) : loose); elb(P.elbL, smgAim? 0 : guard? -1.75*(1-pL) : loose);
-  if(F.carry && up){ P.armR.rotation.x=P.armL.rotation.x=-.42; P.armR.rotation.z=.05; P.armL.rotation.z=-.05; P.elbR.rotation.x=P.elbL.rotation.x=-1.1; }   // nesie škatuľu v oboch rukách (story-missions.js)
-  for(const h of [P.handL,P.handR]) if(guard) h.scale.set(1.7,.5,.95); else h.scale.set(1,1,1);
-  P.head.rotation.x= aiming && up? -F.pitch*.6 : 0;
+  const F=FOOT, A=F.A; if(!A) return; const sp=Math.hypot(F.vx,F.vz), up=F.downT<=0, aiming=F.aimHeld || F.aimT>0, fist=F.wpn==='fist', d=angWrap(F.aim-F.body);
+  A.x=car.x; A.z=car.z; A.h=F.body; A.y=car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt)); A.tl=F.tilt; A.mode=sp>.28 && up && !F.air? 'walk' : 'idle'; A.sp=sp; A.rate= F.air? 13 : 10;
+  const gunAim=!fist && aiming && up && !F.carry, guard=fist && aiming && up && !F.carry, pk=fist && up && F.punchT>0? Math.sin((1-F.punchT/.3)*Math.PI) : 0, O=A.over={};
+  // pohľad: hlava sa díva tam, kam kamera (keď je kamera vzadu, pozerá pred seba)
+  if(up){ const k=Math.abs(d)<1.9? 1 : 0; O.hy=-Math.max(-1.1,Math.min(1.1,d))*(aiming? 1 : .7)*k; O.hx=-F.pitch*(aiming? .6 : .3)*k; }
+  if(F.air && up){ O.lL=.45; O.lR=-.75; O.kL=.85; O.kR=1.15; O.aL=-.5; O.aR=-.35; O.sL=.4; O.sR=-.4; O.eL=O.eR=-.6; O.lean=.12; }                                  // v skoku nohy pokrčené, ruky od tela
+  else if(!up){ O.lL=.15; O.lR=-.1; O.kL=.1; O.kR=.5; O.aL=-.4; O.aR=.3; O.sL=.5; O.sR=-.6; }
+  if(guard){ O.aL=O.aR=-.65; O.sL=-.3; O.sR=.25; O.eL=O.eR=-1.75; A.rate=20; } A.fist=guard;
+  // zbraň: smer podľa mieridla, spätný ráz ju nadvihne; obe ruky a vytočenie trupu dorieši ikHands
+  A.aimK=(A.aimK||0)+((gunAim? 1 : 0)-(A.aimK||0))*(1-Math.exp(-dt*(gunAim? 20 : 9))); if(A.aimK<.01) A.aimK=0;
+  if(gunAim){ const G=A.aim||(A.aim={}); G.d=Math.max(-1.2,Math.min(1.2,d)); G.p=F.pitch+F.recoil*(F.wpn==='smg'? .1 : .22); G.rec=F.recoil; G.two=F.wpn==='smg'? 'smg' : 'pistol'; }
+  // úder: päsť letí naozaj k súperovi, trup sa za ňou vytočí
+  const H=A.hand||(A.hand=[null,null]);
+  for(const i of [0,1]){ const mine=pk>0 && (F.punchSide>0)===(i===1); if(mine){ const T=F.punchAt; let q=T? ikLocal(A,T.x,T.y,T.z) : [i? -.04 : .04,1.38,.82]; const l=Math.hypot(q[0],q[2])||1, m=Math.max(.4,Math.min(.8,l-.13))/l; if(T) q=[q[0]*m,q[1],q[2]*m]; H[i]={ x:q[0], y:q[1], z:q[2], k:pk, hit:1 }; } else if(H[i] && H[i].hit) H[i]=null; }
+  // škatuľa: dlane po bokoch, pri zdvihnutí si ju pritiahne k telu
+  if(F.carry){ F.carryT=Math.min(1,(F.carryT||0)+dt/.45); const e=F.carryT, u=e*e*(3-2*e); F.carry.position.set(0,.9+.12*u+(A.ik? A.ik.p : 0),.8-.38*u); } const cp=F.carry && F.carry.position;
+  for(const i of [0,1]) if(!(H[i] && H[i].hit)) ikHold(A,i,cp? [i? -.185 : .185,cp.y-.05,cp.z] : null,dt,cp? 22 : 10,[i? -.8 : .8,-1,-.2]);
+  if(F.air) F.vyL=F.vy; else if(F.vyL<0){ if(A.ik) A.ik.land=Math.min(.27,-F.vyL*.045); F.vyL=0; footStepSound(true); }                                              // dopad: nohy ostanú na zemi, telo sa zloží do kolien
+  actStep(A,dt); const I=A.ik; if(I && I.td!==F.stepN){ F.stepN=I.td; if(sp>.9 && !F.air && up) footStepSound(sp>4.2); }                                            // zvuk presne pri dostúpení
   F.flashT-=dt; F.flash.visible=F.flashT>0;
 }
 
@@ -652,7 +632,7 @@ function footPunch(){
   for(const H of footHumans()){ const dx=H.x-car.x, dz=H.z-car.z, d=Math.hypot(dx,dz);
     if(d>bd || d<.05 || (dx*fx+dz*fz)/d<.34 || Math.abs(H.y-(car.y+ROAD_Y))>1.3) continue; bd=d; best=H; }
   for(const T of ARMS.targets){ if(T.off || T.side==='friend' || T.veh) continue; const dx=T.x-car.x, dz=T.z-car.z, d=Math.hypot(dx,dz); if(d>bd || d<.05 || (dx*fx+dz*fz)/d<.34) continue; bd=d; best={ x:T.x, z:T.z, T }; }   // nepriateľ z misie
-  F.punchH=best; F.punchHitT=.12;
+  F.punchH=best; F.punchHitT=.12; F.punchAt= best? { x:best.x, y:(best.T? best.T.y : best.y)+1.38, z:best.z } : null;
   if(best){ F.body=Math.atan2(best.z-car.z,best.x-car.x); if(!F.aimHeld) F.aim+=angWrap(F.body-F.aim)*.5; }   // natočí sa k cieľu
   footSwoosh();
 }

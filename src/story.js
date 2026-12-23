@@ -93,7 +93,7 @@ async function stoFailed(why){
 // zrušenie misie (menu, iné miesto, nová misia)
 function stoStop(){ if(!STO.on && !STO.cine) return; STO.run++; stoCineOff(); stoClean(); stoWaitsStep(0); STO.tEnd=performance.now(); if(STO.el) STO.el.stoFade.classList.remove('on'); }      // aj počas čierneho prechodu, inak by obraz ostal čierny
 // vec v oboch rukách hráča pešo (null = položiť)
-function stoCarry(o){ const F=FOOT; if(F.carry && F.carry.parent) F.carry.parent.remove(F.carry); F.carry=o||null; if(o){ o.position.set(0,1.02,.42); o.rotation.set(0,0,0); F.g.add(o); if(F.P) F.P.gun.visible=F.P.smg.visible=false; } else if(F.P){ F.P.gun.visible=F.wpn==='pistol'; F.P.smg.visible=F.wpn==='smg'; } }
+function stoCarry(o){ const F=FOOT; if(F.carry && F.carry.parent) F.carry.parent.remove(F.carry); F.carry=o||null; F.carryT=0; if(o){ o.position.set(0,1.02,.42); o.rotation.set(0,0,0); F.g.add(o); if(F.P) F.P.gun.visible=F.P.smg.visible=false; } else if(F.P){ F.P.gun.visible=F.wpn==='pistol'; F.P.smg.visible=F.wpn==='smg'; } }
 function stoClean(){
   if(FOOT.carry) stoCarry(null); STO.lend={}; footWpnFit(); stpClean();
   STO.on=false; STO.failed=null; if(ARMS.noAlarm){ if(POLICE.on) stopPolice(); armsClear(); } ARMS.noAlarm=false; ARMS.onWreck=null; BMX.onBank=null; BVP.alarm=0;

@@ -440,7 +440,7 @@ function deckAtRoad(r,x,z){
 function roadTopH(x,z){ const nr=nearestRoad(x,z), r=nr && nr.d<1.5 && nr.seg.road; return r && r.deckH? deckAtRoad(r,x,z) : surfaceH(x,z,groundH(x,z)).h; }
 const _qbr=[];
 // výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
-// jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y, alebo šikmá s výškou hf(x,z) (schody Šiklóša)
+// jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y, alebo šikmá s výškou hf(x,z) (schody Šiklóša; ft(x,z) = skutočná výška stupňa pre chodidlá, ik.js)
 const SURF_PADS=[];
 function surfPadAt(x,z){ const lo=CAR.light||FOOT.on; for(const p of SURF_PADS) if((lo || !p.lo) && x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){

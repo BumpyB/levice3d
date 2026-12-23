@@ -161,7 +161,8 @@ function sklCollision(){
   const n=14; for(const sd of [-1,1]) for(let i=0;i<n;i++){ const s0=D+(L-D)*i/n, s1=D+(L-D)*(i+1)/n; add([sklPt(s0,sd*sklHw(s0)),sklPt(s1,sd*sklHw(s1)),sklPt(s1,sd*(sklHw(s1)-T)),sklPt(s0,sd*(sklHw(s0)-T))],{ yT:gy+sklTop(s0)+.8, yB:gy+Math.min(soffit(s0),soffit(s1)) }); }
   add([sklPt(.86*L,-2.2),sklPt(.93*L,-2.2),sklPt(.93*L,2.2),sklPt(.86*L,2.2)],{ yT:gy+4, carOnly:true });         // auto na schody nesmie
   const pts=[sklPt(.3,-sklHw(0)+T*.6),sklPt(.945*L,-sklHw(L)+T*.6),sklPt(.945*L,sklHw(L)-T*.6),sklPt(.3,sklHw(0)-T*.6)], X=pts.map(p=>p.x), Z=pts.map(p=>p.z), m=sklPt(L/2,0);
-  SURF_PADS.push({ pts, y:gy, cx:m.x, cz:m.z, x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), hf:(x,z)=>gy+sklStair((x-SKL.x0)*SKL.ux+(z-SKL.z0)*SKL.uz) });
+  const stp=plat/Math.round(plat/.3);
+  SURF_PADS.push({ ft:(x,z)=>gy+Math.min(plat,Math.ceil(sklStair((x-SKL.x0)*SKL.ux+(z-SKL.z0)*SKL.uz)/stp-.02)*stp), pts, y:gy, cx:m.x, cz:m.z, x0:Math.min(...X), x1:Math.max(...X), z0:Math.min(...Z), z1:Math.max(...Z), hf:(x,z)=>gy+sklStair((x-SKL.x0)*SKL.ux+(z-SKL.z0)*SKL.uz) });
 }
 
 // okolie: polohy z OSM (posun od bodu rozhľadne v m), predmety pri päte schodov o 6 m ďalej, lebo pamätník je zväčšený; tvary z leteckej fotky, rozmery odhad
