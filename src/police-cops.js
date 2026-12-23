@@ -26,11 +26,11 @@ function copsDeploy(U){
     let D=copDoor(U,i); if(copBlocked(D.x,D.z)) D=copDoor(U,1-i); if(copBlocked(D.x,D.z)) continue;
     const c={ k, i, U, active:true, x:D.x, z:D.z, y:0, gy:undefined, vx:0, vz:0, vy:0, h:U.h+(i? 1 : -1)*1.2, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0, sc:rnd(.98,1.06), wd:rnd(1,1.12), lang:'sk',
       st:'out', t:rnd(.4,.7), hp:COP_HP, cd:rnd(.7,1.3), losT:0, los:false, aim:0, side:i? 1 : -1, pit:0, stand:rnd(8,20) };
-    PRS.rec[k].L=prsLook({ shirt:0x1d2742, pants:0x161c2e, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), shoe:0x15161a, torso:'torsoJ', cap:0x161d33, vest:0xc9d820, gun:true });   // reflexná vesta – odhad
+    PRS.rec[k].L=prsLook({ shirt:0x1d2742, pants:0x161c2e, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), shoe:0x15161a, torso:'torsoJ', cap:0x161d33, vest:0xc9d820, gun:!POLICE.caught });   // reflexná vesta – odhad
     COPS.push(c); U.cops.push(c); }
   if(!U.cops.length){ U.cops=null; return false; }
   thud(.25); say(U.cops[0], COP_SAY[0]);
-  showMsg('🚨 Policajti vystúpili a strieľajú po tebe! Kry sa alebo uteč',2600);
+  showMsg(POLICE.caught? '🚨 Policajti vystúpili a bežia za tebou! Uteč im' : '🚨 Policajti vystúpili a strieľajú po tebe! Kry sa alebo uteč',2600);
   return true;
 }
 function copRemove(c){ hidePed(c.k); c.active=false; const i=COPS.indexOf(c); if(i>=0) COPS.splice(i,1); if(c.U && c.U.cops){ const j=c.U.cops.indexOf(c); if(j>=0) c.U.cops.splice(j,1); } }
@@ -129,6 +129,7 @@ function updateCops(dt, live){
     if(c.st==='out'){ c.t-=dt; c.h+=angWrap(Math.atan2(dz,dx)-c.h)*Math.min(1,dt*6); if(c.t<=0) c.st='act'; }
     else if(c.st==='act'){
       if(U && (!onFoot || d>COP_LEASH || far>60)){ if(!FOOT.dead){ c.st='back'; c.t=14; } }
+      else if(onFoot && POLICE.caught){ if(d<1.3){ arrestSequence(); return; } v=COP_RUN; moved=copWalk(c,car.x,car.z,v,dt); c.aimT=0; }      // chytá rukami, nestrieľa (misia s vlastným priebehom chytenia)
       else if(onFoot){
         c.losT-=dt; if(c.losT<=0){ c.losT=.25; copMuzzle(c,_cpA); c.los=false;
           for(const y of [1.1,1.6]){ _cpB.set(car.x,car.y+ROAD_Y+y,car.z); if(copRay(_cpA,_cpB,U)>1){ c.los=true; c.ty=y; break; } } }   // trup, inak aspoň hlava (ponad auto)

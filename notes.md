@@ -2015,3 +2015,17 @@ Všetko z 23. 12. (aj štyri predchádzajúce záznamy) ide do jedného commitu 
 **Zostáva**
 - Príbeh nikto neprešiel ručne od začiatku do konca a hlasy nikto nepočúval, skontroloval ich len prepis reči.
 - Skutočný telefón neoverený.
+
+### 2026-12-23 (neskorý večer) – Claude Code: facky za paštétu, vysielačka, nižšie dopravné lietadlá
+Commit na `main`.
+
+- **Paštéta, chytenie políciou:** v naháňačke po krádeži už zatknutie misiu nekončí. Prehrá sa scéna `stmSlaps` (tri facky, odtlačok ruky `actSlapMark`) a misia pokračuje doma. Kto 45 s vydrží, dostane pôvodný priebeh bez faciek. Strážnik pri dverách Lidla ostáva ako predtým, tam sa dá misia pokaziť.
+  - Háčik pre iné misie: `S.police(n,txt,{ caught:fn })` → `POLICE.caught`, `stoBusted` zavolá `fn` namiesto neúspechu. Policajti pešo vtedy nestrieľajú, hráča chytia rukami (`police-cops.js`). Náraz do Phantomu takúto naháňačku neprepíše.
+  - Miesto scény vyberá `stmRoadside` (voľná krajnica najbližšie k hráčovi), nová postava `podpor` (podporučíčka).
+- **Vysielačka:** nový efekt `'vys'` (`voxRadio` vo `vox.js`): „kššt“ na začiatku a na konci, úzke pásmo, skreslenie, šum a krátke výpadky. Telefón má pôvodný zvuk, volá sa `'tel'` (predtým `'radio'`). Efekt vyberá `stoFx(id)`: postavy s `fx:'vys'` v `STO_CAST` (Nevoľník, hliadka, Vlado) a každý, kto volá hráčovi do BVP. Osobne hovoria bez efektu. Titulok má 📻, telefón 📱.
+- **Dopravné lietadlá nižšie (`airliners.js`):** 305 z 379 letov viedlo nad 10 km, stíhačka má strop 11 km nad terénom a L-39 vystúpi asi do 9,7 km. `alnAlt` stláča výšku nad 4 km, takže let má najviac 8 km (stred 7,4 km). Dáta ostali skutočné, kondenzačné stopy sa riadia skutočnou výškou (`ALN_ICE`).
+- **Hlasy:** 847 viet, 11 nových. `HARD` vo `voices.py` opravuje „pašťéta“ na „paštéta“ (model neprávom mäkčil t). Pri takej oprave treba vete dať nové semienko v `SEED`, inak sa vezme stará nahrávka z cache.
+
+**Overené (headless Chromium, GTX 1060):** `node --check`; chytenie na BMX aj pešo a dohratie misie, preskočenie scény cez Esc, únik po 45 s; v misii `kurier` je zatknutie ďalej neúspech, vo voľnej jazde stanica ako predtým; štart všetkých 28 misií bez chyby slučky; efekt má hlasitosť telefónu (−17 LUFS) a prepis cez Whisper vetám rozumie (chybovosť 0,07, telefón 0,05); let MiG-29 vedľa Airbusu v 7,4 km, zostrel a policajné MiGy.
+
+**Zostáva:** nahrávky ani vysielačku nikto nepočul. V arkáde sa dá strop 11 km prekonať, keď hráč stále ťahá nos hore (nemenené).

@@ -23,7 +23,7 @@ V={ k:v[0]+v[1:] for k,v in {
   'blaze':(M1,-3.2,.94,1.2,.9), 'elena':(F2,0,1,1,1.03), 'valibuk':(A,-2.6,.93,1.25,1), 'maciak':(M1,-1.2,.97,1.25,.97), 'nevolnik':(JIRKA,-4,.93,1.15,1.28), 'odklad':(JIRKA,-1.6,.98,.9,1.32),
   'vodic':(A,-1.8,.96,1.25,1.08), 'rozhlas':(F3,-1,.98,.9,.94), 'magda':(F2,-1.7,.96,1,1.02), 'vlado':(A,-1.4,.96,.95,.94), 'gejza':(M1,1,1,1.1,1), 'zuza':(F3,2,1.05,1.2,1.12), 'prebendar':(A,-3.4,.9,1.15,.92), 'kuchar':(A,4.4,1.08,1.35,1.18),
   'fero':(M1,-.5,.98,1,.97), 'presny':(JIRKA,.6,1.02,.8,1.25), 'sichta':(M1,-3,.95,1.1,1), 'majo':(M1,-1.8,.98,1.35,.92), 'slecna':(F2,2.2,1.06,1.2,1.06), 'gurman':(JIRKA,-2.8,.95,1.2,1.25),
-  'jozo':(M1,-3.6,.9,1.1,.97), 'babka':(LILI,-3,.93,1.25,.86), 'pyzamo':(A,2,.97,1.35,1.06), 'uradnicka':(F3,-1.6,.97,.8,1), 'hranolek':(M1,3.4,1.04,1.3,1.08), 'dedo':(A,1,.94,1.05,.88),
+  'jozo':(M1,-3.6,.9,1.1,.97), 'babka':(LILI,-3,.93,1.25,.86), 'pyzamo':(A,2,.97,1.35,1.06), 'uradnicka':(F3,-1.6,.97,.8,1), 'hranolek':(M1,3.4,1.04,1.3,1.08), 'dedo':(A,1,.94,1.05,.88), 'podpor':(F2,-.9,.97,1.2,1.08),
   'goonA':(M1,-2.8,.94,1.1,1.05), 'goonB':(JIRKA,-2,.95,1.1,1.32), 'pol0':(M1,-.6,.99,1.1,1.05), 'pol1':(A,-.8,.98,1.1,1.08), 'pol2':(JIRKA,-1,.98,1.1,1.36),
   'skM0':(A,1.4,1.03,1.25,1.1), 'skM1':(M1,-1.4,.97,1.25,1.08), 'skF0':(F3,0,1,1.25,1.08), 'skF1':(F2,-1.4,.97,1.25,1.08), 'huM0':(IMRE,.6,1.02,1.1,1.04), 'huM1':(IMRE,-1.8,.96,1.1,1), 'huF0':(ANNA,1,1.02,1.15,1.04), 'huF1':(ANNA,-1,.97,1.15,1),
   'romM0':(M1,1.2,1.02,1.25,1.1), 'romM1':(A,-1.8,.96,1.25,1.08), 'romF0':(F2,1,1.03,1.25,1.1), 'romF1':(LILI,-1,.98,1.25,1.05) }.items() }
@@ -55,10 +55,11 @@ def hold(x,sr,t0,t1,T,up=3.5):          # stred hlásky [t0,t1] drž, kým nemá
     for t,k in C:
         r=per[k]*sr; e=np.arange(int(p[k]*sr-r),int(p[k]*sr+r)+1); q=int(round((p[0]+t*z-p[k])*sr)); o[e+q]+=x[np.clip(e,0,len(x)-1)]*hann(e-p[k]*sr,r,r)*(rms[0]+(rms[-1]-rms[0])*t/L)/rms[k]
     return o[:c+len(x)].astype(np.float32)
+HARD=('paštét',)      # cudzie slová, v ktorých model neprávom mäkčí t („pašťéta“); hláska ť (c) sa v nich zmení na t
 def drawl(T):
     fe,g=T.frontend,type(T).mel.__globals__; proc,dur,wave=fe.process,g['durations'],T.wave; Q,at=[],[]
     def process(text):         # ktoré samohlásky vety (podľa poradia) sú natiahnuté
-        U=proc(short(text)); N=[(short(m.group()).lower(),[(len(re.findall('[aeiouyáéíóúýäô]',RUN.sub('a',m.group()[:q.start()]),re.I)),len(q.group())) for q in RUN.finditer(m.group())]) for m in re.finditer(r'\w+',text)]; Q[:]=[]; k=0
+        U=proc(short(text)); [w.phonemes.__setitem__(slice(None),['t' if p=='c' else p for p in w.phonemes]) for u in U for w in u.words if w.text.startswith(HARD)]; N=[(short(m.group()).lower(),[(len(re.findall('[aeiouyáéíóúýäô]',RUN.sub('a',m.group()[:q.start()]),re.I)),len(q.group())) for q in RUN.finditer(m.group())]) for m in re.finditer(r'\w+',text)]; Q[:]=[]; k=0
         for u in U:
             M=[]; n=0
             for w in u.words:
@@ -133,7 +134,8 @@ SEED={
   '1orr60w':2, '1olvw6s':2, '1sof6g3':2, '1jjp49i':2, '17q7ck1':2, 're1vsd':4, 'rccz1d':4, '8x4r06':2, '1sf3xi6':3,
   '17r9xy6':3, '1pxey5w':3, 'xo24h9':3, '1y04n9b':4, 'gfymuv':2, 'c63pgg':4, 'yj468j':3, '1g4zylv':4, 'wgu8kd':4,
   '10go81z':5, '1qx5eq5':4, 'h4zo80':2, 'm17cdx':2, '1pd9rcx':6, '15z018g':3, '1lup93r':2, '2hru1c':6, 'zewpcx':4, '1mcllch':4, 'vgw4k6':4, 'plxewr':2,
-  '180ftqr':4, '1m4qwky':4, '8hjv1v':2, '1hfemns':4, 'migrvw':3, '132nks4':4, '1j4wo06':5, 'sneygz':4, '1fo5e35':3, '1u15s7p':4, '1q9pg25':2, 'bepm7':5, '1cthrej':2, '1kpscz5':2, '577l8v':3, 'efxx8e':4 }
+  '180ftqr':4, '1m4qwky':4, '8hjv1v':2, '1hfemns':4, 'migrvw':3, '132nks4':4, '1j4wo06':5, 'sneygz':4, '1fo5e35':3, '1u15s7p':4, '1q9pg25':2, 'bepm7':5, '1cthrej':2, '1kpscz5':2, '577l8v':3, 'efxx8e':4,
+  'snz1oj':33, '1uj1qrf':31, '10owd36':31, '1xgrs13':31, 'zw0zxa':32, 'qm81wd':31, '1mo8n3g':32, '1wzk0ux':4, 'wut5pd':(3,0.9), 'wdhzy5':3 }
 def work(a): k,w,t,D,kb=a; s=SEED.get(k,1); return k,render(w,t,D,kb,*(s if isinstance(s,tuple) else (s,)))
 def render_all(T,D,kb=32):      # T: [(kľúč, hlas, text)] → { kľúč: súbor }
     C=cores(); X=mp.get_context('fork'); q=X.Queue(); [q.put(c) for c in C]; R={}; t0=time.time()

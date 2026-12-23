@@ -101,9 +101,9 @@ function stoClean(){
   for(const o of STO.props){ if(o.parent) o.parent.remove(o); o.traverse(q=>{ if(q.geometry && !q.geometry.userData.shared) q.geometry.dispose(); }); } STO.props.length=0; for(const b of STO.boxes) if(b.B) b.B.ghost=true; STO.boxes.length=0;
   for(const p of STO.hid||[]) { p.st='stand'; p.g.visible=true; } STO.hid=null; STO.F.length=0; STO.cq.length=0; STO.call=null; STO.care=null; STO.timer=null; STO.bar=null; STO.obj=STO.sub=''; stoMark(null); voxStop(); voxSubOff(); stoHudOff(); document.body.classList.remove('stoRun'); STO.M=null; STO.dead=false; hsmClear(); wbdFoesClear(); if(HIST.on && !HIST.stay) histLeave(); if(FOOT.dead){ FOOT.dead=false; FOOT.downT=0; FOOT.tilt=0; }
 }
-// prehra v boji alebo zatknutie: namiesto nemocnice / stanice opakovanie misie
+// prehra v boji alebo zatknutie: namiesto nemocnice / stanice opakovanie misie; startPolice({ caught:fn }) = misia má pre chytenie vlastný priebeh a nekončí sa
 function stoDown(why){ if(!STO.on) return false; const F=FOOT; F.dead=true; STO.dead=true; F.hp=0; F.fire=false; F.aimHeld=false; F.downT=99; footAmmoHud(); stoFail(why||'Zastrelili ťa'); return true; }
-function stoBusted(){ if(!STO.on) return false; const w=POLICE.bust; stopPolice(); car.vx=car.vz=0; stoFail(w||'Zatkla ťa polícia'); return true; }
+function stoBusted(){ if(!STO.on) return false; if(POLICE.caught){ POLICE.caughtT=0; POLICE.caught(); return true; } const w=POLICE.bust; stopPolice(); car.vx=car.vz=0; stoFail(w||'Zatkla ťa polícia'); return true; }
 function stoWreck(who){ if(STO.M && STO.M.wreckOk) return false; stoFail(HIST.on? 'Lietadlo je zničené' : 'Vozidlo je na šrot'); return true; }
 
 /* ---------- presun hráča ---------- */
@@ -306,6 +306,8 @@ function stoMarkStep(dt){
 // keď hráč nie je v potrebnom vozidle, značka ukazuje naň
 function stoMarkAt(M){ if(M.veh && !stoInVeh(M.veh)){ const V=stoVehWhere(M.veh); if(V) return V; } const p=typeof M.p==='function'? M.p() : M.p; return p; }
 function stoInVeh(k){ return !FOOT.on && !JET.on && (carKey===k || (Array.isArray(k) && k.includes(carKey))); }
+// hlas zďaleka: polícia, výpravca a všetci, keď hráč sedí v BVP, hovoria do vysielačky, ostatní telefonujú
+function stoFx(id){ return (STO_CAST[id]||{}).fx||(stoInVeh('bvp')? 'vys' : 'tel'); }
 function stoVehWhere(k){ const L=Array.isArray(k)? k : [k]; for(const P of STO.park) if(P.on && L.includes(P.key)) return P; if(FOOT.on && L.includes(carKey) && Math.abs(FOOT.park.x)<5e4) return FOOT.park; if(FOOT.left && L.includes(FOOT.left.key)) return FOOT.left; return null; }
 function stoRouteDraw(g, s, big){ const U=STO.route; if(U && U.pts.length>1){ for(const [c,w] of [['rgba(40,20,70,.75)',big? 8 : 7],['#b06bff',big? 4.5 : 4]]){ g.strokeStyle=c; g.lineWidth=w; g.lineJoin='round'; g.lineCap='round'; g.beginPath(); g.moveTo(0,0); for(let k=1;k<U.pts.length;k++) g.lineTo((U.pts[k].x-car.x)*s,(U.pts[k].z-car.z)*s); g.stroke(); } g.lineCap='butt'; } }
 function stoMapDraw(g, s, rot, R, big){
@@ -386,7 +388,7 @@ function stoCineApi(run){
   C.until=async fn=>{ ok(); if(!K.skip) await stoUntil(dt=>K.skip || fn(dt)); };
   C.fade=async on=>{ ok(); await stoFade(on); if(on) await stoWait(.06); };
   C.say=async (id,text,o)=>{
-    ok(); if(K.skip) return; o=o||{}; const A=o.off || o.vo? null : STO.acts.get(id), c=STO_CAST[id]||{ n:id, v:id }; K.next=false; const v=await voxPlay(c.v||id,text,{ main:true, fx:o.vo? null : o.fx||(o.off? 'radio' : null) }); ok(); const d=(v||voxLen(text))+.28; if(A) A.talk=d-.3;
+    ok(); if(K.skip) return; o=o||{}; const A=o.off || o.vo? null : STO.acts.get(id), c=STO_CAST[id]||{ n:id, v:id }; K.next=false; const v=await voxPlay(c.v||id,text,{ main:true, fx:o.vo? null : o.fx||(o.off? stoFx(id) : null) }); ok(); const d=(v||voxLen(text))+.28; if(A) A.talk=d-.3;
     for(const B of STO.men) if(B!==A && A && B.g.visible && Math.hypot(B.x-A.x,B.z-A.z)<7 && !B.path) B.look=A; const L=o.to? STO.acts.get(o.to) : K.last && K.last!==A && K.last.g.visible? K.last : STO.men.find(B=>B!==A && B.id && B.g.visible && A && Math.hypot(B.x-A.x,B.z-A.z)<8); if(A){ A.look=L||null; if(!K.hold || o.cam) stoTalkCam(A,L,o.cam); K.last=A; }
     voxSub(c.n,text,d+.6); let t=0; await stoUntil(dt=>(t+=dt)>=d || K.next || K.skip); if(K.next || K.skip) voxStop(); if(A) A.talk=0; voxSubOff();
   };
@@ -434,7 +436,7 @@ function stoApi(run){
   S.clear=async txt=>{ ok(); if(txt) S.obj(txt); await stoUntil(()=>{ const n=stoFoesLeft(); STO.sub=n? 'Zostáva: '+n : ''; if(n && !(STO.mark && STO.mark.auto)){ stoMark(()=>{ let b=null, bd=1e9; for(const E of STO.foes) if(!E.dead && E.st!=='give'){ const d=Math.hypot(E.A.x-car.x,E.A.z-car.z); if(d<bd){ bd=d; b=E.A; } } return b||{ x:car.x, z:car.z }; },{ arrow:true, auto:true, top:2.5 }); } return !n; }); stoMark(null); STO.sub=''; };
   S.scene=async fn=>{ ok(); stoCineOn(); const C=stoCineApi(run); try{ await fn(C); ok(); }finally{ if(run===STO.run) stoCineOff(); } };
   // telefonát alebo vysielačka počas hry (netreba naň čakať)
-  S.call=(id,text,o)=>{ ok(); const c=Object.assign({ id, text, fx:'radio', done:false },o||{}); STO.cq.push(c); const p=stoUntil(()=>c.done); p.catch(()=>{}); return p; };
+  S.call=(id,text,o)=>{ ok(); const c=Object.assign({ id, text, fx:stoFx(id), done:false },o||{}); STO.cq.push(c); const p=stoUntil(()=>c.done); p.catch(()=>{}); return p; };
   S.talk=(id,text,A)=>S.call(id,text,{ fx:null, A });
   S.police=(n,txt,o)=>{ ok(); startPolice(Object.assign({ txt, max:Math.max(n,3), hide:8 },o||{})); for(let i=1;i<n;i++) spawnPoliceUnit(); }; S.noPolice=()=>{ if(POLICE.on) stopPolice(); };
   S.time=k=>{ DN.t= k==='night'? DN.T*.7 : k==='dusk'? DN.T*.47 : k==='dawn'? DN.T*.96 : 60; }; S.weapon=w=>{ if(w!=='fist') STO.lend[w]=1; footWpnSet(w); };      // zbraň na misiu; natrvalo ju dáva až gain.arm
@@ -446,7 +448,7 @@ function stoApi(run){
 // reč do ucha: jedna veta za druhou, titulok s menom
 function stoCallStep(dt){
   if(STO.call){ STO.call.t-=dt; if(STO.call.t<=0){ STO.call.done=true; STO.call=null; } return; } const c=STO.cq.shift(); if(!c) return; STO.call=c; c.t=9; const k=STO_CAST[c.id]||{ n:c.id, v:c.id };
-  voxPlay(k.v||c.id,c.text,{ main:true, fx:c.fx, at:c.A, ref:c.A? 18 : 9 }).then(d=>{ if(STO.call!==c) return; c.t=(d||voxLen(c.text))+.35; if(c.A) c.A.talk=c.t-.3; voxSub((c.fx==='radio'? '📱 ' : '')+k.n,c.text,c.t+.3); });
+  voxPlay(k.v||c.id,c.text,{ main:true, fx:c.fx, at:c.A, ref:c.A? 18 : 9 }).then(d=>{ if(STO.call!==c) return; c.t=(d||voxLen(c.text))+.35; if(c.A) c.A.talk=c.t-.3; voxSub(({ tel:'📱 ', vys:'📻 ' }[c.fx]||'')+k.n,c.text,c.t+.3); });
 }
 
 /* ---------- krok (main.js loopStep) ---------- */

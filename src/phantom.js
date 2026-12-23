@@ -99,7 +99,7 @@ function phantomHit(){
   if(typeof JET!=='undefined' && JET.on) return;
   if(state!=='drive' || arrestBusy) return;
   const P=POLICE;
-  if(P.on && P.phantom){ return; }
+  if(P.on && (P.phantom || P.caught)) return;   // caught: naháňačka z misie s vlastným koncom sa neprepíše
   if(P.on) stopPolice();
   startPolice({ phantom:true });
 }

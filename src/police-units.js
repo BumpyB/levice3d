@@ -77,14 +77,14 @@ function startPolice(opt){
   trackPrep(ARREST_MUSIC);                 // hudbu zatknutia dekóduj vopred, nech hrá hneď
   if(!ROADG) buildRoadGraph();
   const P=POLICE, ph=!!(opt && opt.phantom); hidePoliceUnits(); K.group.visible=false;
-  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, met:0, start:hits, phantom:ph, MAX:ph? 5 : opt&&opt.max||3, hide:opt&&opt.hide||0, noGun:!!(opt&&opt.noGun), lines:opt&&opt.lines||null, bust:opt&&opt.bust||'', seeR:opt&&opt.see||120, vk:opt&&opt.v||1, seen:true, got:false, noT:0, seeT:0, hidT:0, last:null });
+  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, met:0, start:hits, phantom:ph, MAX:ph? 5 : opt&&opt.max||3, hide:opt&&opt.hide||0, noGun:!!(opt&&opt.noGun), lines:opt&&opt.lines||null, bust:opt&&opt.bust||'', caught:opt&&opt.caught||null, seeR:opt&&opt.see||120, vk:opt&&opt.v||1, seen:true, got:false, noT:0, seeT:0, hidT:0, last:null });
   spawnPoliceUnit();
   if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
   showMsg(ph? '„Ty vieš kto je môj otec???“' : opt&&opt.txt? '🚨 '+opt.txt : hits? '🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!' : '🚨 Polícia ťa naháňa! Ujdi jej!', 3600);
 }
 function stopPolice(){
-  const P=POLICE; P.on=false; P.hide=0; P.vk=1; P.yard=false; P.noGun=false; P.lines=null; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
+  const P=POLICE; P.on=false; P.hide=0; P.vk=1; P.yard=false; P.noGun=false; P.lines=null; P.caught=null; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
   document.getElementById('chase').classList.remove('on');
 }
 // dvojtónová siréna, hlasitosť a smer podľa polohy

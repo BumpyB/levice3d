@@ -3,8 +3,11 @@
 // Dáta: data/airliners.js (jeden celý deň z ADS-B, adsb.lol, ODbL 1.0; tools/airliners.py). Lietajú v skutočnom čase:
 // o 14:30 na hodinách počítača je nad mestom to, čo tam bolo v ten deň o 14:30. Hra je offline, živé dáta nesťahuje.
 // Ďaleké lietadlo (až 110 km) sa kreslí zmenšené v ALN_R od kamery v tom istom smere – dohľad hry je len pár kilometrov.
+// Letové hladiny (9 – 12 km) sú pri strope stíhačky (11 km nad terénom) alebo nad ním, preto je výška nad 4 km stlačená (alnAlt): 12 km → 7,9 km.
 // Tvary sú zjednodušené (rozmery podľa typu), nátery sú odhad podľa farieb dopravcov, dĺžka a výskyt kondenzačných stôp tiež odhad.
 const ALN_R=2030, ALN_FAR=110000, ALN_SEG=44;   // ALN_R: tesne pred obláčikmi a za prstencom kopcov (sky.js)
+const ALN_LOW=4000, ALN_SQ=.488, ALN_ICE=alnAlt(8200);   // ALN_ICE: odtiaľto hore vznikajú kondenzačné stopy
+function alnAlt(h){ return h>ALN_LOW? ALN_LOW+(h-ALN_LOW)*ALN_SQ : h; }
 const ALN={ ok:false, t:0, list:[], act:[], geo:{}, tex:{}, trail:null, pts:null, scanT:0, off:0, on:true };
 
 // typ: názov, dĺžka, rozpätie, polomer trupu, počet motorov, polomer motora, zvláštnosti
@@ -139,7 +142,7 @@ function alnRaw(F,t,out){
   const P=F.p, n=P.length/4; if(t<0 || t>P[(n-1)*4]) return false;
   let i=F.i||0; if(P[i*4]>t) i=0; while(i<n-2 && P[(i+1)*4]<t) i++; F.i=i;
   const a=i*4, b=a+4, k=Math.min(1,(t-P[a])/Math.max(1,P[b]-P[a]));
-  return out.set((P[a+1]+(P[b+1]-P[a+1])*k)*10,(P[a+3]+(P[b+3]-P[a+3])*k)*10-ALN.off,(P[a+2]+(P[b+2]-P[a+2])*k)*10);
+  return out.set((P[a+1]+(P[b+1]-P[a+1])*k)*10,alnAlt((P[a+3]+(P[b+3]-P[a+3])*k)*10)-ALN.off,(P[a+2]+(P[b+2]-P[a+2])*k)*10);
 }
 const _alA=new THREE.Vector3(), _alB=new THREE.Vector3(), _alC=new THREE.Vector3(), _alD=new THREE.Vector3(), _alE=new THREE.Euler();
 // priemer ± 6 s: body záznamu sú ďaleko od seba, bez neho by lietadlo v lome trasy skočilo do nového kurzu
@@ -195,7 +198,7 @@ function updateAirliners(dt,run){
     // svetlá: v noci polohové a maják, cez deň len záblesky
     const fl=(now*.9+F.ph)%1, W=fl<.05 || fl>.12 && fl<.17, B=(now*1.1+F.ph*3)%1<.12, LM=m.geometry.userData.lamps, n0=N*fade;
     [[n0,n0*.1,n0*.05],[n0*.05,n0,n0*.25],W? [fade*(.35+.65*N),fade*(.35+.65*N),fade*(.35+.65*N)] : [n0*.45,n0*.45,n0*.4],B? [fade*(.3+.7*N),0,0] : [0,0,0]].forEach((q,i)=>{ _alC.set(...LM[i]).applyMatrix4(m.matrixWorld); LP.set([_alC.x,_alC.y,_alC.z],nl*3); LC.set(q,nl*3); nl++; });
-    if(F.trail && p.y+ALN.off>8200){ alnTrail(F,k,c,fade,P,C,L); k++; }
+    if(F.trail && p.y+ALN.off>ALN_ICE){ alnTrail(F,k,c,fade,P,C,L); k++; }
   }
   alnSmokeStep(run? dt : 0);
   G.setDrawRange(0,k*(ALN_SEG-1)*6); G.attributes.position.needsUpdate=G.attributes.color.needsUpdate=true; ALN.trail.visible=k>0;
@@ -205,7 +208,7 @@ function alnTrail(F,k,c,fade,P,C,L){
   if(P.length<(k+1)*ALN_SEG*6) return;
   const t0=L*.55/Math.max(120,F.V||230), eng=ALN_TYPE[F.type][2]*.36; let last=null;
   for(let i=0;i<ALN_SEG;i++){ const u=i/(ALN_SEG-1), a=t0+F.trail*Math.pow(u,1.8), v=(k*ALN_SEG+i), ok=alnPos(F,F.t-a,_alC); let al=0;
-    if(ok){ alnPos(F,Math.max(6,F.t-a-3),_alD); _alA.copy(F.wr? F.wr.p0 : F.pos).sub(_alD).normalize(); (last=last||new THREE.Vector3()).copy(_alC); al=fade*Math.min(1,i/2)*Math.pow(1-u,.55)*(_alC.y+ALN.off>8200? 1 : 0); }
+    if(ok){ alnPos(F,Math.max(6,F.t-a-3),_alD); _alA.copy(F.wr? F.wr.p0 : F.pos).sub(_alD).normalize(); (last=last||new THREE.Vector3()).copy(_alC); al=fade*Math.min(1,i/2)*Math.pow(1-u,.55)*(_alC.y+ALN.off>ALN_ICE? 1 : 0); }
     else if(last) _alC.copy(last); else _alC.copy(F.wr? F.wr.p0 : F.pos);
     _alB.copy(_alC).sub(c); const d=_alB.length(), s=Math.min(1,ALN_R/d), w=Math.max(eng+a*.55,d*.0065)/2; _alA.cross(_alB); const l=_alA.length(); _alA.multiplyScalar(l>1e-6? w/l : 0);
     for(let q=0;q<2;q++){ const j=(v*2+q)*3, g=q? 1 : -1; P[j]=c.x+(_alB.x+_alA.x*g)*s; P[j+1]=c.y+(_alB.y+_alA.y*g)*s; P[j+2]=c.z+(_alB.z+_alA.z*g)*s; C[(v*2+q)*4+3]=al; }

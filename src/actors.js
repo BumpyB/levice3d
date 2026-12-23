@@ -179,6 +179,14 @@ function actProp(kind){   // jednoduché veci do ruky
   return g;
 }
 
+// červený odtlačok dlane na ľavom líci (po facke): plôšky na povrchu lebky, prsty smerujú k uchu
+function actSlapMark(A){
+  if(!ACT.slap){ const P=[], C=[], U=[], I=[], pad=(a0,a1,y0,y1,dy)=>{ const n=5, o=P.length/3; for(let i=0;i<=n;i++) for(let j=0;j<=n;j++){ const u=i/n, v=j/n*2-1, r=Math.sqrt(Math.max(0,1-Math.pow(Math.abs(u*2-1),6))), a=a0+(a1-a0)*u, y=(y0+y1)/2+v*r*(y1-y0)/2+dy*u, S=prsSkullAt(y); P.push(Math.sin(a)*(S[1]+.0016),y,S[3]+Math.cos(a)*(S[2]+.0016)); C.push(1,1,1); U.push(0,0); }
+      for(let i=0;i<n;i++) for(let j=0;j<n;j++){ const a=o+i*(n+1)+j, b=a+n+1; I.push(a,b,b+1, a,b+1,a+1); } };
+    pad(.4,.72,.066,.126,0); for(const [i,l] of [[0,.4],[1,.54],[2,.58],[3,.46]]) pad(.74,.74+l,.067+i*.0155,.0795+i*.0155,.006*(i-1)); const g=prsGeom(P,C,U,I); g.userData.shared=true; const m=new THREE.MeshLambertMaterial({ color:0xd0604e }); m.userData.shared=true; ACT.slap={ g, m }; }
+  if(!A.slap){ A.slap=new THREE.Mesh(ACT.slap.g,ACT.slap.m); A.P[1].add(A.slap); } A.slap.visible=true;
+}
+
 /* ---------- pohyby ---------- */
 const ACT_REST=actRest();
 function actTarget(A, dt){

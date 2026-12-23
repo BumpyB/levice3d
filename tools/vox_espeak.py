@@ -19,7 +19,7 @@ V={
   'blaze':('sk+m7',24,142,60), 'elena':('sk+f4',46,158,55), 'valibuk':('sk+m5',32,166,66), 'maciak':('sk+m4',46,152,70), 'nevolnik':('sk+Michael',30,154,62), 'odklad':('sk+m2',42,162,45),
   'franto':('sk+m5',44,172,80), 'vodic':('sk+m7',32,160,66), 'rozhlas':('sk+f3',48,150,55), 'magda':('sk+f1',44,166,48), 'vlado':('sk+quincy',36,140,45), 'gejza':('sk+Gene',40,146,60), 'zuza':('sk+f5',58,184,70), 'prebendar':('sk+robert',28,140,66), 'kuchar':('sk+m1',80,198,75),
   'fero':('sk+m3',30,152,50), 'presny':('sk+m2',58,152,35), 'sichta':('sk+paul',42,152,62), 'majo':('sk+Mike',38,140,70), 'slecna':('sk+f3',62,176,65), 'gurman':('sk+victor',36,152,60),
-  'jozo':('sk+m8',28,150,60), 'babka':('sk+grandma',50,138,70), 'pyzamo':('sk+grandpa',52,168,75), 'uradnicka':('sk+f4',64,172,40), 'hranolek':('sk+max',62,176,75), 'dedo':('sk+grandpa',44,146,70),
+  'jozo':('sk+m8',28,150,60), 'babka':('sk+grandma',50,138,70), 'pyzamo':('sk+grandpa',52,168,75), 'uradnicka':('sk+f4',64,172,40), 'hranolek':('sk+max',62,176,75), 'dedo':('sk+grandpa',44,146,70), 'podpor':('sk+f1',38,172,55),
   'goonA':('sk+Gene',26,164,55), 'goonB':('sk+m6',30,168,55), 'pol0':('sk+m3',34,166,55), 'pol1':('sk+m6',46,168,55), 'pol2':('sk+robert',46,172,55),
   'skM0':('sk+m1',50,176,70), 'skM1':('sk+m4',40,172,70), 'skF0':('sk+f2',50,176,70), 'skF1':('sk+f5',44,172,70), 'huM0':('hu+m3',46,172,70), 'huM1':('hu+m4',38,168,70), 'huF0':('hu+f2',50,174,70), 'huF1':('hu+f4',44,170,70),
   'romM0':('sk+Gene',44,178,75), 'romM1':('sk+m6',36,174,75), 'romF0':('sk+f4',54,178,75), 'romF1':('sk+f1',46,174,75),      # rómčinu eSpeak nemá; slovenský pravopis rómčiny sa číta slovenskými pravidlami

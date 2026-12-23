@@ -18,10 +18,10 @@ const STO_CAST={
   elena:{ n:'Elena', v:'elena', look:{ fem:true, shirt:0x8a1f2d, pants:0x1b1c20, skin:0xd09a70, hair:0x1a120d, hs:'hairL', shoe:0x111111, torso:'torsoF' } },
   valibuk:{ n:'Valibuk', v:'valibuk', look:{ shirt:0x2f3b24, pants:0x2b2f22, skin:0xe6b08c, hair:0x4a3a2a, hs:null, bald:true, stache:true, belly:.8, wd:1.1, shoe:0x111111, torso:'torsoJ' } },
   maciak:{ n:'Primátor Mačiak', v:'maciak', look:{ shirt:0x25304a, pants:0x25304a, skin:0xe8b898, hair:0x7a6a58, hs:'hairS', white:true, tie:0xb0202a, glasses:true, belly:.5, shoe:0x111111, torso:'torsoJ' } },
-  nevolnik:{ n:'Náčelník Nevoľník', v:'nevolnik', look:{ shirt:0x1c2b45, pants:0x17202f, skin:0xe0a888, hair:0x55504a, hs:'hairS', stache:true, pcap:0x1b2740, epaul:0xd9c06a, belly:.9, wd:1.06, shoe:0x101114, torso:'torsoJ' } },
+  nevolnik:{ n:'Náčelník Nevoľník', v:'nevolnik', fx:'vys', look:{ shirt:0x1c2b45, pants:0x17202f, skin:0xe0a888, hair:0x55504a, hs:'hairS', stache:true, pcap:0x1b2740, epaul:0xd9c06a, belly:.9, wd:1.06, shoe:0x101114, torso:'torsoJ' } },
   odklad:{ n:'Ing. Odklad', v:'odklad', look:{ shirt:0x4a4f57, pants:0x4a4f57, skin:0xe6b994, hair:0x9a9a9a, hs:'hairS', white:true, tie:0x2f6fb0, glasses:true, shoe:0x15161a, torso:'torsoJ' } },
   magda:{ n:'Magda Naviacová', v:'magda', look:{ fem:true, shirt:0x2d3038, pants:0x2d3038, skin:0xe8c0a0, hair:0xd8b878, hs:'hairB', white:true, glasses:true, shoe:0x15161a, torso:'torsoJ' } },
-  vlado:{ n:'Vlado', v:'vlado', look:{ shirt:0x2a3a5a, pants:0x232c40, skin:0xd9a27c, hair:0x8a8a8a, hs:'hairS', stache:true, vest:0xe86a10, cap:0x2a3a5a, belly:.4, shoe:0x1a1a1a, torso:'torsoJ' } },
+  vlado:{ n:'Vlado', v:'vlado', fx:'vys', look:{ shirt:0x2a3a5a, pants:0x232c40, skin:0xd9a27c, hair:0x8a8a8a, hs:'hairS', stache:true, vest:0xe86a10, cap:0x2a3a5a, belly:.4, shoe:0x1a1a1a, torso:'torsoJ' } },
   gejza:{ n:'Gejza', v:'gejza', look:{ shirt:0x2d7a46, pants:0x22262e, skin:0xa8744c, hair:0x2a221c, hs:'hairS', stache:true, belly:.4, shoe:0x2a2a2a, torso:'torsoM' } },
   zuza:{ n:'Zuza Tlačová', v:'zuza', look:{ fem:true, shirt:0xd98f2b, pants:0x2f4f7a, skin:0xe6b994, hair:0x4a2a1a, hs:'hairL', glasses:true, shoe:0xf0f0f0, torso:'torsoF' } },
   prebendar:{ n:'Prebendár', v:'prebendar', look:{ shirt:0x17181c, pants:0x17181c, skin:0xe6b08c, hair:0xb8b8b8, hs:null, bald:true, white:true, tie:0x7a1f8a, belly:.7, wd:1.04, shoe:0x0c0c0e, torso:'torsoJ' } },
@@ -37,7 +37,8 @@ const STO_CAST={
   sbskar:{ n:'Strážnik', v:'goonB', look:STO_LOOKS.sec(1) },
   babka:{ n:'Babka Marienka', v:'babka', look:{ fem:true, shirt:0x4a5a7a, pants:0x2f2f3a, skirt:true, tights:0x5a4a42, skin:0xe0b8a0, hair:0xe0e0e0, hs:'hairB', glasses:true, shoe:0x2a2018, torso:'torsoF', sc:.9 } },
   pyzamo:{ n:'Sused v pyžame', v:'pyzamo', look:{ shirt:0x9ac0d8, pants:0x9ac0d8, skin:0xe8c0a0, hair:0x9a9a9a, hs:'hairS', stache:true, shoe:0xc04a3a, torso:'torsoM' } },
-  hliadka:{ n:'Hliadka', v:'pol0' },
+  hliadka:{ n:'Hliadka', v:'pol0', fx:'vys', look:{ shirt:0x1d2742, pants:0x161c2e, skin:0xe0b08c, hair:0x2a2018, hs:'hairS', stache:true, cap:0x161d33, vest:0xc9d820, belly:.5, wd:1.04, shoe:0x15161a, torso:'torsoJ' } },
+  podpor:{ n:'Podporučíčka', v:'podpor', look:{ fem:true, shirt:0x1d2742, pants:0x161c2e, skin:0xe6b994, hair:0x7a4a26, hs:'hairB', pcap:0x1b2740, epaul:0xd9c06a, shoe:0x15161a, torso:'torsoF' } },
   pokladna:{ n:'Pokladníčka', v:'uradnicka', look:STP_CASH },
   zakaznik:{ n:'Zákazník', v:'gurman', look:{ shirt:0x3b4a2c, pants:0x3a3f4a, skin:0xd9a27c, hair:0x4a3a28, hs:'hairS', beard:true, cap:0x2a2d34, belly:.5, shoe:0x3a2a1a, torso:'torsoJ', wd:1.05 } },
   zlodej:{ n:'Rýchly Lojzo', v:'goonA', look:{ shirt:0x4a4f3a, pants:0x2a2d34, skin:0xd9a27c, hair:0x2a2018, hs:'hairS', cap:0x2a2d34, shoe:0xf0f0f0, torso:'torsoJ', wd:.94 } },
@@ -129,6 +130,42 @@ function stmShop(S, k, n, first){
 }
 // paštéta do ruky
 function stmCan(){ const g=new THREE.Group(), c=(r,h,y,col)=>{ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r,h,16),new THREE.MeshLambertMaterial({ color:col })); m.position.y=y; g.add(m); }; c(.05,.05,0,0xc83a2a); c(.051,.008,.026,0xe8c860); g.rotation.x=Math.PI/2; g.position.set(0,-.05,.05); return g; }
+// miesto pri ceste na krátku scénu, čo najbližšie k bodu: pri pravom okraji v smere jazdy; pre auto vzadu, ľudí aj kameru je okolo voľno
+function stmRoadside(x, z){
+  let b=null; const T=[], scan=(X,Z)=>{ const L=WORLD.roadGrid.query(X,Z,[]); for(const s of L){ const r=s.road; if(!r || r.bridge || (RANK[r.hw]??9)>8) continue; const dx=s.bx-s.ax, dz=s.bz-s.az, l=Math.hypot(dx,dz), w=(roadHW(r)||3)-1.1; if(l<1) continue;
+    for(let u=Math.min(2,l/2);u<l;u+=5) for(const k of [1,-1]){ const c=dx/l*k, n=dz/l*k, ox=s.ax+dx/l*u-n*w, oz=s.az+dz/l*u+c*w; let q=Math.hypot(ox-x,oz-z); if(b && q>=b.q) continue; const y=groundH(ox,oz), at=(f,a)=>({ x:ox+c*f-n*a, z:oz+n*f+c*a }); let ok=true;
+      for(let f=-7;f<=6 && ok;f+=2.6) for(const a of [-3.2,-1.2,.9,2.4]){ const p=at(f,a); if(inBuilding(p.x,p.z) || waterPedBlocked(p.x,p.z) || Math.abs(groundH(p.x,p.z)-y)>1){ ok=false; break; } } if(!ok) continue;
+      if(L.some(o=>o.road && o.road!==r && Math.abs((o.bx-o.ax)*n-(o.bz-o.az)*c)>.5*Math.hypot(o.bx-o.ax,o.bz-o.az) && segClosest(ox,oz,o.ax,o.az,o.bx,o.bz).d<8)) q+=20;      // križovatka
+      if(WORLD.treeGrid.query(ox,oz,T).some(t=>{ const f=(t.x-ox)*c+(t.z-oz)*n, a=(t.z-oz)*c-(t.x-ox)*n; return f>-8 && f<6 && a>-4 && a<2.6; })) q+=25;                      // strom v zábere
+      if(!b || q<b.q) b={ x:ox, z:oz, h:Math.atan2(n,c), q }; } } };
+  for(let r=0;r<600 && !b;r+=80) for(let i=0;i<(r? 8 : 1);i++) scan(x+Math.cos(i*.785)*r,z+Math.sin(i*.785)*r); return b||{ x, z, h:car.h };
+}
+/* Policajti Beťára chytili s paštétou: misia sa nekončí, dostane tri facky a pustia ho. Hrá sa pri ceste čo najbližšie k miestu, kde ho chytili;
+   hliadka, ktorá ho naháňala, stojí za policajtmi (vo filmovej scéne sa nehýbe, len bliká). */
+async function stmSlaps(S){
+  const P=POLICE, O=stmRoadside(car.x,car.z); S.mark(null); arrestMusicStart();
+  try{ await S.scene(async C=>{
+    await C.fade(true); C.at(O.x,O.z,O.h); const K=C.K, c=C.P(-4.5,0), b=C.P(1.7,1.3), w=C.P(-72,8); copsClear();
+    for(const T of TRAFFIC.cars) if(T.active && !T.sto && !T.park && Math.hypot(T.x-O.x,T.z-O.z)<16) trafficDespawn(T); for(const B of BUSES) if(B.active && Math.hypot(B.x-O.x,B.z-O.z)<20){ B.active=false; B.mesh.visible=false; }
+    if(!P.units.length) spawnPoliceUnit(); P.units.forEach((U,i)=>{ U.cops=null; U.v=0; U.path=null; U.K.group.visible=!i; if(!i) Object.assign(U,{ x:c.x, z:c.z, h:O.h, y:stoSpotY(c.x,c.z) }); });
+    if(HELI.on) Object.assign(HELI,{ x:w.x, z:w.z, y:groundH(w.x,w.z)+28, h:O.h, phase:'chase', rotW:30 });
+    S.foot(O.x,O.z,O.h,{ x:b.x, z:b.z, h:O.h+2.5 }); const H=C.put('hero',0,0,180), A=C.put('hliadka',-.72,-.06,[0,0]), B=C.put('podpor',-1.75,-.8,[0,0],'cross');
+    const arm=(q,sd,x,y,z)=>{ const r=actReach(q,sd,x,y,z); return sd>0? { aL:r.a, sL:r.s, eL:r.e } : { aR:r.a, sR:r.s, eR:r.e }; }, up=Object.assign(arm(H,1,.55,1.6,.1),arm(H,-1,-.55,1.6,.1)), ouch={ aL:-1.464, sL:-1.098, eL:-2.351, oL:1.288, hx:.1 };      // ruky hore; ľavá dlaň na líci (zrkadlená póza phone)
+    // facka: rozmach, zásah líca (dlaňou k = 1, chrbtom ruky späť k = −1), hlava odletí nabok
+    const slap=async (q,k)=>{ const D=Math.hypot(H.x-q.x,H.z-q.z)/q.sc; q.rate=k>0? 13 : 18; q.over={ aR:-1.7, sR:k>0? -1.35 : .85, eR:-.55, hy:.15*k, lean:-.03 }; await C.wait(k>0? .36 : .2);
+      q.rate=36; q.over=Object.assign(arm(q,-1,-.075*k,1.56*H.sc/q.sc,D-.03),{ lean:.1 }); await C.wait(.07); if(!K.skip){ slapSound(); look.shake=.45; voxSub('','👋 PLESK!',.9); actSlapMark(H); }
+      H.rate=30; H.over={ hy:-1.05*k, hx:.14, lean:-.07, aL:-.35, aR:-.3, eL:-.7, eR:-.7 }; q.over={ aR:-1.45, sR:.8*k, eR:-.35, lean:.1 }; await C.wait(.22);
+      H.rate=5; H.over=k>0? ouch : null; q.rate=7; q.over=null; await C.wait(.5); H.rate=q.rate=0; }, side=()=>C.shot([-.3,-2.7,1.6],[-.38,0,1.38],{ p2:[-.3,-2.5,1.58], t:6, fov:38 });
+    actHold(H,stmCan(),-1); H.over=up; C.shot([3.7,-3,1.6],[-2,.1,1.95],{ p2:[3,-2.7,1.58], t:5, fov:48 }); await C.wait(.15); await C.fade(false); await C.wait(.6);
+    await C.say('hliadka','Kde máš tú paštétu?'); await C.say('hero','Akú paštétu?',{ cam:'near' });
+    C.put('podpor',-1.25,.95,[0,0],'cross'); side(); await C.wait(.35); await slap(A,1); await C.say('hliadka','Táto bola za paštétu.');
+    C.put('hliadka',-1.35,-1.05,[0,0],'hips'); C.put('podpor',-.72,.06,[0,0]); H.over=null; await C.say('podpor','Vieš, koľko zožerie taký vrtuľník?',{ cam:'near' }); await C.say('hero','Viac ako ja.',{ cam:'near' });
+    side(); await C.wait(.25); await slap(B,1); await C.say('podpor','Táto bola za vrtuľník.'); await slap(B,-1);
+    await C.say('hero','A táto?',{ cam:'near' }); await C.say('podpor','Akcia. Dve plus jedna zadarmo.',{ cam:'near' });
+    A.mode='phone'; actHold(A,actProp('radio'),-1); C.shot([1.9,-2.1,1.7],[-1.1,-.5,1.4],{ p2:[1.6,-1.8,1.65], t:7, fov:42 }); await C.say('nevolnik','Počkať. Paštéta je deň po záruke. To je odpad, nie krádež. Všetci späť!',{ off:true });
+    actDrop(A); A.mode='hips'; await C.say('hero','A čo tie facky?',{ cam:'near' }); await C.say('hliadka','Reklamácie len s bločkom.',{ cam:'near', to:'hero' }); await C.wait(.5); await C.fade(true); S.noPolice();
+  }); }finally{ arrestMusicStop(); }
+}
 STO_MIS.push({
   id:'pasteta', a:1, act:'1. kapitola · Autičkári', name:'Niečo pod zub', ic:'🛒', mk:'L', who:null, auto:true, pl:'Lidl', spot:Object.assign(stpLid(-17,1),{ h:0 }), need:['zf'], gain:{},
   info:'Celá zmena a ani rožok. V Lidli sa určite nájde niečo pod zub. Na tom sa nedá nič pokaziť.',
@@ -171,15 +208,16 @@ STO_MIS.push({
       } },
     { at:async S=>{ S.time('day'); S.drive('bmx',-127.5,251,1.0); },
       run:async S=>{
-        S.call('nevolnik','Všetkým hliadkam! Ukradnutá paštéta. Hodnota päťdesiatdeväť centov. Posielam vrtuľník!'); S.obj('Ujdi hliadkam aj s paštétou','nedaj sa chytiť – choď cez dvory a parky'); S.mark(stiHomeSpot(),{ r:6 });
-        await S.wait(2.5); S.police(2,'Naháňačka kvôli paštéte!',{ hide:0, noGun:true }); spawnHelicopter(); await S.wait(45);
+        const d=STO.d; d.slap=false; S.call('nevolnik','Všetkým hliadkam! Ukradnutá paštéta. Hodnota päťdesiatdeväť centov. Posielam vrtuľník!'); S.obj('Ujdi hliadkam aj s paštétou','nedaj sa chytiť – choď cez dvory a parky'); S.mark(stiHomeSpot(),{ r:6 });
+        await S.wait(2.5); S.police(2,'Naháňačka kvôli paštéte!',{ hide:0, noGun:true, caught:()=>{ d.slap=true; } }); spawnHelicopter(); await S.until(()=>d.slap,45);
+        if(d.slap){ await stmSlaps(S); return; }      // chytený nie je neúspech: facky a ide sa domov
         S.noPolice(); S.obj('Vezmi paštétu domov','hliadky to vzdali'); await S.call('nevolnik','Počkať. Paštéta je deň po záruke. To je odpad, nie krádež. Všetci späť!');
       } },
     { cut:true, at:async S=>stiHomeSet(S,'day'),
       run:async S=>{
         await S.scene(async C=>{
-          const O=STI_HOME, D=S.act('dedo'), can=stmCan(); C.at(O.x,O.z,O.h); const H=C.put('hero',9.6,.8,180); C.go('hero',[[5.3,-2.7]],1.4); stiSit(D); actHold(H,can,-1);
-          C.shot([9.4,-6.2,1.9],[3.9,-2.4,1],{ p2:[8.4,-5.4,1.6], t:5, fov:42 }); await C.until(()=>!H.path); H.h=Math.atan2(D.z-H.z,D.x-H.x); await C.say('hero','Dve hliadky, jeden vrtuľník, jedna paštéta.'); C.auto();
+          const O=STI_HOME, D=S.act('dedo'), can=stmCan(); C.at(O.x,O.z,O.h); const H=C.put('hero',9.6,.8,180); if(STO.d.slap) actSlapMark(H); C.go('hero',[[5.3,-2.7]],1.4); stiSit(D); actHold(H,can,-1);
+          C.shot([9.4,-6.2,1.9],[3.9,-2.4,1],{ p2:[8.4,-5.4,1.6], t:5, fov:42 }); await C.until(()=>!H.path); H.h=Math.atan2(D.z-H.z,D.x-H.x); if(STO.d.slap) await C.say('hero','Dve hliadky, tri facky, jedna paštéta.'); else await C.say('hero','Dve hliadky, jeden vrtuľník, jedna paštéta.'); C.auto();
           await C.say('dedo','Ty si ju ukradol? Veď stojí päťdesiatdeväť centov!');
           await C.say('hero','Bol tam rad.',{ cam:'near' });
           await C.say('dedo','Za komunistov sme stáli štyri hodiny. A nikto po nás neposlal vrtuľník.');
@@ -641,7 +679,7 @@ STO_MIS.push({
           C.auto(); await C.say('valibuk','Tu máš kombajn. Choď a zomeľ ich!');
           await C.say('hero','Pódium zomeliem. Ľudí nie.',{ cam:'near' });
           await C.say('valibuk','Aj reproduktory. Kto nemá do čoho kričať, ide domov.');
-          stmRing(); await C.wait(.9); await C.say('nevolnik','Tu Nevoľník. Moje hliadky majú teraz obed. Trvá presne štyri minúty.',{ off:true });
+          await C.wait(.6); await C.say('nevolnik','Tu Nevoľník. Moje hliadky majú teraz obed. Trvá presne štyri minúty.',{ off:true });
         });
       } },
     { cut:true, at:async S=>{ S.time('day'); S.drive('combine',105,-670,.42); },
@@ -1155,7 +1193,7 @@ STO_MIS.push({
           if(sd){ const p=P(-3,5.4), A=S.act('jozo'); S.prop(stmLift(),p.x,p.z,B.h+Math.PI,{ hl:1.6, hw:.7, ht:2.2 }); const q=P(-6.5,4.6); actPut(A,q.x,q.z,B.h+Math.PI); A.mode='wave'; let done=false; S.step(()=>{ if(!done && Math.hypot(car.x-B.x,car.z-B.z)<230){ done=true; S.call('jozo','Beťár! Vrátil som sa ti splatiť dlh. Druhý zátaras som odviezol na palete!'); } }); return; }
           for(let i=0;i<3;i++){ const p=P(6+i*2.4,(i-1)*4.6-1), q=stmFree(p.x,p.z); S.foe(q.x,q.z,B.h+Math.PI,{ look:STO_LOOKS.goon(i+k*3), w:i===1? 'smg' : 'gun', guard:true, see:46, call:16, hp:3, who:'zátaras' }); } });
         S.obj('Preraz zátarasy a dostaň sa na námestie'); const say=[[.06,'nevolnik','Všetkým hliadkam! Po meste ide tank bez diaľničnej známky. Zastavte ho!'],[.08,'hliadka','Náčelník, máme tu len radar a dopravný kužeľ.'],[.1,'nevolnik','Tak ho aspoň odmerajte!'],[.42,'blaze','Beťár, zober si peniaze a choď domov. Toto nie je tvoj stôl.'],[.44,'hero','Nie. Je to všetkých stôl. Aj ho všetci zaplatili.'],[.7,'odklad','Beťár, buďte rozumný! Môžeme to odložiť?']]; let k=0;
-        S.step(()=>{ if(k>=say.length) return; let s=0, b=0, bd=1e9; for(let i=1;i<L.length;i++){ const l=Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z), q=segClosest(car.x,car.z,L[i-1].x,L[i-1].z,L[i].x,L[i].z); if(q.d<bd){ bd=q.d; b=s+q.t*l; } s+=l; } while(k<say.length && b/tot>say[k][0]){ S.call(say[k][1],say[k][2],{ fx:say[k][1]==='hero'? null : 'radio' }); k++; } });
+        S.step(()=>{ if(k>=say.length) return; let s=0, b=0, bd=1e9; for(let i=1;i<L.length;i++){ const l=Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z), q=segClosest(car.x,car.z,L[i-1].x,L[i-1].z,L[i].x,L[i].z); if(q.d<bd){ bd=q.d; b=s+q.t*l; } s+=l; } while(k<say.length && b/tot>say[k][0]){ S.call(say[k][1],say[k][2],say[k][1]==='hero'? { fx:null } : null); k++; } });
         await S.goto({ x:480, z:-399 },{ txt:'Preraz zátarasy a dostaň sa na námestie', sub:'myš mieri · ľavé tlačidlo kanón · Q zbraň', veh:'bvp', r:13 });
       } },
     { at:async S=>{ S.time('day'); S.drive('bvp',480,-399,-.6); },
