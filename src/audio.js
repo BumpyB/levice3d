@@ -224,6 +224,12 @@ function engineTables(name, d){
   return { name, L:d.L, rpm:d.rpm, tab };
 }
 const audio={ ctx:null, master:null, musicBus:null, eng:null, engGain:null, muted:false, musicOff:false };
+// stíšenie hudby pod dialógom (vox.js): k = 0–1 násobok bežnej hlasitosti; platí aj pre skladbu, ktorá sa spustí až potom
+let MUSIC_DUCK=1;
+function musicDuck(k){
+  MUSIC_DUCK=k; if(!audio.ctx) return; const t=audio.ctx.currentTime, set=(g,v)=>{ if(g) g.gain.setTargetAtTime(v*k,t,.06); };
+  set(audio.musicBus,.07); set(ST.gain,SOUNDTRACK.mainVolume); set(ARREST_MUSIC.gain,SOUNDTRACK.volume); set(CHASE_MUSIC.gain,SOUNDTRACK.volume);
+}
 function initAudio(){
   if(audio.ctx) return;
   try{
@@ -309,7 +315,7 @@ function updateTransmission(dt){
 function updateEngine(){
   if(!audio.ctx) return;
   const CP=CAR.phys||CAR_MODELS.p307, P=ENGINE_PROFILES[CP.engine]||ENGINE_PROFILES.diesel;
-  const rpm=TRANS.rpm;
+  const rpm=TRANS.rpm, mute=CP.engine==='none';   // BMX motor nemá
   const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, down=keys['ArrowDown']||keys['KeyS']||TOUCH.down;
   const fwd=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h);
   // záťaž: plyn / nitro naplno, cúvanie stredne, brzdenie a dobeh = motor brzdí
@@ -318,7 +324,7 @@ function updateEngine(){
     if(audio.eng.profile!==P){ audio.eng.profile=P; audio.eng.send({ profile:P }); if(audio.engEq) audio.engEq.gain.value=P.bassDb||0; }
     audio.eng.send({ rpm, load:Math.max(load, P.minLoad||0) });
   }
-  const g= state==='drive'&&!audio.muted? P.vol*(.7+.3*Math.max(load, P.minLoad||0)) : 0;
+  const g= state==='drive'&&!audio.muted&&!mute? P.vol*(.7+.3*Math.max(load, P.minLoad||0)) : 0;
   audio.engGain.gain.setTargetAtTime(g,audio.ctx.currentTime,.08);
   // syčanie nitra (šum cez pásmový filter)
   if(!audio.nitro){
@@ -329,7 +335,7 @@ function updateEngine(){
     const gn=c.createGain(); gn.gain.value=0; src.connect(bp); bp.connect(gn); gn.connect(audio.master); src.start();
     audio.nitro={ gn, bp };
   }
-  const on=NITRO.active && state==='drive' && !audio.muted;
+  const on=NITRO.active && state==='drive' && !audio.muted && !mute;
   audio.nitro.gn.gain.setTargetAtTime(on?.11:0, audio.ctx.currentTime, on?.03:.12);
   audio.nitro.bp.frequency.setTargetAtTime(1100+rpm*.25, audio.ctx.currentTime, .05);
   updateBusAudio();
@@ -577,7 +583,7 @@ function stStart(){
   const go=()=>{                               // Web Audio – slučka bez medzery
     if(!Music.playing || ST.node || !ST.buffer) return;
     const s=audio.ctx.createBufferSource(); s.buffer=ST.buffer; s.loop=true;   // buffer = len úsek slučky
-    const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.mainVolume;
+    const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.mainVolume*MUSIC_DUCK;
     s.connect(g); g.connect(audio.master);
     s.start();
     ST.node=s; ST.gain=g;

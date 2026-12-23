@@ -262,7 +262,7 @@ async function fuelExplode(b){
   footPanic(b.cx,b.cz,60);
   showMsg('💥 Narazil si do tankovacieho stojana!',2400);
   await new Promise(r=>setTimeout(r,2800));           // výbuch ešte vidno
-  stopPolice();
+  stopPolice(); if(STO.on){ fuelCarShow(true); FUEL_FX.cam=FUEL_FX.wreck=null; state='drive'; arrestBusy=false; stoFail('Vrazil si do tankovacieho stojana'); return; }   // v misii príbehu kontrolný bod (story.js)
   await arrestScene('dead','💥 VÝBUCH','Narazil si do <b>tankovacieho stojana</b> a benzínka vyletela do vzduchu.<br>Záchranka ťa odviezla do nemocnice…',3200);
   footMenuReset(); phantomHospitalRelease();          // ukradnuté auto zhorelo – späť vlastné, pred nemocnicou; počítadlo chodcov od nuly
   fuelCarShow(true); FUEL_FX.cam=FUEL_FX.wreck=null;

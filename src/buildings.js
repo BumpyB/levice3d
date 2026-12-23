@@ -202,7 +202,7 @@ function bldInit(){
   BLD_TEX=buildingTextures();
   BLD_MATS=BLD_TEX.map(t=>{ const m=new THREE.MeshLambertMaterial({ map:t, vertexColors:true }); m.userData.shared=true; return m; });
   BLD_ARR=bldArrayMat();
-  BLD_CEN=WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
+  BLD_CEN=WORLD.cen0 || WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
   // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
   { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
   // ďalšie stavby v Kľačanoch podľa fotiek (buildKlacanyLandmarks): OSM id, obecný úrad = časť z LLS (v OSM nie je)
@@ -390,10 +390,10 @@ function bldEmit(b, bucket){
     let yE=null;
     if(LD){ yE=Math.max(g1+2.2, g0+LD.h-(Lp||Lrs==='flat'? Lrh : Lrh/2));
       lv=barn? 1 : Math.max(1, Math.round((yE-g1-gf-(Lp?.25:S.par))/S.fh)+1); }
-    const o=b.obb, pitched= LD? !!(Lp && o && o.fill>.6) : ceil===Infinity && o && ((o.fill>.72 && 2*o.b>=4 && 2*o.b<=16 && (st==='house' || (st==='town' && b.area<500 && lv<=3))) || (farmR && o.fill>.72) || (st==='manor' && o.fill>.85));
+    const o=b.obb, pitched= b.atrium? false : LD? !!(Lp && o && o.fill>.6) : ceil===Infinity && o && ((o.fill>.72 && 2*o.b>=4 && 2*o.b<=16 && (st==='house' || (st==='town' && b.area<500 && lv<=3))) || (farmR && o.fill>.72) || (st==='manor' && o.fill>.85));
     // nepravidelný pôdorys (L, U, bašty): strecha so sklonom po celom obvode, hore plošina
     let inset=null, insetD=0, rp=pts;
-    if(!pitched && ceil===Infinity && pts.length<=60 && (LD? Lp : (st==='house' || st==='manor' || (st==='town' && b.area<900 && lv<=3)))){
+    if(!pitched && !b.atrium && ceil===Infinity && pts.length<=60 && (LD? Lp : (st==='house' || st==='manor' || (st==='town' && b.area<900 && lv<=3)))){
       for(const tol of [.6,1.2,2]){                    // zjednodušený obrys strechy (bez drobných zubov)
         rp=rdp(pts.concat([pts[0]]),tol); rp.pop(); if(rp.length<3 || polyArea(rp)<=0){ rp=pts; continue; }
         for(const d of [6,5,4.5,4,3.5,3,2.5,2]){ inset=insetPolygon(rp,d); if(inset){ insetD=d; break; } }
@@ -425,6 +425,8 @@ function bldEmit(b, bucket){
         op={ u0:Math.max(0,u-w), u1:Math.min(1,u+w), top:q.hw<=2.6? 3.45+q.hw : 4.85 };   // klenba / rovný preklad
       }
       const P=t=>({ x:a.x+dx*t, z:a.z+dz*t });
+      if(!op && b.twr && b.twr.has(i)){ estTowerWall(b,bucket,b.twr.get(i),a,c,L,n,y0,yG,gf,yS,yT,(yP-yG)/Math.max(1,lv-1),lv,wall,w2); continue; }   // schodisková veža paneláka (estates.js)
+      if(!op && st==='panel' && lv>=5 && estGable(b,n,L,hs)){ const gC=b.gableHex? _bEave.setHex(b.gableHex) : wall; if(w2){ wallQuad(bucket(b,M_FLAT),a,c,y0,yS,L/8,.1,.1+(yS-y0)/8,n,gC); wallQuad(bucket(b,M_FLAT),a,c,yS,yT,L/8,.1+(yS-y0)/8,.1+(yT-y0)/8,n,w2); } else wallQuad(bucket(b,M_FLAT),a,c,y0,yT,L/8,.1,.1+(yT-y0)/8,n,gC); continue; }   // štít bez okien
       if(op){
         for(const [s0,s1] of [[0,op.u0],[op.u1,1]]) if(s1-s0>1e-3){
           const pa=P(s0), pc=P(s1), f=s1-s0;
@@ -508,7 +510,7 @@ function bldEmit(b, bucket){
     }else{
       // plochá strecha
       if(b.roofHex!==undefined) roof.setHex(b.roofHex); else roof.copy(wall).lerp(_bEave.setHex(0xb4b5b4),st==='garage'? .5 : .75).multiplyScalar(st==='garage'?.62:.78);   // lepenka / plech, omietky len nádych
-      if(!dry) bdFlatRoof(b,bucket,st,hs,pts,yT,wall,lv);
+      if(!dry) bdFlatRoof(b,bucket,st,hs,pts,yT,wall,lv); if(!dry && b.stairs) estTowerRoof(b,bucket,yT,wall,w2);
       const R=bucket(b,M_FLAT), faces=THREE.ShapeUtils.triangulateShape(pts.map(p=>new THREE.Vector2(p.x,p.z)),[]);
       for(const f of faces){
         let p=pts[f[0]], q=pts[f[1]], r=pts[f[2]];

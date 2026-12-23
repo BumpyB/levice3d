@@ -3,7 +3,7 @@
 // (časovo rozložené na viac snímok), vzdialené dlaždice sa uvoľnia. Kolízie, graf ciest a ostatné
 // dáta (WORLD) sú pre celú mapu naraz; jedinečné stavby (stanica, hrad, mosty…) sa stavajú raz pri štarte.
 const TILE_SIZE=400;
-const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0, sync:false };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
+const TILES={ list:[], nx:0, nz:0, x0:0, z0:0, cur:null, R_LOAD:1300, R_KEEP:1600, R_FULL:Infinity, frame:0, built:0, sync:false, lodNow:false };   // R_FULL: ďalej len zjednodušené dlaždice (lietadlo)
 let TILE_PARENT=null;              // kam pridávajú siete stavebné funkcie (dlaždica, inak scéna)
 function sceneAdd(o){ (TILE_PARENT||scene).add(o); if(TILE_PARENT && MEM_SMALL) memCompact(o); }
 
@@ -43,6 +43,7 @@ function tilesInit(){
 
 // stavba dlaždice po krokoch (generátor – každé yield = kúsok práce na jednu snímku)
 function* tileJobs(t){
+  if(HIST.on){ yield* histTileJobs(t); return; }   // historické misie (history.js)
   yield* buildGroundTile(t); yield;
   if(!t.lite){ yield* buildRoadsTile(t); yield; }   // vzdialená dlaždica má cesty v textúre terénu (groundLiteRoads)
   if(!t.lite) buildWaterTile(t);   // potoky a kanály – pásy vody po teréne (water.js); vzdialená dlaždica ich má v textúre
@@ -102,9 +103,10 @@ async function tilesBoot(x,z,onProgress){
 // drobnosti dlaždice (stromy, lampy) sa ďaleko skryjú – za hmlou ich takmer nevidno a stoja veľa trojuholníkov a volaní kreslenia
 // (hlavne v lietadle, kde je postavených ~160 dlaždíc); hranica = koniec hmly + 100 m, najviac 1 150 m od okraja dlaždice
 function tilesLod(x,z){
-  treesFarLod(x,z);
+  const c= state==='cine'? camera.position : null;   // filmový záber môže byť ďaleko od auta – vtedy rozhoduje aj kamera
+  treesFarLod(c? c.x : x, c? c.z : z);
   const R=Math.min(1150,(scene.fog? scene.fog.far : 950)+100);
-  for(const t of TILES.list){ if(!t.lod) continue; const on=tileDist(t,x,z)<R; if(t.lodOn===on) continue; t.lodOn=on; for(const o of t.lod) o.visible=on; }
+  for(const t of TILES.list){ if(!t.lod) continue; const on=tileDist(t,x,z)<R || (c!==null && tileDist(t,c.x,c.z)<R); if(t.lodOn===on) continue; t.lodOn=on; for(const o of t.lod) o.visible=on; }
 }
 // Celá dlaždica za koncom hmly má farbu oblohy – nekreslí sa. Hmla sa počíta podľa hĺbky pred kamerou (nie podľa vzdialenosti),
 // takže na krajoch obrazu je vidieť ďalej; preto sa porovnáva najmenšia hĺbka obalu dlaždice. Volá sa pred vykreslením, po kamere.
@@ -127,7 +129,7 @@ function tilesFogCull(){
 }
 function updateTiles(x,z,budget){
   const T=TILES;
-  if(T.frame%10===0) tilesLod(x,z);
+  if(T.frame%10===0 || T.lodNow){ T.lodNow=false; tilesLod(x,z); }   // lodNow: strih vo filmovej scéne (story.js)
   if(++T.frame%20===0) for(const t of T.list){ const d=tileDist(t,x,z); if(t.state && d>T.R_KEEP) tileUnload(t); else if(t.state===2 && t.lite && d<T.R_FULL-150 && !t.oldGroup){ t.oldGroup=t.group; t.group=null; t.lod=null; t.lodOn=undefined; t.canopy=null; t.state=0; t.lite=false; } }   // zjednodušenú prestav naplno – stará ostane, kým nie je nová hotová (inak by preblikla)   // zjednodušenú blízko prestav naplno
   const t0=performance.now();
   // lesy: stromy zblízka / plocha korún zďaleka (jedna zmena za snímku)

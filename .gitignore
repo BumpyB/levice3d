@@ -1,3 +1,4 @@
 *.backup*.html
 dist/
 __pycache__/
+tools/voice-models/

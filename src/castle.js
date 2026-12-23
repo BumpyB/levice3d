@@ -192,21 +192,10 @@ function buildAbandonedBuildings(){
     flatRoof(pts,top,0x5d5a55);
   }
 }
-function buildFountain(){
-  // fontána na Námestí hrdinov
-  const f=WORLD.fountain; if(!f) return;
-  const g=new THREE.Group();
-  const base=new THREE.Mesh(new THREE.CylinderGeometry(4,4.4,1,16), new THREE.MeshLambertMaterial({color:0xb8b2a6}));
-  base.position.y=.5; base.castShadow=true; g.add(base);
-  const water=new THREE.Mesh(new THREE.CylinderGeometry(3.4,3.4,.7,16), new THREE.MeshPhongMaterial({color:0x5ea3d8}));
-  water.position.y=.9; g.add(water);
-  const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.5,.7,2.4,8), new THREE.MeshLambertMaterial({color:0xd8d2c6}));
-  pillar.position.y=1.8; g.add(pillar);
-  const gy=groundH(f.x,f.z);
-  g.position.set(f.x,gy-.05,f.z); scene.add(g);
-  addLabel('Námestie hrdinov', f.x, gy+9, f.z);
-}
+// popisok nad stredom Námestia hrdinov (samotné fontány sú v square.js)
+function buildFountain(){ const c=SQR.c; addLabel('Námestie hrdinov',c.x,groundH(c.x,c.z)+9,c.z); }
 
+const LABELS=[];   // popisky vo vzduchu – v strihovej scéne príbehu sú priehľadné (story.js)
 function addLabel(text,x,y,z){
   const cv=document.createElement('canvas'); cv.width=512; cv.height=96;
   const g=cv.getContext('2d');
@@ -215,5 +204,5 @@ function addLabel(text,x,y,z){
   g.fillStyle='#fff'; g.fillText(text,256,48);
   const tex=new THREE.CanvasTexture(cv);
   const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:tex, transparent:true, depthWrite:false })); sp.material.userData.glow=true;   // popisok – čitateľný aj v noci
-  sp.scale.set(16,3,1); sp.position.set(x,y,z); scene.add(sp);
+  sp.scale.set(16,3,1); sp.position.set(x,y,z); scene.add(sp); LABELS.push(sp);
 }

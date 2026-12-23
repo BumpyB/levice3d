@@ -125,7 +125,8 @@ function staticCells(){
 // zavolá stavebnú funkciu a zapamätá si, čo pridala do scény
 function staticBuild(fn){
   const before=new Set(scene.children); fn();
-  for(const ch of scene.children) if(!before.has(ch)) STATIC_BATCH.roots.push(ch);
+  const old=ch=>histOldPart(fn.name,ch);                                                   // stálo už pred vojnou – ostáva aj v historických misiách (history.js)
+  for(const ch of scene.children) if(!before.has(ch)){ if(old(ch)) ch.userData.hist=true; STATIC_BATCH.roots.push(ch); }
 }
 function staticBatchable(o){
   if(!o.isMesh || o.isInstancedMesh || o.isSkinnedMesh || !o.geometry || !o.geometry.isBufferGeometry) return false;
@@ -165,8 +166,8 @@ function staticBatchRun(){
       const g=o.geometry; if(!g.boundingSphere) g.computeBoundingSphere();
       _c.copy(g.boundingSphere.center).applyMatrix4(o.matrixWorld);
       const sig=Object.keys(g.attributes).sort().map(k=>k+g.attributes[k].itemSize).join(',');
-      const fm=staticFlatMat(o.material), key=[fm? 'farba'+o.material.side : o.material.uuid, fm? '' : sig,r.userData.sat?1:0,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
-      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:fm||o.material, flat:!!fm, list:[], o0:o, sat:!!r.userData.sat }); B.list.push(o); }); }
+      const fm=staticFlatMat(o.material), key=[fm? 'farba'+o.material.side : o.material.uuid, fm? '' : sig,r.userData.sat?1:0,r.userData.hist?1:0,o.castShadow?1:0,o.receiveShadow?1:0,o.renderOrder,o.frustumCulled?1:0,Math.floor(_c.x/STATIC_CELL),Math.floor(_c.z/STATIC_CELL)].join('|');
+      let B=buckets.get(key); if(!B) buckets.set(key,B={ mat:fm||o.material, flat:!!fm, list:[], o0:o, sat:!!r.userData.sat, hist:!!r.userData.hist }); B.list.push(o); }); }
   STATIC_BATCH.before=0; STATIC_BATCH.after=0;
   const nm=new THREE.Matrix3(), v=new THREE.Vector3();
   for(const B of buckets.values()){
@@ -197,6 +198,7 @@ function staticBatchRun(){
     geo.setIndex(new THREE.BufferAttribute(idx,1)); geo.computeBoundingSphere(); if(MEM_SMALL) memCompactGeo(geo);
     const m=new THREE.Mesh(geo,B.mat); m.castShadow=B.o0.castShadow; m.receiveShadow=B.o0.receiveShadow; m.renderOrder=B.o0.renderOrder; m.frustumCulled=B.o0.frustumCulled;
     if(B.sat) m.userData.sat=true;   // viditeľné z diaľky a v satelitnom pohľade ako pôvodné diely
+    if(B.hist) m.userData.hist=true;
     m.name='static batch'; scene.add(m); STATIC_BATCH.roots.push(m); STATIC_BATCH.after++;
   }
   console.log('Statické zlúčenie: '+STATIC_BATCH.before+' sietí → '+STATIC_BATCH.after);

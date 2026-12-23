@@ -30,11 +30,12 @@ function qualApply(){
 }
 function qualSet(k){
   if(!qualLevels()[k]) return; QUAL.key=k; try{ localStorage.setItem('levice3dKvalita',k); }catch(e){}
-  qualApply(); for(const bt of document.querySelectorAll('#qualPick button')) bt.classList.toggle('sel', bt.dataset.q===k);
+  qualApply(); for(const bt of document.querySelectorAll('.qualPick button')) bt.classList.toggle('sel', bt.dataset.q===k);
 }
 function qualNext(){ const i=QUAL_NAMES.findIndex(q=>q[0]===QUAL.key); qualSet(QUAL_NAMES[(i+1)%QUAL_NAMES.length][0]); }
-function buildQualPick(){
-  const box=document.getElementById('qualPick'); if(!box) return; box.innerHTML='';
-  for(const [k,label,info] of QUAL_NAMES){ const bt=document.createElement('button'); bt.type='button'; bt.dataset.q=k; bt.title=info; bt.innerHTML='<b>'+label+'</b>';
-    bt.addEventListener('click',e=>{ e.stopPropagation(); qualSet(k); }); if(k===QUAL.key) bt.classList.add('sel'); box.appendChild(bt); }
+function buildQualPick(){   // tlačidlá sú v hlavnom menu aj pri výbere miesta
+  for(const box of document.querySelectorAll('.qualPick')){
+    box.innerHTML='';
+    for(const [k,label,info] of QUAL_NAMES){ const bt=document.createElement('button'); bt.type='button'; bt.dataset.q=k; bt.title=info; bt.innerHTML='<b>'+label+'</b>';
+      bt.addEventListener('click',e=>{ e.stopPropagation(); qualSet(k); }); if(k===QUAL.key) bt.classList.add('sel'); box.appendChild(bt); } }
 }

@@ -75,9 +75,11 @@ function updateHorizon(dt){
   const c=camera.position; HORIZON.t+=dt;
   // paralaxa: vrstva je posunutá voči kamere o −c·(1−f); ďaleko od mesta (okolie) najviac o 250 m, inak by prstenec
   // kopcov pretínal krajinu pred autom (horizont prepočítaný podľa polohy: etapa 4)
+  const sc=scene.fog? FARV.on? FARV_CAM*.95/1950 : Math.max(1,(scene.fog.far+250)/1650) : 1;   // pri väčšom dohľade (lietadlo) prstenec kopcov za koncom hmly
   for(const L of HORIZON.layers){ let ox=c.x*(1-L.f), oz=c.z*(1-L.f); const l=Math.hypot(ox,oz), M=250;
-    if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz);
-    L.o.scale.setScalar(scene.fog? FARV.on? FARV_CAM*.95/1950 : Math.max(1,(scene.fog.far+250)/1650) : 1); }   // pri väčšom dohľade (stíhačka) prstenec kopcov za koncom hmly
+    if(l>M){ ox*=M/l; oz*=M/l; } L.o.position.set(c.x-ox, c.y, c.z-oz); L.o.scale.setScalar(sc); }
+  // najvzdialenejší prstenec sa musí zmestiť pred rovinu orezania, inak v strede obrazu chýbali kopce (historické lietadlá, Mi-8)
+  if(!FARV.on && !SAT.on && !STP.in && camera.layers.mask===1 && sc<10){ const far=Math.max(satTileFar(),1950*sc+300); if(Math.abs(camera.far-far)>40){ camera.far=far; camera.updateProjectionMatrix(); } }
   if(HORIZON.tw) horizonTowers(c);
 }
 // spodok veže pod hrebeňom sa nekreslí: aClip = výška (y sveta), pod ktorou je veža za kopcom

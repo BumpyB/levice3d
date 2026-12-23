@@ -11,14 +11,15 @@ const POLICE={ on:false, next:5, start:5, units:[], left:[], addT:0, MAX:3, EVER
 let ROADG=null;
 // filter (voliteľný) = ktoré cesty patria do grafu; vtedy sa graf len vráti (ROADG ostáva celý)
 // oneway (voliteľný) = r → 1 jednosmerne v smere bodov, −1 proti, 0 obojsmerne (len pre trasy autobusov)
-function buildRoadGraph(filter, oneway){
+// cost (voliteľný) = r → násobok dĺžky (≥ 1), ktorým sa cesta trase predraží (navigácia príbehu)
+function buildRoadGraph(filter, oneway, cost){
   const idx=new Map(), X=[], Z=[], adj=[], RS=filter? WORLD.roads.filter(filter) : WORLD.roads, inG=filter? new Set(RS) : null;
   const id=p=>{ const k=Math.round(p.x*2)+','+Math.round(p.z*2); let i=idx.get(k);
     if(i===undefined){ i=X.length; idx.set(k,i); X.push(p.x); Z.push(p.z); adj.push([]); } return i; };
-  const link=(a,b)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b]); adj[a].push(b,d); adj[b].push(a,d); };
-  const arc=(a,b)=>{ if(a===b) return; adj[a].push(b,Math.hypot(X[a]-X[b],Z[a]-Z[b])); };
-  for(const r of RS){ let prev=-1; const ow=oneway? oneway(r) : 0;
-    for(const p of r.pts){ const i=id(p); if(prev>=0){ if(ow>0) arc(prev,i); else if(ow<0) arc(i,prev); else link(prev,i); } prev=i; } }
+  const link=(a,b,k=1)=>{ if(a===b) return; const d=Math.hypot(X[a]-X[b],Z[a]-Z[b])*k; adj[a].push(b,d); adj[b].push(a,d); };
+  const arc=(a,b,k=1)=>{ if(a===b) return; adj[a].push(b,Math.hypot(X[a]-X[b],Z[a]-Z[b])*k); };
+  for(const r of RS){ let prev=-1; const ow=oneway? oneway(r) : 0, k=cost? cost(r) : 1;
+    for(const p of r.pts){ const i=id(p); if(prev>=0){ if(ow>0) arc(prev,i,k); else if(ow<0) arc(i,prev,k); else link(prev,i,k); } prev=i; } }
   // križovatky bez spoločného bodu (zjednodušené OSM línie): koniec cesty do 8 m, vnútorný bod do 2 m
   // sa pripojí na najbližší úsek inej cesty cez nový uzol v mieste priemetu
   const segs=[];
@@ -33,36 +34,52 @@ function buildRoadGraph(filter, oneway){
     if(best) segs.push([p,best,owR? owR*(k===0? -1 : k===r.pts.length-1? 1 : 0) : 0]); });   // +1 = koniec jednosmerky (len von), −1 = začiatok (len dnu)
   for(const [p,sg,io] of segs){
     const i=id(p), a=id({x:sg.ax,z:sg.az}), b=id({x:sg.bx,z:sg.bz}), c=segClosest(p.x,p.z,sg.ax,sg.az,sg.bx,sg.bz);
-    const q=id({x:c.x,z:c.z}), ow=oneway? oneway(sg.road) : 0; if(io>0) arc(i,q); else if(io<0) arc(q,i); else link(i,q);
-    if(ow>0){ arc(a,q); arc(q,b); } else if(ow<0){ arc(b,q); arc(q,a); } else { link(q,a); link(q,b); } }   // na jednosmernom úseku len v smere jazdy
+    const q=id({x:c.x,z:c.z}), ow=oneway? oneway(sg.road) : 0, k=cost? cost(sg.road) : 1; if(!sg.qs) sg.qs=[]; if(!sg.qs.some(o=>Math.abs(o.x-c.x)<.3 && Math.abs(o.z-c.z)<.3)) sg.qs.push({ x:c.x, z:c.z }); if(io>0) arc(i,q); else if(io<0) arc(q,i); else link(i,q);
+    if(ow>0){ arc(a,q,k); arc(q,b,k); } else if(ow<0){ arc(b,q,k); arc(q,a,k); } else { link(q,a,k); link(q,b,k); } }   // na jednosmernom úseku len v smere jazdy
   const grid=makeGrid(50); for(let i=0;i<X.length;i++) grid.add(X[i],Z[i],i);
-  const G={ X, Z, adj, grid }; if(!filter) ROADG=G; return G;
+  const G={ X, Z, adj, grid, idx }; if(!filter) ROADG=G; return G;
 }
 function nearestNode(x,z,G=ROADG){
   const out=[]; G.grid.query(x,z,out); let best=-1, bd=1e18;
   const scan=list=>{ for(const i of list){ const d=(G.X[i]-x)**2+(G.Z[i]-z)**2; if(d<bd){ bd=d; best=i; } } };
   scan(out); if(best<0) scan(G.X.keys()); return best;
 }
-function roadPath(a,b,G=ROADG,maxIt=40000){   // A* po grafe (ciest, alebo iný graf v rovnakom tvare) → zoznam uzlov
+// A* po grafe (ciest, alebo iný graf v rovnakom tvare) → zoznam uzlov; a, b = uzol alebo zoznam [uzol, vzdialenosť k nemu]
+function roadPath(a,b,G=ROADG,maxIt=40000){
+  const S=Array.isArray(a)? a : [[a,0]], E=Array.isArray(b)? b : [[b,0]], end=new Map(); for(const [i,c] of E) if(!(end.get(i)<=c)) end.set(i,c);
   const n=G.X.length, g=new Float64Array(n).fill(Infinity), came=new Int32Array(n).fill(-1), done=new Uint8Array(n);
-  const hp=[], hf=[], h=i=>Math.hypot(G.X[i]-G.X[b],G.Z[i]-G.Z[b]);
+  const hp=[], hf=[], h=i=>{ let m=Infinity; for(const [e,c] of E){ const d=Math.hypot(G.X[i]-G.X[e],G.Z[i]-G.Z[e])+c; if(d<m) m=d; } return m; };
   const push=(i,f)=>{ hp.push(i); hf.push(f); let k=hp.length-1; while(k>0){ const q=(k-1)>>1; if(hf[q]<=hf[k]) break; [hp[q],hp[k]]=[hp[k],hp[q]]; [hf[q],hf[k]]=[hf[k],hf[q]]; k=q; } };
   const pop=()=>{ const top=hp[0], li=hp.pop(), lf=hf.pop(); if(hp.length){ hp[0]=li; hf[0]=lf; let k=0;
       for(;;){ const l=2*k+1, r=l+1; let m=k; if(l<hp.length&&hf[l]<hf[m]) m=l; if(r<hp.length&&hf[r]<hf[m]) m=r; if(m===k) break; [hp[m],hp[k]]=[hp[k],hp[m]]; [hf[m],hf[k]]=[hf[k],hf[m]]; k=m; } }
     return top; };
-  g[a]=0; push(a,h(a)); let it=0;
+  for(const [i,c] of S) if(c<g[i]){ g[i]=c; push(i,c+h(i)); } let it=0, fin=-1, fc=Infinity;
   while(hp.length && it++<maxIt){
-    const u=pop(); if(done[u]) continue; done[u]=1; if(u===b) break;
+    if(hf[0]>=fc) break; const u=pop(); if(done[u]) continue; done[u]=1; const ec=end.get(u); if(ec!==undefined && g[u]+ec<fc){ fc=g[u]+ec; fin=u; }
     const A=G.adj[u]; for(let k=0;k<A.length;k+=2){ const v=A[k], nd=g[u]+A[k+1]; if(nd<g[v]){ g[v]=nd; came[v]=u; push(v,nd+h(v)); } }
   }
-  if(!done[b]) return null;
-  const path=[]; for(let u=b;u>=0;u=came[u]) path.push(u); return path.reverse();
+  if(fin<0) return null;
+  const path=[]; for(let u=fin;u>=0;u=came[u]) path.push(u); return path.reverse();
+}
+/* Miesto na ceste: uzly na úseku, na ktorom bod leží, so vzdialenosťou k nim. Najbližší uzol nestačí – na dlhom rovnom úseku býva za chrbtom
+   alebo na susednej ulici a trasa by viedla dookola. out = odchod z bodu (rešpektuje jednosmerky a smer p.h), inak príchod k nemu. */
+function roadEnds(p, G, out){
+  const key=(x,z)=>G.idx.get(Math.round(x*2)+','+Math.round(z*2)); let b=null;
+  for(const s of WORLD.roadGrid.query(p.x,p.z,[])){ if(!s.road) continue; const a=key(s.ax,s.az), e=key(s.bx,s.bz); if(a===undefined || e===undefined || a===e) continue; const f=G.adj[a].some((v,k)=>k%2===0 && v===e), r=G.adj[e].some((v,k)=>k%2===0 && v===a); if(!f && !r) continue;
+    const c=segClosest(p.x,p.z,s.ax,s.az,s.bx,s.bz), sh=Math.atan2(s.bz-s.az,s.bx-s.ax), q=c.d+(p.h===undefined? 0 : 7*(1-Math.abs(Math.cos(p.h-sh)))); if(!b || q<b.q) b={ s, a, e, c, q, f, r, h:sh }; }
+  if(!b){ const i=nearestNode(p.x,p.z,G); return i<0? null : { off:Math.hypot(G.X[i]-p.x,G.Z[i]-p.z), L:[[i,0]] }; }
+  const ln=Math.hypot(b.s.bx-b.s.ax,b.s.bz-b.s.az), t0=b.c.t, L=[], add=(i,t)=>{ if(i===undefined) return; const fw=t>t0; if(!(out===fw? b.f : b.r) && Math.abs(t-t0)*ln>1) return; const turn=out && p.h!==undefined && Math.cos(p.h-b.h)*(fw? 1 : -1)<-.3? 60 : 0; L.push([i,Math.abs(t-t0)*ln+turn]); };
+  add(b.a,0); add(b.e,1); for(const q of b.s.qs||[]) add(key(q.x,q.z),((q.x-b.s.ax)*(b.s.bx-b.s.ax)+(q.z-b.s.az)*(b.s.bz-b.s.az))/(ln*ln||1)); if(!L.length) L.push([b.a,t0*ln],[b.e,(1-t0)*ln]);
+  return { off:b.c.d, L, s:b.s, t:t0, f:b.f, r:b.r };
+}
+// trasa A → B ako zoznam uzlov; prázdny zoznam = oba body sú na tom istom úseku a dá sa ísť rovno
+function roadRoute(A, B, G=ROADG, maxIt=90000){
+  const a=roadEnds(A,G,true), b=roadEnds(B,G,false); if(!a || !b) return null; if(a.s && a.s===b.s && (b.t>=a.t? a.f : a.r)) return { n:[], a, b }; const n=roadPath(a.L,b.L,G,maxIt); return n && { n, a, b };
 }
 // trasa k hráčovi ako lomená čiara bodov (posledný bod = hráč)
 function planPolice(U){
-  const G=ROADG, a=nearestNode(U.x,U.z), b=nearestNode(car.x,car.z); if(a<0||b<0) return null;
-  const n=roadPath(a,b); if(!n) return null;
-  const pts=[{x:U.x,z:U.z}].concat(n.map(i=>({x:G.X[i],z:G.Z[i]}))); pts.push({x:car.x,z:car.z}); return pts;
+  const G=ROADG, T=policeAim(U), R=roadRoute({ x:U.x, z:U.z, h:U.h },T,G,40000); if(!R) return null; const n=R.n;
+  const pts=[{x:U.x,z:U.z}].concat(n.map(i=>({x:G.X[i],z:G.Z[i]}))); if(!POLICE.yard) pts.push({x:T.x,z:T.z}); else if(pts.length<2) pts.push({x:U.x+.1,z:U.z}); return pts;   // za bicyklom do dvora auto nejde, končí na ulici
 }
 // pure pursuit: priemet na trasu, cieľ `look` m ďalej; `turn` = zmena smeru na najbližších `ahead` m
 function followPath(P, pts, look, ahead){
@@ -79,7 +96,7 @@ function followPath(P, pts, look, ahead){
   return { x:tg.x, z:tg.z, turn };
 }
 // je medzi dvoma bodmi budova?
-function losBlocked(x0,z0,x1,z1){ for(let k=1;k<6;k++){ const u=k/6; if(inBuilding(x0+(x1-x0)*u, z0+(z1-z0)*u)) return true; } return false; }
+function losBlocked(x0,z0,x1,z1){ for(let k=1;k<6;k++){ const u=k/6; if(inBuildingY(x0+(x1-x0)*u, z0+(z1-z0)*u, 1e9)) return true; } return false; }
 // maják: dvojité zábleskovanie vľavo/vpravo
 function policeBeacons(K){
   const ph=(performance.now()/1000*1.6)%1, Lon=ph<.12||(ph>.2&&ph<.32), Ron=(ph>.5&&ph<.62)||(ph>.7&&ph<.82);
@@ -97,7 +114,8 @@ function arrestScene(cls, b, t, ms){
     const to=setTimeout(fin,ms); setTimeout(()=>{ if(done) return; el.addEventListener('pointerdown',fin); window.addEventListener('keydown',kf); },400); });
 }
 async function arrestSequence(){
-  if(arrestBusy) return; arrestBusy=true;
+  if(arrestBusy || stoBusted()) return;   // v misii príbehu namiesto stanice kontrolný bod (story.js)
+  arrestBusy=true;
   const P=POLICE, n=hits; sirenStop(); P.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on');
   state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; hornOff();
   arrestMusicStart();
@@ -136,7 +154,7 @@ function trackPlay(T){
   if(T.node || !T.buffer) return;
   const D=window[T.key], s=audio.ctx.createBufferSource(); s.buffer=T.buffer; s.loop=true;
   if(D.loopEnd>D.loopStart && D.loopEnd<=T.buffer.duration){ s.loopStart=D.loopStart; s.loopEnd=D.loopEnd; }   // úvod raz, potom slučka
-  const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.volume; s.connect(g); g.connect(audio.master); s.start();
+  const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.volume*MUSIC_DUCK; s.connect(g); g.connect(audio.master); s.start();
   T.node=s; T.gain=g;
 }
 function trackHalt(T){ if(T.node){ try{ T.node.stop(); }catch(e){} T.node.disconnect(); T.gain.disconnect(); T.node=T.gain=null; } }

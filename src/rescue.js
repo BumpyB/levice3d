@@ -118,7 +118,7 @@ function rescueWreck(groups,B,fire){
   for(const q of M) if(q.e!==undefined) q.m.emissiveIntensity=0;
   const W={ g, M, x:B.x, z:B.z, y:B.y, h:B.h, hl:B.hl, hw:B.hw, ht:B.ht||1.5, fire, burn:0, t:0, steam:0 };
   W.fx=RESCUE.fx.find(F=>!F.W)||rescueFireFx(); W.fx.W=W;
-  RESCUE.wrecks.push(W); rescueCall('fire',W); return W;
+  RESCUE.wrecks.push(W); if(!(STO.on && STO.M && STO.M.noRescue)) rescueCall('fire',W); return W;
 }
 function rescueFireFx(){
   const F={ W:null, fl:[], sm:[] }, add=(L,n,o)=>{ for(let i=0;i<n;i++){ const m=new THREE.SpriteMaterial(Object.assign({ map:jetPuffTex(), transparent:true, depthWrite:false },o)); if(o.blending) m.userData.glow=true; const s=new THREE.Sprite(m); s.visible=false; s.userData={ p:(i+Math.random()*.6)/n, a:Math.random()*7, k:.7+Math.random()*.6 }; scene.add(s); L.push(s); } };
@@ -360,7 +360,7 @@ function updateRescue(dt,live){
 
 /* ---------- prekážky a mapa ---------- */
 function rescueBoxes(){ const L=[]; if(!RESCUE.ok) return L; for(const k in RESCUE.U){ const U=RESCUE.U[k]; if(U.st!=='off') L.push(U); } return L.concat(RESCUE.wrecks); }
-function rescueCollide(R){ for(const B of rescueBoxes()) footBoxPush(B,R,FOOT.on? 0 : 1.2); }   // hráč v aute (physStaticCollide) aj pešo
+function rescueCollide(R){ for(const B of rescueBoxes()) if(!(B.flat && carKey==='bvp')) footBoxPush(B,R,FOOT.on? 0 : 1.2); }   // hráč v aute (physStaticCollide) aj pešo
 function rescueVehBoxes(out){ if(JET.on) return; for(const B of rescueBoxes()) out.push({ kind:B.kind? 'rescue' : 'wreck', o:B, x:B.x, z:B.z, y:B.y, h:B.h, hl:B.hl, hw:B.hw, ht:B.ht }); }
 function rescueDestroy(U){ const I=U.I; rescueOff(U); if(I){ I.wait=12; } }                     // zničené vozidlo: po čase príde ďalšie
 function rescueMapDraw(miniVeh){ for(const k in RESCUE.U){ const U=RESCUE.U[k]; if(U.st!=='off') miniVeh(U.x,U.z,U.h,U.hl*2,U.hw*2,(performance.now()%600)<300? '#3a6bff' : k==='med'? '#f2d21b' : '#c3161c','#fff'); } }

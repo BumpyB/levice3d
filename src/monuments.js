@@ -3,7 +3,7 @@
 //  - Šiklóš na vrchu Vápnik má vlastný modul siklos.js
 //  - Tank T-34-85 s číslom 253 v Kalnej nad Hronom (OSM historic=tank, 48.201517 N, 18.523911 E) na nízkom betónovom
 //    podstavci pri galérii neďaleko Hrona; hlaveň mieri na západ (fotky + ortofoto).
-// Sídlisko Vinohrady (Levice): paneláky dvojfarebne – spodné poschodia biele, horné bordové / okrové (vinohradyMark, bldEmit).
+// Sídlisko Vinohrady: farby panelákov a Varadero sú v estates.js (tu ostáva len stred a polomer sídliska).
 
 // --- tank T-34-85 ---
 // predok +z; rozmery: korba 6,1 × 3,0 m (s blatníkmi), výška 2,7 m, hlaveň 85 mm presahuje ~2 m pred korbu
@@ -56,13 +56,4 @@ function buildT34Kalna(){
 }
 
 // --- sídlisko Vinohrady (Levice): paneláky okolo bodu od používateľa (48.2154082 N, 18.6240723 E) ---
-// farby podľa fotiek: spodná časť biela / svetlosivá, horné poschodia bordové alebo okrové (b.wallHex2 od poschodia b.split2)
-const VINOHRADY={ lat:48.2154082, lon:18.6240723, r:420, schemes:[[0xeeece6,0x7d2a36,.6],[0xf1efe8,0xd5a050,.5],[0xe9e8e2,0x8a2f38,.6],[0xf0eee8,0xc9963e,.5],[0xf2f0ea,0xdb8a2e,.5]] };
-function vinohradyMark(){
-  const c=project(VINOHRADY.lat,VINOHRADY.lon); let n=0;
-  for(const b of WORLD.buildings){ if(!b.pts || b.noRender || b.custom || Math.hypot(b.cx-c.x,b.cz-c.z)>VINOHRADY.r) continue;
-    const st=buildingStyle(b,BLD_CEN)[0]; if(st!=='panel') continue;
-    const S=VINOHRADY.schemes[hashStr(String(b.id))%VINOHRADY.schemes.length];
-    b.wallHex=S[0]; b.wallHex2=S[1]; b.split2=S[2]; n++; }
-  VINOHRADY.n=n; console.log('Sídlisko Vinohrady: '+n+' panelákov');
-}
+const VINOHRADY={ lat:48.2154082, lon:18.6240723, r:420 };

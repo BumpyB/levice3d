@@ -120,6 +120,7 @@ function miniPrefetch(x,z,r,LY){
   do{ const q=J.g.next(); if(q.done){ J.g=null; if(!CA.has(J.key)) CA.set(J.key,q.value); while(CA.size>(LY.max||40)) CA.delete(CA.keys().next().value); return; } }while(performance.now()-t0<1);
 }
 function renderMini(){
+  if(HIST.on){ histMini(mctx); return; }   // historická misia: stará mapa (history.js)
   const jet=typeof JET!=='undefined' && JET.on, LY=jet? MINI_FAR : MINI_NEAR;
   const W=216, H=170, cx=108, cy=jet? 92 : 108, s=LY.s, w=WORLD;
   mctx.fillStyle='#8fae6e'; mctx.fillRect(0,0,W,H);
@@ -132,7 +133,7 @@ function renderMini(){
   if(jet) alnMapDraw(mctx, s, rot, 72, false);   // dopravné lietadlá (airliners.js)
   if(jet) misMapDraw(mctx, s, rot, 72);   // ciele misie (missions.js)
   if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
-  if(!jet) jumpMapDraw(mctx, s, rot, 150);   // skokové výzvy (jumps.js)
+  if(!jet){ jumpMapDraw(mctx, s, rot, 150); stoMapDraw(mctx, s, rot, 84, false); }   // skokové výzvy (jumps.js), príbeh (story.js)
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -142,7 +143,7 @@ function renderMini(){
     const l=Math.max(L*s,7), w=Math.max(Wd*s,4);
     mctx.save(); mctx.translate(x,z); mctx.rotate(h); mctx.fillStyle=fill; mctx.strokeStyle=stroke; mctx.lineWidth=1;
     mctx.fillRect(-l/2,-w/2,l,w); mctx.strokeRect(-l/2,-w/2,l,w); mctx.fillStyle='rgba(255,255,255,.75)'; mctx.fillRect(l/2-1.6,-w/2+.6,1.2,w-1.2); mctx.restore(); };
-  if(!jet && typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars){ if(!C.active || !C.g.visible) continue;
+  if(!jet && typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars){ if(!C.active || C.pkd || !C.g.visible) continue;
     miniVeh(C.x,C.z,C.h,C.hl*2,C.hw*2, C.paint? '#'+C.paint.color.getHexString() : '#ddd', 'rgba(20,20,20,.85)'); }
   if(typeof FARM!=='undefined' && FARM.ok){
     for(const K of FARM.combines) if(K.active) miniVeh(K.x+Math.cos(K.h)*-.4,K.z+Math.sin(K.h)*-.4,K.h,9.8,4.2,'#b5d12c','#3c4a0c');
@@ -159,6 +160,7 @@ function renderMini(){
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){ if(!c.mesh.visible || c.cx===undefined) continue;
     const x=(c.cx-car.x)*s, z=(c.cz-car.z)*s; if(x*x+z*z>150*150) continue;
     mctx.save(); mctx.translate(x,z); mctx.rotate(c.h); mctx.fillRect(-c.L/2*s,-1.5*s-.5,c.L*s,3*s+1); mctx.strokeRect(-c.L/2*s,-1.5*s-.5,c.L*s,3*s+1); mctx.restore(); }
+  if(POLICE.on && !jet) safeMapDraw(mctx, s, rot, 84, false);   // garáže, v ktorých sa dá ukryť (safehouses.js)
   if(POLICE.on) for(const U of POLICE.units){ let x=(U.x-car.x)*s, z=(U.z-car.z)*s; const d=Math.hypot(x,z), R=92; if(d>R){ x*=R/d; z*=R/d; }
     mctx.fillStyle=(performance.now()%500)<250? '#ff2a2a' : '#2a5bff'; mctx.strokeStyle='#fff'; mctx.lineWidth=1.5;
     mctx.beginPath(); mctx.arc(x,z,5,0,Math.PI*2); mctx.fill(); mctx.stroke(); }
@@ -226,25 +228,25 @@ function renderBigMap(){
   if(cv.width!==Math.round(VW*dpr) || cv.height!==Math.round(VH*dpr)){ cv.width=Math.round(VW*dpr); cv.height=Math.round(VH*dpr); }
   const g=BIGMAP.g; g.setTransform(dpr,0,0,dpr,0,0); g.clearRect(0,0,VW,VH);
   g.fillStyle='rgba(6,10,16,.55)'; g.fillRect(0,0,VW,VH);
-  const jet=typeof JET!=='undefined' && JET.on, LY=jet? MINI_FAR : MINI_MID, s=LY.s;
+  const jet=typeof JET!=='undefined' && JET.on, LY=jet? MINI_FAR : MINI_MID, old=HIST.on, s=old? .2 : LY.s;
   const m=Math.round(Math.min(VW,VH)*.05), X0=m, Y0=m, W=VW-2*m, H=VH-2*m, cx=X0+W/2, cy=Y0+H/2;
   g.save(); g.beginPath(); g.roundRect? g.roundRect(X0,Y0,W,H,14) : g.rect(X0,Y0,W,H); g.clip();
   g.fillStyle='#8fae6e'; g.fillRect(X0,Y0,W,H);
   g.save(); g.translate(cx,cy);
-  if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,W/2/s,3,LY,H/2/s)) g.drawImage(c,Math.floor((i*LY.ch-car.x)*s),Math.floor((j*LY.ch-car.z)*s),c.width+1,c.height+1);   // +1 px – bez švov medzi štvorcami
+  if(old) histMapDraw(g,s,W/2/s);
+  else if(miniRoads) for(const [i,j,c] of miniChunksAround(car.x,car.z,W/2/s,3,LY,H/2/s)) g.drawImage(c,Math.floor((i*LY.ch-car.x)*s),Math.floor((j*LY.ch-car.z)*s),c.width+1,c.height+1);   // +1 px – bez švov medzi štvorcami
   // hranica mapy
   const B=WORLD.bounds; if(B && B.length>2){ g.strokeStyle='rgba(200,30,30,.75)'; g.lineWidth=2; g.setLineDash([8,6]); g.beginPath();
     B.forEach((p,i)=> i? g.lineTo((p.x-car.x)*s,(p.z-car.z)*s) : g.moveTo((p.x-car.x)*s,(p.z-car.z)*s)); g.closePath(); g.stroke(); g.setLineDash([]); }
   if(jet && typeof samMapDraw==='function') samMapDraw(g, s, 0);
-  miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
-  alnMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // dopravné lietadlá aj pre vodiča (airliners.js)
+  if(!old) miniFarMarks(g, s, 0, Math.hypot(W,H)/2);
+  if(!old) alnMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // dopravné lietadlá aj pre vodiča (airliners.js)
   if(jet) misMapDraw(g, s, 0, Math.min(W,H)/2-14);
   raceMapDraw(g, s, true);   // trasa pretekov a súperi (race.js)
-  if(!jet) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2);   // skokové výzvy (jumps.js)
-  // bezpečné domy (počas naháňačky) a hliadky
+  if(!jet){ if(!old) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2); stoMapDraw(g, s, 0, Math.min(W,H)/2-14, true); }   // skokové výzvy (jumps.js), príbeh (story.js)
+  if(!old && !jet) safeMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // garáže – úkryty (safehouses.js)
+  // hliadky
   if(POLICE.on){
-    g.fillStyle='#ffd400'; g.strokeStyle='#5a4a00'; g.lineWidth=1.5;
-    for(const M of SAFE_MARKERS){ g.beginPath(); g.arc((M.x-car.x)*s,(M.z-car.z)*s,6,0,Math.PI*2); g.fill(); g.stroke(); }
     for(const U of POLICE.units){ g.fillStyle=(performance.now()%500)<250? '#ff2a2a' : '#2a5bff'; g.strokeStyle='#fff';
       g.beginPath(); g.arc((U.x-car.x)*s,(U.z-car.z)*s,5,0,Math.PI*2); g.fill(); g.stroke(); }
   }

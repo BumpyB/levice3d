@@ -184,6 +184,27 @@ const SKP={
   bowl:[[1982.9,-137.8],[1985.9,-136.3],[1987.7,-130.9],[1989.8,-124.4],[1989.3,-122],[1986.2,-120.9],[1974,-129.9],[1974.3,-135.1],[1976.9,-135.9]],
   paths:[[[1981.5,-150],[1985.9,-150.9],[1999.8,-152.2],[2021.5,-130.4]],[[1996.4,-120.7],[1994,-117.5]],[[1978.3,-106.6],[1983,-110]],[[1992.2,-132.6],[1987.7,-130.9]]],
   court:[[2013,-59.5],[2027.1,-49.4],[2010.6,-26.2],[1996.5,-36.2]] };
+SKP.bowlW=.17;   // šírka oblúka bazéna (časť polomeru) – menšia = strmší okraj; výšky aj sklon sú odhad
+// prekážky street časti (poloha z leteckej fotky, výšky odhad): bloky [a, b, šírka, výška], zábradlia, šikmé plochy [a, b, dx, dz, výška], lavice
+const SKP_BLOCKS=[[[1972.2,-137.9],[1967.3,-135.6],.6,.5],[[1970.7,-142],[1965.7,-139.9],.5,.45],[[1965.4,-146.8],[1963.9,-142.9],.35,.4],[[1962.8,-147.7],[1960.2,-142.4],.4,.35],
+  [[1961.1,-151.7],[1958.8,-145],.9,.5],[[1975.9,-150.4],[1974.3,-155.6],.5,.45],[[1958.8,-134.6],[1957.3,-136.1],.8,.3]];
+const SKP_RAILS=[[[1971.8,-140],[1966.7,-137.9]],[[1967.4,-156.2],[1965.8,-151.4]],[[1964.9,-157.6],[1963.7,-154.2]]];
+const SKP_BANKS=[[[1975.2,-166.6],[1970.4,-168],-1.1,3.6,.7],[[1970.3,-168],[1966.5,-165.2],2.2,2.9,.7],[[1984.2,-142.3],[1981.8,-149],-3,.9,.9]];
+const SKP_BENCH=[[[1954,-137.3],[1953,-134.9]],[[1963.9,-164.3],[1962.9,-161.9]],[[1979.9,-159.4],[1979.2,-161.3]]];
+// bazén: stred, úroveň zeme, vyhladený obrys a výška povrchu v bode (rovnaká pre model aj pre BMX)
+function skBowl(){
+  if(SKP.bw) return SKP.bw;
+  const n=SKP.bowl.length, c=SKP.bowl.reduce((s,p)=>[s[0]+p[0]/n,s[1]+p[1]/n],[0,0]), gy=Math.max(...SKP.bowl.map(p=>groundH(p[0],p[1])),groundH(c[0],c[1])), H=1.05, S=56,
+    O=new THREE.CatmullRomCurve3(SKP.bowl.map(p=>new THREE.Vector3(p[0],0,p[1])),true,'catmullrom',.5).getSpacedPoints(S).slice(0,S), N=180, R=[];
+  for(let k=0;k<N;k++){ const a=k/N*2*Math.PI, ux=Math.cos(a), uz=Math.sin(a); let r=0;   // polomer obrysu v smere a
+    for(let i=0;i<S;i++){ const p=O[i], q=O[(i+1)%S], ax=p.x-c[0], az=p.z-c[1], bx=q.x-p.x, bz=q.z-p.z, D=ux*bz-uz*bx; if(Math.abs(D)<1e-9) continue;
+      const t=(ax*bz-az*bx)/D, u=(ax*uz-az*ux)/D; if(u>=0 && u<=1 && t>r) r=t; }
+    R.push(r||8); }
+  const rAt=a=>{ const f=((a/(2*Math.PI))%1+1)%1*N, i=Math.floor(f)%N, k=f-Math.floor(f); return R[i]*(1-k)+R[(i+1)%N]*k; };
+  return SKP.bw={ c, gy, H, O, rAt, h(x,z){ const dx=x-c[0], dz=z-c[1], r=Math.hypot(dx,dz), r0=rAt(Math.atan2(dz,dx));
+    if(r>=r0+2.6) return groundH(x,z); if(r>r0+.05){ const k=(r-r0-.05)/2.55; return (gy+H-.1)*(1-k)+groundH(x,z)*k; }   // násyp zvonku
+    if(r>r0-1.2) return gy+H; const s=(1-(r+1.2)/r0)/SKP.bowlW; return gy+.08+(s<1? (H-.15)*Math.pow(1-s,1.4) : 0); } };   // okraj, oblúk, dno
+}
 // chodník z OSM, ktorý by viedol cez gumu cvičiska alebo cez bazén, sa nekreslí
 function skFootSkip(pts){ if(Math.abs(pts[0].x-1960)>90 || Math.abs(pts[0].z+135)>90) return false; const bw=SKP.bowl.map(p=>({ x:p[0], z:p[1] }));
   for(let i=1;i<pts.length;i++) for(let j=0;j<=10;j++){ const x=pts[i-1].x+(pts[i].x-pts[i-1].x)*j/10, z=pts[i-1].z+(pts[i].z-pts[i-1].z)*j/10; if(Math.hypot(x-1988.5,z+112)<5.6 || pointInPoly(x,z,bw)) return true; } return false; }
@@ -218,20 +239,20 @@ function vinBuildSkate(){
   skRibbon(SKP.ring,4,.07,path,true); for(const p of SKP.paths) skRibbon(p,2.6,.08,path,false);
   skFlat(SKP.street,SKP.hole,.1,con);
   // prekážky street časti (poloha z leteckej fotky, výšky odhad)
-  skBlock([1972.2,-137.9],[1967.3,-135.6],.6,0,.5,obs,true); skBlock([1970.7,-142],[1965.7,-139.9],.5,0,.45,obs,true);
-  skBlock([1965.4,-146.8],[1963.9,-142.9],.35,0,.4,obs,true); skBlock([1962.8,-147.7],[1960.2,-142.4],.4,0,.35,obs,true); skBlock([1961.1,-151.7],[1958.8,-145],.9,0,.5,obs,true); skBlock([1975.9,-150.4],[1974.3,-155.6],.5,0,.45,obs,true); skBlock([1958.8,-134.6],[1957.3,-136.1],.8,0,.3,obs,true);
-  for(const [a,b] of [[[1971.8,-140],[1966.7,-137.9]],[[1967.4,-156.2],[1965.8,-151.4]],[[1964.9,-157.6],[1963.7,-154.2]]]){ skBlock(a,b,.07,.42,.49,steel); for(const t of [.1,.9]){ const x=a[0]+(b[0]-a[0])*t, z=a[1]+(b[1]-a[1])*t; skBlock([x-.03,z],[x+.03,z],.06,0,.45,steel); } }
-  skBank([1975.2,-166.6],[1970.4,-168],-1.1,3.6,.7,con); skBank([1970.3,-168],[1966.5,-165.2],2.2,2.9,.7,con); skBank([1984.2,-142.3],[1981.8,-149],-3,.9,.9,con);
-  for(const [a,b] of [[[1954,-137.3],[1953,-134.9]],[[1963.9,-164.3],[1962.9,-161.9]],[[1979.9,-159.4],[1979.2,-161.3]]]) skBlock(a,b,.6,0,.45,obs,true);           // lavice
+  for(const [a,b,w,h] of SKP_BLOCKS) skBlock(a,b,w,0,h,obs,true);
+  for(const [a,b] of SKP_RAILS){ skBlock(a,b,.07,.42,.49,steel); for(const t of [.1,.9]){ const x=a[0]+(b[0]-a[0])*t, z=a[1]+(b[1]-a[1])*t; skBlock([x-.03,z],[x+.03,z],.06,0,.45,steel); } }
+  for(const [a,b,dx,dz,h] of SKP_BANKS){ skBank(a,b,dx,dz,h,con); const L=Math.hypot(b[0]-a[0],b[1]-a[1]), k=.12/Math.hypot(dx,dz);   // zvislý chrbát banku je prekážka, spredu sa po ňom vyjde
+    artBarrier((a[0]+b[0])/2-dx*k,(a[1]+b[1])/2-dz*k,L,.12,Math.atan2(b[1]-a[1],b[0]-a[0]),'vin-bank'+Math.round(a[0]*10),groundH((a[0]+b[0])/2,(a[1]+b[1])/2)+h-.12); }
+  for(const [a,b] of SKP_BENCH) skBlock(a,b,.6,0,.45,obs,true);           // lavice
   for(let i=0;i<5;i++) skBlock([1988.4+i*1.2,-154],[1988.4+i*1.2,-154.9],.06,0,.8,steel);                                                                                // stojany na bicykle
 
   // bazén: násyp → okraj → vnútorný oblúk → dno; obrys vyhladený
-  const H=1.05, c=SKP.bowl.reduce((s,p)=>[s[0]+p[0]/SKP.bowl.length,s[1]+p[1]/SKP.bowl.length],[0,0]), gy=Math.max(...SKP.bowl.map(p=>groundH(p[0],p[1])),groundH(c[0],c[1])), cv=new THREE.CatmullRomCurve3(SKP.bowl.map(p=>new THREE.Vector3(p[0],0,p[1])),true,'catmullrom',.5), S=56, O=cv.getSpacedPoints(S).slice(0,S);
+  const { H, c, gy, O }=skBowl(), S=O.length;
   const rings=(L,mat)=>{ const pos=[], idx=[]; for(const [k,off,y] of L) for(const p of O){ const dx=p.x-c[0], dz=p.z-c[1], r=Math.hypot(dx,dz), q=(r*k+off)/r, x=c[0]+dx*q, z=c[1]+dz*q; pos.push(x,y===null? groundH(x,z)-.05 : gy+y,z); }
     for(let a=0;a<L.length-1;a++) for(let i=0;i<S;i++){ const j=(i+1)%S, p=a*S+i, q=a*S+j; idx.push(p,q,p+S,q,q+S,p+S); } const m=skMesh(pos,idx,mat); m.castShadow=true; };
   rings([[1,2.6,null],[1,.05,H-.1]],vmMat('skG',0x6f8a4a)); rings([[1,.05,H-.25],[1,0,H]],obs); rings([[1,0,H],[1,-1.15,H]],obs); rings([[1,-1.15,H],[1,-1.2,H-.07]],steel);
-  const pr=[]; for(let i=0;i<=7;i++){ const a=i/7*Math.PI/2; pr.push([1-.3*Math.sin(a)*1,-1.2,.08+(H-.15)*(1-Math.sin(a))**1.4]); } pr.push([.02,0,.08]); rings(pr,vmMat('skB',0xa9aeb1));
-  { const pts=namCcw(O.filter((p,i)=>i%4===0).map(p=>VP(p.x,p.z))), b={ pts, cx:c[0], cz:c[1], area:Math.abs(polyArea(pts)), levels:0, type:'barrier', noRender:true, id:'vin-bowl', rad:12, yT:gy+H }; WORLD.buildings.push(b); WORLD.bldGrid.add(c[0],c[1],b); }
+  const pr=[]; for(let i=0;i<=7;i++){ const a=i/7*Math.PI/2; pr.push([1-SKP.bowlW*Math.sin(a),-1.2,.08+(H-.15)*(1-Math.sin(a))**1.4]); } pr.push([.02,0,.08]); rings(pr,vmMat('skB',0xa9aeb1));
+  { const pts=namCcw(O.filter((p,i)=>i%4===0).map(p=>VP(p.x,p.z))), b={ pts, cx:c[0], cz:c[1], area:Math.abs(polyArea(pts)), levels:0, type:'barrier', noRender:true, id:'vin-bowl', rad:12, yT:gy+H, carOnly:true }; WORLD.buildings.push(b); WORLD.bldGrid.add(c[0],c[1],b); }
 
   // cvičisko a červené srdce
   const disc=(r,dy,m)=>{ const P=[]; for(let i=0;i<28;i++) P.push([1988.5+r*Math.cos(i/28*2*Math.PI),-112+r*Math.sin(i/28*2*Math.PI)]); skFlat(P,null,dy,m); };

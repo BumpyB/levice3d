@@ -534,7 +534,7 @@ function updateBuses(dt, live){
       const ahead=(x,z,lat,from,to)=>{ const ax=x-B.x, az=z-B.z, al=ax*fx+az*fz, la=ax*rx+az*rz; return al>from && al<to && Math.abs(la)<lat ? al : null; };
       // prekážky: hráčovo auto, chodci, iné autobusy
       let blk=1e9, byCar=false;
-      if(Math.abs(car.y-B.y)<2.5){ const a=ahead(car.x,car.z,2.3,-1,20); if(a!==null){ blk=Math.min(blk,a-BUS_AXF-3.2); byCar=a<12; } }
+      if(Math.abs(car.y-B.y)<2.5){ const a=ahead(car.x,car.z,Math.min(2.3,BUS_W/2+CAR_HW+.4),-1,20); if(a!==null){ blk=Math.min(blk,a-BUS_AXF-3.2); byCar=a<12; } }
       // keď mu hráč stojí v ceste, šofér zatrúbi
       B.honkT=byCar? (B.honkT||0)+dt : 0;
       if(B.honkT>3){ B.honkT=-2; if(Math.hypot(B.x-car.x,B.z-car.z)<40) busHonk(); }
@@ -548,7 +548,7 @@ function updateBuses(dt, live){
         if(sb<-4 || X.Gs.every(G=>G.upT>1)) continue;                       // už je na priecestí (vošiel pred blikaním) – dôjde z neho
         vT=Math.min(vT, Math.sqrt(6*Math.max(0,sb-.3))); }
       if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.x)>25 || Math.abs(U.z-B.z)>25) continue; const a=ahead(U.x,U.z,2.3,-1,20); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // policajné autá
-      if(TRAFFIC.ok) for(const C of TRAFFIC.cars){ if(!C.active || Math.abs(C.x-B.x)>30 || Math.abs(C.z-B.z)>30 || Math.cos(C.h)*fx+Math.sin(C.h)*fz<.2) continue; const a=ahead(C.x,C.z,2.2,-1,26); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // NPC autá
+      if(TRAFFIC.ok) for(const C of TRAFFIC.cars){ if(!C.active || C.pkd && !C.mv || Math.abs(C.x-B.x)>30 || Math.abs(C.z-B.z)>30 || Math.cos(C.h)*fx+Math.sin(C.h)*fz<.2) continue; const a=ahead(C.x,C.z,2.2,-1,26); if(a!==null) blk=Math.min(blk,a-BUS_AXF-3.2); }   // NPC autá
       for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.x)>22 || Math.abs(c.z-B.z)>22) continue; const a=ahead(c.x,c.z,1.6,0,16); if(a!==null) blk=Math.min(blk,a-BUS_AXF-2.5); }   // cyklisti
       // traktor s vlečkou: autobus ide za ním, nepredbieha
       if(typeof farmBodies==='function') for(const o of farmBodies()){ if(Math.abs(o.x-B.x)>45 || Math.abs(o.z-B.z)>45) continue; const a=ahead(o.x,o.z,2.4,-1,38); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-2.5); }

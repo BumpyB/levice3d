@@ -71,7 +71,7 @@
 - **Pozor pri ďalšom regenerovaní okolia:** Kľačany musia byť v zdrojoch (`hronske-klacany.json` – obdĺžnik 48.2325,18.5580 – 48.2495,18.5830; LLS/DMP stred −2135, −2760, polovica 800 m). Po zmene dát over v hre: `WORLD.klacany` existuje a všetky `b.custom` (`klacany`, `klc-duo`, `klc-coop`, `klc-school`, `klc-urad`, `klc-zst`) sa našli.
 - **Turecký rad (M. R. Štefánika – delená cesta):** prímestské autobusy jazdili jedným smerom v protismere (trasa späť = otočená trasa tam). Teraz `busOneway(r)` odhadne jednosmerné pásy (súbežný pás s rovnakým menom vľavo → jazda v smere bodov), `buildRoadGraph(filter, oneway)` robí jednosmerné hrany a `regionBusLines()` hľadá trasu späť zvlášť. Čakárne `regionStopShelters()` stoja vpravo od pásu; ak je do 25 m označník z OSM na tej istej strane, búda je hneď pri ňom (zastávka „Turecký rad“ – oba smery pri ňom, každý na svojom páse).
 - **Polia okolia (`src/scene.js`):** mimo mesta `groundParcels()` – mozaika políčok v svetových súradniciach (pásy 70–170 m × 180–520 m, smer podľa bloku 1,6 km, `FIELD_COLS`, jemné brázdy), OSM polia/lúky `fieldStrips()` – rozdelené na políčka rôznych plodín (orezané na polygón, smer podľa id). Deterministické (`fieldHash`), spojité cez hranice dlaždíc; mesto bez zmeny.
-- **Námestie hrdinov (`buildSquare`, landmarks.js)** podľa leteckej snímky a fotiek: polohy prepočítané zo snímky (`at(dx,dz)` od stredu kruhu = OSM memorial); dláždený kruh, sivá dlažba (kocky, `MeshBasicMaterial`) západne a južne od kruhu, chodníky k rohom, 2 betónové pergoly (sivé piliere s tmavými pásmi, súvislý trám, brány na koncoch), obelisk na stupňovitom podstavci pri severnom okraji kruhu (k Družbe), obdĺžnikový bazén JZ, malý bazén JV; `removeTreesNear()` odstráni lidarové stromy z kruhu. Fontána Púpava = `buildFountain` (castle.js).
+- **Námestie hrdinov** (*od 2026-12-23 je celé v `src/square.js`, pozri záznam na konci sekcie; tu pôvodný stav*; `buildSquare`, vtedy landmarks.js) podľa leteckej snímky a fotiek: polohy prepočítané zo snímky (`at(dx,dz)` od stredu kruhu = OSM memorial); dláždený kruh, sivá dlažba (kocky, `MeshBasicMaterial`) západne a južne od kruhu, chodníky k rohom, 2 betónové pergoly (sivé piliere s tmavými pásmi, súvislý trám, brány na koncoch), obelisk na stupňovitom podstavci pri severnom okraji kruhu (k Družbe), obdĺžnikový bazén JZ, malý bazén JV; `removeTreesNear()` odstráni lidarové stromy z kruhu. Fontána Púpava = `buildFountain` (castle.js).
 - **Dom kultúry Družba (`buildDruzba`)**: biela „krabica“ podľa vizualizácie (obdĺžnik okolo častí LLS, presklená fasáda s bielymi lamelami, tmavé prízemie, javisková veža, svetlík, vstup DOM KULTÚRY DRUŽBA k námestiu).
 - **Mosty v okolí:** `world.js` už nevypína `bridge` mimo mesta – cesty aj koľaje s OSM `bridge` v okolí idú cez `prepareBridges()`/`buildBridges()` ako v meste (mostovka, zábradlia, piliere, nájazdy). Na mape ~310 mostov mimo mesta (Hron pri Tlmačoch, nadjazdy, potoky); načítanie sa nezmenilo (~7,4 s). `shapeTerrain` zarovnáva len mestský DMR – v okolí terén pod nájazdmi neupravuje.
 - **Násypy pri mostoch v okolí (`ruralBridgeEmbankments`, bridges.js):** DEM 25 m nemá násypy, konce mostov ležali v údolí a mostovka padala (most cez Hron v Tlmačoch). Pred `rampChains` sa pre každý cestný most mimo mesta vezme profil terénu po osi predĺženej o 100 m; priehlbiny ohraničené vyšším terénom z oboch strán sa vyplnia (sklon 5 %) zdvihnutím mriežky `RDEM` pod predĺžením (nie pod mostom), konce mosta dostanú nové výšky. Vzorky za mostom idú po skutočnej ceste (`walkOut`, sleduje zákruty), nadjazdy dostanú násyp stúpajúci k podjazdnej výške (`c.req`, 5 %). Mostovka mimo mesta: `ruralDeckProfile()` – konce = nájazd (ak je; nájazd sa pri potrebe plynulo zdvihne na 30 m) alebo cesta tesne za mostom, medzi nimi horná obálka (priamka + spodná hranica v osi a podjazdná výška; bočný sklon DEM sa neráta). Kontrola (mostovka + 40 m za koncami): z 291 cestných mostov mimo mesta zostali 4 vnútri mapy s malým zlomom sklonu (≤ 1,2 m na 4 m, priehlbina ≤ 0,6 m), žiadny schod.
@@ -524,7 +524,7 @@
   - **Pošta Levice 1** (OSM 1368134769, `namBuildPosta`, podľa fotiek): 3 podlažia rátané od terénu pri vstupe (`gref` – DMR pod budovou klesá o ~4,4 m), sivobéžová omietka s mapami, okná v jednoduchých svetlých rámoch, tehlový sokel po teréne (na nižšom konci suterénne okienka), plochá strecha s atikou. Vstup v bode od používateľa (`NAM_POSTA_DOOR` 48.220936, 18.607198) na JV stene k námestiu – rizalit na úsečke OSM bodov 2 → 5 (`NAM_POSTA_FRONT`, zrezaný východný roh; pokračuje do steny 5 → 6, spolu jedno dlhé priečelie): okrový kamenný rizalit s trojdielnymi oknami, medzi ním a rohom pri bode 2 plná stena bez okien, strieška s tabuľou POŠTA 1 (Slovenská pošta, Poštová banka), schody; navrchu rizalitu kamenný reliéf **československého štátneho znaku** (malý znak 1920–1960: štít s dvojchvostým levom s korunou a štítkom na hrudi) – maska `NAM_CS_ARMS` (96 × 114, hex riadky) vytiahnutá z predlohy od používateľa, `namCsArmsCanvas()` z nej kreslí reliéf (tieň a svetlo, mimo štítu priehľadné); prečnieva nad atiku.
   - **Jozefčekov dom** (OSM 58398193, oproti Astrumu, `namBuildJozef`, `NAM_JOZ`): krémový, prízemie s výkladmi v hnedých rámoch a modrými pásmi, 3 podlažia, zelená valbová strecha; na nároží k Hviezdoslavovej (OSM bod 7) arkier od 1. podlažia s okrúhlym oknom v štíte a strmou zelenou ihlanovou strieškou s fiálou, ČSOB nad vchodom v nároží. Priečelie k námestiu pokračuje do Golden Eagle.
 - **`b.namSigns`** (Astrum, Bellis, Kanárik, pošta, Jozefčekov dom): `buildShopDetails` (buildings.js) na takú budovu nedáva všeobecné tabule obchodov ani pás veľkej predajne – nápisy sú na fasáde.
-  - **OC Ditúria** (`namBuildDituria`, `NAM_DIT`) podľa fotiek a vizualizácií prestavby od používateľa + ortofoto: základňa (9 m) – bok k hotelu Lev zelené sklo, na jeho východnom konci sivá časť s oranžovým portálom „Parking“; JV stena plná (biela, mätový a sivozelený pás, béžovosivé bloky na koncoch, tyrkysové sklo pri západnom rohu); ostatné steny sklo s bielymi panelmi s otvormi; sklenené zábradlie strešnej terasy. Horné zaoblené podlažie (obrys z ortofota v px výrezu – `NAM_DIT.px`): pás skla a modrý lamelový obklad, presklený hrebeňový svetlík. **Vchodová veža** (fotka vchodu) stojí rovno v línii SZ steny (OSM body 28–29), pravým bokom pri severnom nároží (bod 32), čelo 1 m pred sklom: svetlosivá, stredná presklená štrbina, presklenie s logom „DITURIA shopping center“ nad vstupom, plagáty, tmavá lucerna s logom, zrezaný ihlan z plechu, schody (`NAM.ditTower` – poloha pre testy). **Rotunda** na zaoblenom západnom konci (OSM body 14–22, kružnica `NAM_DIT.drum`): vysunutý valec so zelenými panelmi dole a hore a tmavým sklom, biely stĺp s logom, nad ňou modrý obklad s nápismi CCC, H&M a DITURIA (`ditLogo`).
+  - **OC Ditúria** (v hre od 2026-12-23 s vymysleným názvom **Riťúlia**; `namBuildDituria`, `NAM_DIT`) podľa fotiek a vizualizácií prestavby od používateľa + ortofoto: základňa (9 m) – bok k hotelu Lev zelené sklo, na jeho východnom konci sivá časť s oranžovým portálom „Parking“; JV stena plná (biela, mätový a sivozelený pás, béžovosivé bloky na koncoch, tyrkysové sklo pri západnom rohu); ostatné steny sklo s bielymi panelmi s otvormi; sklenené zábradlie strešnej terasy. Horné zaoblené podlažie (obrys z ortofota v px výrezu – `NAM_DIT.px`): pás skla a modrý lamelový obklad, presklený hrebeňový svetlík. **Vchodová veža** (fotka vchodu) stojí rovno v línii SZ steny (OSM body 28–29), pravým bokom pri severnom nároží (bod 32), čelo 1 m pred sklom: svetlosivá, stredná presklená štrbina, presklenie s logom „DITURIA shopping center“ nad vstupom, plagáty, tmavá lucerna s logom, zrezaný ihlan z plechu, schody (`NAM.ditTower` – poloha pre testy). **Rotunda** na zaoblenom západnom konci (OSM body 14–22, kružnica `NAM_DIT.drum`): vysunutý valec so zelenými panelmi dole a hore a tmavým sklom, biely stĺp s logom, nad ňou modrý obklad s nápismi CCC, H&M a DITURIA (`ditLogo`).
 - **Pešia zóna** (`buildPedestrianZone` v namestie.js, dáta `data/pedestrian.js` = `LEVICE_PEDESTRIAN` z `tools/pedestrian.py` – hlavné API OSM `/map`, obdĺžnik centra): OSM `highway=pedestrian` v dátach hry vôbec neboli. Ulice ako pásy pozdĺž osi (šírka z OSM `width`, inak pomenované 9 m, ostatné 5 m), v lomoch kruhy, plochy `area=yes` mimo námestia (tie 3 pri námestí sa vynechajú – dlažba z `buildSquare`); betónová zámková dlažba podľa fotky (`namPavingTex`, kocky 25 × 12 cm v radoch s posunom, občas svetlejšia doska), položená na teréne pod cestami (`renderOrder` 0,5, bez zápisu hĺbky).
   - **Dom VÚEZ** (OSM 58380743, P. O. Hviezdoslava 35, za Jozefčekovým domom; `namBuildVuez`): južný blok (južne od `NAM_VUEZ_LAT`) svetloružová omietka, prízemie s piliermi z kameňa a výkladmi, 2 podlažia s bielymi oknami, tmavosivá mansarda s vikiermi, logo „vúez“; severné krídlo 3 podlažia s plochou strechou.
 
@@ -1863,3 +1863,155 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Koniec:** zatknutie (stáť na zemi 3 s, MiG do 4 km → nový štart z dráhy), havária, zostrelenie oboch, útek (nad 9 km, alebo pod 150 m a nad 2,5 km, spolu 12 s).
 - **Obťažnosť (simulácia, 14 pokusov po 75 s, zostrelený):** MiG-29 rovno 11, len zákruta 11, svetlice 9; L-39 rovno 10, zákruta pri rakete 0 (svetlice nemá, preto má raketa len 5 g). Simulovaný pilot nekombinuje svetlice so zákrutou ani neuniká. Doladiť hraním: `PMG_K.gmax` a pauza `PMG.cd` (15 – 22 s).
 - **Overené (GTX 1060):** zostrelenie raketou aj kanónom, obe MiGy, zatknutie, útek, počet svetiel v scéne sa nemení, p50 16,6 ms. Skutočný telefón neoverený.
+
+### 2026-12-23 – Claude Code: príbeh s misiami, nové vozidlá, hlasy, historické lety, sídliská, Námestie hrdinov
+Nočná práca 00:38 – 08:30, všetko je v pracovnom strome **bez commitu**.
+
+**Príbeh**
+- **`src/story.js`** je jadro, **`src/story-missions.js`** obsah: 24 misií v 4 kapitolách (`STO_MIS`, obsadenie `STO_CAST`). Panel s misiami bol v ten istý deň zrušený (záznam z poludnia). Postup je v `localStorage['levice-story']`.
+- **Misia** = zoznam častí. `run(S)` je dej (async, čaká cez `S.wait / until / goto`), `at(S)` postaví svet na kontrolný bod, `cut:true` = strih. Po zrušení sa všetky čakania odmietnu (`STO_ABORT`), po neúspechu sa pokračuje od poslednej časti s `at`. V scéne je `state==='cine'`.
+- **Strany:** 2. kapitola má misie Riťúlie (`c`) aj Dostavby (`d`), `volba` rozhodne, 3. kapitola je podľa strany, `stol` a `finale` sú spoločné.
+- **Autá príbehu** jazdia v `TRAFFIC.cars` (`C.sto`), trasy dáva `stoPath` cez `roadRoute` (`police.js`).
+- **Obsahové hranice (dohodnuté s používateľom, dodržať):** útok na osadu hrdina prekazí (`osada`); kombajn ničí pódium a reproduktory, za ľudí odmena nie je (`zatva`); drogy sa neviažu na žiadnu skutočnú prevádzku; politici, strany a firmy sú vymyslené (ZF = Závod Fušer).
+- **Skúška z konzoly:** `stoStart('limo',2)` spustí tretiu časť; `stoStop()` ukončí.
+
+**Hlasy (`src/vox.js`, `tools/vox_espeak.py` → `data/vox.js`; od poludnia ich nahráva `tools/voices.py`)**
+- Texty sa nikam neopisujú, skript ich číta zo zdrojov. Kľúč = FNV-1a z „hlas|text“. Po zmene textu spustiť skript (asi 12 s), doplní nové a vyhodí nepoužité. Policajný amplión: `voxPolice`, chodci a cyklisti: `voxPed`.
+
+**Vozidlá**
+- Vozidlo s vlastnou fyzikou dáva v súprave `drive / mesh / camera / reset / enter / leave / canLeave` (`useCar` v `cars.js`). Takto fungujú `bmx.js`, `bvp.js`, `heli-fly.js`, `train-drive.js` a `warbirds.js`.
+- **BMX** sa ovláda ako v GTA San Andreas: W šliapanie, Shift šprint, šípky náklon, medzerník skok, pravé tlačidlo myši mieri. V vozidlo nemení (len menu).
+- **`vehicles.js`:** sanitka, hasiči, polícia, Hummer, Phantom, limuzína (len v príbehu). Pešo sa dá nastúpiť do autobusu, kamióna, traktora, hliadky, záchranárov, vlaku, Mi-8 aj na bicykel, ak idú do 4,5 m/s.
+- NPC autá, autobusy a kamióny čakajú na hráča podľa jeho šírky (`CAR_HW`). Predtým za BMX pri krajnici vznikla zápcha.
+
+**Historické misie (`history.js`, `warbirds.js`, `hist-missions.js`)**
+- Mapa: ZBGIS `HM_III_VM`, reambulované listy III. vojenského mapovania 1920 – 1934 (MO SR – TOPÚ, SvF STU, GKÚ). `tools/history_map.py` z nej strojovo vyberie domy, `data/history.js` obsahuje domy aj zmenšenú mapu pre minimapu.
+- `rok38`: Avia B-534 nad kolónami, november 1938. `rok45`: Bf 109 G-6 nad mostami cez Hron, marec 1945. Oba lety sú vymyslené a záverečná karta to povie.
+- **Zdroje:** obsadenie Levíc 10. 11. 1938 ([ÚPN](https://www.upn.gov.sk/publikacie_web/zbornik-juh-slovenska-po-viedenskej-arbitrazi.pdf), [EHRI](https://oorlogsbronnen.nl/bron/https%3A%2F%2Fportal.ehri-project.eu%2Funits%2Fsk-003262-12381)); prechod Hrona medzi Levicami a Želiezovcami 25. 3. 1945 ([TASR](https://www.tasr.sk/tasr-clanok/TASR:2025050700000561)); Letka 13 mala Bf 109 G-6 v roku 1944, doklad o marci 1945 sa nenašiel ([Slovak Air Force](https://en.wikipedia.org/wiki/Slovak_Air_Force_(1939%E2%80%931945))).
+- **Odhad:** výšky a farby domov, tvary kapotáží, maskovanie, vozidlá armád. Červený stred slovenského kríža a zástava na smerovke B-534 sú zo všeobecných znalostí, zdroj ich nepotvrdil.
+
+**Mesto**
+- **`estates.js` + `tools/estates.py`:** z máp vypadlo 38 budov, ktoré na ortofote 2023 nestoja; paneláky bez LLS majú výšku podľa susednej sekcie; farby Vinohradov podľa fotiek z Commons; Varadero na Hlbokej 34 (fasáda a nápis sú odhad). Farby striech: `tools/roof_colors.py`.
+- **`square.js`:** celé Námestie hrdinov podľa ortofota a plôch OSM. Kód námestia z `landmarks.js` a časť z `castle.js` je preč.
+- Stĺpy semaforov, lampy a stĺpy elektrického vedenia už nestoja vo vozovke (`sigOffRoad`, `dnInitLamps`, `powerOffRoad`).
+
+**Polícia**
+- `startPolice({ txt, max, hide, see, v, noGun })`: s `hide` hliadky vedia len to, čo vidia, a po strate hľadajú okolo posledného miesta (`policeSight`, `policeAim`). `v` je násobok ich rýchlosti (v misiách `kradez`, `limo`, `zelen` okolo 0,7; bez neho sa im testovaciemu šoférovi v meste nedarilo ujsť).
+- Jazdca na BMX mimo ciest (`P.yard`) čakajú na najbližšej ulici; zatknú ho až pod 2,2 m/s. Útek vzdialenosťou sa prvých 25 s neráta (`P.met`).
+- `bldPassY` / `inBuildingY` (`peds.js`): autá NPC prejdú pod aj ponad stavby rovnako ako hráč. Bez toho sa Phantom vo finále zasekol o domček pod nadjazdom na Kalnickej ceste.
+
+**Ďalšie opravy:** horizont v lietadle nie je odrezaný (`updateHorizon`), rozloženie menu na nižších obrazovkách, zvuk krokov, dotykové nápovedy v misiách (`stoTouchTxt`), chyba v slučke po neúspešnej misii, `gameAsk` s vlastnými tlačidlami, `loopFail` vypíše chybu slučky namiesto zamrznutia.
+
+**Overené (headless Chromium, GTX 1060):** `node --check`; 3 677 globálnych názvov bez duplicít, poradie načítania bez porušení; všetky misie príbehu aj obe historické prešli s testovacím šoférom aspoň raz (šofér dostal hneď časť misie, nie celý príbeh); 400 náhodných poradí misií bez slepej uličky; 131 náhodných jázd s 18 vozidlami bez chyby v konzole (autá „pod terénom“ v tomto teste sú v koryte potoka, `waterChannelAt`, nie chyba); žiadna z 568 mostoviek nie je pod terénom; pamäť pri opakovaní tých istých miest nerastie (904 → 908 MB); autá uhýbajú siréne hráča (2,5 m/s, 1,5 m ku kraju); rozloženie na mobile v emulácii.
+
+**Zostáva**
+- Naháňačky v misiách sú doladené testovacím šoférom, ktorý autá obchádza a hliadkam uniká: `limo` 4 zo 6 na prvý pokus, `stol` 3 z 3, `zelen` 2 z 3, `kradez` 2 zo 4 (zvyšok pokazil nárazmi), `kurier` 2 zo 6 (hliadke unikol 4×, potom uviazol vo dvoroch). Obťažnosť treba potvrdiť hraním; mení sa cez `hide / see / max / v`.
+- Nikto neprešiel príbeh ručne od začiatku do konca. Hlasy a zvuky nikto nepočúval, len sa merali.
+- Vlak: prepínanie A/D na rozvetvení a kamera pod mostami len zbežne. Skutočný telefón neoverený.
+
+### 2026-12-23 (doobeda) – Claude Code: nástroj na prirodzenejšie hlasy, nízke budovy už nie sú paneláky
+Pracovný strom, **bez commitu**.
+
+**`tools/voices.py` (nový) – od poludnia je z neho celý `data/vox.js`**
+- Nahrá vety hry neurónovou syntézou: Regulus v5.2 a v4.0 (slovenské hlasy) a Piper. Vety a kľúče berie z `vox_espeak.py` (`lines`, `key`, `SAYAS`), tabuľka `V` má všetkých 47 hlasov, výšku a formanty mení Praat. Spustenie **prepíše `data/vox.js`**; späť na eSpeak vedie `python3 tools/vox_espeak.py --all`.
+- Modely (1,6 GB aj s prostredím Pythonu) sú v `tools/voice-models/`, v repozitári nie sú (`.gitignore`); odkazy sú v hlavičke skriptu. Regulus má vlastný kód (prečítaný, na sieť siaha len keď model chýba), onnxruntime skúša telemetriu – spúšťať v `bwrap --unshare-net`.
+- **Skúška 24 viet:** prepis cez Whisper medium má 4,4 % chybných znakov, eSpeak na tých istých vetách 14,9 %. Hlasitosť je zarovnaná na doterajšiu (−20,3 LUFS). Všetkých 24 sa v hre dekóduje a prehrá, aj cez amplión.
+- Hlasy ru denis, hu imre, hu anna a pl gosia sú po slovensky nezrozumiteľné (17 – 28 % chýb); maďarské hlasy čítajú len maďarské vety.
+- **Podmienka autora (splnená, nerušiť):** hra aj README uvádzajú „Regulus by mmmhusto“ (CC BY-SA 4.0), jeho dátové sady a to, že reč je syntetická – hlas `sk_a` pochádza od skutočného anonymného prispievateľa Common Voice.
+
+**`src/estates.js`, `estLowKinds`**
+- Pravidlo „budova nižšia než 9,5 m nie je panelák“ sa spúšťalo skôr, než mali budovy spočítaný obalový obdĺžnik (`b.obb`), preto 151 nízkych budov ostalo panelákmi. Teraz si ho dočasne spočíta. Mení sa 178 budov: v priemyselných zónach sklad, inde dom.
+- V zónach je skladom aj budova do 13 m, okrem úzkej s tromi a viac podlažiami (`estWing` < 17 m), tá má okná ako administratíva (napr. pri autobusovej stanici).
+
+**Overené:** `node --check`, snímky ôsmich miest pred a po, 38 náhodných jázd bez chyby.
+
+**Rozhodnutie používateľa:** nové hlasy áno, šéf Riťúlie (Ďuso) bez prízvuku.
+
+### 2026-12-23 (poludnie) – Claude Code: príbeh bez zoznamu misií, dielňa na Kasárenskej, Lidl zvnútra, garáže – úkryty, nové hlasy
+Pracovný strom, **bez commitu**. Kde sa líši od dvoch predchádzajúcich záznamov, platí tento.
+
+**Menu a začiatok príbehu (`menu.js`, `story.js`, `story-intro.js`)**
+- Hlavné menu je krok `MENU.phase 'mode'` s kartami PRÍBEH a VOĽNÁ JAZDA. Príbeh: `menuChooseMode` → `startDrive` → `stoBegin`. Pokračovať / Nová hra je `gameAsk`.
+- **Zoznam misií už nie je.** Otvorené misie sú ikony na mape, `stoContacts` na mieste postaví zadávateľa a misiu ponúkne, keď hráč príde. Na jednom mieste je vždy jedna (`stoOffer`). U mimo misie prepína cieľ, v misii ponúkne kontrolný bod alebo koniec. K cieľu nad 2,2 km hra ponúkne odvoz.
+- `STO.mode`: hráč začína s BMX a päsťami. Zbrane a vozidlá dávajú misie (`gain.arm`, `gain.car`), ostatné stroje sú zamknuté (`stoLocked`). Vlastné vozidlá stoja pred domom na Južnej (`stiSlot`).
+- `uvod`: vlak, gauč do stredných dverí autobusu, dedo na lavičke. `garaz` sa začne sama príchodom k dielni. Misie 1938 a 1945 rozpráva dedo, odohrané sa uňho dajú zopakovať.
+
+**Dodova dielňa = autoservis na Kasárenskej (`story-places.js`, `stp*`)**
+- Dvor má vlastné súradnice `stpYard(F,S)`: F = od zadnej steny k ulici, S = vpravo pri pohľade dnu. Voľné je S −3 až 4,4; vľavo sú vraky a pneumatiky, vpravo sudy a žeriav (všetko prekážky cez `safeSolid`).
+- `STP_DODO` = kde Dodo čaká, `stpScene(C)` = počiatok scén pri ňom. Cez tieto dve miesta idú všetky Dodove misie aj záver, polohu stačí meniť tam.
+- Je to dielňa hrdinovho otca: kúpila ju Riťúlia, Dodo s Kikou sú v nájme. `stiGate` drží bránu zamknutú, kým nie je hotová misia `zf`, a vešia na ňu tabuľu Riťúlie; potom tabuľa visí vedľa a po konci príbehu zmizne.
+- `kradez`: červená Patrícia z Južnej sa v dielni rozoberie (`stpPaint` prefarbí model len na misiu, `stpParts` sú diely na podlahe). Limuzína (`limo`) stojí v servise pri Tescu.
+- Skutočné sú len pôdorysy domov a vjazd. Dielňa je vymyslená, v textoch hry je len „na Kasárenskej“, bez čísla domu.
+
+**Lidl zvnútra (`story-places.js`, `STP_LID`)**
+- Škatuľa vnútri skutočného pôdorysu; rozloženie je vymyslené. Vchádza sa strihom (`stpLidEnter` / `stpLidLeave`), dnu platia len steny a regály z `STP.sol`, kamera je pod stropom (`stpCamClamp`). Vo voľnej jazde sa dá vojsť pešo cez deň.
+- Misia `pasteta` („Niečo pod zub“) sa odohráva v ňom: rad pri pokladni riadi `stpQueue`, hráč paštétu nakoniec vynesie bez platenia.
+
+**Garáže – úkryty (`safehouses.js`)**
+- Namiesto žltých kruhov 12 garáží s bránou (`SAFE_SPOTS`, trinásta je autoservis). Brána sa otvorí pri príchode vozidlom aj pešo a zavrie, keď je hráč celý dnu. Po 2 s za zavretou bránou sa naháňačka skončí a vozidlo sa opraví.
+- `g.lock` = brána sa neotvára a garáž nie je na mape úkrytov. `safeCull` nekreslí garáž, v ktorej uviazla kamera za vozidlom. Autobus, kamión, vlak a vrtuľník sa dnu nezmestia.
+
+**Hlasy (`tools/voices.py` → `data/vox.js`, 824 viet, 10,7 MB)**
+- Celé je z neurónových modelov Regulus a Piper, eSpeak ostal ako núdzový. Po zmene textu spustiť `voices.py` s modelmi, doplní len nové vety.
+- `SEED`: vety, ktoré prepis reči nerozoznal, majú vybraný iný pokus. Vyberalo sa podľa prepisu cez Whisper.
+- Modely sú v `tools/voice-models/` (nie sú v repozitári); odkazy sú v hlavičke skriptu.
+- Šéf Riťúlie sa volá **Ďuso Husorýž**, jeho neter Elena Husorýžová (želanie používateľa). Kľúč postavy a hlasu ostal `blaze`, lebo sú od neho odvodené kľúče nahrávok.
+
+**Plynulosť po misii (`history.js`, `story.js`)**
+- Návrat z misie 1938 / 1945 staval okolie počas jazdy (0,5 – 0,6 s zamrznutie, potom 2 – 3 s trhania). Teraz sa všetko v dohľade dostavia pod čiernou obrazovkou (`histFill`, `tilesFill`), rovnako po každom presune `P.at`. Čierna trvá 0,7 – 2,7 s, potom ani jedna snímka nad 91 ms (väčšina misií do 25 ms).
+- Zrušenie misie počas čierneho prechodu už nenechá čiernu obrazovku (`stoStop`).
+
+**Ostatné**
+- B-534 a Bf 109 sa ovládajú ako MiG-29: W/S výškovka, A/D krídelká, Q/E smerovka (`wbdDrive`).
+- BMX na ceste nešumí, počuť len ťukanie voľnobehu a škrabanie pri grinde (`bmxLoopSound`).
+- Video načítavania má nové Námestie hrdinov, kreslená náhrada tiež.
+- Kamera v rozhovoroch sa vyhýba stenám a ostatným postavám (`stoTalkCam`).
+
+**Overené (headless Chromium, GTX 1060):** `node --check`; štart všetkých 28 misií bez chyby slučky; scény vo dvore, doručenie paštéty, krádež, nahrávka zo stola a záver odfotené; príchod k zamknutej aj otvorenej dielni, úkryt v nej pred hliadkou; Lidl v misii aj vo voľnej jazde; vjazd do všetkých 13 garáží; menu, starý uložený postup, Nová hra, odvoz, zámky strojov, zopakovanie misie 1938; každá veta má nahrávku; p50 16,6 ms. Na telefóne len emulácia.
+
+**Zostáva**
+- Nikto neprešiel príbeh ručne od začiatku do konca. Obťažnosť naháňačiek treba potvrdiť hraním.
+- Hlasy a zvuky nikto nepočúval, kontroloval ich len prepis reči a meranie. Rómske vety prepis skontrolovať nevie.
+- „Desať rokov natvrdo“ za bylinky je vtip, nie overený údaj z Trestného zákona.
+
+### 2026-12-23 (popoludnie) – Claude Code: Kaučo zo skejtparku, Franto z Marxovej, natiahnuté hlásky
+Pracovný strom, **bez commitu**. Mená, vzhľad aj repliky „Dyg more máti, jesto čepet bačky?“ a „Kaaamo, dikeeees! To je viac než čepet!“ sú prianie používateľa, texty nemeniť.
+
+- **Kaučo (`STO_CAST.kauco`)** nahradil Rampu: mladý, dredy, privreté oči. Id misie ostalo `rampa`, lebo je v uloženom postupe hráčov.
+- **Franto (`STO_CAST.franto`)** je díler na Marxovej, má pripomínať známeho futbalistu (vlasy dozadu, čelenka, dres s desiatkou). Meno futbalistu ani znak klubu v hre nie sú a nemajú tam byť.
+- **Misia `kurier` má štyri časti:** dvor → Franto pri soche ženy s husľami (`STM_FRANTO`) → Kaučo a pani Irma → stanica.
+- **`actors.js`:** nové voľby vzhľadu `dreads`, `mane` (vlasy sčesané dozadu), `band` (čelenka), `stub` (strnisko), `eyes`, `sleepy`, `num` (číslo na drese), `trim` (lemy a farba čísla). Pramene vlasov robí `actTube`, rúrka po bodoch v ľubovoľnom smere. Vec do ruky `packet`.
+- **Hlasy (`tools/voices.py`):** `kauco` je sk_a vyššie a pomalšie, `franto` je zmes dvoch hlasov (`blend`). Tri a viac rovnakých samohlások v texte sa povie natiahnuto: `drawl` nájde hlásku podľa trvaní z modelu, `hold` ju predĺži z jej vlastných kmitov. Vedľa „j“ to nefunguje („joooj“ znie ako „jojoj“), tam radšej zmeniť text. Výslovnosť „jam“ a „Ciao, bello“ je v `SAYAS` vo `vox_espeak.py`.
+- **Mapa:** misie Ďusa Husorýža majú písmeno H (predtým B), skejtpark S.
+- **Overené:** celá misia `kurier` od začiatku do konca (s presunmi k značkám, nie jazdou), scény na snímkach, štart všetkých 28 misií bez chyby, 834 viet a každá má nahrávku, nové vety skontrolované prepisom cez Whisper. **Neoverené:** hlasy nikto nepočul; „Dyg more máti, jesto čepet bačky?“ prepis potvrdil len po hláskach.
+
+### 2026-12-23 (večer) – Claude Code: zmena vo fabrike, paštéta ako vlastná pochôdzka, Riťúlia, Beťár, zaparkované autá
+Všetko z 23. 12. (aj štyri predchádzajúce záznamy) ide do jedného commitu na `main`. Kde sa líši od starších záznamov, platí tento.
+
+**Príbeh (mená a repliky sú želania používateľa, nemeniť)**
+- Hrdina sa volá **Beťár** (predtým Pedál). Firma na námestí aj nákupné centrum sú **Riťúlia** (predtým Centrum s. r. o. a OC Ditúria). Názov je vymyslený, budova stojí na skutočnom mieste. V kóde ostali staré kľúče: strana `c`, `NAM.b.dituria`, postava `blaze`.
+- **`zf` sa hrá v hale** (`src/story-factory.js`, `stf*`): škatule z pásu na paletu cez uličku vysokozdvižného vozíka. Mzda: 2 € − 0,50 € − 1 € − 0,50 € = 0. Pri zrážkach majster hovorí „na Rómov“ a na otázku, či to naozaj dostanú, odpovie „Nie. Ale na niekoho to zvaliť musíme.“ – vtip mieri na výhovorku, nie na Rómov.
+- **`pasteta`** už nezadáva Dodo: po zmene Beťár vyhladne a ide do Lidla sám (`auto`, bez zadávateľa). Paštétu nakoniec zje dedo.
+- `kurier` sa volá „Mačka vo vreci“. V `uvod` prichádza rýchlik z Bratislavy a gauč privezú na káričke.
+- **Dodo** je oblečený podľa fotky od používateľa: modrá šiltovka nakrivo, čierna bunda s nášivkami, tričko s lebkou, retiazka (`varsity`, `fcap` v `actors.js`). Tvár je všeobecná, nie podobizeň.
+- Kým hráč nemá prvé auto (`stoNoCars`), nenastúpi do áut z premávky ani z parkoviska a na začiatku nedrží pištoľ (`footWpnFit`).
+- **BMX:** jazdec sedí zhrbený, od 5,5 m/s sa postaví do pedálov. Body a hlášky k trikom sa ukazujú len v súťaži a v jazde na body.
+- Paneláky na Južnej: vľavo zeleno-žltý, vpravo (dedov) oranžový.
+
+**Zaparkované autá (`src/parked.js`, `pkd*`)**
+- Státia počíta `stParkTile` (`streets.js`) do `t.bays`. Obsadenosť je 10 až 34 % podľa parkoviska, pre dané miesto vždy rovnaká. Je vymyslená.
+- Kreslia sa dvomi `InstancedMesh` na model (do 70 m podrobný tvar a tieň, do 380 m hrubší; na mobile do 190 m). Dvanásť najbližších do 26 m je skutočne v `TRAFFIC.cars` (`C.park`, `C.pkd`): dajú sa odtlačiť, prestreliť aj ukradnúť. Pri krádeži `pkdTake` vymení zjednodušený tvar za plný model.
+- **Nová scéna, vozidlo alebo značka na parkovisku:** miesto treba uvoľniť cez `pkdClear(x,z,r)`. Pomôcky v `story.js` (`C.at`, `C.put`, `stoCar`, `stoMark`…) to robia samy.
+- **Tvary:** `tools/parked_cars.js` spustí hru, z modelov áut nechá trojuholníky viditeľné zvonka a zjednoduší ich na 1 100 (zďaleka 260). M5 má vlastné nastavenie v `OPT`: diely sa spájajú do 4 mm a ľavá polovica sa zrkadlí, inak sa jej roztrhnú okná.
+
+**Opravy**
+- `stoCarKit`: klon auta preberal vrstvy `layers` z práve skrytého originálu, takže auto mohlo byť pár sekúnd neviditeľné.
+- Postava v póze `phone` drží telefón pri uchu a dostane ho sama (`A.tel`).
+
+**Hlasy:** 836 viet, každá má nahrávku. `voices.py` bez parametra berie modely z `tools/voice-models/` (1,6 GB, v `.gitignore`, po klonovaní chýbajú). „BMX-ku“ sa číta „bé em icku“ (`SAYAS`).
+
+**Overené (headless Chromium, GTX 1060):** `node --check`; štart všetkých 28 misií bez chyby slučky; `zf` celá aj s opakovaním po neúspechu; všetky časti `pasteta` vrátane úniku trom hliadkam; 181 starých uložených postupov bez slepej uličky; náraz, krádež a zničenie zaparkovaného auta; obraz s autami a bez nich p50 16,6 ms; mobilný režim v emulácii; nové nahrávky prepisom cez Whisper.
+
+**Zostáva**
+- Príbeh nikto neprešiel ručne od začiatku do konca a hlasy nikto nepočúval, skontroloval ich len prepis reči.
+- Skutočný telefón neoverený.

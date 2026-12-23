@@ -1,12 +1,14 @@
 'use strict';
-// Levice 3D – úvodné menu v dvoch krokoch:
+// Levice 3D – úvodné menu v troch krokoch:
+//  0. hlavné menu (MENU.phase 'mode'): karta PRÍBEH (postavy príbehu) a karta VOĽNÁ JAZDA (striedajú sa vozidlá). Príbeh sa
+//     spustí hneď a otvorí zoznam misií, voľná jazda pokračuje výberom vozidla a miesta.
 //  1. výber vozidla (MENU.phase 'veh'): karty áut a lietadiel, v každej sa na točni otáča model vozidla.
 //     Modely sú kópie (zdieľaná geometria aj materiály) v samostatnej scéne „showroom“; kreslí ich hlavný
 //     renderer priamo do plátna hry, každú do obdĺžnika svojej karty (setViewport + setScissor) – jeden
 //     WebGL kontext, žiadne ďalšie plátna. Svet sa v tomto kroku nekreslí (šetrí GPU).
 //  2. výber miesta (MENU.phase 'place'): vľavo zoznam miest a denná doba, vpravo ovládanie; v strede
 //     živý náhľad – kamera pomaly krúži okolo vozidla na zvolenom mieste (menuOrbitCam, volá loop v main.js).
-const MENU={ phase:'veh', cards:[], focus:0, hover:-1, kind:'car', t:0, orbit:0, show:null };
+const MENU={ phase:'mode', mode:0, key:'', modes:[], cards:[], focus:0, hover:-1, kind:'car', t:0, orbit:0, show:null };
 
 // kópia objektu bez userData (Object3D.copy ho kopíruje cez JSON – odkazy na objekty by ho zhodili) a bez svetiel
 function menuCloneObj(o){
@@ -76,29 +78,70 @@ function menuInit(){
     const i=MENU.cards.length;
     bt.addEventListener('click', e=>{ e.stopPropagation(); menuChooseVehicle(i); });
     // točí sa len vozidlo pod myšou (pri ovládaní klávesmi to zvolené – menuKey)
-    bt.addEventListener('pointerenter', e=>{ if(e.pointerType==='mouse') MENU.hover=i; menuFocus(i); });
+    // pointermove so skutočným pohybom: po posunutí zoznamu klávesmi by karta pod stojacou myšou zobrala výber späť
+    bt.addEventListener('pointermove', e=>{ if(e.pointerType==='mouse' && MENU.hover!==i && (e.movementX||e.movementY)){ MENU.hover=i; menuFocus(i); } });
     bt.addEventListener('pointerleave', ()=>{ if(MENU.hover===i) MENU.hover=-1; });
     grid.appendChild(bt); MENU.cards.push(C); }
   const cur=MENU.cards.findIndex(C=>C.kind==='car' && C.car===carKey);
   menuFocus(cur>=0? cur : 0);
+  try{ menuModeInit(S); }catch(e){ console.error('hlavné menu', e); MENU.modes=[]; }
   // shadery showroomu (iné svetlá, bez hmly) vopred – prvé zobrazenie menu sa nezasekne
-  for(const C of MENU.cards) C.piv.visible=true;
+  for(const C of [...MENU.cards,...MENU.modes]) if(C.piv) C.piv.visible=true;
   try{ renderer.compile(S.scene,S.cam); }catch(e){ console.debug('showroom compile', e); }
-  for(const C of MENU.cards) C.piv.visible=false;
+  for(const C of [...MENU.cards,...MENU.modes]) if(C.piv) C.piv.visible=false;
   const back=document.getElementById('backbtn');
   if(back) back.addEventListener('click', e=>{ e.stopPropagation(); menuPhase('veh'); });
-  menuPhase('veh');
+  document.getElementById('modebtn').addEventListener('click', e=>{ e.stopPropagation(); menuPhase('mode'); });
+  menuPhase('mode');
 }
+/* ---------- krok 0: príbeh alebo voľná jazda ---------- */
+// postavy na karte príbehu: kto, x, z (k divákovi), natočenie, póza
+const MENU_POSTER=[['blaze',-1.12,-.42,.3,'cross'],['maciak',-.58,-.16,.16,'hips'],['hero',0,.42,0,'idle'],['nevolnik',.6,-.16,-.16,'cross'],['odklad',1.14,-.42,-.3,'idle']];
+function menuModeInit(S){
+  const el=[...document.querySelectorAll('#modeGrid .mcard')], g=new THREE.Group(), men=[];
+  for(const [id,x,z,r,mode] of MENU_POSTER){ const A=actMake(STO_CAST[id].look); A.mode=mode; A.t=7+x*3; for(let i=0;i<30;i++) actStep(A,.06,false); A.g.position.set(x,0,z); A.g.rotation.y=r; g.add(A.g); men.push(A); }
+  S.scene.add(g); const bx=menuVisibleBox(g), sz=bx.getSize(new THREE.Vector3()); g.visible=false;
+  MENU.modes=[ { key:'pribeh', el:el[0], piv:g, men, h:sz.y, r:sz.x/2, lift:.07, ty:.52, zoom:.8 }, { key:'jazda', el:el[1], cyc:0, ct:0, ang:.6 } ];
+  MENU.modes.forEach((C,i)=>{ C.win=C.el.querySelector('.win'); C.spin=0; C.el.addEventListener('click', e=>{ e.stopPropagation(); menuChooseMode(i); });
+    C.el.addEventListener('pointermove', e=>{ if(e.pointerType==='mouse' && MENU.mode!==i && (e.movementX||e.movementY)) menuModeFocus(i); }); });
+  const cr=document.getElementById('modeCred'); cr.innerHTML=document.querySelector('#placePage .foot').innerHTML; document.getElementById('credbtn').addEventListener('click', e=>{ e.stopPropagation(); cr.classList.toggle('on'); });
+}
+function menuModeFocus(i){ MENU.mode=i; MENU.modes.forEach((C,j)=>C.el.classList.toggle('sel',j===i)); }
+// postup v príbehu a počet vozidiel (mení sa počas hry, preto pri každom otvorení)
+function menuModeText(){
+  const [A,B]=MENU.modes; if(!A) return; if(!STO.sv) stoLoad(); const V=STO.sv, all=STO_MIS.filter(stoMain).length, n=stoCount(), N=stoOffer()[0], put=(C,t,s)=>{ C.el.querySelector('.tag').textContent=t; C.el.querySelector('em').textContent=s; };
+  put(A,all+' misií',!stoDone('uvod')? 'Začína sa príchodom vlaku do Levíc' : 'Splnené: '+n+' z '+all+(V.end? ' · príbeh je dohraný' : N? ' · ďalej: '+N.name : ''));
+  put(B,'',MENU.cards.length+' vozidiel a lietadiel · '+START_PLACES.filter(p=>p.key!=='pribeh' && p.at()).length+' miest štartu');
+}
+function menuChooseMode(i){
+  menuModeFocus(i); const C=MENU.modes[i]; if(!C) return; MENU.key=C.key; document.getElementById('modeCred').classList.remove('on');
+  if(C.key!=='pribeh'){ if(startPlace==='pribeh') startPlace='levice'; menuPhase('veh'); return; }
+  const go=()=>{ MENU.kind='car'; if(JET.on) setStartPlace('levice'); useCar(stoBest(),true); setStartPlace('pribeh'); startDrive(); };      // v príbehu má hráč len vozidlá, ktoré v ňom získal
+  if(!stoDone('uvod')){ go(); return; } const V=STO.sv, N=stoOffer()[0];
+  gameAsk('📖 <b>Nitky v Leviciach</b><br>'+stoRank()+' · '+stoEur()+' · splnené '+stoCount()+' z '+STO_MIS.filter(stoMain).length+(V.side? '<br>Strana: '+(V.side==='c'? 'Riťúlia' : 'Dostavba') : '')+(N? '<br><br>Ďalej: <b>'+N.name+'</b><br>'+stoWho(N) : ''),go,null,false,['Pokračovať','Späť','Nová hra'],
+    ()=>gameAsk('Začať príbeh odznova?<br>Doterajší postup sa vymaže.',()=>{ stoReset(); go(); },null,false,['Vymazať a začať','Späť']));
+}
+// karta voľnej jazdy: každé 3 s iné vozidlo
+function menuCycle(C, dt){
+  const L=MENU.cards; C.ct+=dt; if(C.ct>3.2){ C.ct=0; C.cyc=(C.cyc+1)%L.length; } const V=L[C.cyc%L.length]; if(C.shown!==V){ C.shown=V; C.el.querySelector('.tag').textContent=V.label; }
+  const k=Math.min(1,C.ct/.35); V.piv.scale.setScalar(.8+.2*k*(2-k)); return V;
+}
+// kreslí sa showroom (hlavné menu a výber vozidla), alebo svet s krúžiacou kamerou (výber miesta)?
+function menuShowOn(){ return state==='menu' && MENU.phase!=='place' && MENU.cards.length>0 && (MENU.phase==='veh' || MENU.modes.length>0); }
+function menuAskText(){ return (MENU.key==='pribeh'? 'Späť do hlavného menu?'+(STO.on? '' : '<br>Postup v príbehu je uložený.') : 'Späť do menu – výber vozidla a miesta?')+(STO.on? '<br>Rozohraná misia sa preruší.' : ''); }
 function menuFocus(i){
   if(!MENU.cards.length) return;
   MENU.focus=(i+MENU.cards.length)%MENU.cards.length;
   MENU.cards.forEach((C,j)=>C.el.classList.toggle('sel', j===MENU.focus));
 }
+// zvolená karta vždy vidno – pri ovládaní klávesmi sa zoznam posunie za ňou
+function menuScroll(){ const C=MENU.cards[MENU.focus]; if(C) C.el.scrollIntoView({ block:'nearest' }); }
 function menuPhase(ph){
   MENU.phase=ph;
   const ov=document.getElementById('overlayStart');
-  if(ov){ ov.classList.toggle('veh', ph==='veh'); ov.classList.toggle('place', ph==='place'); }
-  if(ph==='veh'){ const C=MENU.cards[MENU.focus]; if(C) C.el.focus({ preventScroll:true }); }
+  if(ov) for(const k of ['mode','veh','place']) ov.classList.toggle(k, ph===k);
+  if(ph==='mode'){ menuModeText(); const C=MENU.modes[MENU.mode]; if(C) C.el.focus({ preventScroll:true }); }
+  else if(ph==='veh'){ const C=MENU.cards[MENU.focus]; if(C) C.el.focus({ preventScroll:true }); menuScroll(); }
   else { const bt=document.querySelector('#placePick button.sel'); if(bt) bt.focus({ preventScroll:true }); }
 }
 // voľba vozidla → druhý krok (miesta pre daný druh vozidla, auto/stroj postavený na prvom z nich)
@@ -108,7 +151,7 @@ function menuChooseVehicle(i){
   MENU.kind=C.kind;
   if(C.kind==='car') useCar(C.car, true);
   const P=START_PLACES.find(p=>p.key===startPlace);
-  const key= (P && P.veh===C.kind && P.at())? startPlace : (START_PLACES.find(p=>p.veh===C.kind && p.at())||{}).key;
+  const key= (P && P.key!=='pribeh' && P.veh===C.kind && P.at())? startPlace : (START_PLACES.find(p=>p.veh===C.kind && p.at())||{}).key;
   buildPlacePick(C.kind);
   if(key) setStartPlace(key);
   MENU.orbit=0;
@@ -123,7 +166,16 @@ function menuPlaceCaption(){
 // vľavo/vpravo deň/noc, Enter / medzerník štart, Esc / Backspace späť na výber vozidla
 function menuKey(e){
   const c=e.code;
+  if(MENU.phase==='mode'){
+    if(/^(Arrow|Key[WASD]$)/.test(c)){ e.preventDefault(); menuModeFocus(/Left|Up|KeyA|KeyW/.test(c)? 0 : 1); }
+    else if(e.repeat) return;
+    else if(/^(Space|Enter|NumpadEnter)$/.test(c)){ e.preventDefault(); if(MENU.modes.length) menuChooseMode(MENU.mode); else menuPhase('veh'); }
+    else if(c==='KeyQ') qualNext();
+    else if(c==='Escape') document.getElementById('modeCred').classList.remove('on');
+    return;
+  }
   if(MENU.phase==='veh'){
+    if((c==='Escape'||c==='Backspace') && !e.repeat){ e.preventDefault(); menuPhase('mode'); return; }
     if(!MENU.cards.length){ if(c==='Space'||c==='Enter') startDrive(); return; }
     const cols=Math.max(1, Math.round(document.getElementById('vehGrid').clientWidth/Math.max(1,MENU.cards[0].el.offsetWidth)));
     if(/^(Arrow|Key[WASD]$)/.test(c)) MENU.hover=-2;   // ovládanie klávesmi: točí sa zvolené vozidlo
@@ -131,6 +183,7 @@ function menuKey(e){
     else if(/^(ArrowLeft|KeyA)$/.test(c)) menuFocus(MENU.focus-1);
     else if(/^(ArrowDown|KeyS)$/.test(c)) menuFocus(Math.min(MENU.cards.length-1, MENU.focus+cols));
     else if(/^(ArrowUp|KeyW)$/.test(c)) menuFocus(Math.max(0, MENU.focus-cols));
+    if(/^(Arrow|Key[WASD]$)/.test(c)){ e.preventDefault(); menuScroll(); }
     else if((c==='Space'||c==='Enter'||c==='NumpadEnter') && !e.repeat){ e.preventDefault(); menuChooseVehicle(MENU.focus); }
     return;
   }
@@ -145,20 +198,21 @@ function menuKey(e){
     const i=START_TIMES.findIndex(t=>t.key===startTime);
     setStartTime(START_TIMES[(i+(/Right|KeyD/.test(c)? 1 : -1)+START_TIMES.length)%START_TIMES.length].key); }
 }
-// krok 1: celé plátno tmavé, v obdĺžniku každej karty jej vozidlo na točni (volá loop namiesto renderer.render)
+// krok 0 a 1: celé plátno tmavé, v obdĺžniku každej karty jej vozidlo na točni (volá loop namiesto renderer.render)
 const _menuCol=new THREE.Color(), _menuC1=new THREE.Color(0x0b1118), _menuC2=new THREE.Color(0x152131), _menuC3=new THREE.Color(0x1d3557);
 function menuShowRender(dt){
-  const S=MENU.show, cv=renderer.domElement, cr=cv.getBoundingClientRect(), W=cr.width, H=cr.height;
-  const grid=document.getElementById('vehGrid'), gr=grid? grid.getBoundingClientRect() : cr;
+  const S=MENU.show, cv=renderer.domElement, cr=cv.getBoundingClientRect(), W=cr.width, H=cr.height, top= MENU.phase==='mode', foc= top? MENU.mode : MENU.focus;
+  const grid=document.getElementById(top? 'modeGrid' : 'vehGrid'), gr=grid? grid.getBoundingClientRect() : cr;
   const oldCol=renderer.getClearColor(_menuCol).getHex(), oldA=renderer.getClearAlpha(), ac=renderer.autoClear;
   MENU.t+=dt;
   renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
   renderer.setClearColor(_menuC1,1); renderer.clear(true,true,true);
   renderer.autoClear=false; renderer.setScissorTest(true);
-  MENU.cards.forEach((C,j)=>{
-    const sel= j===MENU.focus;
-    const on= MENU.hover===j || (MENU.hover===-2 && sel);                     // len pod myšou (alebo zvolené klávesmi)
-    C.spin+=((on? 1.1 : 0)-C.spin)*Math.min(1,dt*(on? 3 : 4)); C.ang+=C.spin*dt;   // plynulý rozbeh aj dobeh
+  (top? MENU.modes : MENU.cards).forEach((C,j)=>{
+    const sel= j===foc, V= C.piv? C : menuCycle(C,dt);                        // V = čo je v okne (karta voľnej jazdy strieda vozidlá)
+    const on= top? sel : MENU.hover===j || (MENU.hover===-2 && sel);          // len pod myšou (alebo zvolené klávesmi)
+    if(C.men){ for(const A of C.men) actStep(A,dt,false); C.ang=Math.sin(MENU.t*.5)*.16; }   // postavy dýchajú a skupina sa jemne natáča
+    else { C.spin+=((on? 1.1 : top? .45 : 0)-C.spin)*Math.min(1,dt*(on? 3 : 4)); C.ang+=C.spin*dt; }   // plynulý rozbeh aj dobeh
     const r=C.win.getBoundingClientRect();
     const x0=Math.max(r.left,gr.left,cr.left), x1=Math.min(r.right,gr.right,cr.right),
           y0=Math.max(r.top,gr.top,cr.top), y1=Math.min(r.bottom,gr.bottom,cr.bottom);
@@ -169,14 +223,14 @@ function menuShowRender(dt){
     // kamera: celé vozidlo v zábere pri každom pomere strán karty
     const cam=S.cam, asp=r.width/r.height; cam.aspect=asp;
     const fv=THREE.MathUtils.degToRad(cam.fov)/2, fh=Math.atan(Math.tan(fv)*asp), fit=Math.min(fv,fh);
-    const d=Math.hypot(C.r, C.h*.5)/Math.sin(fit)*(sel? .8 : .86), el=.30;   // obal pôdorysu + polovica výšky – vozidlo vyplní kartu
+    const d=Math.hypot(V.r, V.h*.5)/Math.sin(fit)*(sel? .8 : .86)*(C.zoom||1), el=C.lift||.30;   // obal pôdorysu + polovica výšky – vozidlo vyplní kartu
     cam.near=Math.max(.05,d*.03); cam.far=d*4;
-    const ty=C.h*.42;
+    const ty=V.h*(C.ty||.42);
     cam.position.set(0, ty+Math.sin(el)*d, Math.cos(el)*d); cam.lookAt(0,ty*.85,0); cam.updateProjectionMatrix();
-    C.piv.rotation.y=C.ang; C.piv.visible=true;
-    S.floor.scale.setScalar(C.r*1.35); S.floor.position.y=.01;
+    V.piv.rotation.y=C.ang; V.piv.visible=true;
+    S.floor.scale.setScalar(V.r*1.35); S.floor.position.y=.01;
     renderer.render(S.scene,cam);
-    C.piv.visible=false;
+    V.piv.visible=false; if(V!==C) V.piv.scale.setScalar(1);
   });
   renderer.setScissorTest(false); renderer.setViewport(0,0,W,H);
   renderer.autoClear=ac; renderer.setClearColor(oldCol,oldA);

@@ -587,14 +587,17 @@ function misPanel(on){
   MIS.open=on; document.body.classList.toggle('jumpOpen',on);
   let el=MIS.panel;
   if(!el){ el=MIS.panel=document.createElement('div'); el.id='misPanel'; document.body.appendChild(el);
-    el.addEventListener('click',e=>{ const r=e.target.closest('[data-k]'); if(r) misStart(r.dataset.k); else if(e.target.closest('.jp-x')) misPanel(false); }); }
+    el.addEventListener('click',e=>{ const r=e.target.closest('[data-k]'), s=e.target.closest('[data-s]'); if(r) misStart(r.dataset.k); else if(s){ misPanel(false); stoStart(s.dataset.s); } else if(e.target.closest('.jp-x')) misPanel(false); }); }
   el.classList.toggle('on',on); if(!on) return;
-  el.innerHTML='<button type="button" class="jp-x" aria-label="Zavrieť">✕</button><h2>🎯 Misie</h2><p>Vyber misiu'+(IS_TOUCH? '' : ' (klávesy 1 – '+MIS_LIST.length+')')+', hra ťa posadí do správneho lietadla</p><div class="jp-l">'+
-    MIS_LIST.map((M,i)=>{ const r=misRecOf(M); return '<button type="button" class="jp-r" data-k="'+M.key+'"><i>'+(r? MIS_ICON[r.m]||'·' : i+1)+'</i><span><b>'+M.name+'</b><small>'+(M.plane==='mig'? 'MiG-29' : M.plane==='l39'? 'L-39' : 'MiG-29 alebo L-39')+' · '+M.info+'</small></span><em>'+(r? misFmt(M,r.v) : '–')+'</em></button>'; }).join('')+'</div>';
+  el.innerHTML='<button type="button" class="jp-x" aria-label="Zavrieť">✕</button><h2>🎯 Misie</h2><p>Vyber misiu'+(IS_TOUCH? '' : ' (klávesy 1 – '+(MIS_LIST.length+misHist().length)+')')+', hra ťa posadí do správneho lietadla</p><div class="jp-l">'+
+    MIS_LIST.map((M,i)=>{ const r=misRecOf(M); return '<button type="button" class="jp-r" data-k="'+M.key+'"><i>'+(r? MIS_ICON[r.m]||'·' : i+1)+'</i><span><b>'+M.name+'</b><small>'+(M.plane==='mig'? 'MiG-29' : M.plane==='l39'? 'L-39' : 'MiG-29 alebo L-39')+' · '+M.info+'</small></span><em>'+(r? misFmt(M,r.v) : '–')+'</em></button>'; }).join('')+
+    misHist().map((M,i)=>'<button type="button" class="jp-r" data-s="'+M.id+'"><i>'+(MIS_LIST.length+1+i)+'</i><span><b>'+M.name+'</b><small>'+M.act.toLowerCase()+' · '+M.info+'</small></span><em>'+(stoDone(M.id)? '✅' : '–')+'</em></button>').join('')+'</div>';
 }
+function misHist(){ return STO_MIS.filter(M=>M.hist); }   // historické misie (hist-missions.js)
 function misKey(e){   // otvorený zoznam berie klávesy (main.js)
   if(e.repeat) return; const n=/^(?:Digit|Numpad)([1-9])$/.exec(e.code);
   if(n && MIS_LIST[n[1]-1]){ e.preventDefault(); misStart(MIS_LIST[n[1]-1].key); }
+  else if(n && misHist()[n[1]-1-MIS_LIST.length]){ e.preventDefault(); const M=misHist()[n[1]-1-MIS_LIST.length]; misPanel(false); stoStart(M.id); }
   else if(/^(KeyJ|Escape|KeyP|KeyH)$/.test(e.code)){ e.preventDefault(); misPanel(false); }
 }
 window.addEventListener('keydown',e=>{

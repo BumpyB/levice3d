@@ -1,0 +1,238 @@
+'use strict';
+// Levice 3D – herci: samostatné postavy s vlastným vzhľadom (jazdec na BMX, osádky, postavy príbehu a cutscény)
+/* Kostra a diely sú z person.js (prsKit 2), ale postava nie je v dave: každá z 11 častí je vlastná sieť, takže sa dá doplniť
+   okuliarmi, fúzmi, kravatou alebo vecou v ruke a pri reči otvára ústa. A.q = póza ako prsPose(); actPose(A) ju prepíše do sietí.
+   Skupina A.g sa umiestňuje ako celok (počiatok pri nohách, predok +z). A.mode vyberá pohyb, A.x/z/h sú poloha vo svete. */
+const ACT={ I:new THREE.Matrix4(), R:new THREE.Matrix4() };
+function actRest(){ return Object.assign(prsPose(),{ fL:0, fR:0, bow:0, oL:0, oR:0 }); }
+
+// rúrka po bodoch [x,y,z,polomer,odtieň]; prierezy sú kolmo na smer, takže môže ísť aj vodorovne (prsLoft vie len zdola nahor)
+function actTube(pts, seg){
+  const P=[], C=[], U=[], I=[], n=pts.length, t=new THREE.Vector3(), u=new THREE.Vector3(), v=new THREE.Vector3(), X=new THREE.Vector3(1,0,.35).normalize();
+  for(let i=0;i<n;i++){ const a=pts[Math.max(0,i-1)], b=pts[Math.min(n-1,i+1)], p=pts[i]; t.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(); u.crossVectors(t,X).normalize(); v.crossVectors(t,u);
+    for(let j=0;j<seg;j++){ const w=j/seg*Math.PI*2, c=Math.cos(w)*p[3], s=Math.sin(w)*p[3]; P.push(p[0]+u.x*c+v.x*s,p[1]+u.y*c+v.y*s,p[2]+u.z*c+v.z*s); C.push(p[4],p[4],p[4]); U.push(0,0); } }
+  for(let i=0;i<n-1;i++) for(let j=0;j<seg;j++){ const a=i*seg+j, b=i*seg+(j+1)%seg; I.push(a,b,b+seg, a,b+seg,a+seg); }
+  for(const e of [0,n-1]){ const c=P.length/3, p=pts[e]; P.push(p[0],p[1],p[2]); C.push(p[4],p[4],p[4]); U.push(0,0); for(let j=0;j<seg;j++){ const a=e*seg+j, b=e*seg+(j+1)%seg; if(e) I.push(a,b,c); else I.push(b,a,c); } }
+  return prsGeom(P,C,U,I);
+}
+// dredy: pramene od temena po lebke dolu, vpredu odhrnuté do strán cez plecia, vzadu po lopatky, na temene zviazaný zväzok (hlava má počiatok pri brade)
+const actRnd=k=>{ const s=Math.sin(k*127.1+311.7)*43758.5453; return s-Math.floor(s); };
+function actDreads(){
+  const L=[], sm=x=>x*x*(3-2*x); let id=0;
+  const strand=(a0, y0, lay)=>{ const k=++id, r1=actRnd(k), r2=actRnd(k+50), r3=actRnd(k+90), sg=a0<0? -1 : 1, A=Math.abs(a0), a1=sg*Math.max(A,1.2+.3*r1), pts=[];
+    const back=A>2, front=Math.abs(a1)<1.52, end= back? -.13-.11*r2 : front? -.1-.09*r2 : -.03-.02*r2, ph=r3*6, W=.0128+.0042*r1, tip=.95+.55*r3;
+    for(let i=0;i<=11;i++){ const t=i/11, y=y0+(end-y0)*t, a=a0+(a1-a0)*sm(Math.min(1,t*2.6))+.05*Math.sin(t*7+ph), S=prsSkullAt(Math.max(.1,Math.min(.244,y))), hang=Math.max(0,.13-y), over=Math.max(0,hang-.1), off=.014+lay*.014+hang*(back? .2 : .26)+.006*Math.sin(t*9+ph);
+      const x=Math.sin(a)*(S[1]+off); let z=S[3]+Math.cos(a)*(S[2]+off*.9)+(front? over*.52 : 0); if(back) z=Math.min(z,-.09-Math.min(.055,hang*.36)-lay*.01);
+      const lump=1+.2*Math.sin(i*2.4+ph), r=W*(t<.06? .8 : t>.92? .7 : 1)*lump; pts.push([x,y,z,r,(.78+(tip-.78)*t*t)*(.88+.14*Math.sin(i*2.4+ph+1))]); }
+    L.push({ g:actTube(pts,6) }); };
+  for(let i=0;i<16;i++) strand((i/16*2-1)*Math.PI+.19,.236,.1);                                  // vrchná vrstva od temena
+  for(let i=0;i<14;i++){ const a=(i/13*2-1)*2.95; if(Math.abs(a)>.5) strand(a,.205,-.2); }       // spodná vrstva od spánkov
+  for(let i=0;i<11;i++){ const a=i/11*Math.PI*2+.3, k=++id, r1=actRnd(k), r2=actRnd(k+50), q=.055+.05*r1, dn=.02+.1*r2, pts=[];                       // zväzok na temene: hore a prepadnutý do strán
+    for(let j=0;j<=8;j++){ const t=j/8, o=.012+q*Math.pow(t,1.15)*1.25, y=.248+.075*Math.sin(Math.min(1,t*1.25)*Math.PI*.62)-dn*t*t*(1+r1); pts.push([Math.sin(a)*o,y,-.03+Math.cos(a)*o,(.0105+.003*r1)*(1+.2*Math.sin(j*2.3+k))*(j===8? .7 : 1),(.8+.5*t*r2+.1*t)*(.9+.12*Math.sin(j*2.3+k+1))]); }
+    L.push({ g:actTube(pts,6) }); }
+  return prsMerge(L);
+}
+// polodlhé vlasy sčesané dozadu: pramene od čela cez temeno po krk, svetlejšie melírom
+function actMane(){
+  const L=[]; for(let i=0;i<17;i++){ const s=i/8-1, r1=actRnd(i+7), r2=actRnd(i+31), k=1-s*s*.45, wv=.004*Math.sin(i*2.1), end=-.02-.03*r1, c=.82+.42*r2, P=[[s*.064,.2-.05*s*s,.083*Math.sqrt(k)-.022],[s*.073,.23-.05*s*s,.056*k+.004],[s*.08,.262-.05*s*s,-.012],[s*.088,.232-.035*s*s,-.075*k-.012],[s*.093,.165,-.103*Math.sqrt(k)],[s*.093+wv,.09,-.104*Math.sqrt(k)-.002],[s*.09-wv,.03,-.092*Math.sqrt(k)-.004],[s*.086+wv*2,end,-.082*Math.sqrt(k)-.012]];
+    const C=new THREE.CatmullRomCurve3(P.map(p=>new THREE.Vector3(...p))), pts=C.getPoints(15).map((v,j)=>[v.x,v.y,v.z,(j<1? .006 : j<2? .0095 : j>14? .005 : j>12? .0085 : .0115),c*(.92+.1*Math.sin(j*1.7+i))]); L.push({ g:actTube(pts,6) }); }
+  return prsMerge(L);
+}
+// číslo na drese z hranolčekov: x stred, y spodok, z povrch, v výška, s = 1 vpredu, −1 na chrbte
+function actNumber(txt, y, z, v, s){
+  const w=v*.52, b=v*.17, L=[], SEG={ 0:'abcdef', 1:'bc', 2:'abged', 3:'abgcd', 4:'fgbc', 5:'afgcd', 6:'afgedc', 7:'abc', 8:'abcdefg', 9:'abcdfg' }, n=txt.length;
+  for(let i=0;i<n;i++){ const x=((i-(n-1)/2)*(w+b*1.3))*s; for(const q of SEG[txt[i]]){ const [dx,dy,ww,hh]={ a:[0,v-b/2,w,b], b:[w/2-b/2,v*.73,b,v*.54], c:[w/2-b/2,v*.27,b,v*.54], d:[0,b/2,w,b], e:[-w/2+b/2,v*.27,b,v*.54], f:[-w/2+b/2,v*.73,b,v*.54], g:[0,v/2,w,b] }[q]; L.push({ g:prsBox(ww,hh,.012,x+dx*s,y+dy,z*s,[1,1,1]) }); } }
+  const g=prsMerge(L), P=g.attributes.position; for(let i=0;i<P.count;i++) P.setZ(i,P.getZ(i)-s*z*(1-Math.pow(1-Math.pow(Math.min(.9,Math.abs(P.getX(i))/.2),2.35),1/2.35)));      // ohnuté podľa trupu
+  return g;
+}
+
+/* ---------- rozopnutá bunda s nášivkami, tričko s lebkou, šiltovka nakrivo (Dodo) ---------- */
+const actRGB=h=>{ const c=new THREE.Color(h); return [c.r,c.g,c.b]; };
+// hĺbka predku bundy v bode (x,y)
+function actFrontJ(x, y){
+  const R=PRS_TJ; let i=1; while(i<R.length-1 && R[i][0]<y) i++; const a=R[i-1], b=R[i], t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))), m=k=>(a[k]||0)+((b[k]||0)-(a[k]||0))*t; return m(3)+m(2)*Math.pow(1-Math.pow(Math.min(.97,Math.abs(x)/m(1)),2.35),1/2.35);
+}
+// plôška na hrudi: vypuklý mnohouholník (proti smeru hodín pri pohľade spredu) položený na bundu
+function actDecal(pts, off, c){
+  const P=[], C=[], U=[], I=[], n=pts.length, m=pts.reduce((a,p)=>[a[0]+p[0]/n,a[1]+p[1]/n],[0,0]); for(const [x,y] of [m,...pts]){ P.push(x,y,actFrontJ(x,y)+off); C.push(c[0],c[1],c[2]); U.push(0,0); } for(let i=0;i<n;i++) I.push(0,1+i,1+(i+1)%n); return prsGeom(P,C,U,I);
+}
+function actVarsity(add, skin){
+  const dec=(p,o,c)=>add(0,actDecal(p,o,c)), box=(x,y,w,h,o,c)=>dec([[x-w/2,y-h/2],[x,y-h/2],[x+w/2,y-h/2],[x+w/2,y+h/2],[x,y+h/2],[x-w/2,y+h/2]],o,c), oval=(x,y,a,b,o,c)=>dec(Array.from({ length:12 },(_,i)=>[x+Math.cos(i*Math.PI/6)*a,y+Math.sin(i*Math.PI/6)*b]),o,c);
+  const tee=actRGB(0x0c0d11), lt=actRGB(0xcfd4dc), rib=actRGB(0x101116), wh=actRGB(0xe9ebee), sil=actRGB(0xb4bac4), half=y=>.08-.028*Math.max(0,(y-.3)/.26);
+  // tričko medzi krajmi bundy a krk nad ním
+  { const P=[], C=[], U=[], I=[], n=14, m=6; for(let j=0;j<=n;j++){ const y=-.112+j/n*.674, w=half(y); for(let i=0;i<=m;i++){ const x=(i/m*2-1)*w; P.push(x,y,actFrontJ(x,y)+.0035); C.push(tee[0],tee[1],tee[2]); U.push(0,0); } } for(let j=0;j<n;j++) for(let i=0;i<m;i++){ const a=j*(m+1)+i; I.push(a,a+1,a+m+2, a,a+m+2,a+m+1); } add(0,prsGeom(P,C,U,I)); }
+  dec([[-.022,.567],[0,.556],[.022,.567],[.032,.59],[.03,.627],[-.03,.627],[-.032,.59]],.0045,[skin.r*.92,skin.g*.92,skin.b*.92]);
+  // kraje bundy a patentky
+  for(const s of [-1,1]) for(let j=0;j<9;j++){ const a=-.11+j*.075, b=a+.076, p=[[s*half(a),a],[s*(half(a)+.011),a],[s*(half(b)+.011),b],[s*half(b),b]]; dec(s>0? p : p.reverse(),.005,actRGB(0x2c3142)); } for(const y of [.0,.13,.26,.39,.51]) oval(half(y)+.006,y,.0055,.0055,.0065,sil);
+  // golier, spodný lem a manžety s pásikmi
+  for(const [a,b] of [[.584,.592],[.603,.611]]) add(0,prsLoft([[a,.0862,.0803,-.0084,lt],[b,.0855,.0795,-.0088,lt]],18,2.35)); for(const [a,b] of [[-.104,-.097],[-.087,-.08]]) add(0,prsLoft([[a,.1745,.1425,0,lt],[b,.1775,.1445,0,lt]],18,2.35));
+  for(const i of [8,9]){ add(i,prsLoft([[-.25,.036,.038,0,rib],[-.244,.0395,.0415,0,rib],[-.202,.0435,.0455,0,rib],[-.196,.04,.042,0,rib]],12)); for(const y of [-.234,-.217]) add(i,prsLoft([[y,.0415,.0435,0,lt],[y+.007,.0425,.0445,0,lt]],12)); }
+  // nášivky na ľavej strane hrude
+  box(.128,.478,.05,.032,.004,actRGB(0xb3202a)); box(.121,.478,.012,.02,.0055,wh); box(.137,.478,.012,.02,.0055,wh); box(.128,.441,.044,.024,.004,wh); box(.128,.441,.034,.006,.0055,actRGB(0xb3202a)); box(.128,.411,.048,.022,.004,actRGB(0x24407e)); box(.128,.411,.034,.005,.0055,wh); box(.128,.382,.036,.02,.004,actRGB(0xb3202a)); box(.128,.382,.022,.005,.0055,wh);
+  // lebka na tričku a pár ťahov potlače okolo nej
+  oval(0,.372,.044,.04,.0055,wh); dec([[-.027,.312],[.027,.312],[.034,.35],[-.034,.35]],.0056,wh); for(const s of [-1,1]) oval(s*.0175,.367,.0125,.0115,.0075,tee); dec([[-.0055,.342],[.0055,.342],[0,.355]],.0075,tee); for(const x of [-.0165,-.0055,.0055,.0165]) box(x,.3205,.0028,.016,.0075,tee);
+  for(const s of [-1,1]){ dec(s>0? [[.05,.3],[.056,.298],[.062,.36],[.056,.372]] : [[-.056,.298],[-.05,.3],[-.056,.372],[-.062,.36]],.0055,wh); dec(s>0? [[.02,.27],[.048,.262],[.05,.27],[.024,.28]] : [[-.048,.262],[-.02,.27],[-.024,.28],[-.05,.27]],.0055,wh); } for(let i=0;i<7;i++) box((i-3)*.0125,.45+.006*Math.sin(i*2.1),.0055,.026+.01*(i%2),.0055,wh); box(0,.215,.07,.006,.0055,wh); box(0,.2,.04,.005,.0055,wh);
+  // retiazka s polmesiacom
+  { const p=[]; for(let i=0;i<=16;i++){ const u=i/8-1, x=u*.05, y=.412+.158*Math.pow(Math.abs(u),1.7); p.push([x,y,actFrontJ(x,y)+.0095,.0033,1]); } add(0,actTube(p,6),new THREE.Color(0xc3c8d0)); const g=new THREE.TorusGeometry(.0165,.0046,6,16,Math.PI*1.5); g.rotateZ(Math.PI*.75); g.translate(0,.3945,actFrontJ(0,.395)+.012); add(0,prsTint(g,actRGB(0xe9e4d2))); }
+}
+// šiltovka s rovným šiltom otočená nabok a vyhrnutá (vidno sivý spodok šiltu), pod ňou ofina
+function actFlatCap(add, col, hair){
+  const c=actRGB(col), u=actRGB(0xb9c0ca), d=c.map(v=>v*.72), T=new THREE.Matrix4().makeTranslation(0,.17,0).multiply(new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(-.1,0,.07))).multiply(new THREE.Matrix4().makeTranslation(0,-.17,0)), put=(g,f)=>add(1,f? prsTint(g,f) : g,null,T);
+  put(prsLoft([[.166,.0905,.11,-.006,d],[.185,.095,.1135,-.007,c],[.216,.093,.11,-.01,c],[.244,.078,.092,-.012,c],[.265,.049,.058,-.014,c],[.273,.01,.012,-.014,c]],18));
+  const b=prsLoft([[.168,.07,.07,.126,u],[.1705,.0745,.0745,.127,u],[.1735,.0745,.0745,.127,c],[.176,.07,.07,.126,c]],18,2.3); b.translate(0,-.172,-.09); b.rotateX(-.3); b.translate(0,.172,.09); b.rotateY(-.72); put(b);
+  const at=(a,y,k)=>{ const r=.0935+(y>.22? -(y-.22)*.62 : 0); return [Math.sin(a)*(r+k),y,-.009+Math.cos(a)*(r*1.19+k)]; };      // bod na dne čiapky
+  for(const [a,y,w,h,q] of [[-.72,.212,.006,.05,0],[-.86,.216,.006,.036,.5],[-.58,.216,.006,.036,-.5],[-.72,.232,.034,.006,0],[-.72,.196,.026,.006,0]]){ const g=new THREE.BoxGeometry(w,h,.005); g.rotateZ(q); g.rotateY(a); g.translate(...at(a,y,.0015)); put(g,actRGB(0xd5dae2)); }      // strieborný znak vpredu na čiapke
+  for(let i=0;i<13;i++){ const a=.15+i*.42, g=new THREE.OctahedronGeometry(.0065,0); g.scale(1,1,.4); g.rotateY(a); g.translate(...at(a,i%2? .2 : .226,0)); const n=g.attributes.position.count, h=g.toNonIndexed? g : g; if(!h.index) h.setIndex(Array.from({ length:n },(_,k)=>k)); put(h,actRGB(0x6f93ee)); }
+  for(let i=0;i<13;i++){ const a0=-.95+i*.155, r=actRnd(i+201), p=[]; for(let j=0;j<=6;j++){ const t=j/6, y=.187-(.036+.01*r)*t, a=a0+.2*t*t, S=prsSkullAt(y), o=.0085+.004*Math.sin(t*Math.PI); p.push([Math.sin(a)*(S[1]+o),y,S[3]+Math.cos(a)*(S[2]+o),.0085-.0058*t*t,.86+.22*r]); } add(1,actTube(p,5),hair); }      // ofina sčesaná nabok
+}
+
+/* o: vzhľad ako prsLook + doplnky { glasses, shades, stache, beard, tie, white, belly, chain, epaul, pcap, bald, sc, wd, dreads,
+   varsity: rozopnutá bunda s nášivkami a tričkom s lebkou, fcap: farba šiltovky nakrivo, band: farba čelenky, mane: vlasy po krk sčesané dozadu, stub: strnisko, eyes: farba očí, sleepy: privreté oči, num: číslo na drese, trim: farba lemu a čísla } */
+function actMake(o){
+  const L=prsLook(o), K=prsKit(2), by=Array.from({ length:11 },()=>[]), W=new THREE.Color(0xffffff), H=new THREE.Color(o.hair||0x2a1d14);
+  const add=(i,g,c,m)=>by[i].push({ g, c:c||W, m });
+  for(const [k,i,c] of PRS_PARTS) if(K[k]) add(i,K[k],L[c]);
+  const bl= o.belly? new THREE.Matrix4().makeScale(1+.1*o.belly,1,1+.34*o.belly) : null, zc=.128*(1+.34*(o.belly||0));   // zc: predok hrude
+  add(0,K[L.torso],L.vest,bl);
+  if(o.bald) add(1,prsLoft([[.055,.07,.07,-.03],[.09,.088,.09,-.024],[.15,.09,.092,-.024],[.178,.08,.086,-.02]],14),H);          // vlasy len po bokoch a vzadu
+  else if(L.hs) add(1,K[L.hs],L.hair);
+  if(o.dreads) add(1,actDreads(),L.hair);
+  if(o.mane) add(1,actMane(),L.hair);
+  if(o.varsity) actVarsity(add,L.skin); if(o.fcap!==undefined) actFlatCap(add,o.fcap,L.hair);
+  if(o.band!==undefined){ const g=new THREE.TorusGeometry(.095,.0052,6,30); g.rotateX(Math.PI/2); g.scale(1,1.5,1.16); g.rotateX(-.56); g.translate(0,.178,-.014); add(1,prsTint(g,[1,1,1]),new THREE.Color(o.band)); }      // tenká čelenka: vpredu nad čelom, vzadu pod vlasmi
+  if(o.stub) add(1,prsLoft([[.004,.029,.031,.0455],[.014,.0425,.046,.037],[.04,.0595,.0665,.0245],[.062,.0668,.079,.0156],[.074,.0672,.077,.0105]],18),L.skin.clone().lerp(H,.3));
+  if(o.eyes!==undefined) for(const e of [-1,1]) add(1,prsBox(.0125,.0126,.01,e*.0305,.137,.0889,[1,1,1],e*.2),new THREE.Color(o.eyes));
+  if(o.sleepy) for(const e of [-1,1]) add(1,prsBox(.031,.0068,.0125,e*.031,.1413,.0888,[.9,.83,.81],e*.3),L.skin);
+  if(o.trim!==undefined){ const c=new THREE.Color(o.trim); add(0,prsLoft([[.561,.121,.0785,-.008],[.5755,.0755,.0695,-.008],[.5865,.0615,.0595,-.008]],18,2.35),c); for(const i of [6,7]) add(i,prsLoft([[-.29,.044,.046],[-.284,.0465,.0485],[-.266,.0465,.0485],[-.26,.044,.046]],12),c);
+    if(o.num){ add(0,actNumber(o.num,.3,.1275,.1,1),c); add(0,actNumber(o.num,.24,.1225,.2,-1),c); } }
+  if(L.capOn) add(1,K.cap,L.cap); if(L.skirt) add(10,K.skirt,L.bottom);
+  if(o.pcap!==undefined){ const c=new THREE.Color(o.pcap);                                                                       // brigadírka: dienko, obruba, šilt, znak
+    add(1,prsLoft([[.17,.09,.108,-.006,.7],[.205,.092,.11,-.006,.7],[.215,.125,.14,-.004],[.243,.122,.138,-.006],[.25,.1,.115,-.006,.9]],16),c);
+    add(1,prsLoft([[.17,.062,.058,.108],[.177,.066,.062,.11],[.182,.058,.05,.106]],12),new THREE.Color(0x101114)); add(1,prsBox(.026,.026,.008,0,.207,.106,[.95,.78,.25])); }
+  if(o.glasses || o.shades){ const c= o.shades? [.03,.03,.035] : [.08,.07,.07], h= o.shades? .026 : .02;
+    for(const e of [-1,1]){ if(o.shades) add(1,prsBox(.044,h,.006,e*.031,.138,.0965,c,e*.22));
+      else{ add(1,prsBox(.04,.004,.006,e*.031,.149,.0965,c,e*.22)); add(1,prsBox(.04,.004,.006,e*.031,.126,.0965,c,e*.22)); for(const s of [-1,1]) add(1,prsBox(.004,.024,.006,e*.031+s*.019,.1375,.0965-(s*e>0? .004 : 0),c)); }
+      add(1,prsBox(.004,.006,.09,e*.077,.143,.048,c)); }
+    add(1,prsBox(.014,.004,.006,0,.143,.099,c)); }
+  if(o.stache) add(1,prsBox(.052,.013,.014,0,.0825,.0965,[1,1,1]),H);
+  if(o.beard) add(1,prsLoft([[-.012,.03,.032,.05],[.012,.056,.06,.033],[.04,.067,.074,.02],[.066,.0705,.0795,.0135],[.084,.069,.072,.004]],14),H);
+  if(o.white) add(0,prsBox(.085,.2,.012,0,.455,zc-.008,[1,1,1]),new THREE.Color(0xf4f3ee));                                       // biela košeľa pod sakom
+  if(o.tie!==undefined){ add(0,prsBox(.034,.235,.012,0,.425,zc+.003,[1,1,1]),new THREE.Color(o.tie)); add(0,prsBox(.042,.03,.016,0,.548,zc-.045,[1,1,1]),new THREE.Color(o.tie)); }
+  if(o.chain) add(0,prsLoft([[.5,.085,.075,.04],[.507,.09,.08,.04],[.514,.085,.075,.036]],14),new THREE.Color(0xe0b030));
+  if(o.epaul) for(const e of [-1,1]) add(0,prsBox(.1,.014,.055,e*.145,.547,-.006,[1,1,1]),new THREE.Color(o.epaul));
+  const G=new THREE.Group(), P=[];
+  for(let i=0;i<11;i++) if(by[i].length){ const m=new THREE.Mesh(prsMerge(by[i]),prsMat()); m.matrixAutoUpdate=false; m.castShadow=!IS_TOUCH; G.add(m); P[i]=m; }
+  if(!ACT.mouth){ ACT.mouth=new THREE.SphereGeometry(1,8,6); ACT.mouth.userData.shared=true; ACT.mouthM=new THREE.MeshBasicMaterial({ color:0x2a0f0f }); ACT.mouthM.userData.shared=true; }
+  const mo=new THREE.Mesh(ACT.mouth,ACT.mouthM); mo.position.set(0,.0675,.0905); mo.scale.set(.015,.0008,.006); mo.visible=false; P[1].add(mo);
+  const s=o.sc||1; G.scale.set(s*(o.wd||1),s,s);
+  const A={ g:G, P, L, q:actRest(), M:PRS_M(), w:actRest(), mode:'idle', t:Math.random()*9, talk:0, mouth:mo, sp:0, ph:0, x:0, z:0, y:0, h:0, dy:0, tilt:0, sc:s, look:null, path:null, held:[] };
+  actPose(A); return A;
+}
+function actPose(A){
+  const L=A.L, q=A.q; prsMatrices(ACT.I,q,L.fem,L.skirt,A.M);
+  if(q.fL) A.M[8].multiply(ACT.R.makeRotationZ(q.fL)); if(q.fR) A.M[9].multiply(ACT.R.makeRotationZ(q.fR));      // predlaktie do strany (prekrížené ruky, ruky vbok) – dav v person.js to nepotrebuje
+  if(q.bow || A.tp) actBow(A,q); if(q.oL) actElbow(A.M,6,8,q.oL); if(q.oR) actElbow(A.M,7,9,-q.oR);
+  for(let i=0;i<11;i++) if(A.P[i]){ A.P[i].matrix.copy(A.M[i]); A.P[i].matrixWorldNeedsUpdate=true; }
+}
+/* Ohnutý chrbát: q.bow = o koľko radiánov je hrudník predklonený viac než panva. Trup je jedna sieť, preto sa jeho vrcholy ohnú po oblúku medzi
+   pásom (a) a plecami (b); plecia sa pritom posunú dopredu, ruky a hlava idú s hrudníkom a hlava sa zakláňa od spodku krku (n). */
+const ACT_BOW={ a:.03, b:.49, n:.56, K:new THREE.Matrix4(), V:new THREE.Matrix4(), X:new THREE.Matrix4(), s:new THREE.Vector3(), h:new THREE.Vector3() };
+const actFwd=w=>.04*Math.max(0,Math.min(1,w/.8));
+function actBow(A, q){
+  const O=ACT_BOW, { a,b,n,K,V,X }=O, M=A.M, w=Math.abs(q.bow)<1e-3? 1e-3 : q.bow, L=b-a, r=L/w, c=Math.cos(w), s=Math.sin(w), f=actFwd(w);
+  const chest=(y,z)=>K.makeRotationX(w).setPosition(0,a+r*s+(y-b)*c-z*s,r*(1-c)+(y-b)*s+z*c);                                          // sústava hrudníka s počiatkom vo výške y a hĺbke z
+  V.copy(M[0]).invert(); chest(0,f); X.multiplyMatrices(M[0],K).multiply(V); for(let i=6;i<10;i++) M[i].premultiply(X);
+  M[1].makeRotationFromEuler(_pE.set(q.hx,q.hy,0)); M[1].multiply(V.makeTranslation(0,PRS.HEADY-PRS.HIP-n,0)); chest(n,f*.5); M[1].premultiply(K).premultiply(M[0]);
+  if(Math.abs(w-(A.bw===undefined? 9 : A.bw))<.004) return; A.bw=w;
+  const G=A.P[0].geometry, P=G.attributes.position, N=G.attributes.normal, p=P.array, m=N.array; if(!A.tp){ A.tp=p.slice(); A.tn=m.slice(); G.computeBoundingSphere(); G.boundingSphere.radius+=.25; }
+  const tp=A.tp, tn=A.tn, sm=(u,v,t)=>{ t=Math.max(0,Math.min(1,(t-u)/(v-u))); return t*t*(3-2*t); };
+  for(let j=0;j<tp.length;j+=3){ const y=tp[j+1], u=Math.max(0,Math.min(1,(y-a)/L)), t=w*u, C=Math.cos(t), S=Math.sin(t), up=Math.max(0,y-b), z=tp[j+2]*(tp[j+2]<0? 1+.16*f/.04*Math.sin(Math.PI*u) : 1)+f*sm(.09,.19,Math.abs(tp[j]))*sm(.3,.46,y);      // chrbát sa pri ohnutí vydúva, plecia idú dopredu
+    p[j+1]=(y<a? y : a+r*S+up*C)-z*S; p[j+2]=(y<a? 0 : r*(1-C)+up*S)+z*C; m[j+1]=tn[j+1]*C-tn[j+2]*S; m[j+2]=tn[j+1]*S+tn[j+2]*C; }
+  P.needsUpdate=N.needsUpdate=true;
+}
+// vytočenie lakťa do strany okolo spojnice rameno – dlaň (dlaň ostane na mieste); u = rameno, f = predlaktie
+function actElbow(M, u, f, o){
+  const { s,h,X,V }=ACT_BOW; s.setFromMatrixPosition(M[u]); h.set(0,-PRS.HANDL,0).applyMatrix4(M[f]).sub(s).normalize(); X.makeRotationAxis(h,o); X.multiply(V.makeTranslation(-s.x,-s.y,-s.z)); X.premultiply(V.makeTranslation(s.x,s.y,s.z)); M[u].premultiply(X); M[f].premultiply(X);
+}
+// uhly ruky, aby bola dlaň v bode (x,y,z) v sústave postavy (počiatok pri nohách, predok +z, ľavá strana +x); side 1 = ľavá, −1 = pravá
+function actReach(A, side, x, y, z){
+  const q=A.q, { a,b }=ACT_BOW, w=Math.abs(q.bow)<1e-3? 1e-3 : q.bow, r=(b-a)/w, o=PRS.SHY-PRS.HIP-b, f=actFwd(w), cy=a+r*Math.sin(w)+o*Math.cos(w)-f*Math.sin(w), cz=r*(1-Math.cos(w))+o*Math.sin(w)+f*Math.cos(w);
+  const cl=Math.cos(q.lean), sl=Math.sin(q.lean), Y=y-PRS.HIP-(cy*cl-cz*sl), Z=z-(cy*sl+cz*cl), ct=Math.cos(q.lean+w), st=Math.sin(q.lean+w), dx=x-(A.L.fem? .172 : .199)*side, dy=Y*ct+Z*st, dz=Z*ct-Y*st;      // cieľ od ramena v sústave hrudníka
+  const l1=PRS.UPARM, l2=PRS.HANDL, d=Math.max(.08,Math.min(l1+l2-.003,Math.hypot(dx,dy,dz))), e=Math.acos(Math.max(-1,Math.min(1,(d*d-l1*l1-l2*l2)/(2*l1*l2)))), p=l1+l2*Math.cos(e), k=Math.asin(Math.max(-1,Math.min(1,dx/p)));
+  return { a:Math.atan2(-dz,-dy)+Math.atan2(l2*Math.sin(e),p*Math.cos(k)), s:k, e:-e };
+}
+// vec do ruky: side 1 = ľavá, −1 = pravá; o je v sústave predlaktia (hlaveň zbrane smeruje po −y)
+function actHold(A, o, side){ const p=A.P[side>0? 8 : 9]; o.position.y-=PRS.HANDL; p.add(o); A.held.push(o); return o; }
+function actDrop(A){ for(const o of A.held) if(o.parent) o.parent.remove(o); A.held.length=0; A.tel=null; }
+function actProp(kind){   // jednoduché veci do ruky
+  const g=new THREE.Group(), M=c=>new THREE.MeshLambertMaterial({ color:c }), box=(w,h,d,c,x,y,z)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),M(c)); m.position.set(x||0,y||0,z||0); g.add(m); return m; };
+  if(kind==='gun'){ box(.04,.2,.055,0x1e1f22,0,-.07,.02); box(.036,.055,.11,0x26272b,0,0,-.045); }
+  else if(kind==='smg'){ box(.06,.32,.085,0x1e1f22,0,-.1,.035); box(.028,.13,.028,0x1e1f22,0,-.32,.05); box(.04,.05,.17,0x26272b,0,-.02,-.08); }
+  else if(kind==='phone') box(.012,.14,.068,0x111317,.024,-.03,.012);
+  else if(kind==='parcel') box(.36,.26,.3,0xb58a52,.19,-.1,-.13);
+  else if(kind==='packet') box(.1,.13,.05,0xb58a52,0,-.05,.03);
+  else if(kind==='bag') box(.18,.34,.42,0x3a4a3a,0,-.24,0);
+  else if(kind==='case') box(.1,.32,.44,0x2a2320,0,-.22,0);
+  else if(kind==='cup'){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.035,.028,.1,12),M(0xf0ede6)); m.rotation.x=Math.PI/2; m.position.set(0,-.02,.03); g.add(m); }
+  else if(kind==='cigar'){ const m=new THREE.Mesh(new THREE.CylinderGeometry(.009,.008,.12,8),M(0x6b4a2c)); m.rotation.x=1.2; m.position.set(0,-.05,.05); g.add(m); }
+  else if(kind==='radio') box(.03,.16,.05,0x15171a,0,-.03,.03);
+  return g;
+}
+
+/* ---------- pohyby ---------- */
+const ACT_REST=actRest();
+function actTarget(A, dt){
+  const w=Object.assign(A.w,ACT_REST), t=A.t, s=Math.sin; A.wdy=0; A.wtilt=0;
+  w.lean=.015*s(t*1.7); w.aL=.05+.03*s(t*.9); w.aR=.05-.03*s(t*.8); w.eL=-.18; w.eR=-.2; w.sp=.05; w.hx=.03*s(t*.7); w.hy=.12*s(t*.37);
+  switch(A.mode){
+    case 'walk': { const v=A.sp, run=v>4.2; A.ph+=v*dt/(run? 1.9 : 1.3)*Math.PI; const a=(run? .9 : .5)*Math.min(1,v/1.5), sw=s(A.ph)*a, c=Math.cos(A.ph), b=run? 1.5 : 1.15;
+      w.lL=sw; w.lR=-sw; w.kL=.04+Math.max(0,-c)*a*b; w.kR=.04+Math.max(0,c)*a*b; w.aL=-sw*.85; w.aR=sw*.85; w.eL=w.eR=run? -1.35 : -.3; w.lean=run? .16 : .04; w.sp=0; w.hy=0; A.wdy=-Math.min(.09,.8*(1-Math.cos(sw))); break; }
+    case 'sit': w.lL=w.lR=-1.5; w.kL=w.kR=1.5; w.sp=.12; w.aL=w.aR=-.55; w.eL=w.eR=-.75; w.sL=.1; w.sR=-.1; w.lean=-.06; A.wdy=-.41; break;
+    case 'drive': w.lL=w.lR=-1.35; w.kL=w.kR=1.05; w.aL=w.aR=-1.05; w.eL=w.eR=-.55; w.lean=-.1; A.wdy=-.5; break;
+    case 'point': w.aR=-1.5; w.eR=-.05; w.sR=.05; break;
+    case 'aim': w.aR=-Math.PI/2+(A.pitch||0); w.eR=0; w.sR=.06; w.aL=-1.45; w.eL=-.35; w.sL=-.5; w.lean=.06; w.hy=0; break;
+    case 'phone': w.aR=-1.464; w.sR=1.098; w.eR=-2.351; w.oR=1.288; w.hx=.05; w.hy=-.1; break;      // dlaň pri uchu, lakeť dopredu (uhly nájdené číselne)
+    case 'cross': w.aL=-.3; w.aR=-.24; w.eL=-1.42; w.eR=-1.2; w.sL=.1; w.sR=-.1; w.fL=-1.22; w.fR=1.22; break;
+    case 'hips': w.aL=w.aR=.42; w.eL=w.eR=-.95; w.sL=.62; w.sR=-.62; w.fL=-1.35; w.fR=1.35; break;
+    case 'handsup': w.aL=w.aR=-2.75; w.eL=w.eR=-.35; w.sL=.3; w.sR=-.3; break;
+    case 'cuffed': w.aL=w.aR=.62; w.eL=w.eR=-.62; w.sL=-.24; w.sR=.24; w.hx=.32; w.lean=.1; break;
+    case 'smoke': { const u=(t%6)/6, up=u>.72? Math.min(1,(u-.72)*14)*Math.min(1,(1-u)*14) : 0; w.aR=.05-1.05*up; w.eR=-.35-1.95*up; w.sR=-.06+.1*up; w.aL=-.1; break; }
+    case 'carry': w.aL=w.aR=-.45; w.eL=w.eR=-1.12; w.fL=-.32; w.fR=.32; w.lean=-.05; break;
+    case 'kneel': w.lL=-1.5; w.kL=1.55; w.lR=.15; w.kR=1.75; w.aL=w.aR=-.7; w.eL=w.eR=-.6; w.lean=.35; A.wdy=-.42; break;
+    case 'lie': A.wtilt=-Math.PI/2; w.aL=-.4; w.aR=.3; w.sL=.5; w.sR=-.6; w.lL=.15; w.lR=-.1; w.kR=.35; A.wdy=.13; break;
+    case 'slump': w.lL=w.lR=-1.45; w.kL=.35; w.kR=.7; w.sp=.18; w.lean=.42; w.hx=.55; w.aL=w.aR=-.1; w.eL=w.eR=-.25; A.wdy=-.74; break;   // sedí na zemi so zvesenou hlavou
+    case 'give': w.aR=-1.05; w.eR=-.5; w.lean=.1; break;
+    case 'wave': w.aR=-2.6; w.eR=-.5+.35*s(t*9); w.sR=-.25; break;
+  }
+  if(A.talk>0 && /idle|sit|smoke|drive/.test(A.mode)){                // reč: gestá pravou, menej ľavou rukou
+    const g=.5+.5*s(t*1.3), k=A.mode==='idle'? 1 : A.mode==='sit'? .6 : .25;
+    w.aR+=(-.55-.3*s(t*2.9))*k*g; w.eR+=(-.95-.35*s(t*4.1+1))*k*g; w.aL+=(-.3-.2*s(t*2.3+2))*k*(1-g); w.eL+=(-.7-.3*s(t*3.7))*k*(1-g); w.hx+=.06*s(t*5.3); w.hy+=.1*s(t*2.1); }
+  else if(A.talk>0 && /hips|cross|phone/.test(A.mode)){ w.hx+=.07*s(t*5.3); w.hy+=.12*s(t*2.1); w.lean+=.03*s(t*2.7); }                  // ruky majú prácu – hovorí hlavou
+  if(A.look){ let d=Math.atan2(A.look.z-A.z,A.look.x-A.x)-A.h; d=Math.atan2(Math.sin(d),Math.cos(d)); w.hy=Math.max(-1.1,Math.min(1.1,-d)); }   // hlava za tým, na koho sa díva
+  if(A.over) Object.assign(w,A.over);
+  return w;
+}
+function actStep(A, dt, world){
+  A.t+=dt; A.talk=Math.max(0,A.talk-dt);
+  if(A.mode==='phone' && !A.tel && !A.held.length) A.tel=actHold(A,actProp('phone'),-1); else if(A.tel) A.tel.visible=A.mode==='phone';      // kto telefonuje, má v ruke telefón
+  if(A.path) actPathStep(A,dt);
+  const w=actTarget(A,dt), q=A.q, k=1-Math.exp(-dt*(A.rate||9)); for(const n in q) q[n]+=(w[n]-q[n])*k;
+  A.dy+=(A.wdy-A.dy)*k; A.tilt+=(A.wtilt-A.tilt)*k;
+  const m=A.mouth, op=A.talk>0? Math.abs(Math.sin(A.t*13.7)*.7+Math.sin(A.t*21.3)*.5) : 0; m.visible=op>.12; if(m.visible) m.scale.set(.013+.004*op,.001+.0095*op,.006);
+  actPose(A);
+  if(world!==false){ A.g.position.set(A.x,A.y+A.dy*A.sc,A.z); A.g.rotation.set(A.tilt,Math.PI/2-A.h,0,'YXZ'); }
+}
+// chôdza po bodoch [{x,z}], na konci then()
+function actGo(A, pts, sp, then){ A.path={ pts:pts.slice(), sp:sp||1.5, then:then||null }; A.back=A.mode==='walk'? (A.back||'idle') : A.mode; A.mode='walk'; A.sp=sp||1.5; }
+function actPathStep(A, dt){
+  const P=A.path, t=P.pts[0]; if(!t){ A.path=null; A.mode=P.end||A.back||'idle'; A.sp=0; if(P.then) P.then(A); return; }
+  const dx=t.x-A.x, dz=t.z-A.z, d=Math.hypot(dx,dz), st=P.sp*dt; if(d<=st+.05){ P.pts.shift(); return; }
+  const h=Math.atan2(dz,dx), dh=Math.atan2(Math.sin(h-A.h),Math.cos(h-A.h)); A.h+=dh*Math.min(1,dt*9); A.x+=dx/d*st; A.z+=dz/d*st;
+  A.y=actGround(A.x,A.z,A.y);
+}
+function actGround(x, z, y){ return surfaceH(x,z,y===undefined? groundH(x,z) : y).h+ROAD_Y; }
+function actPut(A, x, z, h, y){ A.x=x; A.z=z; if(h!==undefined) A.h=h; A.y= y===undefined? actGround(x,z) : y; if(!A.g.parent) scene.add(A.g); A.g.visible=true; }
+function actFree(A){ if(A.g.parent) A.g.parent.remove(A.g); actDrop(A); for(const m of A.P) if(m) m.geometry.dispose(); }
+
+// hrdina: rovnaký vzhľad ako postava pešo (onfoot.js footBuild)
+const ACT_HERO={ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, shoe:0x3a3a3e, cap:0xb5161b, torso:'torsoJ' };

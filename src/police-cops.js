@@ -17,7 +17,7 @@ function copFxInit(){
 }
 // dvere auta: i = 0 vodič (vľavo), 1 spolujazdec (vpravo)
 function copDoor(U,i){ const c=Math.cos(U.h), s=Math.sin(U.h), w=i? 1.35 : -1.35; return { x:U.x+c*.3-s*w, z:U.z+s*.3+c*w }; }
-function copBlocked(x,z){ return inBuilding(x,z) || (typeof waterPedBlocked==='function' && waterPedBlocked(x,z)); }
+function copBlocked(x,z){ return inBuilding(x,z) || safeBlock(x,z) || (typeof waterPedBlocked==='function' && waterPedBlocked(x,z)); }
 // hliadka dobrzdila: vystúpia tí, čo ešte žijú (U.crew); vráti false, keď dvere nemajú kam
 function copsDeploy(U){
   copFxInit(); U.cops=[];

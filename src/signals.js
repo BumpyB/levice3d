@@ -43,6 +43,11 @@ function sigJunction(C){
 // polovica šírky cesty, ktorá v uzle križuje cestu r
 function sigCross(n,r){ let w=3; for(const s of WORLD.roadGrid.query(n.x,n.z,[])) if(s.road && s.road!==r && (RANK[s.road.hw]??9)<=6 && pointSegDist(n.x,n.z,s.ax,s.az,s.bx,s.bz)<1) w=Math.max(w,s.hw); return w; }
 
+// o koľko posunúť stĺp von (smer nx,nz), aby nestál vo vozovke inej cesty (rozšírenie, spojenie pásov) ani na zaoblenom nároží; null = do `max` m nie je kam
+function sigOffRoad(x, z, nx, nz, max){
+  for(let k=0;k<=max;k+=.4){ const px=x+nx*k, pz=z+nz*k; let on=false; for(const s of WORLD.roadGrid.query(px,pz,[])) if(s.road && s.road.hw!=='track' && pointSegDist(px,pz,s.ax,s.az,s.bx,s.bz)<(s.hw||3)+.3){ on=true; break; } if(!on && !(STREETS.fil && stInFillet(px,pz))) return k; }
+  return null;
+}
 /* ---------- model: valce, kvádre a svetlá v troch inštančných sieťach ---------- */
 function sigBuild(){
   const cyl=[], box=[], lamp=[], q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), M=(x,y,z,yaw,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,yaw),new THREE.Vector3(sx,sy,sz));
@@ -50,10 +55,11 @@ function sigBuild(){
   // hlava otočená proti jazde (dx,dz = smer jazdy); L = svetlá zhora nadol
   const head=(x,y,z,dx,dz,cols,ref,s)=>{ const yaw=Math.atan2(-dx,-dz), n=cols.length; box.push(M(x,y,z,yaw,.3*s,.3*s*n+.06,.2*s));
     cols.forEach((c,i)=>{ const ly=y+(n-1)*.15*s-i*.3*s; lamp.push({ m:M(x-dx*(.1*s+.012),ly,z-dz*(.1*s+.012),yaw,.105*s,.105*s,1), c, ...ref }); box.push(M(x-dx*(.1*s+.06),ly+.125*s,z-dz*(.1*s+.06),yaw,.25*s,.02,.13)); }); };
-  for(const a of SIG.A){ const rx=-a.dz, rz=a.dx, o=a.hw+.75, x=a.x+rx*o, z=a.z+rz*o, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y, big=a.hw>4.8 || a.ow&&a.hw>3.4, ref={ J:a.J, g:a.g };
+  for(const a of SIG.A){ const rx=-a.dz, rz=a.dx, o0=a.hw+.75; let bk=0, k=null; for(;bk<=14 && k===null;bk+=2) k=sigOffRoad(a.x+rx*o0-a.dx*bk,a.z+rz*o0-a.dz*bk,rx,rz,3); bk= k===null? 0 : bk-2;   // pri šikmej odbočke stojí stĺp o kus pred križovatkou
+    const o=o0+(k||0), x=a.x+rx*o-a.dx*bk, z=a.z+rz*o-a.dz*bk, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y, big=a.hw>4.8 || a.ow&&a.hw>3.4, ref={ J:a.J, g:a.g };
     pole(x,y,z,big? 5.9 : 3.5,big? .1 : .06); head(x-a.dx*.18,y+2.75,z-a.dz*.18,a.dx,a.dz,['r','y','g'],ref,1);
     if(big){ const lane= a.ow? 0 : a.hw*.45, len=o-lane; box.push(M(x-rx*len/2,y+5.75,z-rz*len/2,Math.atan2(rx,rz),.1,.1,len)); head(x-rx*(len-.2)-a.dx*.12,y+5.35,z-rz*(len-.2)-a.dz*.12,a.dx,a.dz,['r','y','g'],ref,1.1); } }
-  for(const { X, J, g } of SIG.xing.values()) for(const s of [1,-1]){ const nx=-X.dz*s, nz=X.dx*s, o=X.hw+.6, x=X.x+nx*o+X.dx*2.3, z=X.z+nz*o+X.dz*2.3, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y;
+  for(const { X, J, g } of SIG.xing.values()) for(const s of [1,-1]){ const nx=-X.dz*s, nz=X.dx*s, o0=X.hw+.6, k=sigOffRoad(X.x+nx*o0+X.dx*2.3,X.z+nz*o0+X.dz*2.3,nx,nz,14); if(k===null) continue; const o=o0+k, x=X.x+nx*o+X.dx*2.3, z=X.z+nz*o+X.dz*2.3, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y;
     pole(x,y,z,2.7,.05); head(x-nx*.02,y+2.3,z-nz*.02,nx,nz,['r','g'],{ J, g, ped:true },.8); }
   const steel=new THREE.MeshLambertMaterial({ color:0x8b9094 }), dark=new THREE.MeshLambertMaterial({ color:0x1b1d20 }), lm=new THREE.MeshBasicMaterial({ color:0xffffff }); lm.userData.glow=true;
   const G=SIG.group=new THREE.Group(); G.name='semafory';

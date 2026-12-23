@@ -1296,8 +1296,7 @@ function buildDruzba(){
 
 // protest na Námestí hrdinov (z vetvy linca): ľudia s transparentmi v dláždenom kruhu, otočení k obelisku
 function buildProtesters(){
-  const C=WORLD.squareC; if(!C) return;
-  const O={ x:C.x+6, z:C.z-17 }, F=WORLD.fountain;                 // obelisk (ako v buildSquare), fontána
+  const C=SQR.c, O=SQR.mem, F=null;                                // stred kruhu a pamätník (square.js)
   let seed=7; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };   // rovnaký dav pri každom načítaní
   const pos=[];
   for(let t=0;t<400 && pos.length<22;t++){ const a=rnd()*Math.PI*2, r=3+rnd()*10, x=C.x+Math.cos(a)*r, z=C.z+Math.sin(a)*r;
@@ -1324,7 +1323,7 @@ function buildProtesters(){
       const tx=signTex[i%2];
       for(const back of [0,1]){ const b=new THREE.Mesh(signG,new THREE.MeshLambertMaterial({ map:tx })); b.position.set(.23,2.55,.2+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); } }
     g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); g.rotation.order='YXZ'; scene.add(g);
-    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, lift:.095, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk' });   // lift: dlažba kruhu je ~9 cm nad terénom
+    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, lift:.06, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk' });   // lift: dlažba kruhu je ~6 cm nad terénom
   });
 }
 // zrážka s protestujúcim: odletí ako chodec (knock v peds.js), poleží, vstane a vráti sa na svoje miesto
@@ -1365,100 +1364,11 @@ function updateProtesters(dt, live){
 
 
 // biele kolonády so vstupnými bránami, fontána s plytkým bazénom
-// Námestie hrdinov podľa leteckej snímky: v strede (bod pamätníka z OSM) dláždený kruh so sústrednými pásmi, z neho dláždené
-// chodníky k rohom námestia, dve dlhé pergoly (SZ od kruhu a JV smerom na juh), malý bazén JV, socha severne od kruhu;
-// fontána Púpava je buildFountain() (castle.js). Polohy prepočítané zo snímky (mierka ~0,26 m/px, otočenie −3,4°).
 // odstráni stromy (z lidaru) v kruhu – pred stavbou dlaždíc (dlaždica aj kolízie)
 function removeTreesNear(x,z,r){
   treesClearNear(x,z,r);
 }
-function buildSquare(){
-  const C=WORLD.squareC; if(!C) return;
-  const white=new THREE.MeshLambertMaterial({ color:0xeeece6 }), stone=new THREE.MeshLambertMaterial({ color:0xd4d0c6 });
-  const at=(dx,dz)=>({ x:C.x+dx, z:C.z+dz });          // posun od stredu kruhu (zo snímky)
-  const free=(x,z,m)=>{ const out=[]; WORLD.roadGrid.query(x,z,out); for(const sg of out){ const c=segClosest(x,z,sg.ax,sg.az,sg.bx,sg.bz); if(c.d<sg.hw+m) return false; }
-    const q=[]; WORLD.bldGrid.query(x,z,q); for(const b of q) if(!b.noRender && pointInPoly(x,z,b.pts)) return false; return true; };
-  const flat=(geo,mat,yo)=>{ const P=geo.attributes.position; for(let i=0;i<P.count;i++){ const x=P.getX(i), z=P.getZ(i); P.setY(i,groundH(x,z)+yo); }
-    geo.computeVertexNormals(); const m=new THREE.Mesh(geo,mat); m.receiveShadow=true; scene.add(m); return m; };
-  const paveM=new THREE.MeshLambertMaterial({ color:0xc9c4b8, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 });
-  // chodníky zo stredu kruhu k rohom (pás 4,5 m, body po 3 m kopírujú terén; končia pred cestou)
-  for(const [dx,dz] of [[-71,7],[-3,94],[47,-3],[-1,-57],[-32,66]]){
-    const L=Math.hypot(dx,dz), ux=dx/L, uz=dz/L, nx=-uz, nz=ux, pos=[], idx=[]; let n=0;
-    for(let d=0; d<=L; d+=3){ const x=C.x+ux*d, z=C.z+uz*d; if(d>14 && !free(x,z,1)) break;
-      for(const s2 of [-2.25,2.25]) pos.push(x+nx*s2,0,z+nz*s2); n++; }
-    for(let k=0;k<n-1;k++){ const a=2*k; idx.push(a,a+2,a+1, a+1,a+2,a+3); }
-    if(n>1){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); const m=flat(g,paveM,.07);
-      const nA=m.geometry.attributes.normal; if(nA.getY(0)<0){ g.setIndex(idx.map((_,k)=>idx[k-k%3+[0,2,1][k%3]])); g.computeVertexNormals(); } } }
-  // dláždená plocha (sivé kocky) západne a južne od kruhu; trávniky ostávajú medzi kruhom a Družbou
-  { const poly=[at(-64,6),at(-18,-20),at(26,4),at(14,60),at(3,84),at(-18,70)];
-    const faces=THREE.ShapeUtils.triangulateShape(poly.map(q=>new THREE.Vector2(q.x,q.z)),[]), pos=[];
-    for(const f of faces) for(const i of f){ const q=poly[i]; pos.push(q.x,0,q.z); }
-    // zhustenie po ~4 m, aby dlažba kopírovala terén
-    const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-    const dense=geo.toNonIndexed? geo : geo; const cv=texCanvas(256,256,(g,W)=>{ g.fillStyle='#c2bfb8'; g.fillRect(0,0,W,W);
-      for(let i=0;i<1400;i++){ const v=165+Math.random()*45|0; g.fillStyle=`rgb(${v},${v-2},${v-6})`; g.fillRect(Math.random()*W,Math.random()*W,5+Math.random()*4,5+Math.random()*4); } });
-    const tex=new THREE.CanvasTexture(cv); tex.wrapS=tex.wrapT=THREE.RepeatWrapping;
-    const uv=[]; for(let i=0;i<pos.length;i+=3) uv.push(pos[i]/6,pos[i+2]/6); geo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    let mod=geo; for(let it=0;it<4;it++){ const P=mod.attributes.position.array, U=mod.attributes.uv.array, np=[], nu=[];   // delenie trojuholníkov na 4
-      for(let i=0;i<P.length;i+=9){ const v=[0,1,2].map(k=>[P[i+3*k],P[i+3*k+2]]), w=[0,1,2].map(k=>[U[(i/3+k)*2],U[(i/3+k)*2+1]]);
-        const m=(a,b)=>[(a[0]+b[0])/2,(a[1]+b[1])/2], V=[v[0],v[1],v[2],m(v[0],v[1]),m(v[1],v[2]),m(v[2],v[0])], Wt=[w[0],w[1],w[2],m(w[0],w[1]),m(w[1],w[2]),m(w[2],w[0])];
-        for(const t of [[0,3,5],[3,1,4],[5,4,2],[3,4,5]]) for(const k of t){ np.push(V[k][0],0,V[k][1]); nu.push(Wt[k][0],Wt[k][1]); } }
-      mod=new THREE.BufferGeometry(); mod.setAttribute('position',new THREE.Float32BufferAttribute(np,3)); mod.setAttribute('uv',new THREE.Float32BufferAttribute(nu,2)); }
-    const m=flat(mod,new THREE.MeshBasicMaterial({ map:tex, color:0xd6d4ce, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2 }),.05);
-    const nA=m.geometry.attributes.normal; for(let i=0;i<nA.count;i++) if(nA.getY(i)<0) nA.setXYZ(i,-nA.getX(i),-nA.getY(i),-nA.getZ(i)); }
-  // dláždený kruh: sústredné pásy a lúče (stromy z lidaru na ňom nerastú)
-  const R=15;
-  removeTreesNear(C.x,C.z,R+1.5);
-  { const cv=texCanvas(1024,1024,(g,W)=>{ const c=W/2; g.fillStyle='#cfccc4'; g.fillRect(0,0,W,W);
-      for(const [r,col] of [[1,'#b9b5ac'],[.86,'#d8d5ce'],[.72,'#a9a59c'],[.6,'#d6d3cb'],[.46,'#b3afa6'],[.32,'#dcd9d2'],[.2,'#aaa69e'],[.08,'#d9d6cf']]){ g.fillStyle=col; g.beginPath(); g.arc(c,c,c*r,0,Math.PI*2); g.fill(); }
-      for(let i=0;i<9000;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.05)':'rgba(255,255,255,.06)'; g.fillRect(Math.random()*W,Math.random()*W,3,3); } });
-    const geo=new THREE.RingGeometry(.01,R,72,10), P=geo.attributes.position;
-    for(let i=0;i<P.count;i++){ const x=C.x+P.getX(i), z=C.z-P.getY(i); P.setXYZ(i,x,groundH(x,z)+.09,z); }
-    geo.computeVertexNormals(); const nA=geo.attributes.normal; for(let i=0;i<nA.count;i++) if(nA.getY(i)<0) nA.setXYZ(i,-nA.getX(i),-nA.getY(i),-nA.getZ(i));
-    const tex=new THREE.CanvasTexture(cv); tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-    const m=new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ map:tex, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-3, polygonOffsetUnits:-5 })); m.receiveShadow=true; scene.add(m);
-    const ring=new THREE.RingGeometry(R,R+1.2,72,1), RP=ring.attributes.position;
-    for(let i=0;i<RP.count;i++){ const x=C.x+RP.getX(i), z=C.z-RP.getY(i); RP.setXYZ(i,x,groundH(x,z)+.1,z); }
-    ring.computeVertexNormals(); scene.add(new THREE.Mesh(ring,new THREE.MeshLambertMaterial({ color:0xe4e1da, side:THREE.DoubleSide, polygonOffset:true, polygonOffsetFactor:-3 }))); }
-  // betónové pergoly (podľa fotiek): sivé hranolové piliere s tmavými vodorovnými pásmi, súvislý trám navrchu, na koncoch vyššia brána
-  const pillarTex=new THREE.CanvasTexture(texCanvas(64,256,(g,W,Hh)=>{ g.fillStyle='#c9c7c1'; g.fillRect(0,0,W,Hh);
-    for(let i=0;i<2500;i++){ g.fillStyle=Math.random()<.5?'rgba(0,0,0,.04)':'rgba(255,255,255,.05)'; g.fillRect(Math.random()*W,Math.random()*Hh,2,2); }
-    g.fillStyle='#2f3133'; for(let k=0;k<5;k++) g.fillRect(0,Hh*(.42+k*.1),W,Hh*.035); }));
-  const pilM=new THREE.MeshLambertMaterial({ map:pillarTex }), beamM=new THREE.MeshLambertMaterial({ color:0xcfcdc7 });
-  const pergola=(a,b)=>{ const L=Math.hypot(b.x-a.x,b.z-a.z), ux=(b.x-a.x)/L, uz=(b.z-a.z)/L, n=Math.max(2,Math.round(L/6)), pts=[], rot=Math.atan2(ux,uz);
-    for(let k=0;k<=n;k++){ const x=a.x+ux*L*k/n, z=a.z+uz*L*k/n; pts.push(free(x,z,1.5)? { x, z, g:groundH(x,z) } : null); }
-    const top=Math.max(...pts.filter(Boolean).map(q=>q.g))+3.6;
-    for(let k=0;k<pts.length;k++){ const q=pts[k]; if(!q) continue; const gate=k===0||k===pts.length-1, h=top-q.g+(gate? 1.4 : 0);
-      const col=new THREE.Mesh(new THREE.BoxGeometry(.7,h,1.1),pilM); col.position.set(q.x,q.g+h/2,q.z); col.rotation.y=rot; col.castShadow=true; scene.add(col);
-      if(gate){ const o=new THREE.Mesh(new THREE.BoxGeometry(.7,h,1.1),pilM), sd=k===0? 1 : -1; o.position.set(q.x+ux*sd*3.2,q.g+h/2,q.z+uz*sd*3.2); o.rotation.y=rot; o.castShadow=true; scene.add(o);
-        const lin=new THREE.Mesh(new THREE.BoxGeometry(.9,.7,3.9),beamM); lin.position.set(q.x+ux*sd*1.6,q.g+h-.35,q.z+uz*sd*1.6); lin.rotation.y=rot; lin.castShadow=true; scene.add(lin); } }
-    const pa=pts.findIndex(Boolean), pb=pts.length-1-pts.slice().reverse().findIndex(Boolean);
-    if(pb>pa){ const A=pts[pa], B=pts[pb], l=Math.hypot(B.x-A.x,B.z-A.z), beam=new THREE.Mesh(new THREE.BoxGeometry(.8,.55,l+.8),beamM);
-      beam.position.set((A.x+B.x)/2,top+.27,(A.z+B.z)/2); beam.rotation.y=rot; beam.castShadow=true; beam.receiveShadow=true; scene.add(beam); } };
-  pergola(at(-57,3.4), at(-13.5,-8.3));        // SZ od kruhu
-  pergola(at(13.7,12.3), at(6,77.8));          // JV smerom na juh
-  // obelisk na kamennom stupňovitom podstavci pri severnom okraji kruhu (k Družbe)
-  { const O=at(6,-17), gy=groundH(O.x,O.z), D=WORLD.buildings.find(b=>b.druzba), rot=D? Math.atan2(D.cx-O.x,D.cz-O.z) : 0;
-    const obM=new THREE.MeshLambertMaterial({ color:0xe6e1d5 });
-    for(const [w,h,y] of [[9,.35,0],[7.4,.35,.35],[5.8,.4,.7]]){ const st=new THREE.Mesh(new THREE.BoxGeometry(w,h,w*.8),stone); st.position.set(O.x,gy+y+h/2,O.z); st.rotation.y=rot; st.receiveShadow=true; st.castShadow=true; scene.add(st); }
-    const ped=new THREE.Mesh(new THREE.BoxGeometry(3.4,1.6,2.4),obM); ped.position.set(O.x,gy+1.1+.8,O.z); ped.rotation.y=rot; ped.castShadow=true; scene.add(ped);
-    const sh=new THREE.CylinderGeometry(.85,1.25,15,4,1); sh.rotateY(Math.PI/4); sh.scale(1.35,1,.85);   // zužujúci sa hranol
-    const ob=new THREE.Mesh(sh,obM); ob.position.set(O.x,gy+2.7+7.5,O.z); ob.rotation.y=rot; ob.castShadow=true; scene.add(ob);
-    const cap=new THREE.Mesh(new THREE.ConeGeometry(1.05,1.4,4),obM); cap.rotation.y=Math.PI/4; const capG=new THREE.Group(); capG.add(cap); capG.scale.set(1.15,1,.72); capG.position.set(O.x,gy+2.7+15+.7,O.z); capG.rotation.y=rot; scene.add(capG);
-    const pb={ pts:[[-4.5,-3.6],[4.5,-3.6],[4.5,3.6],[-4.5,3.6]].map(([a2,b2])=>({ x:O.x+a2*Math.cos(rot)+b2*Math.sin(rot), z:O.z-a2*Math.sin(rot)+b2*Math.cos(rot) })), cx:O.x, cz:O.z, area:65, levels:0, type:'pylon', noRender:true, id:-7903, rad:6 };
-    if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(O.x,O.z,pb); }
-  // obdĺžnikový plytký bazén s tryskami v dláždenej ploche JZ od kruhu
-  { const F=at(-21,29), gy=groundH(F.x,F.z), rot=Math.atan2(1,-.3);
-    const rim=new THREE.Mesh(new THREE.BoxGeometry(5,.25,15),stone); rim.position.set(F.x,gy+.1,F.z); rim.rotation.y=rot; scene.add(rim);
-    const wat=new THREE.Mesh(new THREE.BoxGeometry(4.4,.05,14.4),new THREE.MeshPhongMaterial({ color:0x55707c, shininess:90 })); wat.position.set(F.x,gy+.24,F.z); wat.rotation.y=rot; scene.add(wat); }
-  // malý štvorcový bazén JV od kruhu
-  { const F=at(18.4,26.3), gy=groundH(F.x,F.z);
-    const rim=new THREE.Mesh(new THREE.BoxGeometry(6,.45,6),stone); rim.position.set(F.x,gy+.1,F.z); rim.receiveShadow=true; scene.add(rim);
-    const wat=new THREE.Mesh(new THREE.BoxGeometry(5.2,.1,5.2),new THREE.MeshPhongMaterial({ color:0x3f6a7e, shininess:90, specular:0x8899aa })); wat.position.set(F.x,gy+.31,F.z); scene.add(wat);
-    const pb={ pts:[[-3,-3],[3,-3],[3,3],[-3,3]].map(([a,b])=>({ x:F.x+a, z:F.z+b })), cx:F.x, cz:F.z, area:36, levels:0, type:'pylon', noRender:true, id:-7902, rad:5 };
-    WORLD.buildings.push(pb); WORLD.bldGrid.add(F.x,F.z,pb); }
-
-}
+// Námestie hrdinov (dlažba, pergoly, fontány, pamätník) má vlastný modul square.js
 
 /* ---------------- Deska bar (Ľ. Podjavorinskej 15, podľa fotiek zo Street View) ----------------
    hlavný blok: strmá sedlová strecha z hnedého šindľa (hrebeň kolmo na cestu), štíty obložené šindľom, žltozelené steny;

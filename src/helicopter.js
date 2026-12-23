@@ -126,17 +126,19 @@ function heliPadInit(){
 }
 // zvuk vrtuľníka: 1 s slučka – údery listov hlavnej vrtule 16×/s (5 listov × 192 ot/min), hlboký šum, dunenie, pískanie turbín;
 // hlasitosť, farba (ďalej = tlmenejšie) a smer podľa polohy
-function heliSoundStart(){
-  if(!audio.ctx || HELI.snd) return;
-  const c=audio.ctx, sr=c.sampleRate, n=sr, buf=c.createBuffer(1,n,sr), d=buf.getChannelData(0);
+function heliRotorBuf(c){
+  if(HELI.buf) return HELI.buf; const sr=c.sampleRate, n=sr, buf=c.createBuffer(1,n,sr), d=buf.getChannelData(0);
   let lp=0, lp2=0, ph=0;
   for(let i=0;i<n;i++){ const t=i/sr, bp=(t*16)%1;
     const slap=Math.exp(-bp*22)*(1-Math.exp(-bp*400));                       // úder listu
     const w=Math.random()*2-1; lp+=(w-lp)*.06; lp2+=(lp-lp2)*.06;              // hlboký šum
     ph+=2*Math.PI*2350/sr;
     d[i]=lp2*(2.2+7*slap) + Math.sin(2*Math.PI*16*t)*.12*slap + Math.sin(2*Math.PI*48*t)*.05 + Math.sin(ph)*.012; }
-  let pk=0; for(let i=0;i<n;i++) pk=Math.max(pk,Math.abs(d[i])); for(let i=0;i<n;i++) d[i]/=pk;
-  const src=c.createBufferSource(); src.buffer=buf; src.loop=true;
+  let pk=0; for(let i=0;i<n;i++) pk=Math.max(pk,Math.abs(d[i])); for(let i=0;i<n;i++) d[i]/=pk; return HELI.buf=buf;
+}
+function heliSoundStart(){
+  if(!audio.ctx || HELI.snd) return;
+  const c=audio.ctx, src=c.createBufferSource(); src.buffer=heliRotorBuf(c); src.loop=true;
   const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1500;
   const g=c.createGain(); g.gain.value=0; const pn=c.createStereoPanner? c.createStereoPanner() : null;
   src.connect(f); f.connect(g); if(pn){ g.connect(pn); pn.connect(audio.master); } else g.connect(audio.master); src.start();
@@ -242,17 +244,20 @@ function heliTirePuncture(p, direct){
   if(Math.abs(p.y-car.y)>2.2) return;
   let bi=-1, bd=1e9; for(let i=0;i<4;i++){ const d=heliTireAt(p.x,p.z,i); if(d<bd){ bd=d; bi=i; } }
   if(HELI_GUN.popCD>0 || car.flat[bi] || bd>(direct? 1.6 : 1.3) || Math.random()>(direct? .3 : .4)) return;   // tesne vedľa kolesa: črepiny / odraz od asfaltu
-  car.flat[bi]=1; HELI_GUN.popCD=2.5;   // najviac jeden defekt za dávku heliTirePopSound(); if(typeof look!=='undefined') look.shake=Math.max(look.shake||0,.45);
+  car.flat[bi]=1; HELI_GUN.popCD=2.5;                          // najviac jeden defekt za dávku
+  heliTirePopSound(); if(typeof look!=='undefined') look.shake=Math.max(look.shake||0,.45);
   const n=car.flat.reduce((a,b)=>a+b,0), nm=['ľavá predná','pravá predná','ľavá zadná','pravá zadná'][bi];
   if(n>=4) showMsg('🛞 Všetky pneumatiky prestrelené – auto ide len na diskoch!',3000);
   else showMsg('💥 Prestrelená pneumatika ('+nm+') – defektov: '+n+' / 4',2200);
 }
+const HELI_NOTIRE={ bmx:14, bvp:1.5, vlak:0, mi8:5 };                                   // vozidlá bez pneumatík: guľomet uberá zo stavu vozidla (jazdec na bicykli najviac)
 function heliGunImpact(p,kind){
   const G=HELI_GUN, E=G.fx[G.fi]; G.fi=(G.fi+1)%G.fx.length;
   E.t=0; E.F.position.copy(p); E.D.position.copy(p); E.F.visible=E.D.visible=true;
   E.D.material.color.setHex(kind==='car'? 0x3d3a38 : kind==='ground'? 0x8d806c : 0x9a9690);
   if(kind==='foot'){ E.D.material.color.setHex(0x7a1010); footHeliHit(); return; }   // zásah hráča pešo (onfoot.js)
   if(FOOT.on) return;                                                                  // pešo nestrieľa pneumatiky zaparkovaného auta
+  const nt=HELI_NOTIRE[carKey]; if(nt!==undefined){ if(kind==='car' && nt) vehHurt(nt,'guľomet policajného vrtuľníka'); return; }
   if(kind==='car' || kind==='ground') heliTirePuncture(p, kind==='car');
 }
 function heliGunShot(age, muz){
@@ -268,7 +273,7 @@ function heliGunUpdate(dt, chasing){
   const G=HELI_GUN; if(!G.tr) heliGunInit();
   G.popCD-=dt;
   // mieri a strieľa len pri naháňačke za autom (nie v lietadle), 20–330 m, v dávkach 1,4 s s pauzou 2–3,5 s
-  const can=chasing && state==='drive' && !JET.on && G.gun && HELI.group.visible;
+  const can=chasing && !POLICE.noGun && !safeHidden() && state==='drive' && !JET.on && G.gun && HELI.group.visible;
   let r=1e9;
   if(can){ G.gun.getWorldPosition(_hgM); r=Math.hypot(car.x-_hgM.x,car.y-_hgM.y,car.z-_hgM.z);
     _hgA.set(car.x,car.y+(FOOT.on? 1.1 : .5),car.z); G.gun.lookAt(_hgA); }
@@ -276,7 +281,7 @@ function heliGunUpdate(dt, chasing){
   const ok=can && r>20 && r<330 && (FOOT.on? !FOOT.dead : !(car.flat && car.flat.every(f=>f)));   // cieľ splnený – všetky 4 prestrelené / hráč pešo zastrelený
   G.inRange= ok? G.inRange+dt : 0;
   if(ok && G.inRange>2){
-    if(!G.warned){ G.warned=true; showMsg(FOOT.on? '🚁 Vrtuľník po tebe strieľa z guľometu! Schovaj sa' : '🚁 Vrtuľník po tebe strieľa z guľometu! Mieri na pneumatiky',2600); }
+    if(!G.warned){ G.warned=true; showMsg('🚁 Vrtuľník po tebe strieľa z guľometu! '+(FOOT.on || HELI_NOTIRE[carKey]? 'Schovaj sa' : 'Mieri na pneumatiky'),2600); }
     G.t-=dt; if(G.t<=0){ G.fire=!G.fire; G.t= G.fire? G.burst : 2+Math.random()*1.5; }
   } else { G.fire=false; G.t=.3; }
   if(!chasing) G.warned=false;

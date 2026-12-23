@@ -153,12 +153,13 @@ function devLoop(dt){
   camera.lookAt(DEV.x+fx*cp*10, DEV.y+Math.sin(DEV.pitch)*10, DEV.z+fz*cp*10);
   if(camera.fov!==60){ camera.fov=60; camera.updateProjectionMatrix(); }
   sun.position.set(DEV.x+DN.off.x,DEV.y+DN.off.y,DEV.z+DN.off.z); sun.target.position.set(DEV.x,DEV.y,DEV.z);
+  pkdStep(dt);
   if(DEV.npcOn){
     updatePeds(dt,true); updateBuses(dt,true); updateTraffic(dt,true); updateFarm(dt,true); updateTrains(dt,true); updateCyclists(dt,true);
     if(typeof updateTrucks==='function') updateTrucks(dt,true);   // kamióny (trucks.js)
   }
   updateProtesters(dt,false); updateCrossings(dt); sigUpdate(dt); updateHelicopter(dt,false);
-  updateMochovce(dt); updateKnock(dt);
+  updateMochovce(dt); updateKnock(dt); sqrUpdate(dt); if(HIST.on) histUpdate(dt);
   fogCullUpdate();
   updateTiles(DEV.x, DEV.z, 4);
   updateHorizon(dt);

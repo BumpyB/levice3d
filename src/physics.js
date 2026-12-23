@@ -112,6 +112,10 @@ function physics(dt) {
     }
   }
 
+  physWorld(dt, onR);
+}
+// okolie vozidla po posune: zábradlie mostov, prekážky, voda, hranica mapy (aj pre vozidlá s vlastnou fyzikou – BMX, BVP)
+function physWorld(dt, onR) {
   // most: zábradlie drží auto na mostovke (okrem koncov), pod mostom sa jazdí normálne
   const sb = surfaceH(car.x, car.z, car.y);
   car.bridge = sb.seg && !sb.seg.ramp ? sb.seg.B : null;
@@ -133,7 +137,7 @@ function physics(dt) {
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
   physStaticCollide(fntCollide);                            // fontána v Tlmačoch – kruhový obruč (fountain.js)
-  if (typeof waterCarTick === 'function') waterCarTick(dt);   // voda: odpor podľa hĺbky, špliechanie (water.js)
+  if (typeof waterCarTick === 'function' && !(CAR.phys && CAR.phys.amph)) waterCarTick(dt);   // voda: odpor podľa hĺbky, špliechanie (water.js)
   // rieka / voda
   const waterSys = typeof WATER !== 'undefined' && WATER.recs.length > 0;   // hladiny z water.js: do rieky sa dá vojsť (hlboká voda auto utopí), múr len bez nich
   if (!waterSys && !onR && !car.bridge && !sb.pad && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
@@ -145,7 +149,10 @@ function physics(dt) {
       if (vn < 0) { car.vx -= vn * 1.3 * nx; car.vz -= vn * 1.3 * nz; }
     }
   }
-  // hranica mapy (polygón): mäkko späť dovnútra
+  physBorder();
+}
+// hranica mapy (polygón): mäkko späť dovnútra – autá, peší hráč aj vrtuľník
+function physBorder() {
   const BP = WORLD.bounds;
   if (BP && !pointInPoly(car.x, car.z, BP)) {
     let best = null; for (let i = 0; i < BP.length; i++) { const a = BP[i], b = BP[(i + 1) % BP.length], q = segClosest(car.x, car.z, a.x, a.z, b.x, b.z); if (!best || q.d < best.d) best = q; }
@@ -181,7 +188,7 @@ function physBldCollide(R) {
     if (b.type === 'pier' && car.bridge) continue;              // pilier mosta – len pre autá pod mostom
     if (b.yT !== undefined && b.yT < car.y + .2) continue;           // strecha budovy je pod autom (auto ide po moste nad ňou)
     if (b.yB !== undefined && b.yB > car.y + 2) continue;            // prekážka vo výške nad hlavou (múriky schodiska Šiklóša nad oblúkom)
-    if (b.carOnly && FOOT.on) continue;                              // len pre vozidlá (vstup na schody)
+    if (b.carOnly && (FOOT.on || CAR.light)) continue;                              // len pre vozidlá (vstup na schody)
     if (b.passages) {                                          // prejazd budovou: auto drží v tuneli
       let inP = false;
       for (const q of b.passages) {

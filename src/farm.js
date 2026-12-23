@@ -503,7 +503,7 @@ function farmRoadBlock(T){
   const ahead=(x,z,lat,from,to)=>{ const ax=x-T.x, az=z-T.z, al=ax*fx+az*fz, la=ax*rx+az*rz; return al>from && al<to && Math.abs(la)<lat ? al : null; };
   let blk=1e9;
   if(Math.abs(car.y-T.y)<2.5){ const a=ahead(car.x,car.z,2,-1,22); if(a!==null) blk=Math.min(blk,a-T.hl-T.cz-3); }
-  for(const o of TRAFFIC.cars){ if(!o.active || Math.abs(o.x-T.x)>30 || Math.abs(o.z-T.z)>30) continue;
+  for(const o of TRAFFIC.cars){ if(!o.active || o.pkd && !o.mv || Math.abs(o.x-T.x)>30 || Math.abs(o.z-T.z)>30) continue;
     if(Math.cos(o.h)*fx+Math.sin(o.h)*fz<.2) continue; const a=ahead(o.x,o.z,1.8,0,25); if(a!==null) blk=Math.min(blk,a-T.hl-o.hl-2); }
   for(const B of BUSES){ if(!B.active || Math.abs(B.x-T.x)>35 || Math.abs(B.z-T.z)>35) continue; const a=ahead(B.x,B.z,2.2,-2,30); if(a!==null) blk=Math.min(blk,a-T.hl-(typeof BUS_L!=='undefined'? BUS_L/2 : 6)-2); }
   for(const o of FARM.tractors){ if(o===T || !o.active || o.mode!=='road' || Math.abs(o.x-T.x)>30 || Math.abs(o.z-T.z)>30) continue;

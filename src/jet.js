@@ -570,16 +570,16 @@ function jetHitObstacle(){
 // Forsáž má vlastné tlačidlo (ako nitro v aute)
 const JET_SLIDER={ el:document.getElementById('thrSlider'), id:null };
 (()=>{ const S=JET_SLIDER, el=S.el; if(!el) return;
-  const set=e=>{ const r=el.getBoundingClientRect(), pad=17; JET.thr=Math.max(0,Math.min(1,1-(e.clientY-r.top-pad)/(r.height-2*pad))); jetThrottleHud(); };
+  const set=e=>{ const r=el.getBoundingClientRect(), pad=17, v=Math.max(0,Math.min(1,1-(e.clientY-r.top-pad)/(r.height-2*pad))); if(wbdOn()){ WBD.thr=v; jetSliderHud(v,false); } else { JET.thr=v; jetThrottleHud(); } };   // ten istý posuvník majú aj dobové lietadlá (warbirds.js)
   el.addEventListener('pointerdown',e=>{ e.preventDefault(); if(S.id!==null) return; S.id=e.pointerId; el.setPointerCapture(S.id); set(e); });
   el.addEventListener('pointermove',e=>{ if(e.pointerId===S.id) set(e); });
   const up=e=>{ if(e.pointerId===S.id) S.id=null; };
   el.addEventListener('pointerup',up); el.addEventListener('pointercancel',up); })();
-function jetSliderHud(){
-  const S=JET_SLIDER; if(!S.el || !S.el.offsetParent) return;
-  const pad=17, H=S.el.clientHeight, y=pad+(1-JET.thr)*(H-2*pad);
+function jetSliderHud(thr, ab){
+  const S=JET_SLIDER; if(!S.el || !S.el.offsetParent) return; if(thr===undefined){ thr=JET.thr; ab=JET.ab; }
+  const pad=17, H=S.el.clientHeight, y=pad+(1-thr)*(H-2*pad);
   const kn=S.el.querySelector('.knob'), fl=S.el.querySelector('.fill');
-  kn.style.top=y+'px'; kn.textContent=Math.round(JET.thr*100); fl.style.height=Math.max(0,H-y-4)+'px'; S.el.classList.toggle('ab',JET.ab);
+  kn.style.top=y+'px'; kn.textContent=Math.round(thr*100); fl.style.height=Math.max(0,H-y-4)+'px'; S.el.classList.toggle('ab',!!ab);
 }
 const JET_HUD={ bar:document.getElementById('thrBar'), fill:document.getElementById('thrFill'), pct:document.getElementById('thrPct'), last:-1 };
 function jetThrottleHud(){

@@ -14,7 +14,7 @@ fs.mkdirSync(OUT,{ recursive:true });
 
 // ---- beží v stránke ----
 function inPage(){
-  const DT=1/30, W={}; let VT=performance.now();
+  const DT=1/30, W={ sq0:30 }; let VT=performance.now();
   window.requestAnimationFrame=()=>0; performance.now=()=>VT;       // hru krokuje nahrávač
   DEV.panel(false); DEV.retro(false);
   const real=renderer.render.bind(renderer); let mute=false; renderer.render=(s,c)=>{ lamp(); if(mute) s.updateMatrixWorld(); else real(s,c); };   // bez kreslenia musia matice sedieť (skrývanie podľa vzdialenosti)
@@ -66,7 +66,9 @@ function inPage(){
         JET.V=70; jetAt(x,y,z,h,Math.min(.26,up*.22),0); const c=s+lerp(38,-2,k), q=lerp(20,27,k); cam(W.a.x+Math.cos(h)*c+Math.sin(h)*q,gy+2.4+up*1.2,W.a.z+Math.sin(h)*c-Math.cos(h)*q,x,y+.5,z); } },
     ses:{ time:'day', npc:true, warm:8, at:[-4123,-8257], init(){ W.o=orbit(-4123,-8257,330,280,95,75,150,125,12); }, frame:k=>W.o(k) },
     benadik:{ time:'day', at:[-3127,-14320], init(){ W.o=orbit(-3127,-14320,150,125,52,42,195,168,16); }, frame:k=>W.o(k) },
-    namestie:{ time:'day', npc:true, warm:12, at:[526,-437], init(){ const C=WORLD.squareC; W.o=orbit(C.x,C.z,38,25,10,5,96,128,3); }, frame:k=>W.o(k) },
+    // Námestie hrdinov: ponad suchú fontánu k protestujúcim a pamätníku; obrazec fontány (SQR.t) sa počas záberu nemení
+    namestie:{ time:'day', npc:true, warm:12, at:[500,-405], init(){ for(const l of LABELS) l.visible=false; }, end(){ for(const l of LABELS) l.visible=true; },
+      frame(k,t){ SQR.t=W.sq0+t; const e=k*k*(3-2*k)*.35+k*.65, x=lerp(479.5,492.6,e), z=lerp(-384.8,-399.4,e); cam(x,groundH(x,z)+lerp(4.6,2.1,e),z,525,groundH(527,-443)+lerp(3.4,4.6,e),-440); } },
     deska:{ time:'dusk', npc:true, warm:10, at:[-349,-285], init(){ const F=DESKA_FRAME, a=Math.atan2(F.nz,F.nx)*180/Math.PI; W.o=orbit(-349,-285,30,22,6,3.5,a-26,a+10,3); }, frame:k=>W.o(k) },
     sidlisko:{ time:'dusk', npc:true, warm:12, at:[0,0], init(){ const p=project(48.2154082,18.6240723); W.o=orbit(p.x,p.z,150,130,46,38,72,96,12); }, frame:k=>W.o(k) },
     vybuch:{ time:'dusk', at:[0,0], init(){ const b=WORLD.buildings.find(b=>MOCH_REACTOR_IDS.has(b.id)); mochBoomStart(b); document.body.classList.remove('cutscene'); BOOM.t=BOOM.T0-.7; const c=BOOM.cam; W.c={ ...c }; DEV.x=c.x; DEV.y=c.y; DEV.z=c.z; },
@@ -118,9 +120,9 @@ function join(){
   const L=[...ORDER,ORDER[0]], f=[]; let prev='[0:v]';
   for(let i=1;i<L.length;i++){ f.push(`${prev}[${i}:v]xfade=transition=fade:duration=${FADE}:offset=${(i*SLOT).toFixed(2)}[v${i}]`); prev=`[v${i}]`; }
   const T=ORDER.length*SLOT; f.push(`${prev}trim=start=${FADE}:end=${T+FADE},setpts=PTS-STARTPTS[out]`);
-  const out=ROOT+'/media/nacitanie.mp4'; fs.mkdirSync(ROOT+'/media',{ recursive:true });
+  const out=ROOT+'/media/nacitanie.mp4', tmp=OUT+'/nacitanie.mp4'; fs.mkdirSync(ROOT+'/media',{ recursive:true });      // do hry sa skopíruje až hotové – počas spájania môže niekto hrať
   execFileSync('ffmpeg',['-v','error','-y',...L.flatMap(n=>['-i',`${OUT}/klip-${n}.mp4`]),'-filter_complex',f.join(';'),'-map','[out]','-r',String(FPS),'-c:v','libx264','-preset','slow','-crf',process.env.CRF||'27',
-    '-maxrate','3M','-bufsize','6M','-profile:v','high','-pix_fmt','yuv420p','-g','45','-movflags','+faststart',out],{ stdio:'inherit' });
+    '-maxrate','3M','-bufsize','6M','-profile:v','high','-pix_fmt','yuv420p','-g','45','-movflags','+faststart',tmp],{ stdio:'inherit' }); fs.copyFileSync(tmp,out+'.tmp'); fs.renameSync(out+'.tmp',out);
   console.log(out,(fs.statSync(out).size/1e6).toFixed(1)+' MB',T+' s');
 }
 if(mode==='spoj') join(); else run().catch(e=>{ console.log('ZLYHALO',e.message); process.exit(1); });

@@ -26,7 +26,7 @@ function jetLockSame(a,b){ return a && b && a.kind===b.kind && (a.kind==='train'
 // všetky možné ciele
 function jetLockTargets(){
   const L=[];
-  if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars) if(C.active) L.push({ kind:'traffic', o:C });
+  if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars) if(C.active && !C.pkd) L.push({ kind:'traffic', o:C });
   for(const B of BUSES) if(B.active && B.cx!==undefined) L.push({ kind:'bus', o:B });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined) L.push({ kind:'train', o:{ T, c } });
   if(typeof FARM!=='undefined' && FARM.ok){ for(const C of FARM.combines) if(C.active) L.push({ kind:'farm', o:C }); for(const T of FARM.tractors) if(T.active) L.push({ kind:'farm', o:T }); }
@@ -87,6 +87,7 @@ function jetLockDraw(g, C){
 function jetVehBoxes(){
   const out=[];
   if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars) if(C.active) out.push({ kind:'traffic', o:C, x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl, hw:C.hw, ht:1.6 });
+  pkdBoxes(out);   // ostatné autá na parkovisku (parked.js)
   for(const B of BUSES) if(B.active && B.cx!==undefined) out.push({ kind:'bus', o:B, x:B.cx, z:B.cz, y:B.y, h:B.h, hl:BUS_L/2, hw:BUS_W/2, ht:BUS_H });
   if(typeof truckBodies==='function') for(const b of truckBodies(true)) out.push({ kind:'truck', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:3.9 });
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars) if(c.mesh.visible && c.cx!==undefined)

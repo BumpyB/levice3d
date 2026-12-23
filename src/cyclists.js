@@ -124,14 +124,14 @@ function cycPlace(c, x0, z0){   // na cestu: pri bode (x0,z0), inak náhodne v o
 function cycReset(c){ const o=c.mesh.userData.bike; o.position.set(0,0,0); o.rotation.set(0,0,0); }
 // jazdec na bicykli: model chodca v sede – nohy šliapu, ruky na riadidlách, mierne predklonený
 function drawRider(c){
-  const P=c.P, ph=P.ped, R=PRS.rec[P.k], q=R.q, LEAN=.45, sc=P.sc, HY=.82, HZ=-.2;       // bedrá na nízkom BMX sedle (výška sedla ~0,81 m) (výška, posun od stredu bicykla)
+  const P=c.P, ph=P.ped, R=PRS.rec[P.k], q=R.q, LEAN=.66, sc=P.sc, HY=.82, HZ=-.27;       // bedrá na nízkom BMX sedle (výška sedla ~0,81 m) (výška, posun od stredu bicykla)
   _e.set(0, Math.PI/2-c.h, 0); _qt.setFromEuler(_e);
   _v.set(c.x+Math.cos(c.h)*HZ, c.y+HY-PRS.HIP*sc, c.z+Math.sin(c.h)*HZ); _sv.set(sc*P.wd, sc, sc); R.B.compose(_v,_qt,_sv); R.on=true;
   const leg=a=>prsIK((.36+.15*Math.cos(a)-HY)/sc, (.06+.15*Math.sin(a)-HZ)/sc, PRS.THIGH, PRS.SHIN, 1);      // chodidlo na pedáli
   const A=leg(ph), D=leg(ph+Math.PI); q.lL=A.a; q.kL=A.b; q.lR=D.a; q.kR=D.b; q.sp=0;
   const sh=PRS.SHY-PRS.HIP, cs=Math.cos(LEAN), sn=Math.sin(LEAN), ty=(1.05-HY)/sc-sh*cs, tz=(.4-HZ)/sc-sh*sn;    // od ramena k riadidlám, v sústave predkloneného trupu
   const H=prsIK(ty*cs+tz*sn, tz*cs-ty*sn, PRS.UPARM, PRS.HANDL, -1); q.aL=q.aR=H.a; q.eL=q.eR=H.b; q.sL=.05; q.sR=-.05;
-  q.lean=LEAN; q.hx=-.38; q.hy=0;
+  q.lean=LEAN; q.hx=-.48; q.hy=0;
   const ck=c.mesh.userData.crank; if(ck) ck.rotation.x=ph;   // kľuky v rovnakej fáze ako chodidlá (pedál na kružnici r=.15 okolo stredu kľúk)
 }
 function cycKnock(c, sp, src){   // src: kto zrazil (predvolene hráčovo auto; autobus: { vx, vz, x, z })
@@ -162,7 +162,9 @@ function cycRider(c, dt, live){   // jazdec po páde: letí → leží → vstá
       const fr=Math.max(0,1-5*dt); P.vx*=fr; P.vz*=fr; P.tilt+=(-Math.PI/2-P.tilt)*Math.min(1,dt*10);
       P.t-=dt; if(P.t<=0){ P.st='getup'; P.t=.8; } break; }
     case 'getup': P.tilt*=Math.max(0,1-dt*5); P.t-=dt; if(P.t<=0){ P.tilt=0; P.st='walk'; P.ph=0; } break;
-    case 'walk': { const dx=bx-P.x, dz=bz-P.z, d=Math.hypot(dx,dz);
+    case 'walk': if(c.stolen){   // bicykel mu vzal hráč (vehicles.js): odíde pešo, ďaleko sa objaví nový cyklista
+        P.x+=Math.cos(P.h)*1.3*dt; P.z+=Math.sin(P.h)*1.3*dt; P.ph+=dt*7; P.sw=Math.sin(P.ph)*.5; if(Math.hypot(P.x-car.x,P.z-car.z)>90){ c.stolen=false; c.fall=null; c.mesh.visible=true; cycPlace(c); } break; }
+      { const dx=bx-P.x, dz=bz-P.z, d=Math.hypot(dx,dz);
       if(d<.9){ P.st='lift'; P.t=.9; F.up=1; P.sw=0; break; }
       const s=Math.min(d,1.4*dt); P.x+=dx/d*s; P.z+=dz/d*s; P.h=Math.atan2(dz,dx); P.ph+=dt*7; P.sw=Math.sin(P.ph)*.5; break; }
     case 'lift': P.t-=dt; P.armS=.06+.3*Math.min(1,(.9-P.t)*2); if(P.t<=0){ P.armS=.06;   // nasadne: pokračuje z miesta, kde leží bicykel
@@ -244,7 +246,7 @@ function updateCyclists(dt0, live){
     // vlak zrazí cyklistu na koľaji
     if(live) for(const T of TRAINS.moving){ if(T.v<1) continue; for(const tc of T.cars){ if(tc.cx===undefined || Math.abs(tc.cx-c.x)>15 || Math.abs(tc.cz-c.z)>15) continue;
         const hx=Math.cos(tc.h), hz=Math.sin(tc.h), lx=(c.x-tc.cx)*hx+(c.z-tc.cz)*hz, ly=-(c.x-tc.cx)*hz+(c.z-tc.cz)*hx;
-        if(Math.abs(lx)<tc.L/2+.5 && Math.abs(ly)<1.9){ cycKnock(c, Math.max(6,T.v), { vx:hx*T.v, vz:hz*T.v, x:tc.cx, z:tc.cz }); break; } }
+        if(Math.abs(lx)<tc.L/2+.5 && Math.abs(ly)<1.9){ const tv=tc.flip? -T.v : T.v; cycKnock(c, Math.max(6,T.v), { vx:hx*tv, vz:hz*tv, x:tc.cx, z:tc.cz }); break; } }   // otočený vozeň ide proti svojmu h
       if(c.fall) break; }
     if(c.fall) continue;
     // zrážka s obdĺžnikom vozidla (aj dlhý autobus, kamión, kombajn – CAR_HL/HW), nie pri prelete ponad cyklistu

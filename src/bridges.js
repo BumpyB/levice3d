@@ -442,7 +442,7 @@ const _qbr=[];
 // výška povrchu: mostovka, ak sme na nej (rozhoduje doterajšia výška refY – pod mostom ostávame dole), inak terén
 // jazdné plochy navyše (plac pri radare pretekov – race.js raceBuildPads): { pts, y, cx, cz, x0, x1, z0, z1 } – vodorovná doska vo výške y, alebo šikmá s výškou hf(x,z) (schody Šiklóša)
 const SURF_PADS=[];
-function surfPadAt(x,z){ for(const p of SURF_PADS) if(x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
+function surfPadAt(x,z){ const lo=CAR.light||FOOT.on; for(const p of SURF_PADS) if((lo || !p.lo) && x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
   let g=xcH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // vyvýšené priecestia (rail-humps.js) a ostrovy kruhových objazdov (roundabouts.js)
   let inCh=false;

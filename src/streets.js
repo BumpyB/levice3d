@@ -87,7 +87,7 @@ function stFootInit(){
   const D=window.LEVICE_FOOTWAYS||[], W=WORLD, G=STREETS.footGrid=makeGrid(20), out=STREETS.foot=[];
   for(const r of D){ const pts=[{ x:r[2]/10, z:r[3]/10 }]; let x=r[2], z=r[3]; for(let i=4;i<r.length;i+=2){ x+=r[i]; z+=r[i+1]; pts.push({ x:x/10, z:z/10 }); }
     if(pts.some(p=>p.x<W.minX||p.x>W.maxX||p.z<W.minZ||p.z>W.maxZ)) continue;
-    if(skFootSkip(pts) || hbFootSkip(pts)) continue;                                              // cvičisko a bazén skateparku majú vlastnú plochu (vinohrady.js)
+    if(skFootSkip(pts) || hbFootSkip(pts) || sqrFootSkip(pts)) continue;                                              // cvičisko a bazén skateparku majú vlastnú plochu (vinohrady.js)
     const F={ pts, kind:r[0], sf:r[1], hw:ST_FW_HW[r[0]], h:(Math.imul(r[2],7919)^r[3])>>>0 }; out.push(F);
     const bb=bboxOf(F,2); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>{ (t.foot||(t.foot=[])).push(F); });
     if(F.kind!==0 && F.kind!==1 && F.kind!==5) continue;                       // pri ceste sa hľadajú len súbežné chodníky
@@ -282,26 +282,27 @@ function stGroundPatch(sh){
 }
 
 /* ---------- parkoviská z OSM (WORLD.paved, park) ---------- */
+// státia idú aj do t.bays (stred, smer do uličky, obsadenosť) pre zaparkované autá (parked.js)
 // asfaltová plocha po teréne s lemom a čiarami státí 2,5 × 4,8 m (rozmiestnenie státí je odhad: pozdĺž hrán, kde ostane miesto na jazdu)
 function* stParkTile(t, B, edge, marks){
-  const G=groundTileLists(t); for(const pv of G.paved){ if(!pv.park) continue; const c=pv._c||(pv._c=centroid(pv.pts)); if(tileAt(c.x,c.z)!==t) continue; yield;
+  t.bays=null; const G=groundTileLists(t); for(const pv of G.paved){ if(!pv.park) continue; const c=pv._c||(pv._c=centroid(pv.pts)); if(tileAt(c.x,c.z)!==t) continue; yield;
     const P=pv.pts, n=P.length, A=polyArea(P), c0=B.pos.length/3, i0=B.idx.length, put=(x,z)=>{ B.pos.push(x,xcH(x,z)+ROAD_Y,z); B.sf.push(0,0,99); return B.pos.length/3-1; };
     const tri=(a,b,d,k)=>{ const m=Math.max(Math.hypot(a.x-b.x,a.z-b.z),Math.hypot(b.x-d.x,b.z-d.z),Math.hypot(d.x-a.x,d.z-a.z));
       if(m>7 && k<6){ const h=(p,q)=>({ x:(p.x+q.x)/2, z:(p.z+q.z)/2 }), ab=h(a,b), bd=h(b,d), da=h(d,a); tri(a,ab,da,k+1); tri(ab,b,bd,k+1); tri(da,bd,d,k+1); tri(ab,bd,da,k+1); return; }
       const up=(b.z-a.z)*(d.x-a.x)-(b.x-a.x)*(d.z-a.z)>0, i=put(a.x,a.z), j=put(b.x,b.z), l=put(d.x,d.z); up? B.idx.push(i,j,l) : B.idx.push(i,l,j); };
     for(const f of THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p.x,p.z)),[])) tri(P[f[0]],P[f[1]],P[f[2]],0);
     groundLiftOver(B,c0,i0);
-    const done=[], order=P.map((p,i)=>i).sort((i,j)=>Math.hypot(P[(j+1)%n].x-P[j].x,P[(j+1)%n].z-P[j].z)-Math.hypot(P[(i+1)%n].x-P[i].x,P[(i+1)%n].z-P[i].z));
+    const done=[], pd=.1+.24*pkdRnd(c.x,c.z,9), bay=(q,nx,nz)=>{ done.push(q); (t.bays||(t.bays=[])).push({ x:q.x, z:q.z, nx, nz, d:pd }); }, order=P.map((p,i)=>i).sort((i,j)=>Math.hypot(P[(j+1)%n].x-P[j].x,P[(j+1)%n].z-P[j].z)-Math.hypot(P[(i+1)%n].x-P[i].x,P[(i+1)%n].z-P[i].z));
     for(const i of order){ const a=P[i], b=P[(i+1)%n], L=Math.hypot(b.x-a.x,b.z-a.z); if(L<.5) continue; const dx=(b.x-a.x)/L, dz=(b.z-a.z)/L, s=A>0? 1 : -1, nx=-dz*s, nz=dx*s;   // n = dovnútra
       addRibbon(edge,densify([a,b],.1),.09,ROAD_Y,xcH);
       if(L<8 || Math.abs(A)<130) continue; const m=Math.floor(L/2.5), o=(L-m*2.5)/2, at=(u,v)=>({ x:a.x+dx*u+nx*v, z:a.z+dz*u+nz*v }), inP=q=>pointInPoly(q.x,q.z,P), narrow=!inP(at(L/2,8));
       let prev=false; for(let k=0;k<=m;k++){ const u=o+k*2.5, c1=at(u+1.25,2.4), ok=k<m && inP(at(u+.1,4.7)) && inP(at(u+2.4,4.7)) && (narrow? L>14 && i===order[0] : inP(at(u+1.25,9))) && !stCovered(c1.x,c1.z,null) && !done.some(q=>Math.hypot(q.x-c1.x,q.z-c1.z)<3.4 && q.i!==i);
-        if(ok) done.push({ x:c1.x, z:c1.z, i }); if(ok || prev){ const q=at(u,2.45); addQuad(marks,q.x,q.z,nx,nz,2.35,.06,ROAD_Y,xcH); } prev=ok; } }
+        if(ok) bay({ x:c1.x, z:c1.z, i },nx,nz); if(ok || prev){ const q=at(u,2.45); addQuad(marks,q.x,q.z,nx,nz,2.35,.06,ROAD_Y,xcH); } prev=ok; } }
     if(Math.abs(A)<900) continue; yield;                                   // veľké parkovisko: státia aj po oboch stranách vnútorných uličiek
     const bb=bboxOf(pv,0); for(const r of t.roads){ if(r.hw!=='service' || r.deckH || !bbHitsBox(r,bb)) continue; const hw=roadHW(r)||2;
       for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i], L=Math.hypot(b.x-a.x,b.z-a.z); if(L<9) continue; const dx=(b.x-a.x)/L, dz=(b.z-a.z)/L, m=Math.floor((L-3)/2.5), o=(L-m*2.5)/2;
         for(const sd of [1,-1]){ const nx=-dz*sd, nz=dx*sd, at=(u,v)=>({ x:a.x+dx*u+nx*(hw+v), z:a.z+dz*u+nz*(hw+v) }), id=r.id+'/'+i+'/'+sd; let prev=false;
           for(let k=0;k<=m;k++){ const u=o+k*2.5, c1=at(u+1.25,2.6), c2=at(u+1.25,4.9), ok=k<m && pointInPoly(c2.x,c2.z,P) && !stCovered(c1.x,c1.z,r) && !stCovered(c2.x,c2.z,r) && !done.some(q=>q.i!==id && Math.hypot(q.x-c1.x,q.z-c1.z)<4.6) && !WORLD.bldGrid.query(c1.x,c1.z,_stR).some(q=>!q.noRender && Math.hypot(q.cx-c1.x,q.cz-c1.z)<90 && pointInPoly(c1.x,c1.z,q.pts));
-            if(ok) done.push({ x:c1.x, z:c1.z, i:id }); if(ok || prev){ const q=at(u,2.5); addQuad(marks,q.x,q.z,nx,nz,2.35,.06,ROAD_Y,xcH); } prev=ok; } } } } }
+            if(ok) bay({ x:c1.x, z:c1.z, i:id },nx,nz); if(ok || prev){ const q=at(u,2.5); addQuad(marks,q.x,q.z,nx,nz,2.35,.06,ROAD_Y,xcH); } prev=ok; } } } } }
 }
 function bbHitsBox(o,b){ const c=bboxOf(o,0); return c[1]>=b[0] && c[0]<=b[1] && c[3]>=b[2] && c[2]<=b[3]; }

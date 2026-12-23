@@ -446,8 +446,8 @@ function truckBlock(t,soft){
     if(always) return;
     const b=ahead(x,z,lat+2.8,to); if(b!==null) t.near=Math.min(t.near,b);      // širší pás – vozidlo musíme sledovať aj počas obchádzania
     const dx=x-t.x, dz=z-t.z; if(dx*dx+dz*dz<400) t.beside=true; };
-  if(!truckJet() && Math.abs(car.y-t.y)<3) add(car.x,car.z,2.2,36,4.9+2.2,false);
-  for(const o of TRAFFIC.cars){ if(!o.active || Math.abs(o.x-t.x)>40 || Math.abs(o.z-t.z)>40) continue;
+  if(!truckJet() && Math.abs(car.y-t.y)<3) add(car.x,car.z,Math.min(2.2,TRC.HW+CAR_HW+.4),36,4.9+2.2,false);
+  for(const o of TRAFFIC.cars){ if(!o.active || o.pkd && !o.mv || Math.abs(o.x-t.x)>40 || Math.abs(o.z-t.z)>40) continue;
     add(o.x,o.z,2.0,36,TRC.HL+o.hl+2,false); }
   for(const o of farmBodies()){ if(Math.abs(o.x-t.x)>40 || Math.abs(o.z-t.z)>40) continue;
     add(o.x,o.z,2.4,40,TRC.HL+o.hl+2.5,false); }                       // traktor s vlečkou, kombajn
@@ -642,7 +642,8 @@ function truckSurfH(x,z,refY){
 }
 // terén / mostovka alebo kamión – pre kolesá a sklon auta hráča (main.js, physics.js); car.onTruck = niektoré koleso je na kamióne
 function carSurfH(x,z,refY,extra){
-  const g=surfaceH(x,z,refY,extra).h, k=truckSurfH(x,z,refY);
+  let g=surfaceH(x,z,refY,extra).h; const k=truckSurfH(x,z,refY);
+  if(CAR.phys && CAR.phys.amph){ const l=waterLevelAt(x,z); if(l!==null && l-1.05>g) g=l-1.05; }   // BVP pláva
   if(k>g){ carSurfH.hit=true; return k; } return g;
 }
 // bod zamerania rakety (predok ťahača)

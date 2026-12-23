@@ -411,6 +411,7 @@ function updateTrains(dt, live){
     }
   }
   for(let i=TRAINS.moving.length-1;i>=0;i--){ const T=TRAINS.moving[i];
+    if(T.drv){ placeTrain(T); continue; }   // riadi hráč (train-drive.js)
     if(live){
       const freight=T.kind==='freight', vmax=freight? 16 : 22;
       // najbližšia zastávka pred vlakom (Levice: pri budove stanice, cestujúci; okolie: krátka zastávka)
@@ -561,6 +562,7 @@ function updatePax(dt, live){
 }
 // auto vs. vozne (obdĺžniky): vytlačí auto von, náraz pribrzdí
 function trainCollide(){
+  if(carKey==='vlak' && !FOOT.on) return;   // hráč sedí vo vlaku
   for(const T of TRAINS.moving.concat(TRAINS.parked)) for(const c of T.cars){
     if(!c.mesh.visible || c.cx===undefined) continue;
     const dx=car.x-c.cx, dz=car.z-c.cz; if(dx*dx+dz*dz>(c.L/2+4)**2) continue;
@@ -570,7 +572,7 @@ function trainCollide(){
     const pu=hu-Math.abs(u), pv=hv-Math.abs(v); let nx, nz, push;
     if(pv<pu){ const s=Math.sign(v)||1; nx=-uz*s; nz=ux*s; push=pv; } else { const s=Math.sign(u)||1; nx=ux*s; nz=uz*s; push=pu; }
     car.x+=nx*push; car.z+=nz*push;
-    const tv=T.parked? 0 : T.v*(c.flip? 1 : 1), rvx=car.vx-ux*tv, rvz=car.vz-uz*tv, vn=rvx*nx+rvz*nz;
+    const tv=T.parked? 0 : T.v*(c.flip? -1 : 1), rvx=car.vx-ux*tv, rvz=car.vz-uz*tv, vn=rvx*nx+rvz*nz;
     if(vn<0){ car.vx-=vn*1.3*nx; car.vz-=vn*1.3*nz; if(-vn>3) thud(Math.min(1,-vn/15)); }
   }
 }

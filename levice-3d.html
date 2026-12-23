@@ -501,6 +501,11 @@
       color: #111;
     }
 
+    #askBox button.a {
+      background: #3a2a2e;
+      color: #ffb8ae;
+    }
+
     #askBox kbd {
       font-size: 11px;
       opacity: .7;
@@ -512,7 +517,8 @@
     }
 
     /* dotyk: tlačidlo späť do menu (na klávesnici Esc) */
-    #menuBtn {
+    #menuBtn,
+    #storyBtn {
       display: none;
       position: absolute;
       left: 12px;
@@ -526,8 +532,22 @@
       color: #e6edf5;
     }
 
-    body.touch #menuBtn {
+    /* na dotyku je vľavo hore minimapa – tlačidlá MENU a (v príbehu) MISIA sú pod ňou */
+    body.touch #menuBtn,
+    body.touch.stoMode #storyBtn {
       display: block;
+      left: calc(10px + env(safe-area-inset-left));
+      top: calc(120px + env(safe-area-inset-top));
+    }
+
+    body.touch.stoMode #storyBtn {
+      top: calc(158px + env(safe-area-inset-top));
+    }
+
+    body.touch.jet #storyBtn,
+    body.touch.stoRun #storyBtn,
+    body.touch.jet.stoMode #storyBtn {
+      display: none;
     }
 
     #pauseBanner {
@@ -983,18 +1003,143 @@
       color: #dbe6f5;
     }
 
-    /* menu v dvoch krokoch (src/menu.js) – pozadie kreslí hra do plátna (showroom / náhľad miesta) */
+    /* menu v troch krokoch (src/menu.js) – pozadie kreslí hra do plátna (showroom / náhľad miesta) */
     #overlayStart {
       display: block;
       background: none;
     }
 
+    #overlayStart.mode #vehPage,
+    #overlayStart.mode #placePage,
+    #overlayStart.veh #modePage,
     #overlayStart.veh #placePage,
+    #overlayStart.place #modePage,
     #overlayStart.place #vehPage {
       display: none;
     }
 
+    /* 0. príbeh alebo voľná jazda: dve veľké karty, okná v nich kreslí showroom */
+    #modeGrid {
+      width: min(1120px, 100%);
+      flex: 1 1 auto;
+      min-height: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      grid-auto-rows: max-content;
+      align-content: safe center;
+      gap: 26px;
+      padding: 12px 6px;
+      overflow-y: auto;
+    }
+
+    .vcard.mcard .win {
+      aspect-ratio: auto;
+      height: clamp(110px, 43vh, 420px);
+    }
+
+    .vcard.mcard .txt {
+      flex: 1;
+      padding: 13px 20px 16px;
+    }
+
+    .vcard.mcard b {
+      font-size: 25px;
+      letter-spacing: 2px;
+    }
+
+    .vcard.mcard span {
+      font-size: 14.5px;
+      line-height: 1.5;
+      color: #c8d2de;
+    }
+
+    .vcard.mcard em {
+      display: block;
+      margin-top: 8px;
+      font-style: normal;
+      font-size: 13.5px;
+      color: #ffd23f;
+    }
+
+    #modeFoot {
+      position: relative;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px 10px;
+      margin-top: 12px;
+      font-size: 12px;
+      color: #8fa0b3;
+    }
+
+    #modeFoot button {
+      padding: 4px 12px;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 8px;
+      color: #dbe6f5;
+      font: 12px sans-serif;
+      cursor: pointer;
+    }
+
+    #modeFoot button b {
+      font-weight: 400;
+    }
+
+    #modeFoot button.sel {
+      border-color: #ffd23f;
+      background: #1b4f9c;
+    }
+
+    #modeFoot .qualPick {
+      display: flex;
+      gap: 6px;
+    }
+
+    #modeCred {
+      display: none;
+      position: absolute;
+      bottom: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(760px, 94vw);
+      max-height: 60vh;
+      overflow-y: auto;
+      box-sizing: border-box;
+      padding: 14px 18px;
+      background: rgba(12, 17, 24, .97);
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 12px;
+      color: #c8d2de;
+      font-size: 12px;
+      line-height: 1.6;
+      text-align: left;
+    }
+
+    #modeCred.on {
+      display: block;
+    }
+
+    #modebtn {
+      position: absolute;
+      left: 2.5vw;
+      top: 2.5vh;
+      padding: 6px 12px;
+      background: rgba(255, 255, 255, .06);
+      border: 1px solid rgba(255, 255, 255, .25);
+      border-radius: 10px;
+      color: #dbe6f5;
+      font: 13px sans-serif;
+      cursor: pointer;
+    }
+
+    #modebtn:hover {
+      border-color: #ffd23f;
+    }
+
     /* 1. výber vozidla */
+    #modePage,
     #vehPage {
       position: absolute;
       inset: 0;
@@ -1030,6 +1175,7 @@
       gap: 14px;
       padding: 12px 6px;
       margin-top: 6px;
+      scroll-padding: 12px;
     }
 
     .vcard {
@@ -1231,6 +1377,10 @@
       margin-top: 16px;
       font-size: 16px;
       padding: 12px 22px;
+      position: sticky;  /* na nízkej obrazovke a mobile ostane vidno pri dolnom okraji, zoznam miest sa posúva pod ním */
+      bottom: 6px;
+      z-index: 2;
+      box-shadow: 0 -6px 16px 8px rgba(12, 17, 24, .8);
     }
 
     #placeCap {
@@ -1290,9 +1440,55 @@
         font-size: 24px;
       }
 
+      #modeGrid {
+        gap: 14px;
+      }
+
+      .vcard.mcard b {
+        font-size: 19px;
+      }
+
+      .vcard.mcard span {
+        font-size: 12.5px;
+        line-height: 1.4;
+      }
+
+      .vcard.mcard em {
+        margin-top: 5px;
+        font-size: 12px;
+      }
+
       #vehGrid {
         grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
         gap: 10px;
+      }
+    }
+
+    /* nízka obrazovka: miesta bez popisu (ten je aj pod náhľadom), aby ostalo vidno dennú dobu a tlačidlo štartu */
+    @media (max-height: 860px) and (min-width: 1001px) {
+      #placePick button span {
+        display: none;
+      }
+
+      #placePick button {
+        padding: 7px 10px;
+      }
+
+      #timePick button {
+        padding: 5px 6px;
+      }
+
+      #placePage .car {
+        margin-top: 8px;
+      }
+
+      #placePage .pickHint {
+        margin-top: 8px;
+      }
+
+      #placePage #startbtn {
+        margin-top: 10px;
+        padding: 10px 22px;
       }
     }
 
@@ -1310,8 +1506,41 @@
       }
 
       .vcard span,
+      #modeHint,
       #vehHint {
         display: none;
+      }
+
+      .vcard.mcard span {
+        display: block;
+      }
+
+      .vcard.mcard .win {
+        height: 34vh;
+      }
+
+      .vcard.mcard .txt {
+        padding: 6px 12px 8px;
+      }
+
+      #modeFoot {
+        margin-top: 4px;
+      }
+    }
+
+    /* mobil na výšku: karty pod sebou */
+    @media (max-width: 620px) {
+      #modeGrid {
+        grid-template-columns: 1fr;
+      }
+
+      .vcard.mcard .win {
+        height: 22vh;
+      }
+
+      #modebtn {
+        position: static;
+        margin-bottom: 6px;
       }
     }
 
@@ -1564,10 +1793,17 @@
     }
 
     body.foot.footAimOn #footAim,
+    body.armedVeh #footAim,
+    body.armedVeh #footAmmo,
     body.foot #footAmmo {
       display: block;
     }
 
+    body.wbdfly #footAim,   /* dobové lietadlo má vlastný zameriavač podľa nosa (warbirds.js) */
+    body.armedVeh.paused #footAim,
+    body.armedVeh.paused #footAmmo,
+    body.inMenu #footAim,
+    body.inMenu #footAmmo,
     body.foot.paused #footAim,
     body.foot.paused #footAmmo {
       display: none;
@@ -1632,6 +1868,7 @@
       border-color: #ff5a4a;
     }
 
+    body.touch.armedVeh #tShoot,
     body.touch.foot #tShoot {
       display: flex !important;
     }
@@ -1695,7 +1932,8 @@
       border: 2px solid rgba(255, 255, 255, .3);
     }
 
-    body.touch.jet #thrSlider {
+    body.touch.jet #thrSlider,
+    body.touch.wbdfly #thrSlider {
       display: block;
     }
 
@@ -1804,6 +2042,17 @@
 
     /* úzka obrazovka (na výšku): RAKETA a PODVOZOK nad stĺpcom tlačidiel, aby nezasahovali do joysticku */
     @media (max-width: 560px) {
+      body.touch.wbdfly #thrSlider {
+        right: calc(14px + env(safe-area-inset-right));
+        bottom: calc(214px + env(safe-area-inset-bottom));
+        height: 170px;
+      }
+
+      body.touch.armedVeh #footAmmo {   /* nad tlačidlami, medzi nimi a joystickom nie je miesto */
+        bottom: calc(222px + env(safe-area-inset-bottom));
+        font-size: 14px;
+      }
+
       body.touch.jet #tFire {
         right: calc(82px + env(safe-area-inset-right));
         bottom: calc(210px + env(safe-area-inset-bottom));
@@ -1889,7 +2138,7 @@
 
     body.touch #panel {
       left: auto;
-      right: 50%;
+      right: calc(50% + 14px);  /* pri trojcifernej rýchlosti nesiahal na tlačidlá vpravo */
       transform: translateX(50%);
       bottom: auto;
       top: 8px;
@@ -2041,9 +2290,14 @@
     }
 
     body.touch .card .keys,
-    body.touch .card .spots,
-    body.touch .card .foot {
+    body.touch .card .spots {
       display: none;
+    }
+
+    /* autori máp a hlasov musia byť vidno aj na mobile – sú na konci posúvateľného panela */
+    body.touch .card .foot {
+      font-size: 10px;
+      line-height: 1.45;
     }
 
     .card .tkeys {
@@ -2320,6 +2574,20 @@
 
     .ldBob {
       animation: ldBob 2.4s ease-in-out infinite alternate;
+    }
+
+    .ldJets path {
+      animation: ldGush 1.5s ease-in-out infinite alternate;
+    }
+
+    @keyframes ldGush {
+      from {
+        transform: scaleY(.12);
+      }
+
+      to {
+        transform: scaleY(1);
+      }
     }
 
     @keyframes ldBob {
@@ -3129,11 +3397,11 @@
       <div class="speed"><span id="kmh">0</span><small>km/h</small></div>
       <div class="hitsT">💥 <span id="hitsT">0</span></div>
       <div class="rows">
-        <div>Ulica <b id="hudStreet">–</b></div>
+        <div class="nohist">Ulica <b id="hudStreet">–</b></div>
         <div>Najazdené <b id="odo">0,00 km</b></div>
         <div>Čas jazdy <b id="drvT">0:00</b></div>
         <div id="altRow">Nadm. výška <b id="alt">–</b></div>
-        <div>Zrazení chodci <b id="hits">0</b></div>
+        <div class="nohist">Zrazení chodci <b id="hits">0</b></div>
       </div>
       <div id="thrBar">
         <div id="thrFill"></div>
@@ -3146,20 +3414,22 @@
       </div>
     </div>
     <button id="menuBtn" type="button">☰ MENU</button>
+    <button id="storyBtn" type="button">📖 MISIA</button>
     <div id="topmsg"></div>
     <div id="villageBanner"><b></b><span></span></div>
     <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie · H nápoveda</span></div>
     <div id="chase"></div>
     <div id="street"></div>
     <div id="miniWrap"><canvas id="mini" width="216" height="170"></canvas>
-      <div class="cap">Minimapa – reálna sieť ulíc · <b>S</b> = sever</div>
+      <div class="cap nohist">Minimapa – reálna sieť ulíc · <b>S</b> = sever</div>
+      <div class="cap onhist" style="display:none">Mapa z rokov 1920 – 1934 · <b>S</b> = sever</div>
     </div>
     <div id="hint">
       <b>Šípky / WASD</b> – plyn a riadenie<br>
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
-      <b>V</b> – iné vozidlo (autá / traktor / kombajn / kamión / autobus) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
-      <b>E</b> – vystúpiť a ísť pešo (s pištoľou) · <b>J</b> – skokové výzvy<br>
+      Iné vozidlo si vyberieš v menu (<b>Esc</b>) alebo pešo (<b>E</b>) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
+      <b>E</b> – vystúpiť a ísť pešo · <b>U</b> – v príbehu ďalšia misia, počas misie jej ponuka · <b>J</b> – skokové výzvy<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -3186,7 +3456,6 @@
     </div>
     <div class="tsmall">
       <div class="tbtn" data-key="KeyK" title="klaksón">📯</div>
-      <div class="tbtn carOnly" data-key="KeyV" title="iné auto">🚗</div>
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
       <div class="tbtn carOnly" data-key="KeyJ" title="skokové výzvy">🚀</div>
       <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
@@ -3210,8 +3479,27 @@
 
   <!-- menu v dvoch krokoch (src/menu.js): 1. výber vozidla – modely na točni kreslí hra do plátna pod kartami,
        2. výber miesta – v strede živý náhľad (kamera krúži okolo vozidla na zvolenom mieste) -->
-  <div id="overlayStart" class="overlay veh">
+  <div id="overlayStart" class="overlay mode">
+    <div id="modePage">
+      <div class="vehHead">
+        <h1>🦁 LEVICE 3D</h1>
+        <div class="sub">Reálne ulice Levíc a okolia – čo si zahráš?</div>
+      </div>
+      <div id="modeGrid">
+        <button type="button" class="vcard mcard sel" data-mode="pribeh"><i class="tag"></i><div class="win"></div>
+          <div class="txt"><b>📖 PRÍBEH</b><span>Beťár sa vrátil z Anglicka a chce späť otcovu garáž. Brigáda za dve eurá, autičkári, dva gangy a jedna voľba.</span><em></em></div></button>
+        <button type="button" class="vcard mcard" data-mode="jazda"><i class="tag"></i><div class="win"></div>
+          <div class="txt"><b>🚗 VOĽNÁ JAZDA</b><span>Celé Levice a okolie bez úloh. Vyber si vozidlo, miesto a dennú dobu – od bicykla po stíhačku.</span><em></em></div></button>
+      </div>
+      <div class="pickHint" id="modeHint"><span class="kbOnly">← → a Enter, alebo </span>klikni na kartu · postavy, firmy a udalosti v príbehu sú vymyslené</div>
+      <div id="modeFoot">Kvalita obrazu<span class="kbOnly"> · Q</span>
+        <div class="qualPick"></div>
+        <button type="button" id="credbtn">Autori a zdroje</button>
+        <div id="modeCred"></div>
+      </div>
+    </div>
     <div id="vehPage">
+      <button id="modebtn" type="button">← Hlavné menu<span class="kbOnly"> (Esc)</span></button>
       <div class="vehHead">
         <h1>🦁 LEVICE 3D</h1>
         <div class="sub">Voľná jazda po reálnych uliciach Levíc a okolia – vyber si vozidlo</div>
@@ -3233,7 +3521,7 @@
       <div id="placeCap"></div>
       <div class="card side menuR">
       <div class="pickHint">Kvalita obrazu<span class="kbOnly"> · Q</span></div>
-      <div class="pick" id="qualPick"></div>
+      <div class="pick qualPick" id="qualPick"></div>
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
@@ -3244,9 +3532,10 @@
         <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
         <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
         <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
-        <div><b>Vozidlo</b> <kbd>V</kbd> prepína autá, traktor, kombajn, kamión a autobus</div>
+        <div><b>Vozidlo</b> si vyberáš tu v menu; v hre môžeš vystúpiť (<kbd>E</kbd>) a nastúpiť do hocijakého iného</div>
         <div><b>Pešo</b> <kbd>E</kbd> vystúpiš z auta – chôdza <kbd>WASD</kbd>, mierenie myšou, streľba ľavým tlačidlom, <b>koliesko</b> zbraň</div>
         <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
+        <div><b>Skoky</b> <kbd>J</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Menu</b> <kbd>Esc</kbd></div>
         <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
       </div>
       <div class="tkeys"><b>Joystick</b> vľavo – hore plyn, dole brzda/cúvanie, do strán riadenie<br>
@@ -3257,7 +3546,9 @@
       <div class="music">🎵 Soundtrack: <b id="stName">Lava Ruka – Z levických ulíc</b></div>
       <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta ©
         OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 ·
-        ortofoto © GKÚ, NLC · prelety lietadiel: adsb.lol, ODbL 1.0.
+        ortofoto © GKÚ, NLC · mapa z rokov 1920 – 1934: MO SR – TOPÚ, SvF STU, GKÚ · prelety lietadiel: adsb.lol, ODbL 1.0.<br>
+        Všetky hlasy sú syntetické: Regulus by mmmhusto, CC BY-SA 4.0 (dáta: TrePal © NR SR / Streams, FLEURS, LibriTTS-R, HiFi-TTS,
+        VCTK, DailyTalk, AISHELL-3, Common Voice, Lili) · Piper, CC0 · hlásenia v kabíne eSpeak NG.
       </div>
       </div>
     </div>
@@ -4571,7 +4862,7 @@
         </div>
       </div>
 
-      <!-- 14: Námestie hrdinov – mestský úrad, fontána, protest -->
+      <!-- 14: Námestie hrdinov po obnove – mestský úrad, obelisk, suchá fontána, pergoly, protest -->
       <div class="ldScene" style="--i:13">
         <svg class="ldBg" viewBox="0 0 1600 900" preserveAspectRatio="none">
           <defs>
@@ -4618,20 +4909,25 @@
             <path d="M720,373 h34 v7 h-34 Z" fill="#d22" />
             <path d="M880,360 h34 v20 h-34 Z" fill="#1f3fa0" />
           </g>
-          <!-- dlažba námestia, obelisk, fontána -->
-          <rect x="0" y="680" width="1600" height="220" fill="#b8b2a8" />
-          <g stroke="#a8a298" stroke-width="2">
-            <path d="M0,720 H1600 M0,770 H1600 M0,830 H1600" />
+          <!-- dlažba námestia, pergoly s pruhovanými stĺpmi, obelisk v osi, suchá fontána (dva rady trysiek) -->
+          <rect x="0" y="680" width="1600" height="220" fill="#8f8980" />
+          <path d="M560,700 H1040 L1330,900 H270 Z" fill="#cbc8c1" />
+          <path d="M0,716 H1600 V734 H0 Z" fill="#cbc8c1" />
+          <g stroke="#b7b3ab" stroke-width="2">
+            <path d="M530,722 H1070 M480,756 H1120 M410,804 H1190 M330,858 H1270 M800,700 V900 M690,700 L560,900 M910,700 L1040,900" />
           </g>
-          <path d="M150,780 L160,560 L176,560 L186,780 Z" fill="#d8d4cc" />
-          <rect x="130" y="780" width="76" height="20" fill="#c8c2b8" />
-          <ellipse cx="1360" cy="800" rx="150" ry="28" fill="#8fa6b0" stroke="#c8c2b8" stroke-width="10" />
-          <rect x="1352" y="700" width="16" height="100" fill="#c8c2b8" />
+          <path d="M640,748 H960 L1080,884 H520 Z" fill="none" stroke="#57524b" stroke-width="9" />
+          <g stroke-width="0">
+            <g><rect x="24" y="622" width="394" height="20" fill="#e6e3dc" /><path d="M30,622 q28,-26 60,-8 q34,-24 70,-4 q30,-20 64,-2 q34,-18 62,2 q30,-16 124,12 Z" fill="#4f8a3f" /><rect x="40" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M40,662 h26 M40,678 h26 M40,694 h26 M40,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="152" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M152,662 h26 M152,678 h26 M152,694 h26 M152,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="264" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M264,662 h26 M264,678 h26 M264,694 h26 M264,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="376" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M376,662 h26 M376,678 h26 M376,694 h26 M376,710 h26" stroke="#3b3b3d" stroke-width="8" /><path d="M350,722 V572 H442 V722 H414 V600 H378 V722 Z" fill="#dedbd4" /><path d="M350,690 h28 M350,706 h28 M414,690 h28 M414,706 h28" stroke="#3b3b3d" stroke-width="8" /></g>
+            <g><rect x="1180" y="622" width="394" height="20" fill="#e6e3dc" /><path d="M1186,622 q28,-26 60,-8 q34,-24 70,-4 q30,-20 64,-2 q34,-18 62,2 q30,-16 124,12 Z" fill="#4f8a3f" /><rect x="1196" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M1196,662 h26 M1196,678 h26 M1196,694 h26 M1196,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="1308" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M1308,662 h26 M1308,678 h26 M1308,694 h26 M1308,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="1420" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M1420,662 h26 M1420,678 h26 M1420,694 h26 M1420,710 h26" stroke="#3b3b3d" stroke-width="8" /><rect x="1532" y="640" width="26" height="74" fill="#d9d6cf" /><path d="M1532,662 h26 M1532,678 h26 M1532,694 h26 M1532,710 h26" stroke="#3b3b3d" stroke-width="8" /><path d="M1132,722 V572 H1224 V722 H1196 V600 H1160 V722 Z" fill="#dedbd4" /><path d="M1132,690 h28 M1132,706 h28 M1196,690 h28 M1196,706 h28" stroke="#3b3b3d" stroke-width="8" /></g>
+          </g>
+          <path d="M250,742 h96 M260,742 v14 M336,742 v14 M250,730 h96" stroke="#9a5f33" stroke-width="7" /><path d="M1254,742 h96 M1264,742 v14 M1340,742 v14 M1254,730 h96" stroke="#9a5f33" stroke-width="7" />
+          <path d="M772,742 L781,372 L800,352 L819,372 L828,742 Z" fill="#d8cfbd" />
+          <path d="M800,352 L819,372 L828,742 H806 Z" fill="#c3b9a5" />
+          <rect x="744" y="738" width="112" height="18" fill="#b9b1a2" />
         </svg>
-        <div class="ldPuff" style="left:83%;bottom:21%;width:5%;aspect-ratio:1;animation-duration:1.4s"></div>
-        <div class="ldPuff" style="left:84.5%;bottom:21%;width:4%;aspect-ratio:1;animation-duration:1.4s;animation-delay:-.7s"></div>
         <!-- protestujúci s prázdnymi transparentmi na jednej tyčke -->
-        <div style="position:absolute;left:24%;bottom:6%;width:52%">
+        <div style="position:absolute;left:53.5%;bottom:13%;width:25%">
           <svg viewBox="0 0 520 160" style="display:block;width:100%">
             <g id="ldProt">
               <rect x="18" y="80" width="18" height="44" rx="6" fill="#3a5f8a" />
@@ -4659,6 +4955,19 @@
             </svg>
           </div>
         </div>
+        <!-- prúdy suchej fontány stúpajú a klesajú postupne -->
+        <svg class="ldJets" viewBox="0 0 1600 900" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+          <ellipse cx="682" cy="762" rx="9" ry="3.1" fill="#3f4246" /><path style="animation-delay:-0.00s;transform-origin:682px 762px" d="M680.1,762 Q680.8,735 676.4,724 Q682.0,719 687.6,724 Q683.2,735 683.9,762 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="918" cy="762" rx="9" ry="3.1" fill="#3f4246" /><path style="animation-delay:-0.11s;transform-origin:918px 762px" d="M916.1,762 Q916.8,735 912.4,724 Q918.0,719 923.6,724 Q919.2,735 919.9,762 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="654" cy="788" rx="12" ry="4.0" fill="#3f4246" /><path style="animation-delay:-0.23s;transform-origin:654px 788px" d="M651.6,788 Q652.4,754 646.9,739 Q654.0,733 661.1,739 Q655.6,754 656.4,788 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="946" cy="788" rx="12" ry="4.0" fill="#3f4246" /><path style="animation-delay:-0.34s;transform-origin:946px 788px" d="M943.6,788 Q944.4,754 938.9,739 Q946.0,733 953.1,739 Q947.6,754 948.4,788 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="626" cy="814" rx="14" ry="4.8" fill="#3f4246" /><path style="animation-delay:-0.46s;transform-origin:626px 814px" d="M623.1,814 Q624.1,772 617.4,754 Q626.0,747 634.6,754 Q627.9,772 628.9,814 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="974" cy="814" rx="14" ry="4.8" fill="#3f4246" /><path style="animation-delay:-0.57s;transform-origin:974px 814px" d="M971.1,814 Q972.1,772 965.4,754 Q974.0,747 982.6,754 Q975.9,772 976.9,814 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="598" cy="840" rx="17" ry="5.6" fill="#3f4246" /><path style="animation-delay:-0.69s;transform-origin:598px 840px" d="M594.6,840 Q595.7,791 587.8,770 Q598.0,762 608.2,770 Q600.3,791 601.4,840 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="1002" cy="840" rx="17" ry="5.6" fill="#3f4246" /><path style="animation-delay:-0.80s;transform-origin:1002px 840px" d="M998.6,840 Q999.7,791 991.8,770 Q1002.0,762 1012.2,770 Q1004.3,791 1005.4,840 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="570" cy="866" rx="20" ry="6.5" fill="#3f4246" /><path style="animation-delay:-0.92s;transform-origin:570px 866px" d="M566.1,866 Q567.4,810 558.3,785 Q570.0,776 581.7,785 Q572.6,810 573.9,866 Z" fill="#fff" opacity=".82" />
+          <ellipse cx="1030" cy="866" rx="20" ry="6.5" fill="#3f4246" /><path style="animation-delay:-1.03s;transform-origin:1030px 866px" d="M1026.1,866 Q1027.4,810 1018.3,785 Q1030.0,776 1041.7,785 Q1032.6,810 1033.9,866 Z" fill="#fff" opacity=".82" />
+        </svg>
       </div>
 
       <!-- 15: Mochovce v noci – osvetlený areál, prekážkové svetlá, para -->
@@ -5169,6 +5478,9 @@
   <script src="data/region-dem.js"></script>
   <!-- budovy dedín okolia (zatiaľ Hronské Kľačany; tools/region_bld.py) -->
   <script src="data/region-bld.js"></script>
+  <script src="data/estates.js"></script>
+  <script src="data/roof-colors.js"></script>
+  <script src="data/parked.js"></script>
   <!-- stromy dedín okolia z DMP 1.0 (zatiaľ Hronské Kľačany; tools/dmp_*.py) -->
   <script src="data/region-trees.js"></script>
   <!-- časti striech dedín z LLS (zatiaľ Hronské Kľačany; tools/lidar_*.py --area/--region) -->
@@ -5206,6 +5518,8 @@
   <script src="data/power.js"></script>
   <script src="data/hu-names.js"></script>
   <script src="data/voice-warnings.js"></script>
+  <script src="data/vox.js"></script>
+<script src="data/history.js"></script>
   <!-- skutočné prelety dopravných lietadiel – ADS-B, adsb.lol, ODbL 1.0 (tools/airliners.py) -->
   <script src="data/airliners.js"></script>
   <!-- ortofoto ZBGIS © GKÚ, NLC – satelitný pohľad zo stíhačky nad 1 km (tools/sat_ortho.py) -->
@@ -5213,6 +5527,7 @@
   <!-- kód hry (src/, v tomto poradí) -->
   <script src="src/util.js"></script>
   <script src="src/person.js"></script>
+  <script src="src/actors.js"></script>
   <script src="src/world.js"></script>
   <script src="src/lanes.js"></script>
   <script src="src/streets.js"></script>
@@ -5252,11 +5567,13 @@
   <script src="src/shadows.js"></script>
   <script src="src/quality.js"></script>
   <script src="src/monuments.js"></script>
+  <script src="src/estates.js"></script>
   <script src="src/siklos.js"></script>
   <script src="src/public-art.js"></script>
   <script src="src/barracks.js"></script>
   <script src="src/sports.js"></script>
   <script src="src/namestie.js"></script>
+  <script src="src/square.js"></script>
   <script src="src/shops.js"></script>
   <script src="src/biedronka.js"></script>
   <script src="src/vinohrady.js"></script>
@@ -5287,9 +5604,18 @@
   <script src="src/phantom.js"></script>
   <script src="src/signals.js"></script>
   <script src="src/traffic.js"></script>
+  <script src="src/parked.js"></script>
   <script src="src/farm.js"></script>
   <script src="src/trucks.js"></script>
   <script src="src/rescue.js"></script>
+  <script src="src/arms.js"></script>
+  <script src="src/bmx.js"></script>
+  <script src="src/bvp.js"></script>
+  <script src="src/heli-fly.js"></script>
+  <script src="src/train-drive.js"></script>
+  <script src="src/vehicles.js"></script>
+<script src="src/history.js"></script>
+<script src="src/warbirds.js"></script>
   <script src="src/jet-lock.js"></script>
   <script src="src/sam.js"></script>
   <script src="src/hud.js"></script>
@@ -5309,6 +5635,13 @@
   <script src="src/airliners.js"></script>
   <script src="src/police-migs.js"></script>
   <script src="src/onfoot.js"></script>
+  <script src="src/vox.js"></script>
+  <script src="src/story.js"></script>
+  <script src="src/story-places.js"></script>
+  <script src="src/story-factory.js"></script>
+  <script src="src/story-missions.js"></script>
+  <script src="src/hist-missions.js"></script>
+  <script src="src/story-intro.js"></script>
   <script src="src/main.js"></script>
 </body>
 

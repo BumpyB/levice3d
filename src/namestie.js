@@ -1,6 +1,6 @@
 'use strict';
 // Levice 3D – budovy okolo Námestia hrdinov: mestský úrad, hotel Golden Eagle, hotel Lev, Kleinov (vežičkový) dom
-// podľa fotiek z Wikimedia Commons; hotel Astrum Laus, OC Ditúria, Dom potravín „Kanárik“ a pošta podľa OSM, LLS a ortofota
+// podľa fotiek z Wikimedia Commons; hotel Astrum Laus, OC Ditúria (v hre Riťúlia), Dom potravín „Kanárik“ a pošta podľa OSM, LLS a ortofota
 // (fotky sa nenašli – fasády sú všeobecné). Steny sú opakované polia fasády (jedna textúra na budovu), priečelia s
 // osobitnými prvkami (štíty, veže, stĺpy, hodiny) sú samostatné diely. Volá sa: namMark() po bldInit, buildNamestie() cez staticBuild.
 
@@ -758,10 +758,10 @@ const NAM_DIT={
   upper:[[335,440],[455,262],[600,298],[680,320],[735,380],[762,470],[745,560],[700,628],[630,662],[560,668],[345,520]],
   drum:{ c:[48.2184227,18.6063524], r:7.8, ends:[[48.2183614,18.6063010],[48.2184848,18.6063079]] },
   tcorner:[48.2189570,18.6069462], tedgeA:[[48.2186558,18.6065297],[48.2189268,18.6068469]], tedgeB:[[48.2189570,18.6069462],[48.2189068,18.6070184]], corner:[562,196], portal:[812,432], v0:[900,550], prism:{ a:[738,506], b:[632,632], w:12 } };
-// logo DITURIA shopping center (postavička + nápis); light = biely nápis na modrom
+// logo nákupného centra (postavička + nápis); light = biely nápis na modrom. Názov RIŤÚLIA je vymyslený: patrí firme z príbehu, skutočný je len tvar loga
 function ditLogo(g,x,y,h,light){ g.save(); g.translate(x,y); const s2=h/100;
   g.fillStyle='#d9472b'; g.beginPath(); g.arc(18*s2,18*s2,9*s2,0,Math.PI*2); g.fill(); g.beginPath(); g.moveTo(18*s2,28*s2); g.lineTo(2*s2,18*s2); g.lineTo(18*s2,40*s2); g.lineTo(10*s2,92*s2); g.lineTo(24*s2,92*s2); g.lineTo(30*s2,45*s2); g.lineTo(44*s2,20*s2); g.fill();
-  g.fillStyle=light? '#ffffff' : '#2f6fc4'; g.font='bold '+Math.round(46*s2)+'px Arial, sans-serif'; g.textBaseline='alphabetic'; g.textAlign='left'; g.fillText('DITURIA',52*s2,50*s2);
+  g.fillStyle=light? '#ffffff' : '#2f6fc4'; g.font='bold '+Math.round(46*s2)+'px Arial, sans-serif'; g.textBaseline='alphabetic'; g.textAlign='left'; g.fillText('RIŤÚLIA',52*s2,50*s2);
   g.fillStyle=light? '#ffffff' : '#8cc63f'; g.font='bold italic '+Math.round(30*s2)+'px Arial, sans-serif'; g.fillText('shopping center',56*s2,86*s2); g.restore(); }
 function namBuildDituria(){
   const b=NAM.b.dituria; if(!b) return;
@@ -811,7 +811,7 @@ function namBuildDituria(){
   { const s2=D.px(600,420); namBox(s2.x,yU,s2.z,12,2.2,7,Math.atan2(nNE.x,nNE.z),new THREE.MeshLambertMaterial({ color:0xe9e9e6 })); }
   // presklená rotunda na zaoblenom západnom konci (OSM body 14–22 – kružnica so stredom D.drum, polomer ~7,8 m; fotka od používateľa):
   // prízemie ustúpené, poschodie a pás nad ním vysunuté ako valec so zelenými panelmi dole a hore, stĺp s logom, nad ňou modrý
-  // obklad s nápismi CCC, H&M a DITURIA shopping center
+  // obklad s nápismi CCC, H&M a RIŤÚLIA shopping center
   { const C0=project(...D.drum.c), rD=D.drum.r+1.3, yB=g1+4.4, yTd=yE+.5, om=Math.atan2(C0.x-b.cx,C0.z-b.cz);
     let half=0; for(const q of D.drum.ends){ const v=project(...q); let d=Math.atan2(v.x-C0.x,v.z-C0.z)-om; d=Math.atan2(Math.sin(d),Math.cos(d)); half=Math.max(half,Math.abs(d)); }
     const ts=om-half, tl=2*half, len=rD*tl;

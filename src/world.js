@@ -167,6 +167,7 @@ function buildWorld(roadsData, restData, boundsLL){
   const distToRoad=(x,z)=>{ const out=[]; roadGrid.query(x,z,out); let bd=1e9;
     for(const s of out){ const d=pointSegDist(x,z,s.ax,s.az,s.bx,s.bz)-s.hw; if(d<bd) bd=d; } return bd; };
 
+  estPatchOsm(buildings);      // zbúrané a falošné budovy preč, školy a domy s átriom pribudnú (estates.js) – pred priradením LLS
   // --- skutočné výšky a strechy z LLS ÚGKK SR: každá časť strechy patrí OSM budove, v ktorej leží jej stred ---
   // hlavná (najväčšia) časť dá výšku a strechu, výrazne vyššie časti sú veže; budovy chýbajúce v OSM sa doplnia
   {
@@ -178,7 +179,7 @@ function buildWorld(roadsData, restData, boundsLL){
     for(let i=0;i<LB.length;i++){ const L=LB[i], b=host(L.cx,L.cz);
       if(b){ (b.lparts||(b.lparts=[])).push(L); continue; }
       // budova, ktorá v OSM nie je: len dosť veľká, mimo OSM budov a nie cez cestu
-      if(L.area<30 || L.h<3 || !inBox({x:L.cx,z:L.cz},0)) continue;
+      if(L.area<30 || L.h<3 || !inBox({x:L.cx,z:L.cz},0) || estGone('lls'+i)) continue;
       if(L.pts.filter(p=>host(p.x,p.z)).length>1) continue;
       if(distToRoad(L.cx,L.cz)<1.5 || L.pts.some(p=>distToRoad(p.x,p.z)<0)) continue;
       buildings.push({ pts:L.pts, cx:L.cx, cz:L.cz, area:L.area, levels:0, lv:0, kind:'yes', name:null, historic:null, type:'house', id:'lls'+i, lparts:[L] });
@@ -198,6 +199,7 @@ function buildWorld(roadsData, restData, boundsLL){
       if(!b.lv){ const eave=main.h-(pitched? mrh : main.rs==='unknown'? main.h*.3 : 0); b.lv=Math.max(1, Math.min(30, Math.round((eave-.8)/3))); }
       n++;
     }
+    estPatchHeights(buildings);   // paneláky, ktoré lidar nemá (estates.js)
     WORLD_LIDAR_INFO={ parts:LB.length, matched:n, added };
   }
 
@@ -289,11 +291,8 @@ function buildWorld(roadsData, restData, boundsLL){
         if(distToRoad(x,z)>7 && !inBld(x,z)){ fountain={ x, z }; break outer; }
       }
     }
-    if(fountain){
-      const fp=[]; for(let k=0;k<8;k++){ const a=k/8*Math.PI*2; fp.push({x:fountain.x+Math.cos(a)*4.6, z:fountain.z+Math.sin(a)*4.6}); }
-      buildings.push({ pts:fp, cx:fountain.x, cz:fountain.z, area:60, levels:0, name:'fontána', type:'fountain', noRender:true, id:-7 });
-    }
   }
+  const cen0=fountain; if(fountain) fountain={ x:SQR.nw.x, z:SQR.nw.z };          // cen0: stred mesta pre štýl a výšky budov; skutočná fontána je v square.js
 
   const bldGrid=makeGrid(35);
   for(const b of buildings){
@@ -342,7 +341,7 @@ function buildWorld(roadsData, restData, boundsLL){
   const anchor=castle? {x:castle.cx, z:castle.cz} : (fountain || {x:0,z:0});
   const spawn=pickSpawn(roadSegs, anchor.x, anchor.z, bldGrid);
 
-  WORLD={ roads, buildings, waters, rails, parks, landmarks, chimneys, castle, fountain, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
+  WORLD={ roads, buildings, waters, rails, parks, landmarks, chimneys, castle, fountain, cen0, trees, treeRows, woods, sports, paved, pois, busStops, busLines, crossings, busStation,
           minX,minZ,maxX,maxZ, roadSegs, roadGrid, bldGrid, riverSegs, riverGrid, spawn, waterAreas, bounds };
   return WORLD;
 }

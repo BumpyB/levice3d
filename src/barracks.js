@@ -44,6 +44,8 @@ function buildBarracks(){
     const A=P(...KAS_PARADE_LINE[0]), B=P(...KAS_PARADE_LINE[1]), L=Math.hypot(B.x-A.x,B.z-A.z), ux=(B.x-A.x)/L, uz=(B.z-A.z)/L;
     const dm=new THREE.MeshLambertMaterial({ color:0xe8e8e2, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4 }), dg=new THREE.PlaneGeometry(.25,2.4); dg.rotateX(-Math.PI/2);
     for(let s=1.5;s<L;s+=5){ const x=A.x+ux*s, z=A.z+uz*s, d=new THREE.Mesh(dg,dm); d.position.set(x,groundH(x,z)+.08,z); d.rotation.y=Math.atan2(ux,uz); scene.add(d); } }
+  // dve BVP na okraji nástupného placu (herné doplnenie) – pešo sa do nich dá nastúpiť (bvp.js)
+  { const a=P(48.21752,18.59238), b=P(48.21746,18.59222), h=Math.atan2(P(48.217417,18.593175).z-P(48.217033,18.592163).z,P(48.217417,18.593175).x-P(48.217033,18.592163).x)+Math.PI/2; WORLD.kasPlac=[[a.x,a.z,h],[b.x,b.z,h]]; }
   // --- ploty (OSM barrier=fence): pletivo s ostnatým drôtom, stĺpiky, kolízia; pri bránach otvor ---
   const gates=KAS_GATES.map(g=>P(g[0],g[1])), nearGate=(x,z)=>gates.some(g=>Math.hypot(g.x-x,g.z-z)<3.2);
   const fTex=mochFenceTex(), fMat=new THREE.MeshLambertMaterial({ map:fTex, transparent:true, alphaTest:.08, side:THREE.DoubleSide, depthWrite:false });

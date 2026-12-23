@@ -68,14 +68,14 @@ function groundParcels(g,t,X,Z,ppm){
     // súradnice stredu dlaždice v osiach bloku
     const du=(cx-bx0)*ux+(cz-bz0)*uz, dv=(cx-bx0)*vx+(cz-bz0)*vz, R=T*.75+20;
     let v=-B*1.5, k=0;
-    while(v<B*1.5){ const w=70+fieldHash(bi,bj,100+k)*100, vm=v+w/2;
+    while(v<B*1.5){ const w= HIST.on? 13+fieldHash(bi,bj,100+k)*34 : 70+fieldHash(bi,bj,100+k)*100, vm=v+w/2;   // pred kolektivizáciou úzke pásiky
       if(vm>dv-R-w && vm<dv+R+w){
         let u=-B*1.5-fieldHash(bi,bj,200+k)*300, m=0;
         while(u<B*1.5){ const L=180+fieldHash(k,m,bi*31+bj)*340;
           if(u+L>du-R && u<du+R){ const hh=fieldHash(bi*7+k,bj*7+m,3), col=FIELD_COLS[Math.floor(hh*FIELD_COLS.length)];
             const P=(a,b)=>[X(bx0+ux*a+vx*b),Z(bz0+uz*a+vz*b)], m1=1.5;                     // medza 1,5 m
             const q=[P(u+m1,v+m1),P(u+L-m1,v+m1),P(u+L-m1,v+w-m1),P(u+m1,v+w-m1)];
-            if(!inCity(bx0+ux*(u+L/2)+vx*vm, bz0+uz*(u+L/2)+vz*vm)){
+            if(HIST.on || !inCity(bx0+ux*(u+L/2)+vx*vm, bz0+uz*(u+L/2)+vz*vm)){
               g.globalAlpha=.55+fieldHash(k,m,9)*.3; g.fillStyle=col; g.beginPath(); g.moveTo(...q[0]); for(let i=1;i<4;i++) g.lineTo(...q[i]); g.closePath(); g.fill();
               // brázdy pozdĺž pásu
               g.globalAlpha=.08; g.strokeStyle='#3b3424'; g.lineWidth=1; g.beginPath();
@@ -184,11 +184,11 @@ function* groundTileTexture(t){
     g.save(); g.globalCompositeOperation='multiply'; g.imageSmoothingEnabled=true; g.drawImage(sh,-k/2,-k/2,cw+k,ch+k); g.restore(); }
   yield;
   // polia, parky, trávniky, cintoríny, záhradky, lesíky, ihriská, parkoviská (OSM)
-  const cityT=tileIsCity(t);
+  const hist=HIST.on, cityT=!hist && tileIsCity(t);   // historický svet (history.js): bez dnešných plôch a ortofota, políčka aj na mieste mesta
   if(!cityT){ groundParcels(g,t,X,Z,ppm); yield; }     // okolie: mozaika políčok (aj tam, kde OSM nemá polia)
-  for(const p of G.parks){ if(!hit(p,2) || (cityT && /^(residential|industrial|farmyard)$/.test(p.kind))) continue;   // mesto ostáva ako predtým
+  for(const p of G.parks){ if(hist && !/^(cemetery|vineyard|wetland|meadow|grassland)$/.test(p.kind)) continue; if(!hit(p,2) || (cityT && /^(residential|industrial|farmyard)$/.test(p.kind))) continue;   // mesto ostáva ako predtým
     g.fillStyle=GROUND_GC[p.kind]||'#86b260'; path(p.pts,true); g.fill();
-    if(!cityT && /^(farmland|meadow|grassland)$/.test(p.kind)){ g.save(); path(p.pts,true); g.clip(); fieldStrips(g,t,X,Z,ppm,p); g.restore(); }
+    if(!cityT && !hist && /^(farmland|meadow|grassland)$/.test(p.kind)){ g.save(); path(p.pts,true); g.clip(); fieldStrips(g,t,X,Z,ppm,p); g.restore(); }
     if(p.kind==='cemetery'){                     // hroby: malé sivé obdĺžniky v riadkoch (bez orezávania – rýchle)
       const [x0,x1,z0,z1]=bboxOf(p);
       g.fillStyle='#b9b4aa';
@@ -196,21 +196,22 @@ function* groundTileTexture(t){
         for(let x=x0+(Math.round(z)%2);x<x1;x+=2.2) if(x>t.x0-3 && x<t.x0+T+3 && pointInPoly(x,z,p.pts)) g.fillRect(X(x),Z(z),1*ppm,1.9*ppm); }
     }
   }
-  if(!cityT){ const skip=[];
+  if(!cityT && !hist){ const skip=[];
     for(const p of G.parks) if(/^(residential|farmyard|industrial|commercial|retail)$/.test(p.kind) && hit(p,2))
       skip.push(()=>{ p.pts.forEach((pt,i)=> i? g.lineTo(X(pt.x),Z(pt.z)) : g.moveTo(X(pt.x),Z(pt.z))); g.closePath(); });
     groundOrthoDraw(g,t,cw,ch,skip); }
   yield;
   for(const wd of G.woods){ if(!hit(wd,2)) continue; g.fillStyle=wd.kind==='scrub'||wd.kind==='heath'?'#6f9851':'#5d8946'; path(wd.pts,true); g.fill(); }
-  for(const sp of G.sports){ if(!hit(sp,2)) continue;
+  if(hist) histGround(g,t,X,Z,ppm,path,0);
+  for(const sp of G.sports){ if(hist || !hit(sp,2)) continue;
     g.fillStyle=sp.kind==='playground'?'#d7c79e':sp.kind==='pitch'?'#5c9c4b':'#78a658'; path(sp.pts,true); g.fill();
     if(sp.kind==='pitch'){ g.strokeStyle='rgba(255,255,255,.75)'; g.lineWidth=Math.max(1,.12*ppm); path(sp.pts,true); g.stroke(); }
   }
-  g.fillStyle='#9a9a97'; for(const pv of G.paved){ if(hit(pv,2) && (t.lite || !pv.park)){ path(pv.pts,true); g.fill(); } }
+  g.fillStyle='#9a9a97'; for(const pv of G.paved){ if(!hist && hit(pv,2) && (t.lite || !pv.park)){ path(pv.pts,true); g.fill(); } }
   yield;
   // dvory / chodníky okolo budov
   g.fillStyle='#c9c3b3'; g.strokeStyle='#c9c3b3'; g.lineWidth=4*ppm; g.lineJoin='round';
-  for(const b of G.buildings){ if(b.noRender || !hit(b,4)) continue; path(b.pts,true); g.fill(); g.stroke(); }
+  for(const b of G.buildings){ if(hist? !histKeepBld(b) : b.noRender) continue; if(!hit(b,4)) continue; path(b.pts,true); g.fill(); g.stroke(); }
   yield;
   // voda: plochy (Hron, jazerá) a toky
   for(const wa of G.waterAreas){ if(!hit(wa,6)) continue;
@@ -227,7 +228,8 @@ function* groundTileTexture(t){
   if(!t.lite && typeof waterGroundCut==='function') waterGroundCut(g,t,X,Z,ppm);   // koryto potokov: otvor v teréne (alphaTest)
   // štrkové lôžko železnice
   for(const r of G.rails){ if(!hit(r,4)) continue; g.strokeStyle='#8d8780'; g.lineWidth=Math.max(2,3.6*ppm); path(r.pts); g.stroke(); }
-  if(t.lite){ yield; groundLiteRoads(g,t,path,ppm); }   // zjednodušená (vzdialená) dlaždica: cesty nakreslené do textúry namiesto 3D pásov
+  if(hist){ yield; histGround(g,t,X,Z,ppm,path,1); }
+  else if(t.lite){ yield; groundLiteRoads(g,t,path,ppm); }   // zjednodušená (vzdialená) dlaždica: cesty nakreslené do textúry namiesto 3D pásov
   const tex=new THREE.CanvasTexture(cv);
   tex.anisotropy=t.lite? Math.min(4,renderer.capabilities.getMaxAnisotropy()) : renderer.capabilities.getMaxAnisotropy();
   tex.wrapS=tex.wrapT=THREE.ClampToEdgeWrapping;

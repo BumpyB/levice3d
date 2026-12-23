@@ -65,6 +65,11 @@ function powerPoleGeo(){   // betónový stĺp 22 kV s priečnikom a izolátormi
   g.computeBoundingSphere(); g.userData.shared=true; return g;
 }
 // vodiče: tenké čiary ako trakčné vedenie, priehľadnosť klesá so vzdialenosťou (vysoké napätie vidno ďalej)
+// stĺp, ktorému zasahuje odhadnutá šírka cesty, sa posunie na krajnicu (najviac o 3 m)
+function powerOffRoad(n){
+  for(let k=0;k<3;k++){ let b=null, bd=0; for(const s of WORLD.roadGrid.query(n.x,n.z,[])){ if(!s.road || s.road.deckH || s.road.hw==='track') continue; const c=segClosest(n.x,n.z,s.ax,s.az,s.bx,s.bz), in_=(s.hw||3)+.45-c.d; if(in_>bd){ bd=in_; b={ s, c }; } }
+    if(!b || bd>4) return; const { s, c }=b, L=Math.hypot(s.bx-s.ax,s.bz-s.az)||1, qx=s.ax+(s.bx-s.ax)*c.t, qz=s.az+(s.bz-s.az)*c.t, ux=c.d>.2? (n.x-qx)/c.d : -(s.bz-s.az)/L, uz=c.d>.2? (n.z-qz)/c.d : (s.bx-s.ax)/L; n.x+=ux*(bd+.05); n.z+=uz*(bd+.05); }
+}
 function powerWireMat(n0,n1){
   const m=new THREE.ShaderMaterial({ transparent:true, depthWrite:false, uniforms:{ uCol:{ value:new THREE.Color(0x353a3e) } },
     vertexShader:'varying float vD; void main(){ vec4 mv=modelViewMatrix*vec4(position,1.0); vD=-mv.z; gl_Position=projectionMatrix*mv; }',
@@ -90,7 +95,7 @@ function initPower(){
   POWER.nodes=N; POWER.grid=makeGrid(100); const kit=POWER.kit={ geo:{}, mat:null, wHV:powerWireMat(30,320), wLV:powerWireMat(30,240) };
   // vodiče: pre každé pole medzi dvoma podperami a každý vodič reťazovka (prevesenie podľa rozpätia), priradené dlaždici stredu poľa
   const spans=[], att=(n,ox,oy,lx,lz)=>{ const sc=n.sc; return [n.x+lx*ox*sc, n.gy+oy*sc, n.z+lz*ox*sc]; };
-  for(const n of N) n.gy=groundH(n.x,n.z);
+  for(const n of N){ if(n.kind==='pole') powerOffRoad(n); n.gy=groundH(n.x,n.z); }
   for(const [kind,kv,cab,ids] of D.l){
     const hv=kind===0 && kv>=110, six=cab>=6;
     for(let i=1;i<ids.length;i++){ const A=N[ids[i-1]], B=N[ids[i]]; if(!inMap(A) && !inMap(B) || A.inYard && B.inYard) continue;

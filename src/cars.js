@@ -290,7 +290,7 @@ function buildWheel(side, front){
   wheels.push(spin); if(front) steerWheels.push(steer);
   return steer;
 }
-/* --- autá: modely Peugeot 307 a BMW M5 (glTF, vložené v súbore ako gzip/base64), prepínanie klávesom V ---
+/* --- autá: modely Peugeot 307 a BMW M5 (glTF, vložené v súbore ako gzip/base64), výber v menu ---
    Model: metre, y hore, predok +z, kolesá ako uzly wheel_* (natáčanie) → spin_* (otáčanie).
    Jazdné parametre podľa testovacej plochy: výkon (m/s² pri štarte) a maximálka (m/s).
    Ak sa model nedá načítať (starý prehliadač bez DecompressionStream), použije sa procedurálne auto. */
@@ -1013,6 +1013,7 @@ async function buildCarModel(){
 function useCar(key, quiet){
   const M=CAR_MODELS[key]; if(!M || !M.kit) return false;
   if(typeof footUseCarHook==='function') footUseCarHook(key);   // ukradnuté auto späť do premávky (onfoot.js)
+  if(CAR.off) CAR.off();                                     // zvuk vrtuľníka, mierenie z bicykla
   if(carGroup) carGroup.visible=false;
   if(CAR.extra) for(const o of CAR.extra) o.visible=false;   // náves kamióna
   if(nitroFlame) nitroFlame.visible=false;
@@ -1022,18 +1023,16 @@ function useCar(key, quiet){
   if(CAR.pops) CAR.pops.visible=false;
   CAR_WHEELIE.a=CAR_WHEELIE.v=0;
   car.flat=[0,0,0,0];   // iné vozidlo = celé pneumatiky
-  Object.assign(CAR, { tick:k.tick||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
+  Object.assign(CAR, { tick:k.tick||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, light:!!k.light, drive:k.drive||null, mesh:k.mesh||null, camera:k.camera||null, off:k.off||null, spawn:k.spawn||null, reset:k.reset||null, canLeave:k.canLeave||null, leave:k.leave||null, enter:k.enter||null, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;
   carGroup.visible=true;
   if(CAR.extra) for(const o of CAR.extra) o.visible=true;
   const cl=document.querySelector('.card .car'); if(cl) cl.textContent=M.label;
+  if(typeof armsAimOn==='function' && !M.armed) armsAimOn(false);   // zameriavač len vo vozidle so zbraňou (bvp.js)
+  if(typeof vehHint==='function' && state!=='loading') vehHint();
   if(!quiet) showMsg('🚗 '+M.name+' – '+M.info, 2200);
   return true;
-}
-function nextCar(){
-  const ks=Object.keys(CAR_MODELS).filter(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc); if(ks.length<2) return;
-  useCar(ks[(ks.indexOf(carKey)+1)%ks.length]);
 }
 // náhradné procedurálne auto (keď sa model nedá načítať)
 function buildCar(){

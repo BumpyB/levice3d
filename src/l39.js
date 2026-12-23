@@ -1026,7 +1026,8 @@ function l39Update(dt){
   // odvodené veličiny pre HUD, zvuk a výstrahy
   if(!JET.ground) L39.wheels=0;                     // na zemi počíta počet dotknutých kolies l39Ground
   const Vr=Math.hypot(S.u,S.v,S.w), V=Math.max(1,Vr), qbar=.5*L39.rho*V*V*L39M.S;
-  L39.V=Vr; JET.V=Vr;   // skutočná rýchlosť (HUD, parkovacia brzda); V ≥ 1 len pre delenie L39.thr=I.thr; JET.thr=I.thr; JET.spool=L39.spool;   // plyn aj pre HUD a zvuk (zdieľané) 
+  L39.V=Vr; JET.V=Vr;                                          // skutočná rýchlosť (HUD, parkovacia brzda); V ≥ 1 len pre delenie
+  L39.thr=I.thr; JET.thr=I.thr; JET.spool=L39.spool;           // plyn aj pre HUD a zvuk (zdieľané)
   // pri státí a na zemi je relatívny vietor po osi trupu – α a β nedáva zmysel derivovať z takmer nulovej rýchlosti
   JET.alpha=V>6? Math.atan2(S.w,S.u) : 0; JET.beta=V>6? Math.asin(Math.max(-1,Math.min(1,S.v/V))) : 0;
   JET.nLoad=(qbar*L39AC.CL)/(L39M.m*L39M.g); JET.sink=L39.vel.y;
@@ -1910,7 +1911,7 @@ function l39GunHitAt(x,y,z){
   _lgQB.length=0; WORLD.bldGrid.query(x,z,_lgQB);
   for(const b of _lgQB){ if(b.yT===undefined || b.noRender || !b.pts || y>b.yT || (b.heliPark && !HELI.parked) || (b.l39Park && L39.state!=='parked') || (b.jetPark && !JET.parkedMig)) continue;
     if(pointInPoly(x,z,b.pts)) return { kind:'bld' }; }
-  if(typeof MOCH!=='undefined'){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
+  if(typeof MOCH!=='undefined' && !HIST_ON()){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
     for(const C of MOCH.chims) if(Math.hypot(x-C.x,z-C.z)<C.r+1 && y<groundH(C.x,C.z)+C.h) return { kind:'chim' }; }
   return null;
 }

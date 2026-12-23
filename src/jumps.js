@@ -58,7 +58,7 @@ function jumpCard(h){ const el=JUMP.el||(JUMP.el=jumpEl('jumpCard')); el.innerHT
 function updateJumps(dt){   // každú snímku z loop()
   if(!JUMP.spots) return;
   if(JUMP.card>0 && state!=='paused'){ JUMP.card-=dt; if(JUMP.card<=0 || state==='menu') JUMP.el.classList.remove('on'); }
-  const drv=state==='drive' && !JET.on && !FOOT.on, C=JUMP.cur;
+  const drv=state==='drive' && !JET.on && !FOOT.on && !(CAR.phys && (CAR.phys.heli || CAR.phys.train)), C=JUMP.cur;
   if(C && !drv && state!=='paused') jumpCancel();
   else if(C && drv){ C.t+=dt; if(C.t>.3){ const el=JUMP.live||(JUMP.live=jumpEl('jumpLive')); el.textContent='🚀 '+Math.round(Math.hypot(car.x-C.x,car.z-C.z))+' m'; el.classList.add('on'); } }
   JUMP.hintT-=dt; if(JUMP.hintT>0) return; JUMP.hintT=.4;
@@ -66,7 +66,7 @@ function updateJumps(dt){   // každú snímku z loop()
   // upozornenie na výzvu pred autom (raz, kým sa nevzdiali)
   let N=null, nd=260; for(const S of JUMP.spots){ const d=Math.hypot(S.x-car.x,S.z-car.z); if(d<nd){ nd=d; N=S; } }
   if(!N){ JUMP.hint=null; return; }
-  const busy=POLICE.on || RACE.phase==='count' || RACE.phase==='run';
+  const busy=STO.on || POLICE.on || RACE.phase==='count' || RACE.phase==='run';
   if(drv && !busy && N!==JUMP.hint && Math.hypot(car.vx,car.vz)>8 && ((N.x-car.x)*car.vx+(N.z-car.z)*car.vz)>0){ JUMP.hint=N; const b=jumpBest(N), m=jumpMedal(N,b);
     showMsg('🚀 Skoková výzva: '+N.name+(b? ' · rekord '+jumpFmt(b)+' '+JUMP_ICON[m] : '')+(m<3? ' · '+JUMP_ICON[m+1]+' '+JUMP_MEDAL[N.kind][m]+' m' : ''),2600); }
 }

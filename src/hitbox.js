@@ -40,7 +40,7 @@ function hbxBldActive(b){
   if(b.knock && (b.knock.fallen || b.knock._fallDir)) return false;
   if(state==='dev') return true;
   if(b.knock && car.y-groundH(b.cx,b.cz)>3) return false;
-  return !(b.type==='pier' && car.bridge) && !(b.yT!==undefined && b.yT<car.y+.2) && !(b.yB!==undefined && b.yB>car.y+2) && !(b.carOnly && FOOT.on);
+  return !(b.type==='pier' && car.bridge) && !(b.yT!==undefined && b.yT<car.y+.2) && !(b.yB!==undefined && b.yB>car.y+2) && !(b.carOnly && CAR.light) && !(b.carOnly && FOOT.on);
 }
 // vozidlá ako obdĺžniky { kind, x, z, y, h, hl, hw, ht, vis } – rovnaké zdroje, ako používajú kolízie
 function hbxVehicles(){

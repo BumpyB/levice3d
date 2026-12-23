@@ -104,7 +104,7 @@ function raceSetup(){
     const [s,side]=RACE_GRID[i], P=T.pts[Math.floor(s/RACE_STEP)];
     Object.assign(C,{ s, o:side*P.lane*.8, oT:side*P.lane*.8, side, skill:RACE_SKILL[i], v:0, kn:null, shockT:0, stuckT:0, fin:0, passT:0, brake:false, steerA:0, nit:.6+i*.15, nitOn:0 });
     if(C.flame) C.flame.visible=false;
-    const p=racePointAt(T,s,C.o); C.x=p.x; C.z=p.z; C.y=p.y; C.h=P.h; C.active=true; C.g.visible=true;
+    const p=racePointAt(T,s,C.o); C.x=p.x; C.z=p.z; C.y=p.y; C.h=P.h; C.active=true; C.g.visible=true; pkdClear(p.x,p.z,5);
     TRAFFIC.cars.push(C); RACE.rivals.push(C); });
   return RACE.rivals.length>0;
 }
@@ -387,7 +387,7 @@ function raceLobbySpawn(){
 function raceLobbyUpdate(){
   raceBuildPads();
   const Lb=raceLobbyBuild(); if(!Lb) return;
-  const busy=RACE.phase==='count' || RACE.phase==='run';
+  const busy=RACE.phase==='count' || RACE.phase==='run' || STO.on;
   Lb.grp.visible=!busy;
   if(state!=='drive' || busy || JET.on || (typeof ASK!=='undefined' && ASK.on)) return;
   const dx=car.x-Lb.x, dz=car.z-Lb.z, al=dx*Math.cos(Lb.h)+dz*Math.sin(Lb.h), ac=-dx*Math.sin(Lb.h)+dz*Math.cos(Lb.h);

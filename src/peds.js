@@ -22,6 +22,21 @@ function inBuilding(x,z){
   for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad||Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts)) return true; }
   return false;
 }
+// neprekáža budova b vozidlu vo výške y? rovnaké výnimky ako pri aute hráča (physBldCollide): prístrešok, zrazená lampa, strecha alebo pilier pod mostovkou, prekážka nad hlavou, prejazd budovou
+function bldPassY(b, x, z, y){
+  if(b.canopy || (b.knock && (b.knock.fallen || b.knock._fallDir))) return true;
+  if(y>1e8) return b.type==='pier';   // výhľad: piliere sa nepočítajú, domy áno
+  if(b.yT!==undefined && y>b.yT-(b.type==='pier'? 1.2 : .2)) return true;
+  if(b.yB!==undefined && b.yB>y+2) return true;
+  if(b.passages) for(const q of b.passages){ const L=Math.hypot(q.bx-q.ax,q.bz-q.az)||1, ux=(q.bx-q.ax)/L, uz=(q.bz-q.az)/L, t=(x-q.ax)*ux+(z-q.az)*uz, o=(z-q.az)*ux-(x-q.ax)*uz; if(t>-1.5 && t<L+1.5 && Math.abs(o)<q.hw+.4) return true; }
+  return false;
+}
+// to isté ako inBuilding pre vozidlo vo výške y (y = 1e9: výhľad)
+function inBuildingY(x,z,y){
+  WORLD.bldGrid.query(x,z,_qb);
+  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad || Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts) && !bldPassY(b,x,z,y)) return true; }
+  return false;
+}
 // vozovka ulice, cez ktorú sa smie len po priechode (účelové cesty a obytné zóny sa dajú prejsť kdekoľvek)
 function onStreet(x,z){
   WORLD.roadGrid.query(x,z,_qr);
@@ -134,7 +149,7 @@ const SAY={
           'Lačhes, lačhes…',     // Dobre, dobre…
           'Mukh man!',           // Nechaj ma!
           'Džav, džav!'],        // Idem, idem!
-    dodge:['Ajaj, dikh!',        // Jaj, pozor!
+    dodge:['Dyg more!',          // Pozri, človeče!
            'Ačh!',               // Stoj!
            'Dža lokes!',         // Spomaľ!
            'Sal dilino?!'] },    // Si blázon?!
@@ -326,7 +341,7 @@ function updatePeds(dt0, live){
         if(ex>0 && ey>0 && p.y<1.2 && dyC<1.5 && dyC>-2.5){
           // kombajn: chodec pred lištou zmizne v stroji (aj pri pomalej jazde), krv ide zo šneka (cars.js, combineBlood)
           if(CAR.grind && lx>CAR_HL-2.8 && (car.fwd||0)>.3){ CAR.grind(p); p.active=false; hidePed(p.k); addHit(); continue; }
-          if(sp>3.2) knock(p, sp, ly);
+          if(sp>3.2){ knock(p, sp, ly); if(CAR.light) bmxCrash(sp*.5,'chodec'); }
           else if(ex<ey){ const s=Math.sign(lx)||1; p.x+=fx*s*ex; p.z+=fz*s*ex; }
           else { const s=Math.sign(ly)||1; p.x+=-fz*s*ey; p.z+=fx*s*ey; }
         }else if(sp>3 && p.st!=='run'){
@@ -446,6 +461,7 @@ function say(p, text){
   g.quadraticCurveTo(x0+2,6,x0+18,6); g.closePath(); g.fill(); g.stroke();
   g.fillStyle='#1c2230'; g.fillText(text, W/2, 46, W-40);
   bubble.tex.needsUpdate=true; bubble.ped=p; bubble.t=2.4; bubble.sp.visible=true;
+  voxPed(p,text);   // nahrávka k bubline (vox.js)
 }
 function updateBubble(dt){
   if(!bubble || !bubble.ped) return;
