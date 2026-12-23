@@ -15,11 +15,12 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
 
 - `levice-3d.html` – hlavný HTML/CSS (úvodná obrazovka, načítavacia obrazovka, menu, HUD, dotykové ovládanie); na konci zoznam `<script src>` v pevnom poradí
 - `index.html` – vstupná stránka / presmerovanie
+- `scenar.md` – celý scenár príbehu (dialógy, úlohy, nápisy, opisy scén) na čítanie a úpravy; s textami v `src/` ho zosúlaďuje `tools/screenplay.py`
 - `lib/` – `three.min.js` (r128), `GLTFLoader.js`
 - `data/` – zakódované dáta ako JS globály `window.LEVICE_*` (OSM, terén, LLS, stromy, ortofoto, modely áut, zvuky, hudba, nahrávky hlasov `vox.js`, mapa z rokov 1920–1934 `history.js`, opravy sídlisk `estates.js`, farby striech `roof-colors.js`, zjednodušené autá na parkoviská `parked.js`); generujú ich skripty v `tools/`
 - `src/` – moduly hry (`'use strict'`, jeden zdieľaný globálny rozsah), štart cez `boot()` v `src/main.js`
 - `media/` – `nacitanie.mp4`, video načítavacej obrazovky (nahráva `tools/loadclips.js`; pri zmene vzhľadu sveta sa dá nahrať znova)
-- `tools/` – Python/Node skripty na prípravu dát (`bundle.py`, `region_*.py`, `lidar_*.py`, `dmp_*.py`, `engine/*.py`, `voices.py` – hlasy z neurónových modelov, `vox_espeak.py` – núdzové hlasy z eSpeaku a zoznam viet, `history_map.py`, `estates.py`, `roof_colors.py`, `parked_cars.js` – zjednodušené autá na parkoviská, …), modely hlasov `tools/voice-models/` (1,6 GB, v `.gitignore`), hranica mapy `tools/hranica.gpx`
+- `tools/` – Python/Node skripty na prípravu dát (`bundle.py`, `region_*.py`, `lidar_*.py`, `dmp_*.py`, `engine/*.py`, `voices.py` – hlasy z neurónových modelov, `vox_espeak.py` – núdzové hlasy z eSpeaku a zoznam viet, `screenplay.py` – `scenar.md` ↔ texty misií (`screenplay.base` je jeho kópia z posledného zosúladenia), `history_map.py`, `estates.py`, `roof_colors.py`, `parked_cars.js` – zjednodušené autá na parkoviská, …), modely hlasov `tools/voice-models/` (1,6 GB, v `.gitignore`), hranica mapy `tools/hranica.gpx`
 - `dist/` – výstup `bundle.py` (v `.gitignore`)
 
 ### Moduly v `src/` (v poradí načítania)
@@ -63,6 +64,7 @@ Technológie: **Three.js r128**, **Web Audio API (AudioWorklet)**, čistý JS be
    - do `staticBuild(fn)` len stavby, ktoré sa po postavení nemenia (`userData.noBatch` vynechá sieť)
    - pri klonovaní súprav (`clone()`) treba premapovať odkazy na objekty v `userData`
    - po každej zmene hovoreného textu (misie, hlášky chodcov a polície) nahrať chýbajúce vety cez `tools/voices.py` (modely hľadá v `tools/voice-models/`, v repozitári nie sú; postup je v hlavičke skriptu); bez modelov `python3 tools/vox_espeak.py`, nová veta potom znie hlasom eSpeaku – kľúčom nahrávky je samotný text, bez nej ostane len titulok
+   - po každej zmene textu v misiách `python3 tools/screenplay.py --sync`, aby `scenar.md` sedel s hrou. Ak ohlási nezapracované úpravy, patria používateľovi: neprepisovať ich cez `--force`, ale povedať mu o nich. Keď používateľ napíše „zapracuj scenár“, postup je v hlavičke skriptu
    - scéna, vozidlo alebo značka na parkovisku: miesto najprv uvoľniť cez `pkdClear(x,z,r)` (`parked.js`), inak tam bude stáť zaparkované auto
    - prekážky pre vozidlo s výškou skúšať cez `inBuildingY(x,z,y)`, nie `inBuilding(x,z)` – inak sa zasekne o domček pod nadjazdom
 8. **Dáta:** pri regenerovaní dát okolia nové dáta pridávať (`--add`), nie sťahovať celý región znova; potom overiť, že `WORLD.klacany` a všetky `b.custom` Kľačian existujú (podrobnosti v notes.md).

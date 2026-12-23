@@ -2029,3 +2029,33 @@ Commit na `main`.
 **Overené (headless Chromium, GTX 1060):** `node --check`; chytenie na BMX aj pešo a dohratie misie, preskočenie scény cez Esc, únik po 45 s; v misii `kurier` je zatknutie ďalej neúspech, vo voľnej jazde stanica ako predtým; štart všetkých 28 misií bez chyby slučky; efekt má hlasitosť telefónu (−17 LUFS) a prepis cez Whisper vetám rozumie (chybovosť 0,07, telefón 0,05); let MiG-29 vedľa Airbusu v 7,4 km, zostrel a policajné MiGy.
 
 **Zostáva:** nahrávky ani vysielačku nikto nepočul. V arkáde sa dá strop 11 km prekonať, keď hráč stále ťahá nos hore (nemenené).
+
+### 2026-12-23 (noc) – Claude Code: scenár príbehu na úpravy
+
+Používateľ chcel vidieť celý scenár aj s dialógmi tak, aby ho vedel upravovať. Kód hry sa nemenil.
+
+- **`scenar.md`:** 28 misií v poradí hrania, 1005 očíslovaných textov (644 rôznych hovorených viet, úlohy, nápisy, tabule), opisy scén písané podľa kódu, úvod s návodom, zhrnutím, opakovanými motívmi a tabuľkou postáv, príloha s hláškami mimo misií.
+- **`tools/screenplay.py`:** texty číta priamo zo `src/` (`strings` rozoberie zdroják, `texts` priradí misiu a druh textu podľa tabuliek `HELPERS`, `ARGS`, `KEYS`, `EXTRA`), `compare` nájde úpravy oproti `tools/screenplay.base`, `apply` zapíše prepísané texty do kódu, `sync` zosúladí riadky s hrou a prečísluje ich. Nové, zmazané a presunuté vety, iného hovoriaceho a zmenené opisy len vypíše, lebo menia scénu.
+- Nové volanie, ktoré ukazuje text, treba doplniť do `ARGS`; nástroj inak vypíše „nezaradený text“ s číslom riadku.
+- Zátvorky pri menách (telefón, vysielačka) a poznámky sú len v `scenar.md`. Vo finále a v misii Dokumentácia sedí hráč v BVP, preto tam hovory znejú cez vysielačku (`stoFx`).
+
+**Overené:** zoznam hovorených viet sa zhoduje s `vox_espeak.lines()` (644, nechýba žiadna); prepísanie všetkých 1005 textov a názvov naraz prešlo cez `node --check` a návrat dal zdrojáky bajt po bajte rovnaké; skúšané aj zmazané, pridané, skopírované a presunuté riadky, zmena textu priamo v kóde, premenovaná postava a nová misia. Hra sa nespúšťala, lebo sa v nej nič nezmenilo.
+
+**Zostáva:** používateľ scenár upraví a napíše „zapracuj scenár“; postup je v hlavičke nástroja. V misii Nočný vlak hovorí Vlado „Felícia“, inde sa to auto volá Patrícia – nechané na používateľa.
+
+### 2026-12-23 (noc) – Claude Code: zapracovaný scenár, misie 1–18
+
+Používateľ upravil v `scenar.md` prvých osemnásť misií, ďalšie ešte príde upraviť. Jeho znenie je v hre tak, ako ho napísal, vrátane nárečia a slangu; doplnená je len interpunkcia (čiarky, bodky).
+
+- **Texty:** 94 prepísaných cez `--apply`, ručne zmazaná veta Franta, súperka Milada namiesto Kolohnáta, misia `med` sa volá Nachtrag. Predseda strany je **Cico**, kľúč postavy aj hlasu ostal `prebendar`, aby platili nahrávky.
+- **Niečo pod zub (`pasteta`):** celá misia je za súmraku a rozhovor s dedom je rovnaký po fackách aj po úteku. Odtlačok ruky na líci ostal.
+- **Náraz vozíka (`story-factory.js`, `Y.crash(C)` v misii `zf`):** Jožo máva, nepozerá sa pred seba a narazí do regála. Krajné pole regála je samostatná sieť `STF.rack` (miesto `STF_BAY`), škatule z neho padajú v `stfDrop`. Vozík riadi stav `X.st` v `stfJob` (0 bežná jazda, 1 k regálu, 2 náraz, 3 cúva naspäť), takže po preskočení cez Esc dohrá počas hry; `STF.stop` zatiaľ zastaví nosiča.
+- **Súmrak v príbehu:** `S.time('dusk')` nastavoval čas, keď bol ešte plný deň. Teraz je to 0,598 dňa a `STO.hold` ho drží na 0,604, aby sa počas misie nezotmelo. Platí pre všetky časti, ktoré majú v scenári súmrak.
+- **Svetlomet vrtuľníka (`daynight.js`):** sila závisí od tmy a vo filmovej scéne je malá, za súmraku presvetlil hráča do biela. V noci nezmenený.
+- **Otázka „Späť do menu“ počas čierneho prechodu:** bola schovaná za stmavením (`#askBox` má teraz `z-index` 63) a držala hráča na starom mieste, takže sa po nej mohla vypnúť hala (`gameAsk` v tme hráča nedrží).
+- **Hlasy:** 93 nových viet, 15 z nich s vybraným variantom v `SEED`; výnimky pre vety, ktoré už v hre nie sú, sú z tabuľky preč. `HARD` pozná aj „destin“, `SAYAS` „Jack Herer“ a „bowling“.
+- **`scenar.md`:** opisy zosúladené s dialógmi (dlh za rukavice, hlásenie náčelníka, Cico), riadky prečíslované, 1003 textov.
+
+**Overené (headless Chromium, GTX 1060):** `node --check`; `screenplay.py` hlási 0 rozdielov; štart všetkých 28 misií bez chyby slučky; snímky úvodu, garáže, závodu, facok, domácej scény v oboch verziách, častí za súmraku a naháňačky vo finále; náraz aj s preskočením a opakovaním misie; nahrávku má všetkých 845 viet a prepis cez Whisper tým novým rozumie, najhoršie „Riť Paľova“, „Nula.“ a „synak“.
+
+**Zostáva:** nahrávky nikto nepočul. Veta náčelníka „Jedného lúpežkára neviete chytiť?“ znie aj pri fackách, keď Beťára práve chytili (je spoločná pre obe miesta). Vlado stále hovorí „naviac práce“, hoci misia je Nachtrag. „Felíciu“ v Nočnom vlaku si používateľ nechal. Pred zverejnením zvážiť „Na stráž!“ (pozdrav Hlinkovej gardy) a „na cigáňov“. Nič nie je v commite.

@@ -25,7 +25,7 @@ V={
   'romM0':('sk+Gene',44,178,75), 'romM1':('sk+m6',36,174,75), 'romF0':('sk+f4',54,178,75), 'romF1':('sk+f1',46,174,75),      # rómčinu eSpeak nemá; slovenský pravopis rómčiny sa číta slovenskými pravidlami
 }
 # výslovnosť skratiek a cudzích slov (text pre titulky ostáva nezmenený)
-SAYAS=[(r'\bZF\b','zet ef'),(r'\bBMX-ku\b','bé em icku'),(r'\bBMX\b','bé em iks'),(r'\bBVP\b','bé vé pé'),(r'\bA\. D\.','á dé.'),(r'\bA, D\.','á, dé.'),(r'McDonald','Mekdonald'),(r'\b[Ll]easing','lízing'),(r'Hummer','Hamer'),(r'\b[Nn]ealko\b','nealko'),(r'\b[Jj]am\b','džem'),(r'Ciao, bello','Čau, belo'),(r'Kaaamo, dikeeees','Kaaamo dikeeees'),(r'…','... '),(r'\?!','?'),(r'„|“|”','')]
+SAYAS=[(r'\bZF\b','zet ef'),(r'\bBMX-ku\b','bé em icku'),(r'\bBMX\b','bé em iks'),(r'\bBVP\b','bé vé pé'),(r'\bA\. D\.','á dé.'),(r'\bA, D\.','á, dé.'),(r'McDonald','Mekdonald'),(r'\b[Ll]easing','lízing'),(r'Hummer','Hamer'),(r'\b[Nn]ealko\b','nealko'),(r'\b[Jj]am\b','džem'),(r'Jack Herer','Džek Herer'),(r'\bbowling','bouling'),(r'Kaaamo, dikeeees','Kaaamo dikeeees'),(r'…','... '),(r'\?!','?'),(r'„|“|”','')]
 
 def key(who,text):
     h=2166136261

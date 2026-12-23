@@ -120,7 +120,8 @@ function gameAsk(html, yes, no, stop, lab, alt){   // lab = vlastné popisky tla
     el.querySelector('.n').addEventListener('click', e=>{ e.stopPropagation(); askClose(false); });
     document.body.appendChild(el); }
   el.querySelector('.q').innerHTML=html; el.querySelector('.y').innerHTML=(lab? lab[0] : 'ÁNO')+' <kbd>Enter</kbd>'; el.querySelector('.n').innerHTML=(lab? lab[1] : 'NIE')+' <kbd>Esc</kbd>'; const a3=el.querySelector('.a'); a3.style.display=alt? '' : 'none'; if(alt) a3.innerHTML=lab[2]+' <kbd>N</kbd>'; el.classList.add('on');
-  Object.assign(ASK,{ on:true, yes, no, alt:alt||null, hold: stop!==false? { x:car.x, z:car.z, h:car.h } : null });
+  const dark=STO.el && STO.el.stoFade.classList.contains('on');   // v čiernom prechode príbeh hráča práve prenáša inam – na mieste ho nedržať
+  Object.assign(ASK,{ on:true, yes, no, alt:alt||null, hold: stop!==false && !dark? { x:car.x, z:car.z, h:car.h } : null });
   hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
 }
 function askClose(ok){

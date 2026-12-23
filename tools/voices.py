@@ -55,7 +55,7 @@ def hold(x,sr,t0,t1,T,up=3.5):          # stred hlásky [t0,t1] drž, kým nemá
     for t,k in C:
         r=per[k]*sr; e=np.arange(int(p[k]*sr-r),int(p[k]*sr+r)+1); q=int(round((p[0]+t*z-p[k])*sr)); o[e+q]+=x[np.clip(e,0,len(x)-1)]*hann(e-p[k]*sr,r,r)*(rms[0]+(rms[-1]-rms[0])*t/L)/rms[k]
     return o[:c+len(x)].astype(np.float32)
-HARD=('paštét',)      # cudzie slová, v ktorých model neprávom mäkčí t („pašťéta“); hláska ť (c) sa v nich zmení na t
+HARD=('paštét','pašték','destin')      # cudzie slová, v ktorých model neprávom mäkčí t („pašťéta“); hláska ť (c) sa v nich zmení na t
 def drawl(T):
     fe,g=T.frontend,type(T).mel.__globals__; proc,dur,wave=fe.process,g['durations'],T.wave; Q,at=[],[]
     def process(text):         # ktoré samohlásky vety (podľa poradia) sú natiahnuté
@@ -127,15 +127,14 @@ def start(q):      # jedno vlákno na proces: onnxruntime by ich na pridelenom j
 # vety, ktoré sa na prvý pokus nepodarili (preskočené alebo skomolené slovo podľa prepisu cez Whisper): kľúč → iné semienko náhody, prípadne aj násobok tempa
 # Piper semienko nepozná, každý pokus mu vyjde inak – číslo tam len odlíši vybraný pokus v cache
 SEED={
-  '1xvjypo':22, '1ufs7xj':21, 'f1lsau':12, 'ack8no':(11,0.88), '2ejuef':(11,0.88), '1yhaloh':(11,0.88), 'w8jsq8':(11,0.88), 'dnuxd3':12, 'hhtoaj':(12,0.88),
-  'y77dcn':21, 'olhygc':21, '1sa6gp2':12, '1awid7j':(12,0.88), 'phslu0':(11,0.88), 'rwdz2u':12, '1cy4x8y':(11,0.78), '1r8k3k4':11, '2ynsf':(11,0.78),
-  'b3qjxp':(11,0.78), '1we6qz5':11, '1hgzwbo':(12,0.78), '1fm2q09':11, '12gaqk1':11, '1ky5nk0':11, 'tk16lz':11, '12558pr':(12,0.88), 'p62sjp':3,
-  '1ba2hjs':4, 'hzlixd':2, 'e6goy5':2, 'gk6yor':2, 'rb7byq':(5,0.9), 'v97hli':(5,0.9), 'rb58hr':2, '182o8xl':3, '1f0gba0':4,
-  '1orr60w':2, '1olvw6s':2, '1sof6g3':2, '1jjp49i':2, '17q7ck1':2, 're1vsd':4, 'rccz1d':4, '8x4r06':2, '1sf3xi6':3,
-  '17r9xy6':3, '1pxey5w':3, 'xo24h9':3, '1y04n9b':4, 'gfymuv':2, 'c63pgg':4, 'yj468j':3, '1g4zylv':4, 'wgu8kd':4,
-  '10go81z':5, '1qx5eq5':4, 'h4zo80':2, 'm17cdx':2, '1pd9rcx':6, '15z018g':3, '1lup93r':2, '2hru1c':6, 'zewpcx':4, '1mcllch':4, 'vgw4k6':4, 'plxewr':2,
-  '180ftqr':4, '1m4qwky':4, '8hjv1v':2, '1hfemns':4, 'migrvw':3, '132nks4':4, '1j4wo06':5, 'sneygz':4, '1fo5e35':3, '1u15s7p':4, '1q9pg25':2, 'bepm7':5, '1cthrej':2, '1kpscz5':2, '577l8v':3, 'efxx8e':4,
-  'snz1oj':33, '1uj1qrf':31, '10owd36':31, '1xgrs13':31, 'zw0zxa':32, 'qm81wd':31, '1mo8n3g':32, '1wzk0ux':4, 'wut5pd':(3,0.9), 'wdhzy5':3 }
+  '1xvjypo':22, '1ufs7xj':21, 'f1lsau':12, 'ack8no':(11,0.88), '2ejuef':(11,0.88), '1yhaloh':(11,0.88), 'w8jsq8':(11,0.88), 'dnuxd3':12, 'hhtoaj':(12,0.88), 'y77dcn':21, 'olhygc':21,
+  '1sa6gp2':12, '1awid7j':(12,0.88), 'phslu0':(11,0.88), 'rwdz2u':12, '1cy4x8y':(11,0.78), '1r8k3k4':11, '2ynsf':(11,0.78), 'b3qjxp':(11,0.78), '1we6qz5':11, '1hgzwbo':(12,0.78), '1fm2q09':11,
+  '12gaqk1':11, '1ky5nk0':11, 'tk16lz':11, '12558pr':(12,0.88), 'p62sjp':3, 'hzlixd':2, 'e6goy5':2, 'gk6yor':2, 'rb7byq':(5,0.9), 'v97hli':(5,0.9), 'rb58hr':2,
+  '1f0gba0':4, '1orr60w':2, '1sof6g3':2, '17q7ck1':2, 're1vsd':4, 'rccz1d':4, '8x4r06':2, '1sf3xi6':3, '17r9xy6':3, '1pxey5w':3, '1y04n9b':4,
+  'gfymuv':2, 'c63pgg':4, 'yj468j':3, 'wgu8kd':4, 'm17cdx':2, '1pd9rcx':6, '15z018g':3, '2hru1c':6, 'vgw4k6':4, '1m4qwky':4, '1hfemns':4,
+  'migrvw':3, '132nks4':4, '577l8v':3, 'efxx8e':4, 'zw0zxa':32, '1wzk0ux':4, 'wut5pd':(3,0.9), 'wdhzy5':3, '1t1rnun':(6,0.88), '1s756ic':2, 'dlcllp':4,
+  'ygd1d7':3, 'v4t53q':(5,0.9), 'wna8dy':2, 'yzymvw':(5,0.9), '12calc6':4, '1eg6hmt':(6,0.88), 'upft7p':3, '197ovtn':2, '11gudbz':3, '43q13n':(5,0.9), '7gyail':(5,0.9),
+  'odary0':(5,0.9) }
 def work(a): k,w,t,D,kb=a; s=SEED.get(k,1); return k,render(w,t,D,kb,*(s if isinstance(s,tuple) else (s,)))
 def render_all(T,D,kb=32):      # T: [(kľúč, hlas, text)] → { kľúč: súbor }
     C=cores(); X=mp.get_context('fork'); q=X.Queue(); [q.put(c) for c in C]; R={}; t0=time.time()

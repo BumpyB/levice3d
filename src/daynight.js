@@ -146,7 +146,8 @@ function dnUpdateHeliLights(dt, on){
   const ty=(car.y||groundH(car.x,car.z))+.5, dx=car.x-src.x, dy=ty-src.y, dz=car.z-src.z, d=Math.hypot(dx,dy,dz);
   const sOn=on*Math.max(0,Math.min(1,(450-HELI.dist)/80));
   H.s.search.material.opacity=sOn;
-  H.L.intensity=sOn*9; H.beam.visible=sOn>.01;
+  const cine=typeof STO!=='undefined' && STO.cine && STO.cine.cam;
+  H.L.intensity=sOn*(cine? 1.4 : 1.6+7.4*DN.uNight.value**4); H.beam.visible=sOn>.01;   // plná sila patrí tme: za súmraku a zblízka vo filmovej scéne by hráča presvetlil do biela
   if(sOn>0){ H.L.position.copy(src); H.L.target.position.set(car.x,ty,car.z); H.L.target.updateMatrixWorld();
     const len=Math.min(d,200); H.beam.position.copy(src); H.beam.scale.set(len,len,len); H.beam.lookAt(car.x,ty,car.z); H.beamM.uniforms.uI.value=sOn*.35; }
 }
