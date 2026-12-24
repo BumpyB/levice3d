@@ -40,7 +40,7 @@ function heliMi8Decal(text,q,frontLeft){
   geo.setAttribute('uv',new THREE.BufferAttribute(new Float32Array([0,0, 1,0, 1,1, 0,0, 1,1, 0,1]),2)); geo.computeVertexNormals();
   return new THREE.Mesh(geo,new THREE.MeshLambertMaterial({ map:tex, transparent:true, alphaTest:.05, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-4 }));
 }
-const HELI={ on:false, x:0, z:0, y:60, h:0, v:42, group:null, rotor:null, tail:null, dist:0,
+const HELI={ hp:80, shot:false, vx:0, vz:0, on:false, x:0, z:0, y:60, h:0, v:42, group:null, rotor:null, tail:null, dist:0,
   phase:'none', t:0, rotW:0, gear:5.38, parked:false, air:false };
 // heliport v areáli nemocnice AGEL Levice – v OSM nie je; ortofoto: svetlá betónová plocha ~23 × 23 m východne od pavilónu B
 const HELIPAD={ lat:48.222697, lon:18.616415, x:0, z:0, y:0, h:0, ok:false };
@@ -64,8 +64,30 @@ function heliEnsureModel(){
     HELI.group=g; HELI.rotor=rotor; HELI.tail=trot; HELI.gear=2.4; scene.add(g);
   }
 }
+/* ---------- zostrelenie: strely a rakety z BVP (a ďalších vozidiel, ktoré strieľajú cez arms.js) ---------- */
+// výdrž je herný odhad: riadená strela stačí jedna, kanón asi 6 zásahov, guľomet okolo 55
+const HELI_HP=80, HELI_T={ side:'enemy', off:true, x:0, y:0, z:0, h:0, hl:10, hw:1.7, ht:5, hit:(dmg,at,d,R)=>heliHurt(dmg,R) };
+// cieľ pre arms.js; na zemi (heliport) ho kryje kolízia budovy, preto len vo vzduchu
+function heliTarget(){
+  const T=HELI_T, H=HELI; T.off=!H.air || !H.group || !H.group.visible || H.phase==='none' || H.phase==='parked' || H.phase==='fall' || HIST_ON(); if(T.off) return T;
+  T.x=H.x-Math.cos(H.h)*4; T.z=H.z-Math.sin(H.h)*4; T.y=H.y-H.gear+.5; T.h=H.h; return T;   // stred trupu je 4 m za osou rotora
+}
+function heliHurt(dmg, R){
+  const H=HELI; if(H.phase==='fall' || R && R.own==='enemy') return; const was=H.hp; H.hp-=dmg;
+  if(H.hp>0){ if(was>HELI_HP/2 && H.hp<=HELI_HP/2) showMsg('🚁 Vrtuľník dymí, ešte chvíľu!',1600); return; }
+  Object.assign(H,{ on:false, shot:true, phase:'fall', t:0, vy:0, spin:0, smk:0 }); showMsg('💥 Policajný vrtuľník zostrelený!',2600);
+}
+// pád: roztočí sa (chvostová vrtuľa nedrží smer), kĺže ďalej svojou rýchlosťou a pri dopade vybuchne
+function heliFall(dt){
+  const H=HELI, g=H.group; H.t+=dt; H.vy=Math.max(-45,H.vy-7.5*dt); H.spin=Math.min(5,H.spin+2.4*dt); H.h+=H.spin*dt; const k=Math.exp(-dt*.35); H.vx*=k; H.vz*=k; H.x+=H.vx*dt; H.z+=H.vz*dt; H.y+=H.vy*dt; H.rotW=Math.max(8,H.rotW-4*dt);
+  const y=H.y-H.gear+.6; g.position.set(H.x,H.y,H.z); g.rotation.set(Math.min(.5,H.t*.22),Math.PI/2-H.h,Math.min(.35,H.t*.15),'YXZ'); H.rotor.rotation.y+=H.rotW*dt; heliSoundUpdate();
+  H.smk-=dt; if(H.smk<=0){ H.smk=.05; armsPuff(H.x,H.y-1.5,H.z,0x1d1b1a,1.5,6,2.2,1.5,.75); if(Math.random()<.5) armsFlash(H.x,H.y-1.5,H.z,3.5,.08); }
+  if(y>groundH(H.x,H.z) && !l39GunHitAt(H.x,y,H.z) && H.t<25) return;
+  const at=new THREE.Vector3(H.x,Math.max(y,groundH(H.x,H.z))+1,H.z); footBoomFx(at,1.6); for(let i=0;i<10;i++) armsPuff(at.x+(Math.random()-.5)*9,at.y+Math.random()*3,at.z+(Math.random()-.5)*9,0x24211f,4,13,4+Math.random()*3,2.4,.8);
+  footPanic(at.x,at.z,120); g.visible=false; g.rotation.order='XYZ'; H.phase='none'; H.air=false; H.parked=false; heliSoundStop();   // na heliport sa vráti sám, keď je hráč ďaleko (hflParkBack)
+}
 function spawnHelicopter(){
-  if(HELI.on) return;
+  if(HELI.on || HELI.phase==='fall') return; HELI.hp=HELI_HP; HELI.shot=false;
   heliEnsureModel(); HELI.group.visible=true;
   Object.assign(HELI,{ on:true, parked:false, air:true });
   if(!HELIPAD.ok){ Object.assign(HELI,{ x:car.x+800, z:car.z+800, y:groundH(car.x+800,car.z+800)+60, phase:'chase', rotW:30 });   // bez heliportu ako predtým
@@ -79,7 +101,7 @@ function spawnHelicopter(){
 }
 // koniec naháňačky: vrtuľník letí späť na heliport (bez heliportu zmizne ako predtým)
 function removeHelicopter(){
-  HELI.on=false;
+  HELI.on=false; HELI.shot=false; if(HELI.phase==='fall') return;   // padajúci dopadne sám
   if(!HELIPAD.ok){ HELI.air=false; HELI.phase='none'; if(HELI.group) HELI.group.visible=false; heliSoundStop(); return; }
   if(HELI.phase==='spool') HELI.phase='spindown';
   else if(HELI.phase==='chase' || HELI.phase==='climb') HELI.phase='return';
@@ -162,7 +184,8 @@ function heliRoofClear(x,z){
 }
 function updateHelicopter(dt, live){
   if(!HELI.group || HELI.phase==='none' || HELI.phase==='parked') return;
-  const P=HELIPAD, padY=P.y+HELI.gear, g=HELI.group;
+  if(HELI.phase==='fall'){ if(live) heliFall(dt); return; }
+  const P=HELIPAD, padY=P.y+HELI.gear, g=HELI.group, ox=HELI.x, oz=HELI.z;
   const dx=car.x-HELI.x, dz=car.z-HELI.z, d=Math.hypot(dx,dz); HELI.dist=d;
   // výška letu: nízko (nad hráčom 25 m, inak 60 m), ale aspoň 14 m nad strechami a komínmi okolo; stúpa rýchlejšie ako klesá
   const cruise=near=>{ const gy=groundH(HELI.x,HELI.z), ty=Math.max(gy+(near? 25 : 60), heliRoofClear(HELI.x,HELI.z)+14);
@@ -186,6 +209,8 @@ function updateHelicopter(dt, live){
   } else if(HELI.phase==='spindown'){                                                                                          // dobeh rotora
     HELI.rotW=Math.max(0,HELI.rotW-5*dt); if(HELI.rotW<=0){ HELI.phase='parked'; HELI.parked=true; HELI.air=false; heliSoundStop(); }
   }
+  if(dt>0){ HELI.vx=(HELI.x-ox)/dt; HELI.vz=(HELI.z-oz)/dt; }   // rýchlosť pre predsun strelca a pre pád
+  if(HELI.on && HELI.hp<=HELI_HP/2 && Math.random()<dt*14) armsPuff(HELI.x,HELI.y-1,HELI.z,0x3a3634,1,4,1.6,1.2,.55);
   g.position.set(HELI.x,HELI.y,HELI.z); g.rotation.set(0,Math.PI/2-HELI.h,0);
   HELI.rotor.rotation.y+=HELI.rotW*dt; HELI.tail.rotation.x+=HELI.rotW*1.67*dt; heliSoundUpdate();
   const chasing=HELI.on && HELI.phase==='chase';

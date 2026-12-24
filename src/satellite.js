@@ -6,10 +6,10 @@
 // okolo satAlt() sa oba pohľady plynulo prelínajú (satRender).
 // Do vrstvy patrí: svetlá (počet svetiel sa nesmie meniť – prekompilovali by sa materiály), obloha (sprity s renderOrder < 0)
 // a objekty s userData.sat = true na najvyššej úrovni scény (stíhačka, rakety, výbuchy, Mochovce, svetlá letiska).
-const SAT_LAYER=1, SAT_STEP=50, SAT_SKIRT=[3000,10000,40000];   // okraj mapy: rovný terén predĺžený von, ortofoto zrkadlené (vyzerá ako ďalšia krajina, v diaľke ho skryje hmla)
+const SAT_LAYER=1, SAT_STEP=50, SAT_SKIRT=[3000,10000,40000,100000];   // okraj mapy: rovný terén predĺžený von, ortofoto zrkadlené (vyzerá ako ďalšia krajina, v diaľke ho skryje hmla)
 const SAT_FOG=16000;   // m: koniec hmly satelitného pohľadu vo výške satAlt()
 const SAT_BAND=150;   // m: prelínanie dlaždíc a satelitu v pásme satAlt() ± SAT_BAND
-const SAT={ on:false, mix:0, built:false, grp:null, mat:null, nKids:-1, scanT:0, ceil:11000, fogT:[0,0], fogS:[0,0], farS:4500 };
+const SAT={ on:false, mix:0, built:false, grp:null, mat:null, nKids:-1, scanT:0, ceil:15000, fogT:[0,0], fogS:[0,0], farS:4500 };
 function satAlt(){ return IS_TOUCH? 600 : 1000; }
 function satAvailable(){ return !!window.LEVICE_SAT; }
 
@@ -67,7 +67,7 @@ function satBuild(){
   // ortofoto už má tiene a jas zo slnka – Lambert ho len jemne tieňuje podľa sklonu (kopce) a stmaví v noci
   SAT.mat=new THREE.MeshLambertMaterial({ map:tex, color:GROUND_ORTHO.graded? 0xffffff : 0xc0c0c0,   // zosvetlené ortofoto (scene.js) – ako polia dlaždíc
     emissiveMap:satNightLights(D), emissive:0x000000 });
-  SAT.mat.onBeforeCompile=farViewPatch;
+  SAT.mat.onBeforeCompile=farViewPatch; zimPatch(SAT.mat,'A');
   const grp=new THREE.Group(); grp.userData.sat=true; SAT.grp=grp; scene.add(grp);
   // mriežka: vnútri po SAT_STEP m, za okrajom ortofota niekoľko veľkých krokov von
   const xs=[], zs=[];

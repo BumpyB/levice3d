@@ -63,9 +63,11 @@ function physics(dt) {
   // prestrelené pneumatiky (guľomet vrtuľníka, helicopter.js): nižšia maximálka, ťahá na stranu defektu, menšia priľnavosť
   const FL = car.flat || PHYS_NO_FLAT, nFlat = FL[0] + FL[1] + FL[2] + FL[3], vK = PHYS_FLAT_VK[nFlat];   // všetky 4 na diskoch: ~10 km/h (znehybnené)
   physFlatRepair(dt, nFlat);
+  const G = zimGrip(onR);   // v zime sneh a poľadovica (winter.js)
   let acc = 0, braking = false;
-  if (up) acc += f >= -.5 ? (CP.power * vK * (1 - Math.max(0, f) / (CP.maxSpeed * vK)) + .4) * grass : 9;          // z cúvania najprv zabrzdí
-  if (down) { if (f > .5) { acc -= 9.5; braking = true; } else if (f > -9) acc -= 3; }                   // brzda, potom cúvanie
+  if (up) acc += f >= -.5 ? (CP.power * vK * (1 - Math.max(0, f) / (CP.maxSpeed * vK)) + .4) * grass : 9 * G.brake;          // z cúvania najprv zabrzdí
+  if (down) { if (f > .5) { acc -= 9.5 * G.brake; braking = true; } else if (f > -9) acc -= 3; }                   // brzda, potom cúvanie
+  if (up && f >= -.5) acc = Math.min(acc, G.acc);   // na snehu sa kolesá pretáčajú
   // nitro (ľavý Shift): nádrž vydrží 2 s, z prázdnej sa 10 s dobíja (počas toho sa nedá použiť)
   NITRO.active = !!keys['ShiftLeft'] && !NITRO.locked && NITRO.tank > 0 && f > -.5;
   if (NITRO.active) {
@@ -76,7 +78,7 @@ function physics(dt) {
     NITRO.tank = Math.min(1, NITRO.tank + dt / NITRO.recharge);
     if (NITRO.locked && NITRO.tank >= 1) { NITRO.locked = false; showMsg(IS_TOUCH ? '🔥 Nitro pripravené' : '🔥 Nitro pripravené (ľavý Shift)', 1300); }
   }
-  if (hb) { acc -= Math.sign(f) * Math.min(Math.abs(f) / dt, 5); braking = true; }                    // ručná brzda
+  if (hb) { acc -= Math.sign(f) * Math.min(Math.abs(f) / dt, 5 * G.brake); braking = true; }                    // ručná brzda
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
   // odpor vzduchu podľa auta: rovnováha s výkonom pri ~97 % maximálky (BMW ~297 km/h, Peugeot ~182 km/h)
   const drag = CP.drag || (CP.drag = (CP.power * .03 + .4) / ((CP.maxSpeed * .97) ** 2));
@@ -88,10 +90,10 @@ function physics(dt) {
   // ručná brzda povolí viac (drift), volant sa v rýchlosti natáča pomalšie
   const sv = Math.abs(f), wbL = CAR.wb || 2.7;
   let steerMax = .58 * (1 - Math.min(.72, sv / 45));
-  if (sv > 1) steerMax = Math.min(steerMax, Math.atan(CAR_STEER_ALAT * (hb ? 1.8 : 1) * wbL / (sv * sv)));
+  if (sv > 1) steerMax = Math.min(steerMax, Math.atan(G.alat * (hb ? 1.8 : 1) * wbL / (sv * sv)));
   car.steer += (steerIn * steerMax - car.steer) * Math.min(1, dt * (steerIn ? 5 / (1 + sv / 60) : 7));
   // bočný šmyk tlmí priľnavosť pneumatík (ručná brzda = drift, na tráve menej)
-  l *= Math.exp(-(hb ? 1.6 : (9 - 5 * gK) * (1 - .13 * nFlat)) * dt);   // na tráve menšia priľnavosť (kombajn ju má skoro ako na ceste)
+  l *= Math.exp(-(hb ? 1.6 * Math.sqrt(G.side) : (9 - 5 * gK) * (1 - .13 * nFlat) * G.side) * dt);   // na tráve menšia priľnavosť (kombajn ju má skoro ako na ceste)
   // defekt ťahá auto na svoju stranu (predné viac) a kolíše; ľavá strana = záporný uhol
   const pull = nFlat ? ((FL[1] - FL[0]) + .55 * (FL[3] - FL[2])) * .09 * Math.min(1, Math.abs(f) / 12) * Math.sign(f) + Math.sin(performance.now() * .011) * .025 * nFlat * Math.min(1, Math.abs(f) / 15) : 0;
   const yaw = f * Math.tan(car.steer) / (CAR.wb || 2.7) * (hb ? 1.25 : 1) + pull;

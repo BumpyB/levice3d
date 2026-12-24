@@ -134,7 +134,7 @@ function devPanelSync(){
   set('npc',DEV.npcOn); set('fog',DEV.fogOn); set('hud',DEV.hudOn); set('cycle',DEV.cycleOn); set('retro',typeof RETRO!=='undefined' && RETRO.on); set('hbx',HBX.on);
 }
 function devInfo(){
-  const g=groundH(DEV.x,DEV.z), lat=CENTER.lat-DEV.z/M_LAT, lon=CENTER.lon+DEV.x/M_LON, r=renderer.info.render;
+  const g=groundH(DEV.x,DEV.z), lat=CENTER.lat-DEV.z/M_LAT, lon=CENTER.lon+DEV.x/M_LON, r=FILM.on? { calls:FILM.calls, triangles:FILM.tris } : renderer.info.render;
   return { x:+DEV.x.toFixed(1), z:+DEV.z.toFixed(1), y:+DEV.y.toFixed(1), agl:+(DEV.y-g).toFixed(1), lat:+lat.toFixed(6), lon:+lon.toFixed(6),
     yaw:Math.round(DEV.yaw*180/Math.PI), pitch:Math.round(DEV.pitch*180/Math.PI), speed:Math.round(DEV.speed), fps:Math.round(DEV.fps),
     calls:r.calls, tris:r.triangles, tiles:TILES.built, dn:+(DN.t/DN.T).toFixed(3), npc:DEV.npcOn };
@@ -165,7 +165,7 @@ function devLoop(dt){
   updateHorizon(dt);
   dnUpdate(dt, DEV.cycleOn);
   if(!DEV.fogOn && scene.fog){ if(!DEV.fogSave) DEV.fogSave=[scene.fog.near,scene.fog.far]; scene.fog.near=1e5; scene.fog.far=1e6; }
-  updateSky(dt);
+  updateSky(dt); zimUpdate(dt); xmsUpdate(dt);
   updateAirliners(dt,true);   // dopravné lietadlá (airliners.js)
   hbxTick();   // hitboxy (hitbox.js)
   tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); renderer.render(scene,camera); retroEnd();   // mobil / ?retrogl: retro jedným priechodom WebGL

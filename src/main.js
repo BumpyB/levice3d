@@ -163,7 +163,7 @@ document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='
 document.getElementById('devbtn').addEventListener('click', e=>{ e.stopPropagation(); if(state==='menu') devStart(); });   // režim vývojára (dev.js)
 document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
 
-// miesto štartu v menu podľa druhu vozidla (veh: 'car' | 'mig' | 'l39', menu.js): autom Levice (pri hrade), Hronské Kľačany
+// miesto štartu v menu podľa druhu vozidla (veh: 'car' | 'mig' | 'l39' | 'wbd' | 'mi8', menu.js): autom Levice (pri hrade), Hronské Kľačany
 // (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), letisko pri lietadlách; lietadlá na prahu
 // dráhy v Tekovskom Hrádku. Vozidlo sa presunie hneď – menu ukazuje náhľad okolia.
 const START_PLACES=[
@@ -177,6 +177,9 @@ const START_PLACES=[
   { key:'letiskoCar', veh:'car', label:'TEKOVSKÝ HRÁDOK', info:'pri lietadlách – N nastúpiš', at:()=>L39.built? l39CarSpawn() : null },
   { key:'letisko', veh:'mig', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },
   { key:'migMis', veh:'mig', label:'🎯 MISIE', info:'ostrý štart, PVO, letecký deň', at:()=>letiskoSpawn() },   // missions.js: po štarte sa otvorí zoznam
+  { key:'wbd', veh:'wbd', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },   // B-534 a Bf 109 štartujú len z letiska (warbirds.js)
+  { key:'heliport', veh:'mi8', label:'LEVICE', info:'heliport nemocnice', at:()=>hflBase('heliport') },   // Mi-8 štartuje len z heliportu alebo z letiska (heli-fly.js)
+  { key:'letiskoMi8', veh:'mi8', label:'TEKOVSKÝ HRÁDOK', info:'na letisku', at:()=>hflBase('letisko') },
   { key:'l39', veh:'l39', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>l39Spawn() },
   { key:'l39Mis', veh:'l39', label:'🎯 MISIE', info:'slalom, strelnica, letecký deň', at:()=>l39Spawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
@@ -211,6 +214,7 @@ function setStartPlace(key){
     // vypnutí lietadla, aby l39Pose (píše zdieľané JET.pos) nepresunulo práve lietaný stroj
     if(!migp && L39.built) l39HomeStand(); }
   misStop(); raceStop(); if(state==='menu') stoStop();   // nové miesto = koniec rozbehnutých pretekov (race.js) a misie príbehu
+  if(P.veh==='mi8'){ hflPadClear(); car.y=hflFloor(s.x,s.z,1e4); }   // náhľad v menu: vrtuľník stojí na betóne
   spawnAllPeds();
   for(const bt of document.querySelectorAll('#placePick button')) bt.classList.toggle('sel', bt.dataset.place===key);
   startOvlApply();
@@ -285,13 +289,13 @@ function startDrive(){
     const de=document.documentElement, fs=de.requestFullscreen||de.webkitRequestFullscreen;   // celá obrazovka + na šírku (kde sa dá)
     if(fs && !document.fullscreenElement) Promise.resolve(fs.call(de)).then(()=>screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape')).catch(()=>{});
   }
-  state='drive'; if(!JET.on && CAR.spawn) CAR.spawn();   // vrtuľník začína vo vzduchu nad vybraným miestom
+  state='drive'; if(!JET.on && CAR.spawn) CAR.spawn();   // vrtuľník a historické lietadlá: na zemi na svojom mieste štartu
   if(!JET.on && startPlace==='pribeh'){ stoBegin(); return; }
   if(JET.on && /Mis$/.test(startPlace)){ misPanel(true); return; }   // miesto MISIE: rovno zoznam (missions.js)
   if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? '✈️ L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, 🛩️ vystúpiť' : '✈️ L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
   else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🔫 kanón, 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, V kanón, X arkáda/simulácia',6000);
   else if(startPlace==='race') showMsg('🏁 Vojdi do žltej brány PRETEKY pred sebou',3500);
-  else showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
+  else if(!(CAR.phys && CAR.phys.heli)) showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
 }
 function placeCar(x,z,h){
   footEnter(true,false); footLeftClear();          // presun (štart, prepustenie…) ukončí chôdzu pešo, opustené auto zmizne
@@ -303,7 +307,7 @@ function placeCar(x,z,h){
 }
 // R: späť na najbližšiu cestu, v smere čo najbližšom k doterajšiemu
 function resetCar(){
-  if(CAR.reset && !FOOT.on && !JET.on){ CAR.reset(); return; }   // vrtuľník: znova do vzduchu nad mestom (heli-fly.js)
+  if(CAR.reset && !FOOT.on && !JET.on){ CAR.reset(); return; }   // vrtuľník a historické lietadlá: späť na miesto štartu
   let nr=nearestRoad(car.x,car.z);
   if(!nr){ for(const s of WORLD.roadSegs){ const c=segClosest(car.x,car.z,s.ax,s.az,s.bx,s.bz); if(!nr||c.d<nr.d) nr={...c,seg:s}; } }
   if(!nr) return;
@@ -584,7 +588,7 @@ function loopStep(tms){
   sigUpdate(state==='paused'? 0 : dt);   // semafory (signals.js)
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
-  if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on) spawnHelicopter();   // vrtuľník MI-8
+  if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on && !HELI.shot) spawnHelicopter();   // vrtuľník MI-8 (zostrelený sa do konca naháňačky nevráti)
   updateRescue(dt, state==='drive'); }   // sanitka a hasiči (rescue.js)
   vehUpdate();
   if(!HIST.on) updateHelicopter(dt, state==='drive');
@@ -620,7 +624,7 @@ function loopStep(tms){
   updateTiles(car.x, car.z, Math.max(.5, Math.min((IS_TOUCH? 2 : 3), 6-(performance.now()-LOOP_T0)))+(JET.on || carAloft()? 2 : 0));   // dostavba dlaždíc okolo auta – menej, keď táto snímka už mala veľa práce; stíhačka letí rýchlo – viac času
   updateHorizon(dt);
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
-  updateSky(dt);
+  updateSky(dt); zimUpdate(dt); xmsUpdate(dt);   // sneh a vločky (winter.js) – po dnUpdate
   if(!HIST.on){ updateAirliners(dt, state!=='paused'); alnHit(); }   // dopravné lietadlá vo výške (airliners.js)
   updateSkids();
   if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
@@ -806,8 +810,9 @@ async function boot(){
     staticBuild(hbBuild);             // bazilika, krídla, bašty, nádvorie (benadik.js)
     await bootYield();
     buildProtesters();
+    xmsBuild();              // vianočné trhy na tom istom mieste, len v zime (xmas.js)
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
-    memCompactNew(buildSes);            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
+    zimBuild(()=>memCompactNew(buildSes));            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBuild(buildSeps);         // ESt Levice – SEPS 400 kV a 110 kV rozvodňa pri Krížnom vrchu (seps.js)
@@ -815,7 +820,7 @@ async function boot(){
     staticBuild(vdBuild);           // ESt Veľký Ďur – rozvodňa 400/110 kV (seps-dur.js)
     await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
-    memCompactNew(buildMochovce); memCompactLate();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
+    zimBuild(()=>memCompactNew(buildMochovce)); memCompactLate();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
     await bootYield();
     buildHorizon();
     buildSky();
@@ -857,7 +862,7 @@ async function boot(){
     const signPre=new THREE.Mesh(new THREE.PlaneGeometry(1,1), citySignMat('Levice','','',false)); signPre.receiveShadow=true; scene.add(signPre);   // tabuľa obce vznikne až s dlaždicou – shader vopred
     jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     scene.remove(signPre); signPre.geometry.dispose(); memKeepPrograms();
-    buildTimePick(); buildQualPick();
+    buildTimePick(); buildQualPick(); buildFilmPick(); buildZimPick();
     menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
     memFreeBldTex(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
     setLoad(100,'Hotovo!');

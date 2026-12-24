@@ -131,7 +131,9 @@ function sqrWater(J, bells){
 }
 const _sqM=new THREE.Matrix4();
 function sqrUpdate(dt, force){
-  const S=SQR; if(!S.jets) return; const near=force || Math.hypot(camera.position.x-S.c.x,camera.position.z-S.c.z)<(IS_TOUCH? 150 : 260); if(near!==S.near){ S.near=near; S.jets.I.visible=S.jets.F.visible=near; } if(!near) return;
+  const S=SQR; if(!S.jets) return; const near=force || Math.hypot(camera.position.x-S.c.x,camera.position.z-S.c.z)<(IS_TOUCH? 150 : 260);
+  if(S.wOff!==ZIM.on){ S.wOff=ZIM.on; S.near=null; for(const b of S.bells) b.m.visible=!ZIM.on; }                     // v zime netečú (winter.js)
+  if(near!==S.near){ S.near=near; S.jets.I.visible=S.jets.F.visible=near && !ZIM.on; } if(!near || ZIM.on && !force) return;
   S.t+=dt; S.mat.map.offset.y-=dt*1.7; const t=S.t, J=S.jets.J, m=(t/14|0)%4;                       // suchá fontána strieda štyri obrazce
   for(let i=0;i<J.length;i++){ const j=J[i]; let h=j.h; if(j.q<2){ const w=t*1.6; h= m===0? 1.1+.9*Math.sin(w+j.k*.7) : m===1? (Math.sin(w*.9+j.q*Math.PI)>0? 2.3 : .25) : m===2? 2.6*Math.max(.08,1-Math.abs(((w*1.5+j.k)%11)-5)*.34) : 1.5+.25*Math.sin(w*3+j.k*2.3); } else h=.7+.12*Math.sin(t*3+i);
     j.v=(j.v||0)+(h-(j.v||0))*Math.min(1,dt*4+(dt? 0 : 1)); const v=Math.max(.05,j.v); _sqM.makeScale(1,v,1); _sqM.setPosition(j.x,j.y,j.z); S.jets.I.setMatrixAt(i,_sqM); _sqM.makeScale(.5+v*.25,Math.min(.35,v*.2),.5+v*.25); _sqM.setPosition(j.x,j.y,j.z); S.jets.F.setMatrixAt(i,_sqM); }

@@ -74,6 +74,7 @@ function retroGlBuild(sz){
 }
 // pred vykreslením snímky (main.js, dev.js): want=false → tento snímok bez WebGL retra (CSS); true = kreslí sa do RETRO.rt
 function retroBegin(want){
+  if(filmBegin(want)) return;   // filmový obraz namiesto retra (film.js)
   const gl=RETRO.on && RETRO.gl && want; retroCssSync(gl); RETRO.active=gl;
   if(!gl) return;
   const sz=renderer.getDrawingBufferSize(RETRO.sz||(RETRO.sz=new THREE.Vector2()));
@@ -82,8 +83,9 @@ function retroBegin(want){
   renderer.setRenderTarget(RETRO.rt);
 }
 // cieľ, do ktorého sa kreslí hlavný obraz (satellite.js po vlastnom cieli vykreslenia)
-function retroTarget(){ return RETRO.active? RETRO.rt : null; }
+function retroTarget(){ return FILM.active? FILM.rt : RETRO.active? RETRO.rt : null; }
 function retroEnd(){
+  if(FILM.active){ filmEnd(); return; }
   if(!RETRO.active) return; RETRO.active=false;
   renderer.setRenderTarget(null);
   const U=RETRO.quadM.uniforms; U.pr.value=renderer.getPixelRatio(); U.seed.value=Math.floor(performance.now()/200)%4;   // zrno sa posúva 5× za s ako v CSS

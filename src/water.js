@@ -174,7 +174,7 @@ function waterLinesInit(){
   WATER.areaCell=(x,z)=>cellAreas.get(Math.floor(x/C)+','+Math.floor(z/C));
   WATER.inArea=(x,z,lake)=>{ const L=cellAreas.get(Math.floor(x/C)+','+Math.floor(z/C)); return !!L && L.some(r=>(!lake || r.level!==undefined) && waterInRec(r,x,z)); };
   WATER.matLine=waterMaterial(true);
-  WATER.matBank=new THREE.MeshPhongMaterial({ vertexColors:true, specular:0x000000, shininess:1, side:THREE.DoubleSide }); WATER.matBank.userData.shared=true;   // obojstranný – koncové steny
+  WATER.matBank=new THREE.MeshPhongMaterial({ vertexColors:true, specular:0x000000, shininess:1, side:THREE.DoubleSide }); WATER.matBank.userData.shared=true; zimPatch(WATER.matBank,'R');   // obojstranný – koncové steny
   // koncové body tokov: voľný koniec (prameň, koniec v poli) má koryto vytiahnuté na terén, sútok nie
   const ends=new Map(), key=p=>Math.round(p.x*2)+','+Math.round(p.z*2);
   for(const w of W.waters) w.pts.forEach(p=>ends.set(key(p),(ends.get(key(p))||0)+1));

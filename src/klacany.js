@@ -739,10 +739,10 @@ function buildKlcParkedCombine(){
     if(best && d>=best.d) continue;
     if(free(x,z,ux*dir,uz*dir)) best={ x, z, fx:ux*dir, fz:uz*dir, d }; }
   if(!best) return;
-  const M=buildCombineModel(), g=M.g, h=Math.atan2(best.fz,best.fx);
+  const M=buildCombineModel(), g=zimOwnTree(M.g), h=Math.atan2(best.fz,best.fx);
   if(M.beacon) M.beacon.visible=true;
   g.visible=true; g.position.set(best.x,groundH(best.x,best.z),best.z); g.rotation.set(0,Math.PI/2-h,0);
-  g.userData.cullR=9; scene.add(g); FOG_CULL.push(g);   // za hmlou sa nekreslí
+  zimSnowCap(g,.17); g.userData.cullR=9; scene.add(g); FOG_CULL.push(g);   // za hmlou sa nekreslí
   KLC_COMBINE.at={ x:best.x, z:best.z, h };
   boxes(best.x,best.z,best.fx,best.fz).forEach((B,k)=>{
     const pb={ pts:[[-1,-1],[1,-1],[1,1],[-1,1]].map(([a,b])=>({ x:B.x+B.fx*a*B.hl-B.fz*b*B.hw, z:B.z+B.fz*a*B.hl+B.fx*b*B.hw })), cx:B.x, cz:B.z, area:4*B.hl*B.hw, levels:0, type:'parked', noRender:true, id:'klckomb'+k, rad:B.hl+1, yT:g.position.y+(k? 1.6 : 4) };

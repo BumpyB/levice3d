@@ -31,7 +31,7 @@ function pmgAlert(){ if(PMG.on || PMG.wait>0 || !JET.on || MIS.phase==='run') re
 function pmgSpawn(){
   pmgBuild(); _pmA.copy(SAM.jv); if(_pmA.lengthSq()<400) _pmA.set(0,0,1).applyQuaternion(JET.q); _pmA.y=0; _pmA.normalize();
   for(const T of PMG.list){ T.pos.copy(JET.pos).addScaledVector(_pmA,-5200); T.pos.x+=_pmA.z*T.side*260; T.pos.z-=_pmA.x*T.side*260; T.pos.y=Math.max(JET.pos.y+150,groundH(T.pos.x,T.pos.z)+500);
-    T.dir.copy(_pmA); T.V=300; T.h=Math.atan2(_pmA.x,_pmA.z); T.bank=0; T.hp=6; T.alive=T.on=true; T.em=0; T.g.visible=true; }
+    T.dir.copy(_pmA); T.V=300; T.h=Math.atan2(_pmA.x,_pmA.z); T.bank=0; T.turn=0; T.hp=6; T.alive=T.on=true; T.em=0; T.g.visible=true; }
   Object.assign(PMG,{ on:true, t:0, cd:0, lost:0, caught:0, warned:0, near:5200 });
   if(audio.ctx) chaseMusic(true); showMsg('🚨 Zostrelil si civilné lietadlo! Idú po tebe dva policajné MiGy',3600);
 }
@@ -72,16 +72,23 @@ function pmgFly(T,dt){
   const J=JET.pos, jv=SAM.jv, V=jv.length(), d=T.d=T.pos.distanceTo(J);
   // miesto za hráčom (každý na svojej strane), zďaleka s predstihom; hráč na zemi: krúžia nad ním
   if(JET.ground || V<40){ const a=PMG.t*.16+(T.side>0? Math.PI : 0); _pmA.set(J.x+Math.cos(a)*1100,groundH(J.x,J.z)+420,J.z+Math.sin(a)*1100); }
-  else { _pmB.copy(jv).divideScalar(V); _pmA.copy(J).addScaledVector(jv,Math.min(6,Math.max(0,d-900)/400)).addScaledVector(_pmB,PMG.warned===2? -1100 : -420); _pmA.x+=_pmB.z*T.side*130; _pmA.z-=_pmB.x*T.side*130; _pmA.y+=25; }
+  else { _pmB.copy(jv).divideScalar(V); _pmA.copy(J).addScaledVector(jv,Math.min(6,Math.max(0,d-900)/400)).addScaledVector(_pmB,PMG.warned===2? -1100 : -420); _pmA.x+=_pmB.z*T.side*130; _pmA.z-=_pmB.x*T.side*130; _pmA.y+=25;
+    // hráč ho má pred nosom: otočí sa a ide proti nemu (tesne popri ňom), až potom za chvost
+    if(d<4500 && _pmC.copy(T.pos).sub(J).dot(_pmB)>d*.3) _pmA.set(J.x+_pmB.z*T.side*70,J.y+25,J.z-_pmB.x*T.side*70); }
   const dw=_pmA.distanceTo(T.pos), Vw=Math.max(110,Math.min(PMG_VMAX,JET.ground? 170 : V+Math.max(-45,Math.min(150,(dw-60)*.12))));
-  T.V+=Math.max(-28*dt,Math.min(24*dt,Vw-T.V));
   _pmA.sub(T.pos).normalize(); if(dw<90 && V>40) _pmA.lerp(_pmB,.8).normalize();
   // terén pred nosom má prednosť pred cieľom
   let up=-1; for(const s of [0,500,1100,1900]) up=Math.max(up,(groundH(T.pos.x+T.dir.x*s,T.pos.z+T.dir.z*s)+140-T.pos.y)/Math.max(350,s));
   _pmA.y=Math.max(Math.min(.8,up),Math.max(-.7,Math.min(.8,_pmA.y))); _pmA.normalize();
-  const a=T.dir.angleTo(_pmA), w=Math.min(.6,75/T.V)*dt;   // zákruta najviac ~7,5 g
-  if(a>1e-4) T.dir.lerp(_pmA,Math.min(1,w/a,a<.15? dt*2.2 : 1)).normalize();
-  const h=Math.atan2(T.dir.x,T.dir.z), dh=angWrap(h-T.h)/dt; T.h=h; T.bank+=(Math.max(-1.35,Math.min(1.35,-Math.atan(dh*T.V/9.81)))-T.bank)*Math.min(1,dt*2.5);
+  // zákruta najviac ~7,5 g, kurz a sklon zvlášť: pri cieli presne za chvostom (hráč ho má pred nosom) by miešanie dvoch opačných
+  // smerov smer nezmenilo a MiG by odlietal rovno preč. Raz začatá strana otočky platí, kým cieľ nie je pred krídlami.
+  const p0=Math.asin(Math.max(-1,Math.min(1,T.dir.y))), p1=Math.asin(Math.max(-1,Math.min(1,_pmA.y))), h0=Math.atan2(T.dir.x,T.dir.z), w=Math.min(.6,75/T.V)*dt;
+  let da=angWrap(Math.atan2(_pmA.x,_pmA.z)-h0); if(Math.abs(da)>2){ if(!T.turn) T.turn=Math.abs(da)>3? T.side : Math.sign(da); if(da*T.turn<0) da+=2*Math.PI*T.turn; } else T.turn=0;
+  const step=(e,m)=>Math.max(-m,Math.min(m,Math.abs(e)<.15? e*Math.min(1,dt*2.2) : e)), h=h0+step(da,w/Math.max(.5,Math.cos(p0))), p=p0+step(p1-p0,w*.7);
+  T.dir.set(Math.sin(h)*Math.cos(p),Math.sin(p),Math.cos(h)*Math.cos(p));
+  // v ostrej otočke uberie, aby sa otočil na menšom priestore; inak doháňa
+  T.V+=Math.max(-28*dt,Math.min(24*dt,(Math.abs(da)>1? Math.min(Vw,230) : Vw)-T.V));
+  const dh=angWrap(h-T.h)/dt; T.h=h; T.bank+=(Math.max(-1.35,Math.min(1.35,-Math.atan(dh*T.V/9.81)))-T.bank)*Math.min(1,dt*2.5);
   T.vel.copy(T.dir).multiplyScalar(T.V); T.pos.addScaledVector(T.vel,dt); const gy=groundH(T.pos.x,T.pos.z)+25; if(T.pos.y<gy) T.pos.y=gy;
 }
 function pmgFall(T,dt){

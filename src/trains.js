@@ -4,112 +4,29 @@
 // Trate cez Levice: Nové Zámky – Levice – Zvolen (150) a Levice – Štúrovo. Osobné vlaky ZSSK: motorové jednotky
 // 861 (3 vozne) a 813+913 (2 vozne), elektrická lokomotíva 362 „Eso“ s vozňami (Šurany – Levice); sem-tam nákladný vlak
 // s lokomotívou 753 (ZSSK Cargo). Osobné zastavia v stanici, nákladné prejdú. Na bočných koľajach stoja odstavené súpravy.
-// Modely sú jednoduché kvádre a valce (jedna sieť na vozeň), lokálne +z = dopredu.
+// Modely a zoznam typov TRAIN_TYPES sú v train-models.js (jedna sieť na vozeň), lokálne +z = dopredu.
 const TRAINS={ routes:[], moving:[], parked:[], spawnT:8, mats:null, geo:{}, stopS:null };
 // stanice a zastávky okolia (OSM railway=station|halt): [meno, x, z] – osobné vlaky na nich zastavia
 const RAIL_STOPS=[['Kalná nad Hronom',-6180,1359],['Psiare',-3625,-12561],['Hronský Beňadik',-2856,-14254],['Tekovský Hrádok',-3350,6399],
   ['Dolná Seč',-2302,4825],['Tlmače',-4396,-8240],['Kozárovce',-4740,-10509],['Veľké Kozmálovce',-3775,-7147],['Hronské Kľačany',-1325,-3396],
   ['Tekovské Lužany',-2716,12915],['Volkovce',-10169,-14515],['Kozárovce zastávka',-6078,-10708],['Beša',-14681,8674],['Horný Pial',-11160,6312],
   ['Lok',-9438,3445],['Jesenské údolie',-13502,6179]];
-const TC={ red:0xc8161e, lgrey:0xc3c7ca, dgrey:0x3a3e44, white:0xf0f0ec, cream:0xe6dcc2, grey:0x8a8f94, roof:0x6f747a, dark:0x1d262e, black:0x26272a,
-  blue:0x1f4e9c, yellow:0xf2c200, brown:0x6b3a26, rust:0x7c4a2d, silver:0xa9afb5, orange:0xe0661c };
-// zlúči kvádre/valce do jednej geometrie s farbami vrcholov: [typ, šírka, výška, dĺžka, x, y, z, farba]
-function trainGeo(parts){
-  const pos=[], nrm=[], col=[], c=new THREE.Color();
-  for(const [t,w,h,l,x,y,z,hex] of parts){
-    let g= t==='c'? new THREE.CylinderGeometry(w/2,w/2,l,14,1).rotateX(Math.PI/2) : new THREE.BoxGeometry(w,h,l);
-    g=g.toNonIndexed(); g.translate(x,y,z); c.setHex(hex);
-    pos.push(...g.attributes.position.array); nrm.push(...g.attributes.normal.array);
-    for(let i=0;i<g.attributes.position.count;i++) col.push(c.r,c.g,c.b);
-  }
-  const G=new THREE.BufferGeometry();
-  G.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); G.setAttribute('normal',new THREE.Float32BufferAttribute(nrm,3));
-  G.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); G.computeBoundingSphere(); return G;
-}
-// spoločné časti: podvozky, rám, rad okien (okná po `step` m), dvere
-const tBogies=(L,w)=>[['b',2.3,.75,2.8,0,.55,L/2-3.2,TC.black],['b',2.3,.75,2.8,0,.55,-L/2+3.2,TC.black],['b',w-.2,.35,L-1,0,1.0,0,TC.black]];
-function tWindows(L,w,y0,y1,step,gap,skipEnds,hex){
-  const out=[]; const n=Math.floor((L-2*skipEnds)/step);
-  for(let k=0;k<n;k++){ const z=-L/2+skipEnds+(k+.5)*((L-2*skipEnds)/n);
-    for(const s of [-1,1]) out.push(['b',.06,y1-y0,step-gap,s*w/2,(y0+y1)/2,z,hex]); }
-  return out;
-}
-// tvary vozidiel (dĺžka L cez nárazníky)
-const TRAIN_TYPES={
-  // farby ZSSK podľa fotiek: červená skriňa, biely/strieborný spodný pás, svetlosivá strecha, žltý spodok čela
-  // 861: nízkopodlažná motorová jednotka
-  m861:{ L:19.5, parts:L=>{ const w=2.9; return [...tBogies(L,w),
-    ['b',w,2.2,L-.4,0,2.75,0,TC.red], ['b',w,.7,L-.4,0,1.35,0,TC.white], ['b',w-.5,.35,L-2,0,4.0,0,TC.lgrey],
-    ...tWindows(L,w+.02,2.15,3.3,2.1,.35,2.6,TC.dark),
-    ['b',w-.6,1.0,.08,0,3.0,L/2-.08,TC.dark], ['b',w-.6,.3,.1,0,3.7,L/2-.1,TC.dgrey], ['b',w-.3,.6,.12,0,1.35,L/2-.12,TC.white], ['b',w-.4,.25,.2,0,.95,L/2-.15,TC.yellow],
-    ['b',.07,2.1,1.3,-w/2,2.1,L/2-3.2,TC.grey], ['b',.07,2.1,1.3,w/2,2.1,L/2-3.2,TC.grey] ]; } },
-  m861m:{ L:17, parts:L=>{ const w=2.9; return [...tBogies(L,w),
-    ['b',w,2.2,L-.4,0,2.75,0,TC.red], ['b',w,.7,L-.4,0,1.35,0,TC.white], ['b',w-.5,.35,L-1,0,4.0,0,TC.lgrey],
-    ...tWindows(L,w+.02,2.15,3.3,2.1,.35,1.4,TC.dark), ['b',.07,2.1,1.3,-w/2,2.1,0,TC.grey], ['b',.07,2.1,1.3,w/2,2.1,0,TC.grey] ]; } },
-  // 813/913 (fotka z Levíc): hore červený, dole biely pás; čelo so striebornou čiapkou, svetlosivý nárazník, žltý spodok
-  m813:{ L:14.2, parts:L=>{ const w=2.95; return [...tBogies(L,w),
-    ['b',w,1.95,L-.4,0,3.05,0,TC.red], ['b',w,.95,L-.4,0,1.6,0,TC.white], ['b',w-.3,.45,L-1.4,0,4.12,0,TC.lgrey],
-    ['b',w-.2,.55,L-6,0,.95,-.5,TC.dgrey],
-    ...tWindows(L-3.5,w+.02,2.5,3.45,1.6,.3,.4,TC.dark).map(q=>{ q=q.slice(); q[6]-=1.4; return q; }),
-    ...[-1,1].map(sd=>['b',.07,2.3,.9,sd*w/2,2.35,L/2-3.0,TC.grey]),
-    ['b',w-.5,1.0,.08,0,3.05,L/2-.1,TC.dark], ['b',w-.2,.5,.12,0,3.85,L/2-.12,TC.lgrey],                                       // čelo
-    ['b',w-.1,.8,.14,0,1.6,L/2-.12,TC.white], ['b',w-.3,.4,.2,0,1.05,L/2-.12,TC.lgrey], ['b',w-.3,.18,.22,0,.78,L/2-.12,TC.yellow] ]; } },
-  // 362 „Eso“: elektrická lokomotíva – červená, spodný strieborný pás, žltý spodok čela, zberače na streche
-  l362:{ L:16.8, parts:L=>{ const w=3.0; return [...tBogies(L,w),
-    ['b',w,1.8,L-.6,0,3.1,0,TC.red], ['b',w,.95,L-.6,0,1.75,0,TC.silver], ['b',w+.02,.12,L-.6,0,2.24,0,TC.red],
-    ['b',w-.3,.35,L-1.2,0,4.15,0,TC.lgrey],
-    ...[1,-1].flatMap(sd=>[['b',w-.4,.75,.08,0,3.35,sd*(L/2-.3),TC.dark], ['b',w-.2,.45,.1,0,2.6,sd*(L/2-.3),TC.white],
-      ['b',w-.2,.3,.2,0,1.1,sd*(L/2-.25),TC.yellow], ['b',1.7,.08,1.8,0,4.6,sd*(L/2-4.2),TC.dgrey], ['b',.08,.5,.08,0,4.4,sd*(L/2-4.2),TC.dgrey]]),
-    ...[-1,1].flatMap(sd=>[-1.2,0,1.2].map(z=>['b',.06,.5,.5,sd*w/2,3.2,z,TC.dark])),                                       // okrúhle okienka
-    ...[-1,1].map(sd=>['b',.06,.8,2.2,sd*w/2,3.3,-3,TC.dgrey]) ]; } },
-  // 754 „Okuliarnik“ (odstavená): rovnaké farby ZSSK, tmavé „okuliare“ na oboch čelách
-  l754:{ L:16.5, parts:L=>{ const w=3.0; return [...tBogies(L,w),
-    ['b',w,1.9,L-.6,0,3.0,0,TC.red], ['b',w,.95,L-.6,0,1.6,0,TC.white], ['b',w-.4,.45,L-4,0,4.15,0,TC.lgrey],
-    ...[1,-1].flatMap(sd=>[['b',w-.3,.8,.08,0,3.35,sd*(L/2-.3),TC.dark], ['b',w-.2,.6,1.4,0,3.45,sd*(L/2-1),TC.red],
-      ['b',.06,.75,1.0,-w/2,3.3,sd*(L/2-1.2),TC.dark], ['b',.06,.75,1.0,w/2,3.3,sd*(L/2-1.2),TC.dark], ['b',w-.2,.3,.2,0,1.0,sd*(L/2-.25),TC.yellow]]),
-    ...tWindows(L-5,w+.02,2.9,3.4,1.3,.5,.5,TC.grey) ]; } },
-  // 753 (ZSSK Cargo): skriňa „Okuliarnika“ v modrom so žltým pásom
-  l753:{ L:16.5, parts:L=>TRAIN_TYPES.l754.parts(L).map(p=>{ const q=p.slice(); if(q[7]===TC.red) q[7]=TC.blue; if(q[7]===TC.white) q[7]=TC.yellow; return q; }) },
-  // osobný vozeň ZSSK: červený s pásom okien, pod oknami biely pás, svetlosivá strecha
-  coach:{ L:24.5, parts:L=>{ const w=2.9; return [...tBogies(L,w),
-    ['b',w,2.1,L-.6,0,3.0,0,TC.red], ['b',w,.75,L-.6,0,1.6,0,TC.white], ['b',w-.4,.4,L-1,0,4.15,0,TC.lgrey],
-    ...tWindows(L,w+.02,2.45,3.35,1.25,.3,2.6,TC.dark),
-    ...[1,-1].flatMap(sd=>[['b',.07,2.4,.9,-w/2,2.4,sd*(L/2-1.4),TC.red],['b',.07,2.4,.9,w/2,2.4,sd*(L/2-1.4),TC.red],
-      ['b',.075,.5,.6,-w/2,3.5,sd*(L/2-2.4),TC.white]]) ]; } },
-  // 742 „Kocúr“: posunovacia lokomotíva – dlhá kapota a kabína, červeno-žltá
-  l742:{ L:13.6, parts:L=>{ const w=3.0; return [...tBogies(L,w),
-    ['b',2.2,2.1,L-4.6,0,2.2,-1.6,TC.red], ['b',w,2.9,2.8,0,2.55,L/2-2.2,TC.red], ['b',w+.02,.9,2.0,0,3.35,L/2-2.2,TC.dark],
-    ['b',w-.2,.2,3.0,0,4.1,L/2-2.2,TC.roof], ['b',2.22,.25,L-4.6,0,1.55,-1.6,TC.yellow], ['b',w,.3,L-.5,0,1.2,0,TC.yellow] ]; } },
-  // nákladné vozne
-  eas:{ L:14, parts:L=>{ const w=3.0; return [...tBogies(L,w),
-    ['b',w,.25,L-.6,0,1.3,0,TC.brown], ['b',.12,1.7,L-.6,-w/2+.06,2.25,0,TC.brown], ['b',.12,1.7,L-.6,w/2-.06,2.25,0,TC.brown],
-    ['b',w,1.7,.12,0,2.25,L/2-.36,TC.brown], ['b',w,1.7,.12,0,2.25,-L/2+.36,TC.brown], ['b',w-.3,.2,L-1,0,2.85,0,0x1b1b1b],
-    ...[-4,-1.3,1.3,4].flatMap(z=>[['b',.16,1.7,.2,-w/2,2.25,z,TC.rust],['b',.16,1.7,.2,w/2,2.25,z,TC.rust]]) ]; } },
-  tank:{ L:16, parts:L=>{ const w=2.9; return [...tBogies(L,w), ['b',w-.2,.3,L-.6,0,1.3,0,TC.black],
-    ['c',2.8,0,L-2.4,0,2.85,0,0x2b2d30], ['c',2.84,0,.3,0,2.85,L/2-1.2,0x3a3c40], ['c',2.84,0,.3,0,2.85,-L/2+1.2,0x3a3c40],
-    ['b',.8,.4,.8,0,4.35,0,0x2b2d30], ['b',w,.12,L-3,0,4.1,0,0x55585c] ]; } },
-  cont:{ L:19.7, parts:L=>{ const w=2.9, c=[0x2e6db4,0xc0392b,0x27ae60,0xd35400,0x7f8c8d,0x8e44ad][(Math.random()*6)|0], c2=[0x2e6db4,0xc0392b,0x7f8c8d,0xd4ac0d][(Math.random()*4)|0];
-    return [...tBogies(L,w), ['b',w,.3,L-.6,0,1.3,0,0x3b3f44], ['b',2.45,2.6,12.1,0,2.75,-3.2,c], ['b',2.45,2.6,6.0,0,2.75,6.2,c2]]; } },
-  hab:{ L:23, parts:L=>{ const w=3.0; return [...tBogies(L,w),
-    ['b',w,3.0,L-.8,0,2.85,0,TC.silver], ['b',w-.3,.5,L-1,0,4.35,0,TC.silver], ['b',w+.02,.35,L-.8,0,2.2,0,TC.blue],
-    ...[-1,0,1].flatMap(k=>[['b',w+.03,2.6,.12,0,2.8,k*6.6,0x8a9096]]) ]; } },
-};
-function trainMat(){ return TRAINS.mats || (TRAINS.mats=new THREE.MeshLambertMaterial({ vertexColors:true })); }
+function trainMat(){ return TRAINS.mats || (TRAINS.mats=new THREE.MeshLambertMaterial({ vertexColors:true, map:trmAtlas() })); }
 function trainCarMesh(type){
   const T=TRAIN_TYPES[type]; let G=TRAINS.geo[type];
-  if(!G || type==='cont'){ G=trainGeo(T.parts(T.L)); if(type!=='cont') TRAINS.geo[type]=G; }   // kontajnery: zakaždým iné farby
+  if(!G || type==='cont'){ G=T.geo(T.L); if(type!=='cont') TRAINS.geo[type]=G; }   // kontajnery: zakaždým iné farby
   const m=new THREE.Mesh(G,trainMat()); m.castShadow=true; m.receiveShadow=true; m.matrixAutoUpdate=false; scene.add(m); return m;
 }
 // súprava: zoznam [typ, otočený?]
 function trainConsist(kind){
   if(kind==='861') return [['m861',0],['m861m',0],['m861',1]];
-  if(kind==='813') return [['m813',0],['m813',1]];
+  if(kind==='813') return [['m813',0],['m913',1]];
   if(kind==='362' || kind==='754'){ const n=2+((Math.random()*3)|0), c=[[kind==='362'? 'l362' : 'l754',0]]; for(let i=0;i<n;i++) c.push(['coach',0]); return c; }
   if(kind==='freight'){ const n=10+((Math.random()*10)|0), pick=['eas','eas','tank','cont','cont','hab'], kind2=pick[(Math.random()*pick.length)|0], c=[['l753',0]];
     if(Math.random()<.3) c.push(['l753',0]);                                        // občas dvojica lokomotív
     for(let i=0;i<n;i++) c.push([Math.random()<.65? kind2 : pick[(Math.random()*pick.length)|0],0]); return c; }
   if(kind==='shunt'){ const c=[['l742',0]]; for(let i=0;i<4;i++) c.push([['eas','tank','eas','hab'][i],0]); return c; }
-  return [['m813',0],['m813',1]];
+  return [['m813',0],['m913',1]];
 }
 // koľajový graf (ako cestný: konce koľají sa dopoja na susednú koľaj priemetom) a výška koľaje (most/nájazd/terén)
 function railGraph(){
@@ -506,7 +423,7 @@ function trainDoor(T, x, z){
   let best=null, bd=1e9;
   for(const c of T.cars){ if(!c.mesh.visible || c.cx===undefined || /^l/.test(c.type)) continue;           // lokomotíva nemá dvere pre cestujúcich
     const ux=Math.cos(c.h), uz=Math.sin(c.h), rx=-uz, rz=ux, sd=((x-c.cx)*rx+(z-c.cz)*rz)<0? -1 : 1;
-    for(const a of [c.L/2-2.6, -(c.L/2-2.6)]){ const dx=c.cx+ux*a+rx*sd*2.0, dz=c.cz+uz*a+rz*sd*2.0, d=Math.hypot(dx-x,dz-z);
+    for(const a of TRAIN_TYPES[c.type].doors||[c.L/2-2.6, -(c.L/2-2.6)]){ const dx=c.cx+ux*a+rx*sd*2.0, dz=c.cz+uz*a+rz*sd*2.0, d=Math.hypot(dx-x,dz-z);
       if(d<bd){ bd=d; best={ x:dx, z:dz, ix:c.cx+ux*a, iz:c.cz+uz*a }; } } }
   return best;
 }

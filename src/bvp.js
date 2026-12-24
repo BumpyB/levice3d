@@ -97,10 +97,10 @@ function bvpTick(dt){
   const B=BVP, M=B.K, live=state==='drive' && !FOOT.on && carKey==='bvp'; bvpTracks(M,B.track); if(!live){ if(state!=='menu') return; M.tur.rotation.y=Math.sin(performance.now()/2600)*.5; return; }
   bvpCrush(dt); B.cd-=dt; if(B.rel>0){ B.rel-=dt; if(B.rel<=0){ B.am[B.w]=B.max[B.w]; } }
   // veža a hlaveň dobiehajú smer pohľadu
-  armsAimPoint(_bvA,900,9); M.tur.getWorldPosition(_bvB); const dx=_bvA.x-_bvB.x, dz=_bvA.z-_bvB.z, dy=_bvA.y-_bvB.y-.2, wantY=angWrap(car.h-Math.atan2(dz,dx)), wantP=Math.max(-.12,Math.min(1.1,Math.atan2(dy,Math.hypot(dx,dz))+carTilt.p*-Math.cos(wantY))), dY=angWrap(wantY-B.ty), mx=dt*2.1;
+  armsAimPoint(_bvA,900,9,B.w===2? 0 : BVP_W[B.w].v); M.tur.getWorldPosition(_bvB); const dx=_bvA.x-_bvB.x, dz=_bvA.z-_bvB.z, dy=_bvA.y-_bvB.y-.2, wantY=angWrap(car.h-Math.atan2(dz,dx)), wantP=Math.max(-.12,Math.min(1.1,Math.atan2(dy,Math.hypot(dx,dz))+carTilt.p*-Math.cos(wantY))), dY=angWrap(wantY-B.ty), mx=dt*2.1;
   B.ty+=Math.max(-mx,Math.min(mx,dY)); B.gp+=Math.max(-mx,Math.min(mx,wantP-B.gp)); B.rec=Math.max(0,B.rec-dt*6); M.tur.rotation.y=B.ty; M.gun.rotation.x=-B.gp; M.gun.position.z=.82-.09*B.rec;
   const W=BVP_W[B.w]; if(AIM.fire && B.cd<=0 && B.rel<=0 && B.am[B.w]>0) bvpFire(W,Math.abs(dY)<.06); if(B.am[B.w]<=0 && B.rel<=0) B.rel=B.relT[B.w];
-  armsHud(W.i+' '+W.n+(B.rel>0? ' · nabíjam '+Math.ceil(B.rel)+' s' : ' · '+B.am[B.w]));
+  armsHud(W.i+' '+W.n+(B.rel>0? ' · nabíjam '+Math.ceil(B.rel)+' s' : ' · '+B.am[B.w])+(ARMS.lock? ' · 🎯 vrtuľník' : ''));
 }
 function bvpFire(W, onAim){
   const B=BVP, M=B.K, mz=M.muz[B.w]; B.cd=1/W.rate; B.am[B.w]--; mz.getWorldPosition(_bvB); if(onAim) _bvC.subVectors(_bvA,_bvB).normalize(); else{ mz.getWorldDirection(_bvC); }

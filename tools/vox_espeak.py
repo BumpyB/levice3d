@@ -71,6 +71,7 @@ def lines():
             for t in SAY[lang][k]: [add(lang+g+i,t) for g in 'MF' for i in '01']
     for t in js_const('police-cops.js','COP_SAY')+['Au! Som zasiahnutý!']: [add('skM'+i,t) for i in '01']
     for t in js_const('landmarks.js','PROTEST_SAY'): add('skM0',t)
+    for t in js_const('xmas.js','XMS_SAY'): [add(w,t) for w in ('skM0','skF0')]      # návštevníci vianočných trhov
     for f in ('klacany.js','landmarks.js'):
         for m in re.findall(r'sayList:(\[[^\]]*\])',read(f)): [add('skM0',t) for t in re.findall(r"'([^']+)'",m)]
     for t in re.findall(r"'([^']+)'",' '.join(re.findall(r"\bsay\((?:A|U\.crew\[0\]),(.*?)\);",read('rescue.js')))): [add('skM'+i,t) for i in '01']

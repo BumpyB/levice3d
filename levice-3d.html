@@ -1092,7 +1092,9 @@
       background: #1b4f9c;
     }
 
-    #modeFoot .qualPick {
+    #modeFoot .qualPick,
+    #modeFoot .filmPick,
+    #modeFoot .zimPick {
       display: flex;
       gap: 6px;
     }
@@ -1354,17 +1356,23 @@
       padding: 6px 8px;
     }
 
-    #qualPick {
+    #qualPick,
+    #zimPick,
+    #filmPick {
       margin-top: 6px;
       gap: 6px;
     }
 
-    #qualPick button {
+    #qualPick button,
+    #zimPick button,
+    #filmPick button {
       min-width: 0;
       padding: 6px 4px;
     }
 
-    #qualPick button b {
+    #qualPick button b,
+    #zimPick button b,
+    #filmPick button b {
       font-size: 12.5px;
       letter-spacing: .5px;
     }
@@ -2357,6 +2365,7 @@
       visibility: visible;
     }
 
+    body.ldzima #ldStage,
     body.ldvid #ldStage {
       display: none;
     }
@@ -3494,6 +3503,10 @@
       <div class="pickHint" id="modeHint"><span class="kbOnly">← → a Enter, alebo </span>klikni na kartu · postavy, firmy a udalosti v príbehu sú vymyslené</div>
       <div id="modeFoot">Kvalita obrazu<span class="kbOnly"> · Q</span>
         <div class="qualPick"></div>
+        <span class="filmLab">Vzhľad<span class="kbOnly"> · F</span></span>
+        <div class="filmPick"></div>
+        <span>Obdobie<span class="kbOnly"> · Z</span></span>
+        <div class="zimPick"></div>
         <button type="button" id="credbtn">Autori a zdroje</button>
         <div id="modeCred"></div>
       </div>
@@ -3522,6 +3535,10 @@
       <div class="card side menuR">
       <div class="pickHint">Kvalita obrazu<span class="kbOnly"> · Q</span></div>
       <div class="pick qualPick" id="qualPick"></div>
+      <div class="pickHint filmLab">Vzhľad<span class="kbOnly"> · F</span></div>
+      <div class="pick filmPick" id="filmPick"></div>
+      <div class="pickHint">Ročné obdobie<span class="kbOnly"> · Z</span></div>
+      <div class="pick zimPick" id="zimPick"></div>
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
@@ -5471,6 +5488,7 @@
   <!-- vstavaný beat: Lava Ruka – Z levických ulíc, intro 30,0–40,667 s (4 takty, 90 BPM), mono WAV -->
   <script src="data/music-main.js"></script>
   <script src="data/music-menu.js"></script>
+  <script src="data/music-carol.js"></script>
   <!-- terén: DMR 5.0 © ÚGKK SR (CC BY 4.0) – výšky z leteckého laserového skenovania, mriežka 8 m, uint16 v cm nad base -->
   <script src="data/dem.js"></script>
   <!-- okolie Levíc (hranica mapy, cesty, polia, lesy, voda; terén 25 m) -->
@@ -5559,6 +5577,7 @@
   <script src="src/physics.js"></script>
   <script src="src/peds.js"></script>
   <script src="src/buses.js"></script>
+  <script src="src/train-models.js"></script>
   <script src="src/trains.js"></script>
   <script src="src/rail-extras.js"></script>
   <script src="src/rail-humps.js"></script>
@@ -5567,6 +5586,7 @@
   <script src="src/knock.js"></script>
   <script src="src/shadows.js"></script>
   <script src="src/quality.js"></script>
+  <script src="src/winter.js"></script>
   <script src="src/monuments.js"></script>
   <script src="src/estates.js"></script>
   <script src="src/siklos.js"></script>
@@ -5575,6 +5595,7 @@
   <script src="src/sports.js"></script>
   <script src="src/namestie.js"></script>
   <script src="src/square.js"></script>
+  <script src="src/xmas.js"></script>
   <script src="src/shops.js"></script>
   <script src="src/biedronka.js"></script>
   <script src="src/vinohrady.js"></script>
@@ -5620,10 +5641,12 @@
   <script src="src/jet-lock.js"></script>
   <script src="src/sam.js"></script>
   <script src="src/hud.js"></script>
+  <script src="src/carol.js"></script>
   <script src="src/audio.js"></script>
   <script src="src/batch.js"></script>
   <script src="src/texmem.js"></script>
   <script src="src/retro.js"></script>
+  <script src="src/film.js"></script>
   <script src="src/dev.js"></script>
   <script src="src/hitbox.js"></script>
   <script src="src/load-sound.js"></script>

@@ -2023,12 +2023,12 @@ Commit na `main`.
   - Háčik pre iné misie: `S.police(n,txt,{ caught:fn })` → `POLICE.caught`, `stoBusted` zavolá `fn` namiesto neúspechu. Policajti pešo vtedy nestrieľajú, hráča chytia rukami (`police-cops.js`). Náraz do Phantomu takúto naháňačku neprepíše.
   - Miesto scény vyberá `stmRoadside` (voľná krajnica najbližšie k hráčovi), nová postava `podpor` (podporučíčka).
 - **Vysielačka:** nový efekt `'vys'` (`voxRadio` vo `vox.js`): „kššt“ na začiatku a na konci, úzke pásmo, skreslenie, šum a krátke výpadky. Telefón má pôvodný zvuk, volá sa `'tel'` (predtým `'radio'`). Efekt vyberá `stoFx(id)`: postavy s `fx:'vys'` v `STO_CAST` (Nevoľník, hliadka, Vlado) a každý, kto volá hráčovi do BVP. Osobne hovoria bez efektu. Titulok má 📻, telefón 📱.
-- **Dopravné lietadlá nižšie (`airliners.js`):** 305 z 379 letov viedlo nad 10 km, stíhačka má strop 11 km nad terénom a L-39 vystúpi asi do 9,7 km. `alnAlt` stláča výšku nad 4 km, takže let má najviac 8 km (stred 7,4 km). Dáta ostali skutočné, kondenzačné stopy sa riadia skutočnou výškou (`ALN_ICE`).
+- **Dopravné lietadlá nižšie (`airliners.js`):** 305 z 379 letov viedlo nad 10 km, stíhačka má strop 11 km nad terénom a L-39 vystúpi asi do 9,7 km. `alnAlt` stláča výšku nad 4 km, takže let má najviac 8 km (stred 7,4 km). Dáta ostali skutočné, kondenzačné stopy sa riadia skutočnou výškou (`ALN_ICE`). **(Neplatí od 2026-12-24, pozri posledný záznam: skutočné výšky, strop 15 km.)**
 - **Hlasy:** 847 viet, 11 nových. `HARD` vo `voices.py` opravuje „pašťéta“ na „paštéta“ (model neprávom mäkčil t). Pri takej oprave treba vete dať nové semienko v `SEED`, inak sa vezme stará nahrávka z cache.
 
 **Overené (headless Chromium, GTX 1060):** `node --check`; chytenie na BMX aj pešo a dohratie misie, preskočenie scény cez Esc, únik po 45 s; v misii `kurier` je zatknutie ďalej neúspech, vo voľnej jazde stanica ako predtým; štart všetkých 28 misií bez chyby slučky; efekt má hlasitosť telefónu (−17 LUFS) a prepis cez Whisper vetám rozumie (chybovosť 0,07, telefón 0,05); let MiG-29 vedľa Airbusu v 7,4 km, zostrel a policajné MiGy.
 
-**Zostáva:** nahrávky ani vysielačku nikto nepočul. V arkáde sa dá strop 11 km prekonať, keď hráč stále ťahá nos hore (nemenené).
+**Zostáva:** nahrávky ani vysielačku nikto nepočul. V arkáde sa dá strop 11 km prekonať, keď hráč stále ťahá nos hore (nemenené). **(Neplatí od 2026-12-24, pozri posledný záznam: skutočné výšky, strop 15 km.)**
 
 ### 2026-12-23 (noc) – Claude Code: scenár príbehu na úpravy
 
@@ -2072,3 +2072,106 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 **Overené (headless Chromium, GTX 1060):** miesto stojaceho chodidla sa vo svete nepohne (bod dotyku v priemere 0,03–0,09 m/s pri chôdzi 1–5 m/s); snímky chôdze, behu, mierenia, úderov, nosenia, skoku a schodov; štart všetkých 28 misií bez chyby slučky; úvod s gaučom, závod, facky, BMX a menu; 12 postáv stojí 0,13 ms na snímku (bez IK 0,04); pešo v centre 60 fps ako predtým.
 
 **Zostáva:** na dotykovom zariadení neskúšané. Na dlaždenej ploche pri Jožovi Dlžobovi (Splátkový kalendár) sú topánky zapustené v dlažbe – výška postavy je rovnaká ako pred IK, plocha sa kreslí vyššie než `surfaceH`.
+
+### 2026-12-24 – Claude Code: filmový obraz ako voliteľný vzhľad
+
+- **Čo:** v menu pri kvalite obrazu je nová voľba „Vzhľad“ (klávesa F): POHĽADNICA (predvolená, doterajší retro obraz a detská obloha) a FILMOVÝ. Pamätá sa v `localStorage` `levice3dVzhlad`; `?film` a `?film=0` ju prebijú. Mobil a prehliadač bez WebGL2 ju neponúkajú (`filmCan`).
+- **`src/film.js`:** svet sa kreslí do cieľa HalfFloat s MSAA 4× a hĺbkou (`FILM.rt`), potom `filmWorld` (obloha, výmena farby hmly podľa smeru, opar, rozmazanie, lúče) a `filmEnd` (kabína navrch, žiara, výsledné farby). Kameru a hmlu zachytáva `scene.onBeforeRender`, lebo ďaleký dohľad a satelit ich menia len počas kreslenia. `retroBegin`/`retroEnd` ho volajú namiesto retra.
+- **Svetlá:** `filmBegin` každý snímok násobí `sun`, `hemi` a `DN.head`, ktoré predtým nastaví `dnUpdate` – poradie sa nesmie otočiť. Nakreslená obloha sa skryje len počas kreslenia (`filmHide`), podľa `SKY.sun.visible` mieria rakety.
+- **Kabína:** `ckpRender` volá `filmCockpit`, kým má cieľ ešte hĺbku sveta; kabína ide na priehľadný podklad.
+- **`streets.js`:** `ST_FILM_BODY` – kamienky, priečne škáry, stopy kolies a odlesk asfaltu; zapína uniforma `FILM.uOn`, materiál sa neprekompiluje.
+- **Overené (GTX 1060, 1920×1080):** v centre na tom istom mieste 53 fps oproti 56 v pohľadnici, čas JS rovnaký; jazda cez deň, pri západe a v noci, pešo, závod, MiG-29 zvonku, z kabíny a v satelite, misia rok45, prepínanie za behu, bez chýb v slučke.
+- **Odhad:** farby oblohy, oblaky a poloha mesiaca nie sú podľa fotiek.
+- **Zostáva:** stromy a domy sú stále hranaté; ďalšie možné kroky sú stmavenie kútov (AO), ostrejšie tiene zblízka a krajšie stromy. Výber vozidla (točne) kreslí ďalej retro.
+
+### 2026-12-24 – Claude Code: náraz na BMX nepodpáli auto
+
+- **`traffic.js` (`trafficCollide`):** na bicykli (`CAR.light`) sa nezapíše `C.crashV`, takže z auta nevznikne dymiaci ani horiaci vrak a neprídu hasiči; autá v príbehu tým pri náraze bicyklom neprídu ani o výdrž.
+- **Overené (headless Chromium, GTX 1060):** čelný náraz 24 m/s do NPC auta: na BMX 0 vrakov, autom M5 horiaci vrak ako predtým; bez chýb v slučke.
+- **Zostáva:** bicykel NPC auto stále trochu odsunie. Tankovací stojan po náraze bicyklom od 18 km/h ďalej vybuchne.
+
+### 2026-12-24 – Claude Code: zima – sneh a stromy bez lístia
+
+- **Čo:** v menu nová voľba „Ročné obdobie“ (klávesa Z): LETO a ZIMA. Pamätá sa v `localStorage` `levice3dSezona`; bez voľby rozhoduje kalendár (december až február = zima), `?zima` a `?leto` ju prebijú. Prepína sa za behu.
+- **`src/winter.js` (nový, `zim*`):** `zimPatch(m,druh)` doplní sneh do hotového materiálu (pred `alphatest_fragment`), množstvo riadi uniforma `ZIM.uSnow`; druhy sú v `ZIM_GLSL` (terén, ulica podľa `aSf`, plocha, strecha, strom, les zďaleka, satelit, zaparkované auto). Vnútri budov (`STP.in`) je 0. `zimPatchTree` prejde pevné stavby až po `staticBatchRun`; spoločný materiál `STATIC_FLAT` nahradí kópiou a `prsMat` vynechá, inak majú sneh na pleciach aj postavy.
+- **Stromy:** `zimKits` vyrobí druhú sadu `TREE_KIT` (kmeň, konáre, prekrížené plochy s vetvičkami z `zimTwigTex`), `zimTrees` vymení tvary na postavených dlaždiciach. Tieň vrhá `TREE_KIT.shadow` – len konáre.
+- **Vločky:** `zimFallInit`, kocka 44 m okolo kamery; skryté v budove, v garáži a nad 500 m.
+- **`daynight.js`:** kľúč shadera v `dnPatchFacade` obsahuje aj kľúč predošlej úpravy.
+- **Overené (headless Chromium, GTX 1060):** centrum, sídlisko, parkovisko, les, letisko, let, kabína, satelit, noc, filmový obraz, závod zvnútra, misia rok45, dotykový režim, prepínanie za behu; bez chýb. V centre pri 1920×1080 zima 10,7–11,1 ms na snímku, leto 10,2–10,7 ms.
+- **Odhad:** množstvo snehu a odhrnutie ciest.
+- **Zostáva:** voda nezamŕza; na skutočnom telefóne neskúšané; popínavé rastliny na pergolách ostali zelené.
+
+### 2026-12-24 – Claude Code: šmykľavé cesty a vypnuté fontány v zime
+
+- **Šmyk:** `zimGrip(onRoad)` vo `winter.js` vracia násobky a stropy (`ZIM_DRY`, `ZIM_ROAD`, `ZIM_SNOW`), `physics.js` ich použije pre brzdy, záber, zatáčanie a bočný šmyk. Hliadky majú v zime najvyššiu rýchlosť × 0,88 (`police-units.js`). BMX a BVP majú vlastnú fyziku, tá sa nemení.
+- **Fontány:** `sqrUpdate` v zime skryje trysky a vodné zvony na Námestí hrdinov; hladina fontány v Kozárovciach je zasnežená (`fountain.js`).
+- **Merané na rovnej ceste, leto / zima:** brzdná dráha zo 60 km/h 14,5 / 30,3 m, rozbeh 0–60 za 4,5 / 4,8 s, uhol šmyku sekundu po uvoľnení volantu 1,3 / 18,7°. Hodnoty priľnavosti sú odhad.
+- **Zostáva:** spomalenie hliadok sa samostatne netestovalo.
+
+### 2026-12-24 – Claude Code: vianočné trhy, stromček a ozdoby na lampách (`src/xmas.js`)
+
+- **Čo:** v zime je na Námestí hrdinov namiesto protestu 12 stánkov okolo kruhu, stromček, 6 svietiacich gúľ, adventný veniec, svetelné záclony na pergolách, 2 stolíky a 20 návštevníkov. V lete ostáva protest. 130 lámp do 340 m od námestia má svetelné ozdoby (7 motívov).
+- **`src/xmas.js` (nový, `xms*`):** `xmsBuild` (main.js po `buildProtesters`) postaví všetko do skupiny `XMS.g`: jedna sieť stánkov, jedna čečiny, jedna sieť bodov pre svetielka (`xmsLightMesh`), svetlo na dlažbe `xmsPools`. Počet svetiel v scéne sa nemení. `xmsSync` prepína viditeľnosť, kolízie (`b.ghost`) a ľudí; `xmsUpdate` beží po `zimUpdate`.
+- **Ľudia:** postavy v `PROTEST` majú `season` (`leto` protest, `zima` trhy); mimo sezóny sú v stave `off`. Nepovinné `who` a `fem` určujú označenie pri zásahu a hlas (`onfoot.js`, `vox.js`).
+- **Príbeh:** `S.hideProtest` skryje aj trhy (`xmsStory`), `stoClean` ich vráti.
+- **Lampy:** `xmsLampInit` volá `dnInitLamps`; `xmsLampParts` pridá ozdobu medzi diely lampy v `knock.js`, preto padá s ňou.
+- **Hlášky:** `XMS_SAY`, 10 nových nahrávok v `data/vox.js` cez `tools/voices.py`; zapojené vo `vox_espeak.py` a `screenplay.py`. Pozor: `voices.py` nepozná `--help`, hneď nahráva.
+- **Predlohy:** fotky používateľa (stánky, stromček, gule, pergoly); ozdoby lámp podľa výzdoby pražského Žižkova (prazska.drbna.cz, článok 906631), nakreslené nanovo.
+- **Odhad:** počet a poloha stánkov, výška stromčeka 13 m, rozmery gúľ, tovar, nápisy PUNČ a MEDOVNÍKY, farby svietiacich ozdôb. Ozdoby podľa Žižkova v Leviciach v skutočnosti nie sú.
+- **Overené (headless Chromium, GTX 1060):** deň, noc, prepnutie leto/zima, náraz do stánku, zrazenie návštevníka, pád a obnova lampy, misie Žatva a finále, rok 1938. Snímka v zime v noci 16,5 ms, rovnako ako v lete (obmedzené na 60 Hz).
+- **Zostáva:** `scenar.md` nemá nové hlášky: `screenplay.py --sync` hlási 2 nezapracované úpravy používateľa (Mačka vo vreci, riadky 162 a 163), preto sa nič neprepísalo. Na skutočnom telefóne neskúšané.
+
+### 2026-12-24 – Claude Code: zimné zábery na načítavacej obrazovke (drift BMW, vianočné trhy)
+
+- **Video `media/nacitanie.mp4`:** 16 klipov, 72 s, 11,5 MB (predtým 14, 63 s, 9,3 MB). Nové sú na konci: `drift` – dve M5 a M3 E46 okolo kruhového objazdu na Ludanskej ceste, `trhy` – Námestie hrdinov od obelisku k stromčeku. Pôvodné zábery sú skopírované bez prekódovania (snímky 0–1842 overené MD5).
+- **`tools/loadclips.js`:** scény `drift` a `trhy`; `zima:true` v scéne zapne zimu, ostatné sa vždy nahrávajú v lete. Nový režim `pripoj <scéna…>` pridá klipy na koniec hotového videa, keď pôvodné klipy v `/tmp/levice/zab` už nie sú (treba k nemu aj `nahraj mochovce`); výsledok je `/tmp/levice/zab/nacitanie-nove.mp4`, do `media/` ho treba skopírovať.
+- **Zvuk (`load-sound.js`):** pri prehrávaní videa (`zab`) hrá na mieste scén 9 a 10 vrava trhov so zvonkohrou a drift s motorom V10; kreslené scény 9 a 10 majú pôvodný zvuk. Poradie a názvy v `load-video.js`.
+- **Overené:** 2160 snímok bez medzier, prehliadač záberov, skutočné načítanie s klipom 15 a 16, hlasitosť klipov; bez chýb. Zvuk skontrolovaný len meraním a spektrom, nie posluchom.
+- **Záloha:** pôvodné video `/tmp/levice/nacitanie-pred-zimou.mp4` (do reštartu).
+
+### 2026-12-24 – Claude Code: výšky dopravných lietadiel, policajné MiGy, BVP proti vrtuľníku, historické lietadlá z letiska
+- **Dopravné lietadlá:** `alnAlt` je preč, letia v skutočnej výške z dát (7–12,2 km, medián 11 km). Strop stíhačky `SAT.ceil` 11 → 15 km (`satellite.js`). MiG-29 vystúpi na 12 km asi za minútu s forsážou, L-39 sa dostane len asi na 9,7 km.
+- **Menovky** (`alnHudDraw`): len do `ALN_TAG` = 3 km, menšie, bez vzdialenosti; ďalej je lietadlo označené len na mape.
+- **Policajný MiG** (`pmgFly`): predtým `lerp` medzi opačnými smermi neotáčal a stroj letel stále preč. Teraz sa kurz a sklon otáčajú zvlášť (max ~7,5 g), `T.turn` drží stranu otočky a na hráča pred nosom ide priamo.
+- **Okraj terénu vo výške:** `SAT_SKIRT` má ďalší krok 100 km, predtým bolo mimo stredu mapy vidno ostrý koniec terénu pred hmlou.
+- **Zostreliteľný policajný vrtuľník** (`helicopter.js`: `heliTarget`, `heliHurt`, `heliFall`; `arms.js`: `armsTargets`): každá strela hráča cez `armsFire`. Výdrž `HELI_HP` 80 je herný odhad: raketa 1 zásah, kanón ~6, guľomet ~55. Len vo vzduchu. `HELI.shot` bráni návratu do konca naháňačky; na heliport ho vráti `hflParkBack`. `armsAimPoint` má 4. parameter (rýchlosť strely kvôli predsunu) a pri zameriavači blízko vrtuľníka mieri naň (`ARMS.lock`, v HUD „🎯 vrtuľník“); platí aj pre Mi-8 hráča.
+- **B-534 a Bf 109** (`wbdRunway`, miesto `wbd` v `START_PLACES`): vo voľnej jazde len z prahu dráhy v Tekovskom Hrádku a zo zeme, aj po R a po havárii. Misie 1938 a 1945 začínajú vo vzduchu ako predtým (`wbdAir`).
+- **Overené v hre (GPU):** kanón na 90 m 9 rán, guľomet 59 rán, raketa na 90 aj 400 m jedna; zostrelený sa v tej istej naháňačke nevrátil, v ďalšej áno. Vzlet B-534 po 55 m, Bf 109 po 178 m, havária vráti na dráhu. Menovky 0,5 / 2,3 km áno, 3,6 / 9 km nie. Misie 1938 a 1945 znova hrané neboli.
+- **Zostáva:** dve úpravy používateľa v `scenar.md` (Mačka vo vreci) čakajú na „zapracuj scenár“.
+
+### 2026-12-24 – Claude Code: zimné video načítavania, letný drift, plyn historických lietadiel
+- **Dve videá po 15 klipoch, 67,5 s:** `media/nacitanie.mp4` (10,0 MB; pôvodných 14 letných klipov skopírovaných bez prekódovania + nový letný `drift`) a `media/nacitanie-zima.mp4` (10,8 MB, `CRF=31`; všetky scény v snehu, `trhy` namiesto `namestie`, `kombajn` namiesto `zatva`). Predošlé spoločné video (72 s, dva zimné klipy na konci) je nahradené.
+- **`tools/loadclips.js`:** `SEZONA=zima` prepne poradie (`ORDERS`), názvy klipov `klip-zima-…` aj výstup; `VSTUP=` určí video pre `pripoj`. Scéna `drift` má v lete dym z pneumatík, v zime sneh.
+- **Výber obdobia:** `loadVideoSeason()` v `load-video.js` (adresa → voľba v menu → kalendár), `winter.js` preberá `LV.zima`. V zime sa kým video nenabehne neukážu letné kreslené scény (`body.ldzima`). Ak video chýba (jednosúborová verzia) alebo je vynútené `?kreslene`, kreslené scény ostávajú letné.
+- **Zvuk (`load-sound.js`):** v zimnom videu bez vtákov a svrčkov, pri kombajne vietor a prechádzajúce auto; letný drift má hlasnejšie pískanie pneumatík. Merala sa len hlasitosť klipov, sluchom to nikto neoveril.
+- **Kombajn pri zastávke ul. M. Kukučína** je v zime zasnežený aj v hre: `zimSnowCap(root, hrúbka)` položí vrstvu snehu podľa tvaru stroja (mriežka výšok zhora), `zimOwnTree` dá vlastné materiály, `ZIM.only` = objekty viditeľné len v zime.
+- **B-534 a Bf 109:** plyn len PgUp / PgDn, aj na zemi; W/S je všade výškovka, brzda X (alebo PgDn pri stiahnutom plyne). Plyn drží nastavenú hodnotu. Na mobile ovláda plyn na zemi ďalej joystick, lebo iný ovládač plynu tam nie je. Shift = motor naplno ostal.
+- **Overené:** štyri spustenia (`?zima`, `?leto`, uložená voľba, kalendár) vybrali správne video bez chýb; vzlet oboch strojov cez PgUp, W na zemi plyn nepridá.
+- **Zálohy do reštartu:** `/tmp/levice/zimvid/`, `/tmp/levice/nacitanie-pred-zimou.mp4`.
+
+### 2026-12-24 – Claude Code: vianočná koleda v hudbe úvodu
+- **`data/music-carol.js`** (`LEVICE_CAROL_MUSIC`, MP3 112 kb/s, 64,7 s, 0,9 MB; vyrába `tools/carol.py`): „Rolničky“ (Jingle Bells, 1857, voľné dielo) – predohra 2 takty, sloha a refrén, druhá polovica refrénu dvojhlasne. Nástroje sú z hudby úvodu: harmonika a „um-pa“ podľa toho istého receptu, bicie vystrihnuté priamo z nahrávky (4 takty, 126,15 BPM). E dur, paralelná k cis mol pôvodnej skladby.
+- **`src/menu-music.js`:** `menuMusicTrack()` vyberie v zime koledu, v lete pôvodnú skladbu; `menuMusicSeason()` (volá `zimSet`) ju prehodí hneď po prepnutí obdobia v menu. Hudba pri jazde, naháňačke a zatknutí sa nemení.
+- **Overené:** 99 z 99 tónov melódie sedí podľa rozboru hotového zvuku; v hre hrá koleda pri načítaní aj v menu, prepínanie obdobia, M aj štart jazdy fungujú bez chýb. Sluchom to nikto neoveril.
+
+### 2026-12-24 – Claude Code: koleda počas jazdy zo zvukov beatu „Z levických ulíc“
+- **`src/carol.js`** (`carolRender(vzorky, sr)`, údaje `CAROL`): „Rolničky“ poskladané za behu zo zvukov hlavného beatu, bez ďalších dát. V každej šestnástine beatu znie jeden zvuk: melódiu hrajú tóny D E F G A (ostatné výšky sa preladia z najbližšieho), basa sa ladí podľa akordu, kopáky ostávajú. 90 BPM, F dur, 74,7 s: pôvodné 4 takty → druhá polovica slohy (8) → refrén (16, posledných 8 dvojhlasne).
+- **`src/audio.js`:** `stTrack()` dá v zime koledu, v lete beat; `musicSeason()` (volá `zimSet`) ju prehodí počas jazdy; `ST.raw` je pôvodný beat pred 8-bitovým zvukom, `ST.carol` hotová koleda (asi 14 MB v pamäti). Hudba naháňačky a zatknutia sa nemení. Koleda v menu ostáva.
+- **Overené:** 76 zo 76 tónov, odchýlka do 2 centov; v hre jazda, naháňačka a návrat, prepnutie obdobia, M bez chýb; poskladanie asi 0,1 s pri prvom štarte jazdy. Sluchom to nikto neoveril.
+
+### 2026-12-24 – Claude Code: Mi-8 štartuje z heliportu alebo z letiska
+- **Miesta štartu** `heliport` (Levice, nemocnica) a `letiskoMi8` (Tekovský Hrádok, prah dráhy), `veh:'mi8'` v `START_PLACES`; iné miesta sa pri Mi-8 neponúkajú.
+- **`heli-fly.js`:** `hflSpawn` stavia stroj na zem s vypnutým rotorom (medzerník vzlietne); R a havária vrátia na zvolené miesto, po nástupe pešo na bližšie z oboch. V misii a na historickej mape ostáva štart 40 m vo vzduchu. `hflFloor` pozná betón heliportu (je 0,75 m nad terénom), `hflPadClear` schová zaparkovaný policajný Mi-8, keď tam stojí hráč.
+- **Overené v hre:** ponuka miest, štart a vzlet z oboch, R na oboch, havária na heliporte, návrat policajného stroja po výbere iného vozidla; bez chýb. Misie s Mi-8 znova hrané neboli.
+
+### 2026-12-24 – Claude Code: nové modely vlakov
+- **`src/train-models.js`** (pred `trains.js`): `TC`, `TRAIN_TYPES` a stavebnica `trmKit` (`shell` = priečny profil po dĺžke so sklonom a zaoblením čela, `pane`/`win`/`port` na boku, `face`/`lamp` na čele, `bogie`, `buffers`; hladké normály do ~35°). Jeden vozeň = jedna sieť a spoločný `trainMat()`; čísla vozidiel sú v malom atlase `trmAtlas`, ostatné vrcholy mieria na jeho biele miesto.
+- **Predloha:** fotky z Wikimedia Commons (861 020, 813/913 041, 362 003, 754 011/065, 753 109, 742, Eas, Zacns, Habbiins). Podľa fotiek: tvary a nátery. Odhad: rozmery detailov, rozloženie okien a skriniek na streche, zadné dvere 813, kontajnerový vozeň (bez fotky). Logo ZSSK chýba.
+- **Zmeny oproti minulosti:** 861 meria 57,95 m (Žilinská univerzita) a má spoločné podvozky medzi vozňami; 813 je dvojnápravová, druhý vozeň je `m913`; 753 má náter podľa fotky 753 109 (červeno-krémová so žltým pásom, predtým vymyslená modro-žltá).
+- **362 a 813** majú na želanie používateľa ostré rohy čela (`r` 5–6 cm) a hranatú strechu.
+- **`TC.dark`** majú len okná, ktoré v noci svietia; sklá kabín rušňov sú `TC.glass`. `TRAIN_TYPES[typ].doors` = dvere pre cestujúcich (`trainDoor`), `.lamp` = poloha svetiel pre `dnUpdateTrainLights`. Dvere vozňa `coach` musia ostať na L/2 − 1,4 m (príchod v príbehu, `stiTrainDoor`).
+- **Trojuholníky:** 300–2 700 na vozidlo, nákladný vlak s 10 vozňami ~20 000; volaní kreslenia rovnako ako predtým.
+- **Overené (GPU):** všetky typy v hre cez deň, 861 a 754 v noci, jazda, dvere, obrat 362 v Leviciach, zima; bez chýb konzoly. FPS sa nemeralo, na telefóne neskúšané, celá úvodná scéna príbehu ani misia Nočný vlak neboli prehrané.
+- **Zostáva:** Trasy sú len dve: Hronský Beňadik – Levice – Beša a Hronský Beňadik – Levice – Tekovské Lužany (na Zlaté Moravce vlaky nejazdia).
+- **Videá načítavania s novým vlakom:** v `media/nacitanie.mp4` je vymenený len klip `klacany` (snímky 774–987 z 2025, ostatné sú bez prekódovania a zhodné podľa MD5; výbuch v prelínačke pol sekundy stojí). `media/nacitanie-zima.mp4` je znova spojené z klipov s novým `klacany` (`CRF=31`). Obe sa v hre prehrajú bez chýb. Pôvodné videá a skript výmeny (`vymena.py`) sú do reštartu v `/tmp/levice/vlaky/` (`zaloha/media/`).
+- **Sneh na vlakoch (`winter.js`, druh `V`; volá ho `dnPatchTrains`):** strecha, náklad a vodorovné plochy zasnežené, podvozok a spodok skrine poprášené, sklá (`TC.dark`, `TC.glass`) a nočné okná čisté. Vzor je v súradniciach vozňa, aby po idúcom vlaku neplával. Množstvo je odhad. Overené v hre: všetky typy cez deň, 861 v noci, návrat do leta. Zimné video načítavania má nový klip `klacany` so zasneženým vlakom.

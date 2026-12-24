@@ -46,7 +46,7 @@ function fntBuild(){
   const wallT=artRockTex(53,'#55605c',['#434d4a','#6d7874','#39423f','#7f8a86'],1.2);
   const wall=new THREE.MeshLambertMaterial({ map:wallT }); wall.userData.shared=true;
   const wallD=new THREE.MeshLambertMaterial({ map:wallT, side:THREE.DoubleSide }); wallD.userData.shared=true;
-  const pave=vmMat('fntP',0xe6dfcd), water=new THREE.MeshLambertMaterial({ color:0x8fd6d2, transparent:true, opacity:.82 }); water.userData.shared=true;
+  const pave=vmMat('fntP',0xe6dfcd), water=new THREE.MeshLambertMaterial({ color:0x8fd6d2, transparent:true, opacity:.82 }); water.userData.shared=true; zimPatch(water,'R');   // v zime ju zakryje sneh
   const marble=vmMat('fntM',0xf1efe8), stone=vmMat('fntD',0x4a524f);
   const add=(geo,mat,x,y,z,rx)=>{ const m=new THREE.Mesh(geo,mat); m.position.set(x,y,z); if(rx) m.rotation.x=rx; m.castShadow=true; m.receiveShadow=true; G.add(m); return m; };
   add(new THREE.CylinderGeometry(FNT_R_OUT,FNT_R_OUT,FNT_RIM_H,64,1,true),wall,0,FNT_RIM_H/2,0);              // vonkajší obklad

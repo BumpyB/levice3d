@@ -50,7 +50,7 @@ function* buildForestTile(t){
   // plocha korún a poloha stromov: v pracovnom vlákne (dlaždica zatiaľ čaká a stavajú sa iné), bez neho hneď tu
   const res=yield* forestResult(t,forestJob(t,kind,!t.fspots));
   if(res.pos.length){
-    if(!FOREST_MAT){ FOREST_MAT=new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }); FOREST_MAT.userData.shared=true; }
+    if(!FOREST_MAT){ FOREST_MAT=new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }); FOREST_MAT.userData.shared=true; zimPatch(FOREST_MAT,'F'); }
     const geo=new THREE.BufferGeometry();
     geo.setAttribute('position',new THREE.BufferAttribute(res.pos,3)); geo.setAttribute('color',new THREE.BufferAttribute(res.col,3));
     geo.setAttribute('normal',new THREE.BufferAttribute(res.nrm,3)); geo.computeBoundingSphere();

@@ -53,7 +53,7 @@ function voxUpdate(dt){
   const want= VOX.src? .35 : 1; if(Math.abs(want-VOX.duck)>.005){ VOX.duck+=(want-VOX.duck)*Math.min(1,dt*5); musicDuck(VOX.duck); }   // hudba pod rečou stíchne
 }
 /* ---------- krátke výkriky podľa situácie: chodci, cyklisti, hrdina ---------- */
-const VOX_FEM=p=>{ const L=p && p.k!==undefined && PRS.rec[p.k] && PRS.rec[p.k].L; return !!(L && L.fem); };
+const VOX_FEM=p=>{ if(p && p.fem!==undefined) return p.fem; const L=p && p.k!==undefined && PRS.rec[p.k] && PRS.rec[p.k].L; return !!(L && L.fem); };
 function voxPed(p, text){   // hlas k bubline chodca (peds.js say): jazyk + pohlavie, dvaja rôzni hovoriaci
   const t=performance.now(); if(t-VOX.last<350 || !p) return; const w=(p.lang||'sk')+(VOX_FEM(p)? 'F' : 'M')+((p.k||0)%2); VOX.last=t; voxPlay(w,text,{ at:p, ref:11, rate:.96+((p.k||0)%5)*.022, vol:1.1 });
 }

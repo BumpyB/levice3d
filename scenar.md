@@ -425,12 +425,15 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 159 · **POD ÚLOHOU:** Franto čaká pri soche ženy s husľami<br>W šliapeš · Shift šprint · medzerník skok
 - 160 · **Franto:** Ahoj moj! Ty si od Doda, že?
 - 161 · **Beťár:** Jokádo.
-- 162 · **Franto:** Lampa Jack Herer. Z Holandska.
+- 162 · **Franto:** Na. Tri krát lampa Jack Herer. Z Holandska.
 
 > Franto mu podá balíček.
 
-- 163 · **Franto:** Prvý ide Kaučovi do skejtparku. Snaž sa ich nestratiť.
+- 163 · **Franto:** Prvý ide do skejtparku. Snaž sa to nestratiť.
 - 164 · **Beťár:** Vyzerám jak troťo snáď?
+
+> Záber na Franta ako nemo pozerá.
+
 - 165 · **NÁPIS:** 📦 Máš tri balíčky
 
 #### Skejtpark: Kaučo

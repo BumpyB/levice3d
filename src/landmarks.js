@@ -1323,7 +1323,7 @@ function buildProtesters(){
       const tx=signTex[i%2];
       for(const back of [0,1]){ const b=new THREE.Mesh(signG,new THREE.MeshLambertMaterial({ map:tx })); b.position.set(.23,2.55,.2+(back? -.006 : .006)); if(back) b.rotation.y=Math.PI; g.add(b); } }
     g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); g.rotation.order='YXZ'; scene.add(g);
-    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, lift:.06, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk' });   // lift: dlažba kruhu je ~6 cm nad terénom
+    PROTEST.push({ g, x:p.x, z:p.z, x0:p.x, z0:p.z, h0:h, gy, y:0, lift:.06, st:'stand', t:0, vx:0, vz:0, vy:0, tilt:0, active:true, lang:'sk', season:'leto' });   // season: v zime sú tu trhy (xmas.js); lift: dlažba kruhu je ~6 cm nad terénom
   });
 }
 // zrážka s protestujúcim: odletí ako chodec (knock v peds.js), poleží, vstane a vráti sa na svoje miesto
@@ -1333,6 +1333,7 @@ function updateProtesters(dt, live){
   if(!PROTEST.length) return;
   const sp=Math.hypot(car.vx,car.vz), fx=Math.cos(car.h), fz=Math.sin(car.h);
   for(const p of PROTEST){
+    if(p.st==='off') continue;                                   // mimo sezóny (xmas.js)
     if(live && p.st==='stand'){
       const px=p.x-car.x, pz=p.z-car.z;
       if(Math.abs(px)<6 && Math.abs(pz)<6){

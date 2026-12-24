@@ -204,7 +204,7 @@ function driveUnit(P, dt, dist, psp){
   const rev=P.revT>0; if(rev){ P.revT-=dt; a=-a; }
   const smax=.62; P.steer+=(Math.max(-smax,Math.min(smax,a*1.6))-P.steer)*Math.min(1,dt*7);
   // rýchlosť: na dohľad ~137 km/h (ďaleko až ~150), mimo výhľadu ~166 km/h – Peugeot (187 km/h) im na rovinke ujde, BMW ľahko
-  const vmax=(seen? 38+Math.max(0,Math.min(4,(dist-90)/15)) : 46)*(POLICE.vk||1);   // vk: pomalšie hliadky v misiách (startPolice({ v }))
+  const vmax=(seen? 38+Math.max(0,Math.min(4,(dist-90)/15)) : 46)*(POLICE.vk||1)*(ZIM.on? .88 : 1);   // vk: pomalšie hliadky v misiách (startPolice({ v }))
   let vt= rev? -6 : Math.min(vmax, 7+(vmax-6)*Math.max(0,1-Math.abs(a)/1.1), 8+(vmax-2)*Math.max(0,1-turn/1.4));   // pred zákrutou spomalí
   if(wait) vt=0; if(!rev && sight) vt=Math.min(vt, psp+5+dist*.3);   // dobiehajú pomalšie
   if(!rev && sight && dist<10) vt=Math.min(vt, psp+Math.max(0,(dist-5)*1.8));     // pri aute drží rýchlosť (nevrazí doňho)

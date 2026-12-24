@@ -32,7 +32,7 @@ function pkdInit(){
   const mat=()=>{ const m=new THREE.MeshStandardMaterial({ vertexColors:true, side:THREE.DoubleSide, roughness:.4, metalness:.15, envMap:CAR.env, envMapIntensity:.7 }); m.userData.shared=true; return m; };
   const patch=(m,im)=>{ m.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aPnt; varying float vRub;').replace('#include <color_vertex>','vRub=max(0.,-aPnt); vColor=color;'+(im? '\n#ifdef USE_INSTANCING_COLOR\nvColor=mix(color,color*instanceColor,max(0.,aPnt));\n#endif' : ''));
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vRub;').replace('#include <roughnessmap_fragment>','float roughnessFactor=mix(roughness,1.,vRub);').replace('#include <metalnessmap_fragment>','float metalnessFactor=metalness*(1.-vRub);'); }; m.customProgramCacheKey=()=>'pkd'+im; return m; };
-  P.mat=patch(mat(),0); P.imat=patch(mat(),1);      // hromadné kreslenie farbí lak farbou kópie, sklá a plasty nie
+  P.mat=patch(mat(),0); P.imat=patch(mat(),1); zimPatch(P.mat,'C'); zimPatch(P.imat,'C');      // hromadné kreslenie farbí lak farbou kópie, sklá a plasty nie
   for(const D of L){ const M=P.M[D.key]={ D, geo:[pkdGeo(D,0),pkdGeo(D,1)], tint:new Map(), im:[] };
     for(let k=0;k<2;k++){ const I=new THREE.InstancedMesh(M.geo[k],P.imat,PKD_CAP[k]); I.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(PKD_CAP[k]*3),3); I.name='zaparkované autá'; I.frustumCulled=false; I.castShadow=k===0; I.receiveShadow=true; I.count=0; I.visible=false; scene.add(I); M.im.push(I); } }
   return P.ok=true;

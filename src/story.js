@@ -99,7 +99,7 @@ function stoClean(){
   STO.on=false; STO.failed=null; if(ARMS.noAlarm){ if(POLICE.on) stopPolice(); armsClear(); } ARMS.noAlarm=false; ARMS.onWreck=null; BMX.onBank=null; BVP.alarm=0;
   for(const A of STO.men) actFree(A); STO.men.length=0; STO.acts.clear(); STO.foes.length=0; for(const C of STO.cars.slice()) stoCarFree(C); for(const P of STO.park.slice()) stoParkFree(P);
   for(const o of STO.props){ if(o.parent) o.parent.remove(o); o.traverse(q=>{ if(q.geometry && !q.geometry.userData.shared) q.geometry.dispose(); }); } STO.props.length=0; for(const b of STO.boxes) if(b.B) b.B.ghost=true; STO.boxes.length=0;
-  for(const p of STO.hid||[]) { p.st='stand'; p.g.visible=true; } STO.hid=null; STO.F.length=0; STO.cq.length=0; STO.call=null; STO.care=null; STO.timer=null; STO.bar=null; STO.hold=0; STO.obj=STO.sub=''; stoMark(null); voxStop(); voxSubOff(); stoHudOff(); document.body.classList.remove('stoRun'); STO.M=null; STO.dead=false; hsmClear(); wbdFoesClear(); if(HIST.on && !HIST.stay) histLeave(); if(FOOT.dead){ FOOT.dead=false; FOOT.downT=0; FOOT.tilt=0; }
+  for(const p of STO.hid||[]) { p.st='stand'; p.g.visible=true; } STO.hid=null; xmsStory(false); STO.F.length=0; STO.cq.length=0; STO.call=null; STO.care=null; STO.timer=null; STO.bar=null; STO.hold=0; STO.obj=STO.sub=''; stoMark(null); voxStop(); voxSubOff(); stoHudOff(); document.body.classList.remove('stoRun'); STO.M=null; STO.dead=false; hsmClear(); wbdFoesClear(); if(HIST.on && !HIST.stay) histLeave(); if(FOOT.dead){ FOOT.dead=false; FOOT.downT=0; FOOT.tilt=0; }
 }
 // prehra v boji alebo zatknutie: namiesto nemocnice / stanice opakovanie misie; startPolice({ caught:fn }) = misia má pre chytenie vlastný priebeh a nekončí sa
 function stoDown(why){ if(!STO.on) return false; const F=FOOT; F.dead=true; STO.dead=true; F.hp=0; F.fire=false; F.aimHeld=false; F.downT=99; footAmmoHud(); stoFail(why||'Zastrelili ťa'); return true; }
@@ -443,7 +443,7 @@ function stoApi(run){
   S.time=k=>{ DN.t= k==='night'? DN.T*.7 : k==='dusk'? DN.T*.598 : k==='dawn'? DN.T*.96 : 60; STO.hold= k==='dusk'? DN.T*.604 : 0; }; S.weapon=w=>{ if(w!=='fist') STO.lend[w]=1; footWpnSet(w); };      // zbraň na misiu; natrvalo ju dáva až gain.arm
   S.ask=async (q,a,b)=>{ ok(); let r=null; gameAsk(q,()=>{ r=true; },()=>{ r=false; },true,[a,b]); while(r===null){ await new Promise(f=>setTimeout(f,60)); if(run!==STO.run) throw STO_ABORT; } return r; };
   S.flag=(k,v)=>{ STO.sv.flag[k]=v===undefined? 1 : v; stoSave(); }; S.fade=on=>stoFade(on);
-  S.hideProtest=()=>{ const L=PROTEST.filter(p=>p.st==='stand' && Math.hypot(p.x-526,p.z+438)<220); STO.hid=(STO.hid||[]).concat(L); for(const p of L){ p.st='gone'; p.t=1e9; p.g.visible=false; } };
+  S.hideProtest=()=>{ xmsStory(true); const L=PROTEST.filter(p=>p.st==='stand' && Math.hypot(p.x-526,p.z+438)<220); STO.hid=(STO.hid||[]).concat(L); for(const p of L){ p.st='gone'; p.t=1e9; p.g.visible=false; } };
   return S;
 }
 // reč do ucha: jedna veta za druhou, titulok s menom

@@ -106,7 +106,7 @@ function vehTakeBike(c){
 }
 
 /* ---------- nápoveda kláves podľa vozidla (H) ---------- */
-const VEH_WBD='<b>W / S</b> alebo <b>↑ / ↓</b> – výškovka (nos dole / hore) · <b>A / D</b> alebo <b>← / →</b> – krídelká (náklon) · <b>Q / E</b> – smerovka<br><b>Ľavé tlačidlo</b> / <b>medzerník</b> – paľba · <b>pravé</b> / <b>B</b> – bomba · <b>myš</b> – rozhliadanie · <b>koliesko</b> – vzdialenosť kamery<br><b>PgUp / PgDn</b> – plyn · <b>Shift</b> – motor naplno · <b>X</b> – klapky a brzda<br>Na zemi: <b>W</b> – plyn · <b>S</b> – brzda · <b>E</b> – vystúpiť<br><b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu';
+const VEH_WBD='<b>W / S</b> alebo <b>↑ / ↓</b> – výškovka (nos dole / hore) · <b>A / D</b> alebo <b>← / →</b> – krídelká (náklon) · <b>Q / E</b> – smerovka<br><b>Ľavé tlačidlo</b> / <b>medzerník</b> – paľba · <b>pravé</b> / <b>B</b> – bomba · <b>myš</b> – rozhliadanie · <b>koliesko</b> – vzdialenosť kamery<br><b>PgUp / PgDn</b> – plyn · <b>Shift</b> – motor naplno · <b>X</b> – klapky a brzda<br>Na zemi: <b>PgUp / PgDn</b> – plyn · <b>X</b> – brzda · <b>E</b> – vystúpiť<br><b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu';
 const VEH_HINT={
   bmx:'<b>W</b> – šliapať (rýchlo ťukaj alebo drž <b>Shift</b> = šprint) · <b>S</b> – brzda · <b>A / D</b> – riadenie · <b>C</b> – ručná brzda<br><b>↑ / ↓</b> – náklon dopredu, dozadu (dozadu = po zadnom kolese) · <b>Medzerník</b> – skrčiť sa a pustením vyskočiť (dlhšie = vyššie)<br>'+
     'Vo vzduchu: <b>A / D</b> točenie · <b>↑ / ↓</b> salto · <b>medzerník + A</b> barspin, <b>+ D</b> tailwhip, <b>+ W</b> superman, <b>+ S</b> no-hander, sám tabletop<br>'+

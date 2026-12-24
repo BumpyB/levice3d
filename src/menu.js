@@ -150,9 +150,9 @@ function menuChooseVehicle(i){
   menuFocus(i);
   MENU.kind=C.kind;
   if(C.kind==='car') useCar(C.car, true);
-  const P=START_PLACES.find(p=>p.key===startPlace);
-  const key= (P && P.key!=='pribeh' && P.veh===C.kind && P.at())? startPlace : (START_PLACES.find(p=>p.veh===C.kind && p.at())||{}).key;
-  buildPlacePick(C.kind);
+  const P=START_PLACES.find(p=>p.key===startPlace), kind=C.car && CAR_MODELS[C.car].wbd? 'wbd' : C.car==='mi8'? 'mi8' : C.kind;   // historické lietadlá len z letiska, Mi-8 z heliportu alebo letiska
+  const key= (P && P.key!=='pribeh' && P.veh===kind && P.at())? startPlace : (START_PLACES.find(p=>p.veh===kind && p.at())||{}).key;
+  buildPlacePick(kind);
   if(key) setStartPlace(key);
   MENU.orbit=0;
   menuPhase('place');
@@ -170,7 +170,7 @@ function menuKey(e){
     if(/^(Arrow|Key[WASD]$)/.test(c)){ e.preventDefault(); menuModeFocus(/Left|Up|KeyA|KeyW/.test(c)? 0 : 1); }
     else if(e.repeat) return;
     else if(/^(Space|Enter|NumpadEnter)$/.test(c)){ e.preventDefault(); if(MENU.modes.length) menuChooseMode(MENU.mode); else menuPhase('veh'); }
-    else if(c==='KeyQ') qualNext();
+    else if(c==='KeyQ') qualNext(); else if(c==='KeyF' && filmCan()) filmSet(FILM.off); else if(c==='KeyZ') zimSet(!ZIM.on);
     else if(c==='Escape') document.getElementById('modeCred').classList.remove('on');
     return;
   }
@@ -190,6 +190,8 @@ function menuKey(e){
   if((c==='Escape'||c==='Backspace') && !e.repeat){ e.preventDefault(); menuPhase('veh'); return; }
   if((c==='Space'||c==='Enter'||c==='NumpadEnter') && !e.repeat){ e.preventDefault(); startDrive(); return; }
   if(e.repeat) return;
+  if(c==='KeyF' && filmCan()){ filmSet(FILM.off); return; }   // vzhľad: pohľadnica / filmový (film.js)
+  if(c==='KeyZ'){ zimSet(!ZIM.on); return; }   // leto / zima (winter.js)
   if(c==='KeyQ'){ qualNext(); return; }   // kvalita obrazu (quality.js)
   if(/^(ArrowDown|ArrowUp|KeyS|KeyW)$/.test(c)){
     const bs=[...document.querySelectorAll('#placePick button')], i=bs.findIndex(b=>b.dataset.place===startPlace);

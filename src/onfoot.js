@@ -385,7 +385,7 @@ function footHumans(){
   if(typeof CYCLISTS!=='undefined') for(const c of CYCLISTS) if(c.r && !c.fall && c.mesh.visible)                   // cyklisti (cyclists.js)
     L.push({ x:c.x, z:c.z, y:c.y, ht:1.95, who:'cyklista', hit:(d,k)=>{ c.P.shot=k>=1; const v=5*k; cycKnock(c, v, { vx:d.x*v, vz:d.z*v, x:c.x-d.x, z:c.z-d.z }); } });
   if(typeof PROTEST!=='undefined') for(const p of PROTEST) if(p.st==='stand' || p.st==='walk')                       // dav na námestí, pred Deska barom, Kľačany (landmarks.js)
-    L.push({ x:p.x, z:p.z, y:p.gy+p.y, ht:1.8, who:'protestujúci', hit:(d,k)=>{ p.shot=k>=1;   // päsťou zbitý vstane, zastrelený leží
+    L.push({ x:p.x, z:p.z, y:p.gy+p.y, ht:1.8, who:p.who||'protestujúci', hit:(d,k)=>{ p.shot=k>=1;   // päsťou zbitý vstane, zastrelený leží
       Object.assign(p,{ st:'fly', vx:d.x*2*k, vz:d.z*2*k, vy:1.5*k, y:.05, spin:rnd(-1,1)*k });
       say(p, pick(Math.random()<.5? (p.sayList||PROTEST_SAY) : SAY.sk.hit)); } });
   return L;

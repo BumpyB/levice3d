@@ -251,7 +251,7 @@ function trafficCollide(){
     const Jx=-j*wx/m, Jz=-j*wz/m, rX=fx*cxl-fz*cyl, rZ=fz*cxl+fx*cyl;   // ráz na NPC v mieste dotyku (r od stredu auta)
     const K=C.kn||(C.kn={ vx:nvx, vz:nvz, w:0, t:0 });
     K.vx+=Jx; K.vz+=Jz; K.w=Math.max(-2.5,Math.min(2.5,K.w+(rX*Jz-rZ*Jx)/(1.6*C.hl*C.hl/4)*.45)); K.t=0;
-    C.v=Math.hypot(K.vx,K.vz); C.brake=true; C.crashV=Math.max(C.crashV||0,-vn);
+    C.v=Math.hypot(K.vx,K.vz); C.brake=true; if(!CAR.light) C.crashV=Math.max(C.crashV||0,-vn);   // bicykel auto nerozbije – nesmie z neho ostať horiaci vrak
     if(-vn>3) thud(Math.min(1,-vn/15));
   }
 }

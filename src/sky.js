@@ -21,7 +21,7 @@ function buildHorizon(){
     }
     const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
     g.setAttribute('color',new THREE.Float32BufferAttribute(col,3)); g.setIndex(idx);
-    const m=new THREE.Mesh(g,new THREE.MeshBasicMaterial({ vertexColors:true, fog:false, side:THREE.DoubleSide }));
+    const m=new THREE.Mesh(g,zimPatchHorizon(new THREE.MeshBasicMaterial({ vertexColors:true, fog:false, side:THREE.DoubleSide })));
     m.frustumCulled=false; scene.add(m); HORIZON.layers.push({ o:m, f:1-R/H.d[b] });
   }
   // chladiace veže (Iterson, 125 m) – nie sú vrstvou s paralaxou: každá sa kladie podľa skutočného smeru a vzdialenosti od kamery

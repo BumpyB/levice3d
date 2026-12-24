@@ -527,7 +527,7 @@ const SOUNDTRACK={
   // rate = vzorkovacia frekvencia v Hz (11025 = jasnejšie, 5512 = viac „chrčí"); null = vypnuté
   bit8:{ bits:6, rate:8000, mono:true }
 };
-const ST={ name:null, bytes:null, buffer:null, loop:{start:0,end:0}, node:null, gain:null, token:0 };
+const ST={ name:null, bytes:null, buffer:null, raw:null, carol:null, loop:{start:0,end:0}, node:null, gain:null, token:0 };
 const defLoop=()=>({ start:SOUNDTRACK.loopStart, end:SOUNDTRACK.loopEnd });
 function stLabel(txt){
   document.getElementById('stName').textContent= txt || (ST.name ? ST.name+(SOUNDTRACK.bit8?' (8-bit slučka)':' (slučka)') : 'generovaný beat');
@@ -535,7 +535,7 @@ function stLabel(txt){
 function stSet(name, bytes, loop){
   const wasPlaying=Music.playing;
   if(wasPlaying) Music.stop();
-  Object.assign(ST,{ name, bytes, buffer:null, loop:loop||{start:0,end:0}, token:ST.token+1 });
+  Object.assign(ST,{ name, bytes, buffer:null, raw:null, carol:null, loop:loop||{start:0,end:0}, token:ST.token+1 });
   stLabel();
   if(wasPlaying) Music.start();
 }
@@ -579,10 +579,18 @@ function cutLoop(b, loop){
   chans.forEach((d,c)=>out.copyToChannel(d,c));
   return out;
 }
+// skladba do jazdy: v lete beat, v zime koleda poskladaná z jeho zvukov (carol.js); poskladá sa raz, pri prvom použití v zime
+function stTrack(){
+  if(!ZIM.on || !ST.raw || ST.name!==SOUNDTRACK.title) return ST.buffer;
+  if(!ST.carol){ const d=carolRender(ST.raw.getChannelData(0),ST.raw.sampleRate), b=audio.ctx.createBuffer(1,d.length,ST.raw.sampleRate); b.copyToChannel(d,0); ST.carol=cutLoop(b,{ start:0, end:0 }); }
+  return ST.carol;
+}
+// zmena ročného obdobia počas jazdy (zimSet, winter.js)
+function musicSeason(){ if(Music.playing && ST.node){ Music.stop(); Music.start(); } }
 function stStart(){
   const go=()=>{                               // Web Audio – slučka bez medzery
     if(!Music.playing || ST.node || !ST.buffer) return;
-    const s=audio.ctx.createBufferSource(); s.buffer=ST.buffer; s.loop=true;   // buffer = len úsek slučky
+    const s=audio.ctx.createBufferSource(); s.buffer=stTrack(); s.loop=true;   // buffer = len úsek slučky
     const g=audio.ctx.createGain(); g.gain.value=SOUNDTRACK.mainVolume*MUSIC_DUCK;
     s.connect(g); g.connect(audio.master);
     s.start();
@@ -593,7 +601,7 @@ function stStart(){
   stLabel('načítavam '+ST.name+'…');
   audio.ctx.decodeAudioData(ST.bytes.slice(0)).then(b=>{
     if(ST.token!==tok) return;
-    ST.buffer=cutLoop(b, ST.loop); ST.bytes=null; stLabel(); go();
+    ST.buffer=cutLoop(b, ST.loop); ST.raw=b; ST.bytes=null; stLabel(); go();
   }).catch(e=>{
     console.warn('Soundtrack sa nedá dekódovať:',e);
     if(ST.token!==tok) return;

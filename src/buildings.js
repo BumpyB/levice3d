@@ -201,7 +201,7 @@ function bldInit(){
     let bd=110; for(const l of WORLD.landmarks) if(l.kind==='memorial'){ const c=centroid(l.pts), d=Math.hypot(c.x-A.x,c.z-A.z); if(d<bd){ bd=d; WORLD.squareC=c; } } }
   BLD_TEX=buildingTextures();
   BLD_MATS=BLD_TEX.map(t=>{ const m=new THREE.MeshLambertMaterial({ map:t, vertexColors:true }); m.userData.shared=true; return m; });
-  BLD_ARR=bldArrayMat();
+  BLD_ARR=bldArrayMat(); if(BLD_ARR) zimPatch(BLD_ARR,'R');   // sneh na strechách (winter.js)
   BLD_CEN=WORLD.cen0 || WORLD.fountain || (WORLD.castle? {x:WORLD.castle.cx, z:WORLD.castle.cz} : {x:0,z:0});
   // kostol v Hronských Kľačanoch má vlastný model (buildKlacanyChurch)
   { const K=project(48.24065,18.5708); for(const b of WORLD.buildings) if(b.kind==='church' && /Božského Srdca/.test(b.name||'') && Math.hypot(b.cx-K.x,b.cz-K.z)<1500) b.custom='klacany'; }
@@ -677,6 +677,7 @@ async function buildTrees(){
     const T=new THREE.CylinderGeometry(.18,.28,3.4,3,1,true); T.translate(0,1.7,0); const ball=(r,sy,y,n)=>{ const g=new THREE.SphereGeometry(r*1.1,5,n); g.scale(1,sy/1.06,1); g.translate(0,y,0); return g; };
     const cone=new THREE.ConeGeometry(2.2,7.6,5,1,true); cone.translate(0,5.2,0); const pop=ball(1,1,0,3); pop.translate(0,0,0); pop.scale(1.7,10.5,1.7); pop.translate(0,14.5,0);
     TREE_KIT.low={ crown:withTrunk(ball(2.8,.85,5.5,2),1,1,T), cone:withTrunk(cone,1,1,T), bush:withTrunk(ball(1.15,.75,.75,2),0), poplar:withTrunk(pop,1.3,2.55,T) }; }
+  zimKits();   // zimné tvary bez lístia (winter.js)
   const cnt=[0,0,0,0,0,0]; for(let i=0;i<TREES.n;i++) cnt[TREES.type[i]]++;
   console.log('Stromy'+(lid?' (DMP 1.0)':' (OSM)')+': '+TREES.n+' ('+['leaf','conifer','fruit','bush'].map(t=>t+' '+cnt[TI[t]]).join(', ')+')');
 }

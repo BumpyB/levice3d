@@ -34,14 +34,37 @@ function stTexture(){
   t.generateMipmaps=true; t.anisotropy=Math.min(IS_TOUCH? 2 : 8,renderer.capabilities.getMaxAnisotropy()); t.needsUpdate=true;
   return STREETS.tex=t;
 }
+// filmový obraz: asfalt s kamienkami, zaliatymi škárami a olejovou stopou, drsnosť zrna láme slnko (odlesk oproti slnku)
+const ST_FILM_BODY=`
+    if(uFilm>.5 && (k==1.0 || k==8.0 || k==6.0 || k==2.0)){
+      float dd=length(vViewPosition), nr=smoothstep(38.0,6.0,dd);
+      vec2 q1=vStP/.92; float a0=texture2D(uSt,q1).r, ax=texture2D(uSt,q1+vec2(1.6/512.0,0.)).r, az=texture2D(uSt,q1+vec2(0.,1.6/512.0)).r;
+      stSl=vec2(a0-ax,a0-az)*(k==2.0? .5 : 1.1)*(.35+.65*nr); stSp=k==2.0? .55 : k==6.0? .5 : 1.;
+      if(k!=2.0){ c*=1.0+(a0-.5)*.55*nr; c+=vec3(.10,.095,.085)*smoothstep(.70,.86,a0)*nr; }           // svetlé kamienky
+      if(k!=6.0 && k!=2.0){
+        float lane=abs(la-vSf.z*.5);
+        c*=1.0-.13*smoothstep(.45,.0,abs(lane-.78))*(.5+b2);                                              // stopy kolies tmavšie a hladšie
+        stSp*=1.0+.35*smoothstep(.55,.0,abs(lane-.78))*(.4+b2);
+        c*=1.0-.08*smoothstep(.30,.0,lane+(gr-.5)*.2)*smoothstep(.35,.7,b2);                              // olej uprostred pruhu
+        float jy=fract(vSf.y/27.0+floor(vSf.z*7.0)*.37), js=abs(jy-.5)*27.0+(b2-.5)*.25;                 // priečna škára
+        float tar=smoothstep(.075,.045,js)*smoothstep(45.0,18.0,dd);
+        c=mix(c,vec3(.17,.17,.18),tar*.62); stSp*=1.0+1.1*tar; stSl*=1.0-.8*tar; } }`;
+function stFilmPatch(sh){
+  sh.uniforms.uFilm=FILM.uOn;
+  sh.fragmentShader=sh.fragmentShader.replace('#include <specularmap_fragment>','float specularStrength=stSp;')
+    .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\nnormal=normalize(normal-(viewMatrix*vec4(stSl.x,0.,stSl.y,0.)).xyz);')
+    .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
+  { float fr=pow(1.-clamp(dot(normalize(vViewPosition),normal),0.,1.),5.); totalEmissiveRadiance+=fogColor*fr*.16*min(stSp,1.5); }`);   // obloha pod plochým uhlom
+}
 function stPatch(sh){
   sh.uniforms.uSt={ value:stTexture() };
   sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute vec4 aSf; varying vec4 vSf; varying vec2 vStP;')
     .replace('#include <project_vertex>','#include <project_vertex>\nvSf=aSf; vStP=position.xz;');
-  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uSt; varying vec4 vSf; varying vec2 vStP;')
+  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform sampler2D uSt; varying vec4 vSf; varying vec2 vStP;'+'\nfloat stSp; vec2 stSl; uniform float uFilm;')
     .replace('#include <color_fragment>',`#include <color_fragment>
   { float k=floor(vSf.w+.5), la=abs(vSf.x), e=vSf.z-la;
-    float gr=texture2D(uSt,vStP/2.3).r, bl=texture2D(uSt,vStP/37.0).g, b2=texture2D(uSt,vStP/7.3).g, ck=texture2D(uSt,vStP/9.0).b, pv=texture2D(uSt,vSf.xy/1.6).a;
+    float gr=texture2D(uSt,vStP/2.3).r; stSp=0.; stSl=vec2(0.);
+    float bl=texture2D(uSt,vStP/37.0).g, b2=texture2D(uSt,vStP/7.3).g, ck=texture2D(uSt,vStP/9.0).b, pv=texture2D(uSt,vSf.xy/1.6).a;
     vec3 c=diffuseColor.rgb;
     if(k==1.0 || k==8.0 || k==6.0){                       // asfalt (6 = chodník, 8 = cesta mimo mesta)
       c*=(.80+.40*gr)*(.80+.40*bl);
@@ -63,7 +86,9 @@ function stPatch(sh){
     else if(k==7.0){ c*=(.84+.32*gr)*(.84+.32*bl); float j=abs(fract(vSf.y/2.0)-.5)*2.0; if(j>.985) c*=.62; if(e<.02 && la>.01) c*=.75; }
     else if(k==9.0){ c*=(.84+.32*gr)*(.88+.24*b2); if(abs(fract(vSf.y)-.5)>.485) c*=.6; }
     else if(k==10.0){ float j=fract(vSf.y/.34); c*=(.86+.28*gr)*(j<.16? .52 : j<.3? 1.12 : .96); }
+    ${IS_TOUCH? '' : ST_FILM_BODY}
     diffuseColor.rgb=c; }`);
+  if(!IS_TOUCH) stFilmPatch(sh);
 }
 // siete ulice: vrstvy [[builder, farba], …] v jednej sieti (poradie = poradie kreslenia), farba vo vrcholoch, povrch v aSf
 function stMesh(L, order){
@@ -75,8 +100,8 @@ function stMesh(L, order){
     o+=n; }
   const geo=new THREE.BufferGeometry(); geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('color',new THREE.BufferAttribute(C,3)); geo.setAttribute('aSf',new THREE.BufferAttribute(S,4));
   geo.setIndex(tot>65535? new THREE.Uint32BufferAttribute(I,1) : new THREE.Uint16BufferAttribute(I,1)); geo.computeVertexNormals(); geo.computeBoundingSphere();
-  let m=STREETS.mat.get('st'); if(!m){ m=new THREE.MeshPhongMaterial({ color:0xffffff, vertexColors:true, specular:0x000000, shininess:1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 });
-    m.name='ulica'; m.userData.shared=true; m.onBeforeCompile=stPatch; STREETS.mat.set('st',m); }
+  let m=STREETS.mat.get('st'); if(!m){ m=new THREE.MeshPhongMaterial({ color:0xffffff, vertexColors:true, specular:!IS_TOUCH? 0x1c1c1c : 0x000000, shininess:!IS_TOUCH? 16 : 1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 });
+    m.name='ulica'; m.userData.shared=true; m.onBeforeCompile=stPatch; zimPatch(m,'S'); STREETS.mat.set('st',m); }
   const M=new THREE.Mesh(geo,m); M.renderOrder=order; M.receiveShadow=true; sceneAdd(M); return M;
 }
 

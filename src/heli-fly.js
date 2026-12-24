@@ -29,12 +29,20 @@ function hflView(alt, dt){
   if(alt>45) wbdView(true); const go=WBD.view && alt>28; F.view+=((go? 1 : 0)-F.view)*Math.min(1,dt*(go? .7 : 1.4)); if(!go && F.view<.01){ if(WBD.view){ F.view=0; wbdView(false); } return; }
   histFog(alt); const b=qual().fog, k=F.view, f=scene.fog; f.far=b+(f.far-b)*k; f.near=b*260/950+(f.near-b*260/950)*k;
 }
-// štart z menu a R: visí 40 m nad miestom, nie medzi domami
-function hflSpawn(){ hflReset(); car.vx=car.vz=0; car.y=hflFloor(car.x,car.z,1e4)+40; HFL.agl=40; HFL.rw=20; AIM.y=car.h; }
-// podlaha pod vrtuľníkom: terén, mostovka alebo strecha, ktorá je pod kolesami
+// štart z menu, R a nový stroj po havárii: na zemi na heliporte nemocnice alebo na letisku (zvolené miesto, inak bližšie z nich);
+// v misii a na historickej mape visí 40 m nad miestom, nie medzi domami
+function hflBase(key){ return key==='heliport'? HELIPAD.ok? { x:HELIPAD.x, z:HELIPAD.z, h:HELIPAD.h } : null : letiskoSpawn(); }
+function hflSpawn(){
+  if(!HIST_ON() && !STO.M){ const k= startPlace==='heliport' || startPlace==='letiskoMi8'? startPlace : null, d=b=>b? Math.hypot(b.x-car.x,b.z-car.z) : 1e9, A=hflBase('heliport'), L=hflBase('letisko'), s= k? hflBase(k) : d(A)<=d(L)? A : L;
+    if(s){ placeCar(s.x,s.z,s.h); hflPadClear(); hflReset(); car.y=hflFloor(s.x,s.z,1e4); HFL.rw=0; AIM.y=car.h; AIM.p=-.12; showMsg(IS_TOUCH? '🚁 Podrž STÚPAŤ – rotor sa roztočí a vzlietneš' : '🚁 Podrž medzerník – rotor sa roztočí a vzlietneš, ľavý Shift klesá',4500); return; } }
+  hflReset(); car.vx=car.vz=0; car.y=hflFloor(car.x,car.z,1e4)+40; HFL.agl=40; HFL.rw=20; AIM.y=car.h; }
+// hráč stojí na heliporte vo vlastnom stroji – zaparkovaný policajný Mi-8 tam nesmie stáť tiež
+function hflOnPad(){ return carKey==='mi8' && !JET.on && Math.hypot(car.x-HELIPAD.x,car.z-HELIPAD.z)<25; }
+function hflPadClear(){ if(HELI.parked && hflOnPad()){ HELI.group.visible=false; HELI.phase='none'; HELI.parked=false; } }
+// podlaha pod vrtuľníkom: betón heliportu, terén, mostovka alebo strecha, ktorá je pod kolesami
 const _hfB=[];
 function hflFloor(x, z, y){
-  let f=surfaceH(x,z,y).h; _hfB.length=0; WORLD.bldGrid.query(x,z,_hfB); for(const b of _hfB) if(b.yT!==undefined && !b.noRender && b.pts && b.yT<=y+.9 && b.yT>f && !b.heliPark && pointInPoly(x,z,b.pts)) f=b.yT; return f;
+  let f=surfaceH(x,z,y).h; if(HELIPAD.ok && Math.abs(x-HELIPAD.x)<11 && Math.abs(z-HELIPAD.z)<11 && y+.9>=HELIPAD.y) f=Math.max(f,HELIPAD.y-ROAD_Y); _hfB.length=0; WORLD.bldGrid.query(x,z,_hfB); for(const b of _hfB) if(b.yT!==undefined && !b.noRender && b.pts && b.yT<=y+.9 && b.yT>f && !b.heliPark && pointInPoly(x,z,b.pts)) f=b.yT; return f;
 }
 function hflDrive(dt){
   const F=HFL, up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, dn=keys['ArrowDown']||keys['KeyS']||TOUCH.down, l=keys['ArrowLeft']||keys['KeyA'], r=keys['ArrowRight']||keys['KeyD'], st= l||r? (r?1:0)-(l?1:0) : TOUCH.steer||0;
@@ -56,7 +64,7 @@ function hflBodyHit(){
   const ux=Math.cos(car.h), uz=Math.sin(car.h); for(const [a,b,y] of [[6.4,0,1.6],[0,1.9,1.4],[0,-1.9,1.4],[-6,0,2.6],[-13,0,3.4],[2,0,4.6]]){ const h=l39GunHitAt(car.x+ux*a-uz*b,car.y+y,car.z+uz*a+ux*b); if(h && h.kind!=='ground') return h; } return null;
 }
 function hflCrash(){
-  const p=new THREE.Vector3(car.x,car.y+2,car.z); footBoomFx(p,1.6); look.shake=1; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')) return; showMsg('💥 Vrtuľník si rozbil – máš nový',2600); hflSpawn(); HFL.ox=car.x; HFL.oz=car.z;
+  const p=new THREE.Vector3(car.x,car.y+2,car.z); footBoomFx(p,1.6); look.shake=1; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')) return; hflSpawn(); showMsg('💥 Vrtuľník si rozbil – máš nový',2600); HFL.ox=car.x; HFL.oz=car.z;
 }
 function hflMesh(dt){
   const F=HFL, K=F.K, live=state==='drive'; if(state==='menu') F.rw=Math.max(F.rw,6); const sh=live? Math.sin(performance.now()/37)*.004*Math.min(1,F.rw/15) : 0;
@@ -88,4 +96,4 @@ function hflSoundStep(){
   const F=HFL, on=state==='drive' && hflOn(); if(on && !F.snd) hflSound(true); if(!F.snd) return; const t=audio.ctx.currentTime, k=F.rw/20; F.snd.g.gain.setTargetAtTime(on && !audio.muted? .3*k*(1+Math.min(.4,Math.abs(F.vy)*.04)) : 0,t,.12); F.snd.s.playbackRate.setTargetAtTime(Math.max(.2,k*(1+F.vy*.006)),t,.12); if(state==='menu') hflSound(false);
 }
 // policajný Mi-8 sa po odvezení vráti na heliport, keď ho hráč nevidí
-function hflParkBack(){ if(HELI.phase!=='none' || HELI.on || !HELIPAD.ok || !HELI.group || (Math.hypot(car.x-HELIPAD.x,car.z-HELIPAD.z)<400 && state!=='menu')) return; Object.assign(HELI,{ x:HELIPAD.x, z:HELIPAD.z, y:HELIPAD.y+HELI.gear, h:HELIPAD.h, phase:'parked', parked:true, air:false, rotW:0 }); HELI.group.visible=true; HELI.group.position.set(HELI.x,HELI.y,HELI.z); HELI.group.rotation.set(0,Math.PI/2-HELI.h,0); }
+function hflParkBack(){ if(HELI.phase!=='none' || HELI.on || !HELIPAD.ok || !HELI.group || hflOnPad() || (Math.hypot(car.x-HELIPAD.x,car.z-HELIPAD.z)<400 && state!=='menu')) return; Object.assign(HELI,{ x:HELIPAD.x, z:HELIPAD.z, y:HELIPAD.y+HELI.gear, h:HELIPAD.h, phase:'parked', parked:true, air:false, rotW:0 }); HELI.group.visible=true; HELI.group.position.set(HELI.x,HELI.y,HELI.z); HELI.group.rotation.set(0,Math.PI/2-HELI.h,0); }

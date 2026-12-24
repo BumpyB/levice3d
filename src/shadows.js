@@ -13,7 +13,7 @@ function treeShadowAdd(grp, list){ grp.userData.treeSh=list; TREE_SH.grps.add(gr
 function treeShadowInit(){
   const T=TREE_SH, mat=new THREE.MeshBasicMaterial(); T.im={};
   for(const k of ['crown','cone','bush','poplar']){
-    const m=T.im[k]=new THREE.InstancedMesh(TREE_KIT[k],mat,T.CAP); m.name='tiene stromov'; m.count=0; m.castShadow=true; m.frustumCulled=false;
+    const m=T.im[k]=new THREE.InstancedMesh(TREE_KIT.shadow[k],mat,T.CAP); m.name='tiene stromov'; m.count=0; m.castShadow=true; m.frustumCulled=false;
     // len do tieňovej mapy: tá onBeforeRender nevolá, pri kreslení na obrazovku je počet kópií 0
     m.onBeforeRender=()=>{ m.userData.n=m.count; m.count=0; }; m.onAfterRender=()=>{ m.count=m.userData.n; };
     scene.add(m); }

@@ -17,10 +17,10 @@ HELPERS={ 'story-intro.js':{ 'stiGate':'garaz' }, 'story-factory.js':{ 'stfSignT
   'story.js':dict.fromkeys(('stoDown','stoBusted','stoWreck','stoHomeTales','STO_NOCAR'),'@gen'),
   'story-missions.js':{ 'stmSlaps':'pasteta','stmCatch':'majoranka','stmRally':'zatva','stmGuards':'stol','stmStage':'finale' }, 'hist-missions.js':{ 'hsm38Fight':'rok38','hsm45Bridge':'rok45' } }
 # príloha: názvy oddielov; potom oddiel, súbor, premenná (pole alebo objekt), kto to hovorí
-EXT={ '@rank':'Hodnosti','@gen':'Všeobecné nápisy','@enemy':'Protivníci v prestrelkách','@hero':'Beťár pri hraní','@amp':'Policajný amplión','@cops':'Policajti pešo','@rescue':'Záchranári a hasiči','@protest':'Protestujúci',
+EXT={ '@rank':'Hodnosti','@gen':'Všeobecné nápisy','@enemy':'Protivníci v prestrelkách','@hero':'Beťár pri hraní','@amp':'Policajný amplión','@cops':'Policajti pešo','@rescue':'Záchranári a hasiči','@protest':'Protestujúci','@market':'Návštevníci vianočných trhov',
   '@pedssk':'Chodci a cyklisti po slovensky','@pedsrom':'Chodci po rómsky','@pedshu':'Chodci po maďarsky' }
 EXTRA=[('rank','story.js','STO_RANK','HODNOSŤ'),('enemy','story.js','STO_BARK','Nepriateľ'),('hero','vox.js','VOX_HERO','Beťár'),('amp','vox.js','VOX_POL','Polícia'),('amp','vox.js','VOX_POLF','Polícia'),('amp','vox.js','VOX_POLB','Polícia'),('amp','vox.js','VOX_POLH','Polícia'),('amp','vox.js','VOX_POLA','Polícia'),
-  ('cops','police-cops.js','COP_SAY','Policajt'),('protest','landmarks.js','PROTEST_SAY','Protestujúci'),('protest','landmarks.js','sayList','Muž s tabuľou'),('protest','klacany.js','sayList','Muž pri stene'),('peds','peds.js','SAY','Chodec')]
+  ('cops','police-cops.js','COP_SAY','Policajt'),('protest','landmarks.js','PROTEST_SAY','Protestujúci'),('protest','landmarks.js','sayList','Muž s tabuľou'),('protest','klacany.js','sayList','Muž pri stene'),('market','xmas.js','XMS_SAY','Návštevník trhov'),('peds','peds.js','SAY','Chodec')]
 SAYS=[('cops','police-cops.js',r'\bsay\(c,','Policajt'),('rescue','rescue.js',r'\bsay\(A,','Záchranár'),('rescue','rescue.js',r'\bsay\(U\.crew\[0\],','Hasič')]
 META={ 'act':'KAPITOLA','name':'NÁZOV','info':'POPIS','pl':'MIESTO','tip':'PO MISII' }
 KEYS={ 'txt':'ÚLOHA','sub':'POD ÚLOHOU','bust':'NEÚSPECH','end':'NEÚSPECH','fair':'NEÚSPECH','who':'NEPRIATEĽ' }

@@ -246,7 +246,7 @@ function ckpPanelLive(){ return !IS_TOUCH && ckpOn(); }   // ovládače a texty 
 function ckpHide(){ const live=ckpPanelLive() && state!=='menu'; if(CKP.cls!==live){ CKP.cls=live; CKP.drawT=0; document.body.classList.toggle('ckp',live); }
    const G=ckpOn()? ckpGroup() : null; CKP.hid=G && G.visible? G : null; if(CKP.hid) G.visible=false; }
 function ckpRender(){
-  const G=CKP.hid; if(!G) return; CKP.hid=null; G.visible=true;
+  const G=CKP.hid; if(!G) return; CKP.hid=null; filmCockpit(); G.visible=true;   // filmový obraz: svet dokončiť, kým má cieľ jeho hĺbku (film.js)
   const type=ckpType(), T=CKP_TYPE[type], K=CKP.kit[type]||ckpBuild(type);
   if(!CKP.scene){ CKP.scene=new THREE.Scene(); CKP.cam=new THREE.PerspectiveCamera(); CKP.lights=[]; scene.traverse(o=>{ if(o.isLight) CKP.lights.push(o); }); }
   const now=performance.now(); if(now-CKP.drawT>(IS_TOUCH? 125 : 50) || CKP.last!==type){ CKP.drawT=now; CKP.last=type; ckpPanelDraw(type,K); }

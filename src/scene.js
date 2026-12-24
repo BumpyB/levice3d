@@ -241,6 +241,7 @@ function* buildGroundTile(t){
   // Phong bez lesku = Lambert, ale svetlo po pixeloch (reflektory auta by na riedkych vrcholoch terénu blikali)
   const T=TILE_SIZE, mat=new THREE.MeshPhongMaterial({ map:yield* groundTileTexture(t), specular:0x000000, shininess:1, alphaTest:.5 });   // alphaTest = otvory korýt potokov (water.js)
   if(!t.lite) mat.onBeforeCompile=stGroundPatch;   // zrno trávy a hliny zblízka (streets.js)
+  zimPatch(mat,'G');   // sneh (winter.js)
   yield;
   const city=t.x0>=-WORLD_HALF && t.x0+T<=WORLD_HALF && t.z0>=-WORLD_HALF && t.z0+T<=WORLD_HALF;
   if(!(DEM.ok && city) && RDEM.ok){   // okolie: vrcholy v mriežke 25 m (tie isté trojuholníky ako regionH)
@@ -403,7 +404,7 @@ function builderMesh(B, color, order, opts){
   // vrstvy ciest sa kreslia v poradí (renderOrder), so zdvihnutím hĺbky nad terén; materiál spoločný pre všetky dlaždice
   const key=color+'|'+JSON.stringify(opts||{});
   let mat=BUILDER_MATS.get(key);
-  if(!mat){ mat=new THREE.MeshPhongMaterial(Object.assign({ color, specular:0x000000, shininess:1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }, opts||{})); mat.userData.shared=true; BUILDER_MATS.set(key,mat); }
+  if(!mat){ mat=new THREE.MeshPhongMaterial(Object.assign({ color, specular:0x000000, shininess:1, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-6 }, opts||{})); mat.userData.shared=true; zimPatch(mat,'P'); BUILDER_MATS.set(key,mat); }
   const m=new THREE.Mesh(geo,mat); m.renderOrder=order; m.receiveShadow=true;
   sceneAdd(m); return m;
 }

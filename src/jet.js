@@ -378,7 +378,7 @@ function jetReset(){
   jetMesh(0); jetThrottleHud(); jetGearHud();
 }
 window.addEventListener('keydown',e=>{
-  if(JET.on && (e.code==='PageUp' || e.code==='PageDown')) e.preventDefault();   // plyn – stránka sa neposúva
+  if((JET.on || wbdOn()) && (e.code==='PageUp' || e.code==='PageDown')) e.preventDefault();   // plyn – stránka sa neposúva
   if(!JET.on || state!=='drive' || e.repeat) return;
   if(JET.type==='l39'){                        // L-39: X a knipl číta l39Input spojitý stav, sem patria len prepínače
     if(e.code==='KeyG') l39GearToggle();
@@ -509,7 +509,7 @@ function jetUpdate(dt){
     const acc=new THREE.Vector3().copy(_jF).multiplyScalar(thrust).addScaledVector(ld,Lm).addScaledVector(vh,-(drag+dI)); acc.y-=9.81;
     JET.vel.addScaledVector(acc,dt);
     JET.V=JET.vel.length();
-    // strop nad terénom: 11 km so satelitným pohľadom (tam sa dá dosiahnuť M 2,3) (satellite.js), bez neho ~1 km (vyššie by zem zmizla v hmle) – stíhačku mäkko stiahne dole
+    // strop nad terénom: 15 km so satelitným pohľadom (dopravné lietadlá letia do 12,2 km; tam sa dá dosiahnuť M 2,3) (satellite.js), bez neho ~1 km (vyššie by zem zmizla v hmle) – stíhačku mäkko stiahne dole
     const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z), CEIL=satAvailable()? SAT.ceil : IS_TOUCH? 600 : 1000;
     if(agl>CEIL){ JET.vel.y=Math.min(JET.vel.y,(CEIL-agl)*.8); if(_jF.y>0) jetRot(_jR.x,_jR.y,_jR.z,-Math.min(.6,(agl-CEIL)*.01)*dt,false);
       if(!JET.ceilMsg){ JET.ceilMsg=true; showMsg('Výškový strop '+CEIL+' m nad terénom',2200); } } else if(agl<CEIL*.75) JET.ceilMsg=false;

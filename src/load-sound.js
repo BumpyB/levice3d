@@ -69,6 +69,7 @@ async function ldRenderLoop(){
   const sr=44100, ext=.7, len=LD_SND.T+ext, ctx=new OfflineAudioContext(2, Math.round(len*sr), sr), S=LD_SND.scene;
   const noise=ldNoiseBuf(ctx, 2);
   // scéna j hrá na mieste slučky, kde ju ukazuje náhodné poradie (LD_ORDER z levice-3d.html)
+  const zab=typeof LV!=='undefined' && LV.want;      // hrajú zábery z hry, nie kreslené scény
   const slot=j=>(window.LD_ORDER && window.LD_ORDER[j]!=null)? window.LD_ORDER[j] : j;
   // scéna má hlasitosť len kým je viditeľná (ldShow: nábeh 0,5 s, doznenie 4,5–5,06 s)
   const sceneEnv=(V, i, vol)=>{ const a=slot(i)*S; V.g.gain.setValueAtTime(0,a); V.g.gain.linearRampToValueAtTime(vol,a+.5); V.g.gain.setValueAtTime(vol,a+S); V.g.gain.linearRampToValueAtTime(0,a+S+.56); };
@@ -104,8 +105,11 @@ async function ldRenderLoop(){
     const amb=ldVoice(ctx, noise, a, a+S+.6, { loop:true, lp:500, off:.3 }); sceneEnv(amb, 1, .05);   // šum mesta
   }
 
-  // 3) žatva: diesel kombajnu a Zetora (tabuľky P307 v nízkych otáčkach), šuchot obilia
-  { const a=slot(2)*S, p=window.LEVICE_ENGINE_P307;
+  const zima=zab && LV.zima;      // zimné video: bez vtákov, svrčkov a obilia
+  // 3) žatva: diesel kombajnu a Zetora (tabuľky P307 v nízkych otáčkach), šuchot obilia; v zime kombajn len stojí pod snehom – vietor a auto na ceste
+  if(zima){ const a=slot(2)*S, w=ldVoice(ctx, noise, a, a+S+.6, { loop:true, bp:430, q:.9, off:.4 }); sceneEnv(w, 2, .2);
+    const B=ldEngineBuf(ctx, window.LEVICE_ENGINE_FEL, S+.6, t=>2300); if(B){ const V=ldVoice(ctx, B, a, a+S+.6, { lp:1500 }); ldPass(V, a, a+S+.6, ldLaneX(1.1,-.2,.04), .3, .2, 0); } }
+  else { const a=slot(2)*S, p=window.LEVICE_ENGINE_P307;
     const B=ldEngineBuf(ctx, p, S+.6, t=>1250+60*Math.sin(t*1.7));
     if(B){ const V=ldVoice(ctx, B, a, a+S+.6, { lp:900 }); sceneEnv(V, 2, .5); V.p.pan.value=-.15; }
     const T=ldEngineBuf(ctx, p, S+.6, t=>1500+80*Math.sin(t*.9+1));
@@ -151,7 +155,7 @@ async function ldRenderLoop(){
   // 6) Šiklóš: vietor na vrchu, vtáky, auto zľava doprava (ldR1)
   { const a=slot(5)*S;
     const wind=ldVoice(ctx, noise, a, a+S+.6, { loop:true, bp:520, q:.7, off:.2 }); sceneEnv(wind, 5, .16);
-    for(let t=.3;t<S;t+=.7+Math.random()*.9){ const o=ctx.createOscillator(), g=ctx.createGain(), pn=ctx.createStereoPanner(), u=a+t, f0=2600+Math.random()*1400;
+    if(!zima) for(let t=.3;t<S;t+=.7+Math.random()*.9){ const o=ctx.createOscillator(), g=ctx.createGain(), pn=ctx.createStereoPanner(), u=a+t, f0=2600+Math.random()*1400;
       o.type='sine'; o.frequency.setValueAtTime(f0,u); o.frequency.exponentialRampToValueAtTime(f0*1.35,u+.07); o.frequency.exponentialRampToValueAtTime(f0*.9,u+.14);
       g.gain.setValueAtTime(0,u); g.gain.linearRampToValueAtTime(.035,u+.02); g.gain.linearRampToValueAtTime(0,u+.15); pn.pan.value=Math.random()*1.4-.7;
       o.connect(g); g.connect(pn); pn.connect(ctx.destination); o.start(u); o.stop(u+.16); }
@@ -208,18 +212,31 @@ async function ldRenderLoop(){
   }
 
   // 10) Zetor na zadných: motor traktora, pri plyne vytočený, dopad predku (2,85 s)
-  { const a=slot(9)*S, z=window.LEVICE_ENGINE_ZETOR;
+  if(!zab){ const a=slot(9)*S, z=window.LEVICE_ENGINE_ZETOR;
     const B=ldEngineBuf(ctx, z, S+.6, t=>t<.9? 1300 : t<2.8? 2200 : 1700);
     if(B){ const V=ldVoice(ctx, B, a, a+S+.6, { lp:2200 }); ldPass(V, a, a+S+.6, ldLaneX(.06,.3,.39), .55, .4, .3); }
     ldHit(a+2.85, .35, .7, { lp:220 });
   }
 
   // 11) skok cez kruhový objazd: motor auta, odraz z rampy, dopad s iskrami (3,1 s)
-  { const a=slot(10)*S, fel=window.LEVICE_ENGINE_FEL, x=ldLaneX(-.2,1.1,.04);
+  if(!zab){ const a=slot(10)*S, fel=window.LEVICE_ENGINE_FEL, x=ldLaneX(-.2,1.1,.04);
     const B=ldEngineBuf(ctx, fel, S+.6, t=>t<1.8? 3800+300*t/1.8 : t<3.1? 4300 : 3500);
     if(B){ const V=ldVoice(ctx, B, a, a+S+.6, { lp:2800 }); ldPass(V, a, a+S+.6, x, .55, .22, .05); }
     ldHit(a+1.8, .2, .35, { lp:300, pan:-.2 });
     ldHit(a+3.1, .45, .9, { lp:250, pan:.1 }); ldHit(a+3.1, .5, .25, { hp:3000, pan:.1 });
+  }
+
+  // drift a trhy nemajú kreslenú scénu, preto hrajú na mieste scén 9 a 10, ktoré vo videu nie sú (load-video.js)
+  if(zab){
+    // drift troch BMW: vytáčaný V10, v zime sykot snehu od kolies a tiché pískanie pneumatík, v lete hlasné pískanie; autá idú zľava doprava
+    { const a=slot(10)*S, x=t=>-.05+1.1*Math.min(1,t/5), eng=window.LEVICE_ENGINE_M5;
+      [[0,0,.5],[.55,900,.34]].forEach(([lag,d,vol])=>{ const B=ldEngineBuf(ctx, eng, S+.6, t=>5600+d*.6+900*Math.sin(t*4.1+d)+420*Math.sin(t*9.7+lag)); if(B){ const V=ldVoice(ctx, B, a, a+S+.6, { lp:3600 }); ldPass(V, a, a+S+.6, t=>x(t-lag), vol, .26, .16); } });
+      const sn=ldVoice(ctx, noise, a, a+S+.6, { loop:true, bp:2600, q:.5, off:.3 }); ldPass(sn, a, a+S+.6, x, zima? .34 : .14, .26, .12);
+      const sq=ldVoice(ctx, noise, a, a+S+.6, { loop:true, bp:1150, q:14, off:.7 }); ldPass(sq, a, a+S+.6, t=>x(t)+.05*Math.sin(t*7), zima? .5 : 1.3, .2, .05); }
+    // vianočné trhy (len v zimnom videu): vrava ľudí, cinkanie pohárov a zvonkohra (Jingle Bells, 1857, voľné dielo)
+    if(zima){ const a=slot(9)*S, crowd=ldVoice(ctx, noise, a, a+S+.6, { loop:true, bp:640, q:.8, off:.6 }); sceneEnv(crowd, 9, .2);
+      const E=1318.5, G=1568, C=1046.5, D=1174.7; [[0,E],[1,E],[2,E],[4,E],[5,E],[6,E],[8,E],[9,G],[10,C],[11.5,D],[12,E]].forEach(([b,f],k)=>{ for(const [m,v] of [[1,.11],[2.76,.035],[5.4,.012]]) ldTone(a+.45+b*.27, f*m, .9, v, k&1? .25 : -.25); });
+      for(let t=.45;t<S;t+=.27) ldHit(a+t, .07, .035, { hp:7000 }); for(const t of [1.7,3.6]) ldTone(a+t, 3100, .35, .03, .6); }
   }
 
   // 12) raketa: forsáž stíhačky, klepot vlaku vpravo (do zásahu), odpálenie (1,05 s) a výbuch lokomotívy (2,25 s)
@@ -249,7 +266,7 @@ async function ldRenderLoop(){
   // 15) Mochovce v noci: hukot elektrárne, svrčky
   { const a=slot(14)*S;
     const hum=ldVoice(ctx, noise, a, a+S+.6, { loop:true, lp:140, off:.4 }); sceneEnv(hum, 14, .55);
-    for(let t=.2;t<S;t+=.32+Math.random()*.25){ const pan=Math.random()*1.6-.8, f=4300+Math.random()*500;
+    if(!zima) for(let t=.2;t<S;t+=.32+Math.random()*.25){ const pan=Math.random()*1.6-.8, f=4300+Math.random()*500;
       for(let k=0;k<3;k++) ldTone(a+t+k*.045, f, .03, .035, pan); }
   }
 

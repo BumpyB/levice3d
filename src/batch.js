@@ -203,5 +203,6 @@ function staticBatchRun(){
   }
   console.log('Statické zlúčenie: '+STATIC_BATCH.before+' sietí → '+STATIC_BATCH.after);
   if(MEM_SMALL) for(const r of STATIC_BATCH.roots) memCompact(r);
+  for(const r of STATIC_BATCH.roots) zimPatchTree(r);   // sneh na pevných stavbách (winter.js) – až po zlúčení, ktoré vlastné shadery vynecháva
   staticCells(); STATIC_BATCH.roots.length=0;
 }

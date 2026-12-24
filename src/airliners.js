@@ -3,11 +3,10 @@
 // Dáta: data/airliners.js (jeden celý deň z ADS-B, adsb.lol, ODbL 1.0; tools/airliners.py). Lietajú v skutočnom čase:
 // o 14:30 na hodinách počítača je nad mestom to, čo tam bolo v ten deň o 14:30. Hra je offline, živé dáta nesťahuje.
 // Ďaleké lietadlo (až 110 km) sa kreslí zmenšené v ALN_R od kamery v tom istom smere – dohľad hry je len pár kilometrov.
-// Letové hladiny (9 – 12 km) sú pri strope stíhačky (11 km nad terénom) alebo nad ním, preto je výška nad 4 km stlačená (alnAlt): 12 km → 7,9 km.
+// Výšky sú skutočné (hladiny väčšinou 9 – 12 km); stíhačka tam dosiahne, strop má 15 km nad terénom (SAT.ceil), L-39 vystúpi len asi do 9,7 km.
 // Tvary sú zjednodušené (rozmery podľa typu), nátery sú odhad podľa farieb dopravcov, dĺžka a výskyt kondenzačných stôp tiež odhad.
 const ALN_R=2030, ALN_FAR=110000, ALN_SEG=44;   // ALN_R: tesne pred obláčikmi a za prstencom kopcov (sky.js)
-const ALN_LOW=4000, ALN_SQ=.488, ALN_ICE=alnAlt(8200);   // ALN_ICE: odtiaľto hore vznikajú kondenzačné stopy
-function alnAlt(h){ return h>ALN_LOW? ALN_LOW+(h-ALN_LOW)*ALN_SQ : h; }
+const ALN_ICE=8200;   // ALN_ICE: odtiaľto hore vznikajú kondenzačné stopy
 const ALN={ ok:false, t:0, list:[], act:[], geo:{}, tex:{}, trail:null, pts:null, scanT:0, off:0, on:true };
 
 // typ: názov, dĺžka, rozpätie, polomer trupu, počet motorov, polomer motora, zvláštnosti
@@ -142,7 +141,7 @@ function alnRaw(F,t,out){
   const P=F.p, n=P.length/4; if(t<0 || t>P[(n-1)*4]) return false;
   let i=F.i||0; if(P[i*4]>t) i=0; while(i<n-2 && P[(i+1)*4]<t) i++; F.i=i;
   const a=i*4, b=a+4, k=Math.min(1,(t-P[a])/Math.max(1,P[b]-P[a]));
-  return out.set((P[a+1]+(P[b+1]-P[a+1])*k)*10,alnAlt((P[a+3]+(P[b+3]-P[a+3])*k)*10)-ALN.off,(P[a+2]+(P[b+2]-P[a+2])*k)*10);
+  return out.set((P[a+1]+(P[b+1]-P[a+1])*k)*10,(P[a+3]+(P[b+3]-P[a+3])*k)*10-ALN.off,(P[a+2]+(P[b+2]-P[a+2])*k)*10);
 }
 const _alA=new THREE.Vector3(), _alB=new THREE.Vector3(), _alC=new THREE.Vector3(), _alD=new THREE.Vector3(), _alE=new THREE.Euler();
 // priemer ± 6 s: body záznamu sú ďaleko od seba, bez neho by lietadlo v lome trasy skočilo do nového kurzu
@@ -271,17 +270,18 @@ function alnSmokeStep(dt){
     S.material.color.setRGB(g+(1-g)*f,g+(.5-g)*f,g+(.12-g)*f); S.material.opacity=.8*(1-q); S.scale.set(z,z,1); S.position.copy(c).addScaledVector(_alC.copy(u.p).sub(c),s); }
 }
 function alnName(F){ const A=alnAir(F.call); return (A? A[0]+' ' : '')+F.call; }
-// menovky najbližších lietadiel v zábere (HUD oboch strojov); počas misie sa nekreslia, aby sa nepomýlili s cieľmi
+// menovky lietadiel do ALN_TAG od hráča (HUD oboch strojov), ďalšie sú označené len na mape; počas misie sa nekreslia, aby sa nepomýlili s cieľmi
+const ALN_TAG=3000;
 function alnHudDraw(g,W,H,S){
   pmgHudDraw(g,W,H,S);
   if(!ALN.ok || JET.crashT>0 || typeof MIS!=='undefined' && MIS.phase==='run') return;
-  const L=ALN.act.filter(F=>F.vis && F.d<40000).sort((a,b)=>a.d-b.d).slice(0,4); if(!L.length) return;
+  const L=ALN.act.filter(F=>F.vis && F.d<ALN_TAG).sort((a,b)=>a.d-b.d).slice(0,4); if(!L.length) return;
   g.save(); g.setLineDash([]); g.shadowColor='rgba(0,0,0,.7)'; g.shadowBlur=3; g.textAlign='left'; g.textBaseline='middle'; g.lineWidth=1.4;
-  const fs=Math.round(Math.max(10,10*S)); g.font='600 '+fs+'px Consolas,"DejaVu Sans Mono",monospace';
+  const fs=Math.round(Math.max(9,7.5*S)); g.font='600 '+fs+'px Consolas,"DejaVu Sans Mono",monospace';
   for(const F of L){ const v=_alC.copy(F.mesh.position).applyMatrix4(camera.matrixWorldInverse); if(v.z>0) continue; v.applyMatrix4(camera.projectionMatrix);
-    const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x<20 || x>W-20 || y<50*S || y>H-60*S) continue; const r=8*S; g.strokeStyle='#fff'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.stroke();
-    [alnName(F),ALN_TYPE[F.type][0],F.leg? F.leg[0]+' → '+F.leg[1] : '',Math.round((F.pos.y+ALN.off)/100)/10+' km · '+Math.round(F.V*3.6)+' km/h · '+(F.d/1000).toFixed(F.d<9950? 1 : 0)+' km ďaleko'].filter(Boolean).forEach((t,i,T)=>{ t=t.replace(/(\d)\.(\d)/g,'$1,$2'); const X=x+r+8*S, Y=y+(i-.5)*(fs+3);
-      if(!i){ g.fillStyle='rgba(16,24,34,.62)'; g.fillRect(X-4,Y-fs*.75,Math.max(...T.map(q=>g.measureText(q).width))+8,T.length*(fs+3)+2); }   // tmavý podklad: na bledej oblohe by text zanikol
+    const x=(v.x+1)/2*W, y=(1-v.y)/2*H; if(x<20 || x>W-20 || y<50*S || y>H-60*S) continue; const r=6*S; g.globalAlpha=Math.min(1,(ALN_TAG-F.d)/500); g.strokeStyle='#fff'; g.beginPath(); g.arc(x,y,r,0,Math.PI*2); g.stroke();
+    [alnName(F),ALN_TYPE[F.type][0],F.leg? F.leg[0]+' → '+F.leg[1] : '',Math.round((F.pos.y+ALN.off)/100)/10+' km · '+Math.round(F.V*3.6)+' km/h'].filter(Boolean).forEach((t,i,T)=>{ t=t.replace(/(\d)\.(\d)/g,'$1,$2'); const X=x+r+7*S, Y=y+(i-.5)*(fs+2);
+      if(!i){ g.fillStyle='rgba(16,24,34,.62)'; g.fillRect(X-3,Y-fs*.7,Math.max(...T.map(q=>g.measureText(q).width))+6,T.length*(fs+2)+1); }   // tmavý podklad: na bledej oblohe by text zanikol
       g.fillStyle=i? '#d5ecfa' : '#fff'; g.fillText(t,X,Y); }); }
   g.restore();
 }

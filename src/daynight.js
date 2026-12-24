@@ -99,7 +99,7 @@ function dnBuildTrainLights(){
     for(const sd of [-1,1]){ const c=new THREE.Mesh(g,m); c.position.set(sd*.62,1.45,.2); c.rotation.x=.01; c.frustumCulled=false; c.renderOrder=5; grp.add(c);
       const sp=new THREE.Sprite(gm); sp.position.set(sd*.62,1.45,.25); sp.scale.set(1.3,1.3,1); grp.add(sp); }
     const top=new THREE.Sprite(gm); top.position.set(0,3.55,.25); top.scale.set(1.1,1.1,1); grp.add(top);   // horné svetlo nad oknami
-    scene.add(grp); return { L, m, grp, T:null };
+    scene.add(grp); return { L, m, grp, T:null, car:null };
   });
 }
 function dnUpdateTrainLights(on){
@@ -111,6 +111,8 @@ function dnUpdateTrainLights(on){
     if(!T || on<=.01){ S.grp.visible=false; S.L.intensity=0; continue; }
     const a=curveAt(T.R.C,T.s-.3), b=curveAt(T.R.C,T.s+3);                // čelo vlaku a smer jazdy
     let dx=b.x-a.x, dz=b.z-a.z; const l=Math.hypot(dx,dz)||1; dx/=l; dz/=l;
+    if(S.car!==T.cars[0]){ S.car=T.cars[0]; const l=(TRAIN_TYPES[S.car.type]||{}).lamp||[.62,1.45,.1,3.55,.1];     // svetlá presne na lampách vedúceho vozidla
+      S.grp.children.forEach((o,i)=>{ if(i===4) o.position.set(0,l[3],.42-l[4]); else o.position.set((i<2? -1 : 1)*l[0],l[1],.42-l[2]); }); }
     S.grp.visible=true; S.grp.position.set(a.x,a.y,a.z); S.grp.rotation.y=Math.atan2(dx,dz);
     S.m.uniforms.uI.value=on*.3;
     S.L.intensity=on*6; S.L.position.set(a.x,a.y+2.2,a.z); S.L.target.position.set(a.x+dx*90,a.y-1,a.z+dz*90); S.L.target.updateMatrixWorld(); }
@@ -201,6 +203,7 @@ function dnPatchBuildings(){
       float p=wm.g>.5? .85 : .34;
       if(h<p) totalEmissiveRadiance+=uDnNight*(h<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; } }`); };
     mat.needsUpdate=true; });
+  for(const m of BLD_MATS) zimPatch(m,'R');   // sneh na strechách (winter.js)
 }
 // vlastné fasády z plátna (stanica, plaváreň, vežiaky, poliklinika, Družba, Kľačany…): okná zapísané cez facWinMark;
 // maska: R = okno, G = náhoda pre každé okno zvlášť (svieti ~38 %, výklady/sklo foyer ~85 %), B = výklad
@@ -218,7 +221,7 @@ function dnPatchFacade(mat){
   if(typeof BLD_MATS!=='undefined' && BLD_MATS && (BLD_MATS.includes(mat) || BLD_TEX.includes(tex))) return;   // bežné budovy a ich textúry má dnPatchBuildings
   mat.userData.dnWin=true; const mask=dnFacadeMask(cv); mask.flipY=tex.flipY; mask.wrapS=tex.wrapS; mask.wrapT=tex.wrapT;
   mask.minFilter=mask.magFilter=THREE.NearestFilter; mask.generateMipmaps=false;   // bez prelínania masky: inak by pri zhasnutých oknách svietili okraje   // vUv už obsahuje posun/opakovanie textúry
-  const prev=mat.onBeforeCompile;
+  const prev=mat.onBeforeCompile, pk=Object.prototype.hasOwnProperty.call(mat,'customProgramCacheKey')? mat.customProgramCacheKey() : '';   // kľúč pôvodnej úpravy (sneh vo winter.js), inak by sa zdieľal nesprávny shader
   mat.onBeforeCompile=(sh,r)=>{ if(prev) prev(sh,r);
     sh.uniforms.uDnNight=DN.uNight; sh.uniforms.uDnFac={ value:mask };
     sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nuniform float uDnNight; uniform sampler2D uDnFac;')
@@ -226,7 +229,7 @@ function dnPatchFacade(mat){
   if(uDnNight>.01){ vec4 wm=texture2D(uDnFac,vUv);
     if(wm.r>.5){ float p=wm.b>.5? .85 : .38;
       if(wm.g<p) totalEmissiveRadiance+=uDnNight*(wm.g<p*.72? vec3(1.0,.78,.46) : vec3(.72,.82,1.0))*.9; } }`); };
-  mat.customProgramCacheKey=()=>'dnFacade'+(prev? '+' : '');
+  mat.customProgramCacheKey=()=>'dnFacade'+(prev? '+' : '')+pk;
   mat.needsUpdate=true;
 }
 // okná vlakov (tmavé sklo vo farbách vrcholov) v noci svietia
@@ -240,6 +243,7 @@ function dnPatchTrains(){
   #ifdef USE_COLOR
   if(uDnNight>.01 && distance(vColor.rgb,uDnDark)<.03) totalEmissiveRadiance+=uDnNight*vec3(1.0,.88,.62)*.8;
   #endif`); };
+  zimPatch(m,'V');       // sneh až po oknách – pôvodný onBeforeCompile sa zavolá prvý
   m.needsUpdate=true;
 }
 
@@ -282,6 +286,7 @@ function dnInitLamps(){
   const haloM=sh(new THREE.PointsMaterial({ map:glowTex, size:3.4, sizeAttenuation:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false }));
   poolM.visible=haloM.visible=false;
   DN.lampKit={ pole, arm, head, pool, poleM, headM, poolM, haloM };
+  xmsLampInit(out);                                                 // vianočné ozdoby v okolí námestia (xmas.js)
   console.log('Pouličné lampy: '+n);
 }
 function buildLampsTile(t){
@@ -302,7 +307,7 @@ function buildLampsTile(t){
   for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; imCullOn(IM); sceneAdd(IM); (t.lod||(t.lod=[])).push(IM); }
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts); (t.lod||(t.lod=[])).push(pts);
-  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i }],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ im:Q, i }],{ pts, i }));   // zraziteľná lampa
+  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i },...xmsLampParts(l)],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ im:Q, i }],{ pts, i }));   // zraziteľná lampa
 }
 
 /* ---------- autobusy: svetlá vpredu a vzadu (sprity), okná cez emisnú masku textúry ---------- */
