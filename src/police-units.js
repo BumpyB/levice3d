@@ -64,6 +64,7 @@ function spawnPoliceUnit(){
   if(best<0){ for(let n=0;n<G.X.length;n++){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<110||d>200||!G.adj[n].length) continue;   // náhradne: 110–200 m za hráčom
     const sc=-(dx*fx+dz*fz)/d+Math.random()*.6; if(sc>bs){ bs=sc; best=n; } } }
   if(best<0) best=nearestNode(car.x-fx*150, car.z-fz*150);
+  dmgRepair(K.group);
   const U={ K, x:G.X[best], z:G.Z[best], y:0, h:0, v:8, steer:0, path:null, pi:0, replanT:Math.random()*.6, stuckT:0, revT:0 };
   U.h=Math.atan2(car.z-U.z, car.x-U.x); U.y=roadTopH(U.x,U.z);
   U.path=planPolice(U); U.pi=0; if(U.path && U.path.length>2){ const q=U.path[2]; U.h=Math.atan2(q.z-U.z,q.x-U.x); }
@@ -227,6 +228,6 @@ function policeBump(P){
     car.x+=nx*(R-d2)*pk; car.z+=nz*(R-d2)*pk; P.x-=nx*(R-d2)*(1-pk); P.z-=nz*(R-d2)*(1-pk);
     const rv=(car.vx-Math.cos(P.h)*P.v)*nx+(car.vz-Math.sin(P.h)*P.v)*nz;
     const k=PM<1? 1.2/(1+PM) : 1/PM;   // ľahké vozidlo (BMX) dostane najviac rýchlosť nárazu – delenie malou hmotnosťou ho pri ťuknutí odhodilo
-    if(rv<0){ car.vx-=rv*nx*k; car.vz-=rv*nz*k; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); }
+    if(rv<0){ car.vx-=rv*nx*k; car.vz-=rv*nz*k; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); dmgHit(P.K.group,P.h,nx,nz,-rv*(PM<1? .3 : .7),0,0,P.y); }
   }
 }

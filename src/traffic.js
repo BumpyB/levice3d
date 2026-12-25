@@ -107,7 +107,7 @@ function trafficSpawn(C){
   const P=C.pts[0], Q=C.pts[1]; C.x=P.x; C.z=P.z; C.h=Math.atan2(Q.z-P.z,Q.x-P.x); C.v=C.pts[1].v*.7;
   C.y=roadTopH(C.x,C.z);
   if(!C.fixed) C.paint.color.setHex(TRAFFIC_COLORS[(Math.random()*TRAFFIC_COLORS.length)|0]);
-  C.active=true; C.g.visible=true; return true;
+  dmgRepair(C.g); C.active=true; C.g.visible=true; return true;
 }
 function trafficDespawn(C){ if(C.pkd){ pkdGone(C); return; } C.flat=null; C.crashV=0; C.yo=0; C.active=false; C.g.visible=false; C.pts=null; }
 // počet áut podľa dennej doby (v noci menej) – ako autobusy
@@ -253,6 +253,7 @@ function trafficCollide(){
     K.vx+=Jx; K.vz+=Jz; K.w=Math.max(-2.5,Math.min(2.5,K.w+(rX*Jz-rZ*Jx)/(1.6*C.hl*C.hl/4)*.45)); K.t=0;
     C.v=Math.hypot(K.vx,K.vz); C.brake=true; if(!CAR.light) C.crashV=Math.max(C.crashV||0,-vn);   // bicykel auto nerozbije – nesmie z neho ostať horiaci vrak
     if(-vn>3) thud(Math.min(1,-vn/15));
+    dmgNpc(C,wx,wz,j/m,cxl,-cyl);   // plechy a okná na strane nárazu (damage.js)
   }
 }
 // odhodené auto: šmýka sa a točí, trenie ho zastaví; potom chvíľu stojí a pokračuje po najbližšej ceste

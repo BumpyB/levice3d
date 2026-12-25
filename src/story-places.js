@@ -212,4 +212,4 @@ function stpLidStep(dt){
 // kamera pešieho hráča pod stropom interiéru
 function stpCamClamp(v){ if(STP.in) v.y=Math.min(v.y,STP.top-.25); }
 // upratanie po misii: hráč nesmie ostať v zatvorenej predajni ani vo fabrike
-function stpClean(){ const S=STP; S.allow=false; if(S.paint){ S.paint.m.color.setHex(S.paint.c); S.paint=null; } if(S.in) S.leave(); }
+function stpClean(){ const S=STP; S.allow=S.fight=false; if(S.paint){ S.paint.m.color.setHex(S.paint.c); S.paint=null; } if(S.in) S.leave(); }

@@ -369,7 +369,7 @@ function dnUpdate(dt, run){
       DN.head.position.set(P.x+F.x*.6-U.x*1.1, P.y+F.y*.6-U.y*1.1, P.z+F.z*.6-U.z*1.1);   // medzi krytmi hlavného podvozku
       DN.head.target.position.set(P.x+F.x*90-U.x*9, P.y+F.y*90-U.y*9, P.z+F.z*90-U.z*9); DN.head.target.updateMatrixWorld(); } }
   else if(DN.head && typeof STO!=='undefined' && STO.cine && STO.cine.cam) stoCineLight(DN.head,on);      // filmová scéna príbehu (story.js)
-  else if(DN.head && typeof FOOT!=='undefined' && FOOT.on){ DN.head.intensity=on*2.5; if(on>0) footLamp(DN.head); }   // pešo: reflektor ako baterka v ruke (onfoot.js)
+  else if(DN.head && typeof FOOT!=='undefined' && FOOT.on){ DN.head.intensity= on>0 && footLamp(DN.head)? on*2.5 : 0; }   // pešo: reflektor je baterka, svieti len v ruke (onfoot.js)
   else if(DN.head){ DN.head.intensity=on*(CAR.light? 2 : 5);
     if(on>0){ const fx=Math.cos(car.h), fz=Math.sin(car.h), hl=CAR_HL||2.2, y=car.y;
       DN.head.position.set(car.x+fx*hl,y+1.3,car.z+fz*hl); DN.head.target.position.set(car.x+fx*(hl+70),y-.9,car.z+fz*(hl+70)); DN.head.target.updateMatrixWorld(); } }   // vyššie a plochejšie → dosvieti ďalej

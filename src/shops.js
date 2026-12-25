@@ -10,8 +10,7 @@
 //     vysoký pylón so menami obchodov.
 //   • Lidl (45258829) a Billa (58380636, 449998579) – typická predajňová hala; farby značky z BRANDS.
 //   • ODHAD (pôdorys + výška z dát, fotku nemáme): OD Pokrok (110300350),
-//     hotel Atóm (1378420771, Sv. Michala 4)
-//     a hotel Rozkvet (1451570205, Ľ. Štúra 47). Fasáda je dobová typová, nápisy používajú iba
+//     hotel Rozkvet (1451570205, Ľ. Štúra 47). Fasáda je dobová typová, nápisy používajú iba
 //     skutočné názvy z dát (b.name) alebo názov prevádzky z OSM – nič sme nevymýšľali.
 // Poloha, pôdorys (b.pts) a výška (b.yT) ostávajú z dát. b.custom vypne generické kreslenie
 // (bldListed), b.namSigns vypne generické vývesy obchodov (buildShopDetails).
@@ -21,7 +20,7 @@
 const SHOP_ID = {
   perec: 58380369, pokrok: 110300350, citypark: 236790575,
   lidl: 45258829, billa: 58380636, billa2: 449998579,
-  junior: 58381255, atom: 1378420771, rozkvet: 1451570205,
+  junior: 58381255, rozkvet: 1451570205,
 };
 // výška atiky v m nad najnižším bodom terénu pod stavbou (z Lidaru/úrovní) a rozlíšenie fasády (px/m)
 // front = svetový smer, ktorým je obrátené priečelie so vstupom [x,z]; podľa parkovísk, zastávok a
@@ -34,7 +33,6 @@ const SHOP_SPEC = {
   billa: { eave: 6.6, px: 13, front: [.707, .707] },       // JV strana k Nádražnému radu
   billa2: { eave: 6.2, px: 13, front: [-.707, -.707] },    // SZ strana od ulice Ku Bratke
   junior: { eave: 15.4, px: 15 },                          // len označenie a výška; stavbu kreslí junior.js podľa fotiek
-  atom: { eave: 21.4, px: 15, front: [.707, -.707] },      // 7 podlaží (Lidar 21,6 m); SV strana od dvora
   rozkvet: { eave: 9.2, px: 22, front: [-.707, -.707] },   // 3 podlažia (Lidar 9,0 m); SZ strana
 };
 const SHOP = { b: {}, M: null };
@@ -492,7 +490,7 @@ function buildMarketHall(key) {
   shRoofGear(b, yE - .35, 8);
 }
 
-// =============================== Hotely Atóm a Rozkvet ===============================
+// =============================== Hotel Rozkvet (Atóm má vlastný modul atom.js) ===============================
 
 // ODHAD (fotku nemáme): dobová turistická budova – omietkové pásy s oknami miestností (krátke
 // rozstupy, lebo krídla sú úzke a izby sú na obe strany chodby), prízemie s lobby, vstup
@@ -500,9 +498,9 @@ function buildMarketHall(key) {
 function buildHotel(key) {
   const b = SHOP.b[key]; if (!b) return;
   const M = shopMats(), S = SHOP_SPEC[key], y0 = b.shY0, yE = b.shYE;
-  const gf = key === 'atom' ? 4.0 : 3.6;
-  const n = Math.max(2, Math.round((yE - .7 - (y0 + gf)) / (key === 'atom' ? 2.9 : 2.7))), up = (yE - .7 - (y0 + gf)) / n;
-  const sign = key === 'atom' ? 'ATÓM' : 'ROZKVET', wall = key === 'atom' ? '#ddd8cc' : '#e4dfd2';
+  const gf = 3.6;
+  const n = Math.max(2, Math.round((yE - .7 - (y0 + gf)) / 2.7)), up = (yE - .7 - (y0 + gf)) / n;
+  const sign = 'ROZKVET', wall = '#e4dfd2';
   for (const e of b.shW) {
     const front = e === b.shF, side = shopFrontSide(e);
     facadeWall(e.a, e.c, y0, yE, S.px, (g, W, H, sx, R, sy, L) => {
@@ -523,7 +521,7 @@ function buildHotel(key) {
         const w = Math.min(2.3, L - u - 1.2); if (w < 1) continue;
         glassRect(g, u * sx, R(y0 + gf - .5), w * sx, (gf - 1.7) * sy, '#4d5157', 2);
       } else for (let u = 2.0; u < L - 1.4; u += 3.4) at(u, y0 + 1.4, 1.5, 1.8, '#5f6a74');
-      if (front) shFascia(g, R, sx, sy, L, yE - .92, .84, sign, '#f4f1e9', key === 'atom' ? '#2b3a4a' : '#5c2f26');
+      if (front) shFascia(g, R, sx, sy, L, yE - .92, .84, sign, '#f4f1e9', '#5c2f26');
     });
     if (front) {
       const gy = groundH(e.mx, e.mz);
@@ -532,7 +530,7 @@ function buildHotel(key) {
     }
   }
   flatRoof(b.shopPts, yE - .4, 0x4d5157);
-  shRoofGear(b, yE - .4, key === 'atom' ? 9 : 5);
+  shRoofGear(b, yE - .4, 5);
 }
 
 // =============================== spúšťač ===============================
@@ -540,6 +538,6 @@ function buildHotel(key) {
 function buildShops() {
   buildPerec(); buildPokrok(); buildCityPark();
   buildMarketHall('lidl'); buildMarketHall('billa'); buildMarketHall('billa2');
-  buildHotel('atom'); buildHotel('rozkvet');
-  console.log('Obchody, OC a hotely: ' + Object.keys(SHOP.b).length + ' stavieb (Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, Atóm, Rozkvet)');
+  buildHotel('rozkvet');
+  console.log('Obchody, OC a hotely: ' + Object.keys(SHOP.b).length + ' stavieb (Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, Rozkvet)');
 }

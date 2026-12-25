@@ -91,7 +91,7 @@ window.addEventListener('keydown', e=>{
   }
   if(e.code==='KeyE' && !e.repeat && state==='drive' && !JET.on && !(!IS_TOUCH && wbdOn() && !WBD.gnd)) footToggle();   // vystúpiť z auta / nastúpiť (src/onfoot.js); v lietajúcom dobovom lietadle je E smerovka
   if(e.code==='KeyR' && state==='drive' && FOOT.on){ if(!e.repeat) footReload(); }   // pešo: prebiť pištoľ
-  if(state==='drive' && FOOT.on && !e.repeat){ if(e.code==='KeyQ') footWeapon(1); else if(/^Digit[123]$/.test(e.code)) footWeapon(FOOT_WPN_ORDER[+e.code[5]-1]); }   // pešo: Q / 1–3 = zbraň
+  if(state==='drive' && FOOT.on && !e.repeat){ if(e.code==='KeyQ') footWeapon(1); else if(/^Digit[1234]$/.test(e.code)) footWeapon(FOOT_WPN_ORDER[+e.code[5]-1]); }   // pešo: Q / 1–4 = zbraň
   else if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
   if(e.code==='KeyV' && !e.repeat && state==='drive' && !JET.on && !wbdOn() && !arrestBusy) showMsg(STO.mode? 'Tvoje vozidlá stoja pred panelákom na Vinohradoch' : 'Vozidlo si zmeníš v menu (Esc)',1700);   // V v lietadle = kanón (l39.js)
   if(e.code==='KeyN' && !e.repeat && state==='drive'){                     // L-39 / MiG-29: nastúpiť z auta pri stojane / vystúpiť na zemi (src/l39.js, src/jet.js)
@@ -301,7 +301,7 @@ function placeCar(x,z,h){
   footEnter(true,false); footLeftClear();          // presun (štart, prepustenie…) ukončí chôdzu pešo, opustené auto zmizne
   if(TILES.list.length && !TILES.defer) tilesEnsure(x,z,450);      // presun auta (štart, prepustenie…): okolie postav hneď (defer: dostavia sa pod čiernou obrazovkou, history.js)
   cycTarget.at=0; pedTarget.at=0;                  // počet cyklistov a chodcov podľa nového okolia
-  jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();   // rozostavaný skok sa neráta (jumps.js)
+  dmgRepair(carGroup); jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();   // rozostavaný skok sa neráta (jumps.js)
   car.x=x; car.z=z; car.h=h; car.vx=car.vz=0; car.y=groundH(x,z); car.steer=0; car.flat=[0,0,0,0];   // nové miesto (prepustenie, nemocnica…) = celé pneumatiky
   camPos.set(car.x-Math.cos(car.h)*12.5, groundH(car.x,car.z)+6.2, car.z-Math.sin(car.h)*12.5);   // kamera rovno za autom
 }
@@ -313,7 +313,7 @@ function resetCar(){
   if(!nr) return;
   const s=nr.seg; let h=Math.atan2(s.bz-s.az, s.bx-s.ax);
   if(Math.cos(h-car.h)<0) h+=Math.PI;
-  jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();
+  dmgRepair(carGroup); jumpCancel(); car.air=false; car.yG0=undefined; carRollReset();
   car.x=nr.x; car.z=nr.z; car.h=h; car.vx=car.vz=0; car.steer=0;
   car.y= s.road&&s.road.deckH? deckAtRoad(s.road,car.x,car.z) : groundH(car.x,car.z);
   showMsg('Auto je späť na ceste',1000);
@@ -592,6 +592,7 @@ function loopStep(tms){
   updateRescue(dt, state==='drive'); }   // sanitka a hasiči (rescue.js)
   vehUpdate();
   if(!HIST.on) updateHelicopter(dt, state==='drive');
+  dmgStep(dt);            // okná po náraze (damage.js) – po všetkých zrážkach snímky
   flatSparksUpdate(dt);   // iskry z diskov prestrelených kolies (helicopter.js)
   if(!HIST.on){
   updateCyclists(dt, state!=='paused');
@@ -699,7 +700,9 @@ async function boot(){
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     namMark();             // Námestie hrdinov: mestský úrad, hotely, Kleinov dom, Ditúria, Kanárik, pošta – vlastný model (namestie.js)
     mcdMark();             // McDonald's pri pumpe Tesco (mcdonald.js)
-    shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotely Atóm a Rozkvet – vlastný model (shops.js)
+    shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotel Rozkvet – vlastný model (shops.js)
+    hatMark();             // komplex hotela Atóm pred rekonštrukciou – vlastný model (atom.js)
+    upsMark();             // úrad práce na Štúrovej – vlastný model (upsvar.js)
     junMark();             // strieška vstupu CK Junior (junior.js)
     biedMark();            // Biedronka na ulici Timravy – vlastný model podľa fotiek (biedronka.js)
     vinMark();             // Vinohrady: Obchodná galéria s Billou a druhá Biedronka (vinohrady.js)
@@ -784,7 +787,9 @@ async function boot(){
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
     await bootYield();
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
-    staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotely Atóm a Rozkvet (shops.js)
+    staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotel Rozkvet (shops.js)
+    staticBuild(buildAtom);           // komplex hotela Atóm (atom.js)
+    staticBuild(buildUpsvar);         // úrad práce na Štúrovej (upsvar.js)
     staticBuild(biedBuild);           // Biedronka: priečelie, logo, dlažba, vozíky (biedronka.js)
     staticBuild(junBuild);            // CK Junior podľa fotiek (junior.js)
     staticBuild(mcdBuild);            // McDonald's (mcdonald.js)

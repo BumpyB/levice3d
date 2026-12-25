@@ -1006,6 +1006,7 @@ async function buildCarModel(){
   }
   const first=Object.keys(CAR_MODELS).find(k=>CAR_MODELS[k].kit && !CAR_MODELS[k].npc);
   if(!first) throw new Error('žiadny model auta');
+  dmgInit(); for(const k in CAR_MODELS) if(CAR_MODELS[k].kit) dmgWarm(CAR_MODELS[k].kit.group);   // črepiny a príprava plechov (damage.js)
   useCar(first, true);   // výber vozidla v menu stavia menu.js (menuInit)
   console.log('Autá: '+Object.values(CAR_MODELS).filter(m=>m.kit&&!m.npc).map(m=>m.name).join(', ')+' (glTF)');
 }
@@ -1018,6 +1019,7 @@ function useCar(key, quiet){
   if(CAR.extra) for(const o of CAR.extra) o.visible=false;   // náves kamióna
   if(nitroFlame) nitroFlame.visible=false;
   const k=M.kit; carKey=key;
+  if(!FOOT.swap) dmgRepair(k.group);   // nové vozidlo má celé okná; pri prestupovaní pešo škody ostávajú (damage.js)
   carGroup=k.group; bodyGroup=k.body; wheels=k.wheels; steerWheels=k.steer; nitroFlame=k.flame; carLights=k.lights; k.lights.last=undefined;
   if(CAR.modelFlame) CAR.modelFlame.visible=false;
   if(CAR.pops) CAR.pops.visible=false;

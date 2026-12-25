@@ -7,7 +7,7 @@
 const STF={ x:290.7, z:2913, h:.98, L:25, W:14.5, H:7, id:58397734, ready:false, G:null, b:null, nr:false, y:0, sol:[], men:[], rob:[], blob:null, hand:null, lamp:[], hum:0, nt:1, t:0, rack:null, stop:false };
 function stfPt(f, s){ const c=Math.cos(STF.h), n=Math.sin(STF.h); return { x:STF.x+c*f-n*s, z:STF.z+n*f+c*s }; }
 function stfQ(x, z){ const c=Math.cos(STF.h), n=Math.sin(STF.h), a=x-STF.x, b=z-STF.z; return { f:a*c+b*n, s:-a*n+b*c }; }
-// veľká tabuľa firmy: visí v hale aj na dvore (stmZfYard)
+// veľká tabuľa firmy: visí v hale
 function stfSignTex(){
   return new THREE.CanvasTexture(texCanvas(512,168,(g,w,H)=>{ g.fillStyle='#17406e'; g.fillRect(0,0,w,H); g.fillStyle='#fff'; g.textAlign='center'; g.textBaseline='middle'; g.font='900 92px Segoe UI, Arial, sans-serif'; g.fillText('ZF',w*.17,H*.5); g.font='800 38px Segoe UI, Arial, sans-serif'; g.fillText('ZÁVOD FUŠER',w*.64,H*.36,w*.62); g.font='600 25px Segoe UI, Arial, sans-serif'; g.fillText('prijmeme kohokoľvek na čokoľvek',w*.64,H*.7,w*.62); }));
 }
@@ -82,8 +82,13 @@ function stfOn(){
   M(7,-15.3,-1.15,-Math.PI/2,'idle').job=.2; const c=M(12,-17,6.9,0,'carry'); actHold(c,actProp('parcel'),-1); c.loop=[[-5.2,6.9],[-17,6.9]]; M(9,5.75,8.25,-Math.PI/2,'slump');        // obsluha stroja, nosič (tá istá škatuľa tam a späť) a jeden, čo má práve prestávku
 }
 function stfOff(){ const S=STF; if(!STP.in || STP.step!==stfStep) return; for(const b of S.sol) b.ghost=b.noRender=true; if(S.b){ S.b.ghost=false; S.b.noRender=S.nr; } S.G.visible=false; for(const A of S.men) actFree(A); S.men.length=0; stpInside(false); }
-// prerušená misia: hráč nesmie ostať zavretý v hale, postaví sa na dvor pred ňou
-function stfLeave(){ stfOff(); if(!FOOT.on) return; const p=stmZfPt(-1,-4.4); car.x=p.x; car.z=p.z; car.y=stoSpotY(p.x,p.z); }
+// prerušená misia: hráč nesmie ostať zavretý v hale, postaví sa pred vchod
+function stfLeave(){ stfOff(); if(FOOT.on) stfOut(); }
+// vchod pre zamestnancov: dvere so schodíkmi v priečelí pri ceste; vnútri sa hráč objaví pri bráne na konci uličky vozíka
+const STF_DOOR=Object.assign(stfPt(-.6,-59.5),{ h:STF.h-Math.PI/2 }), STF_GATE=stfPt(23.2,3.8);
+function stfOut(){ const D=STF_DOOR, F=FOOT; car.x=D.x; car.z=D.z; car.y=stoSpotY(D.x,D.z); car.vx=car.vz=F.vx=F.vz=0; car.h=D.h; Object.assign(F,{ aim:D.h, body:D.h, pitch:-.1, air:false, vy:0 }); camPos.set(D.x-Math.cos(D.h)*3,car.y+2.2,D.z-Math.sin(D.h)*3); }
+// východ po vlastných: k bráne a von dverami
+async function stfExit(S){ await S.goto(STF_GATE,{ txt:'Vyjdi z haly', sub:'brána na konci uličky vozíka', foot:true, r:1.9 }); await S.fade(true); stfOff(); stfOut(); await S.wait(.15); S.fade(false); }
 function stfStand(f, s, a){ const p=stfPt(f,s), h=STF.h+(a||0), F=FOOT; car.x=p.x; car.z=p.z; car.vx=car.vz=F.vx=F.vz=0; car.y=STF.y; car.h=h; Object.assign(F,{ aim:h, body:h, pitch:-.1, air:false, vy:0 }); camPos.set(p.x-Math.cos(h)*3,car.y+2.2,p.z-Math.sin(h)*3); }
 const _stfM=new THREE.Matrix4();
 function stfStep(dt){
@@ -133,17 +138,18 @@ function stfDrop(root, V){
 }
 /* Vráti { n: preložené škatule, v: rýchlosť pásu, end / pal: kam treba stáť, carry(), step(dt), crash(C) }. Škatuľu hráč vezme aj položí sám, keď
    príde na miesto. Vozík jazdí uličkou sem a tam, pred hráčom zastaví a zatrúbi. crash(C) = záber na začiatku zmeny: vozík vezie paletu k regálu a
-   nezabrzdí. X.st: 0 bežná jazda, 1 ide k regálu, 2 narazil, 3 cúva naspäť do uličky; X.u = metre od začiatku tej cesty, X.q = čas od nárazu. */
-function stfJob(S){
+   nezabrzdí. visit = hráč je na návšteve, škatule neberie; halt = vozík stojí,
+   out = Jožo z neho zliezol. X.st: 0 bežná jazda, 1 ide k regálu, 2 narazil, 3 cúva naspäť do uličky; X.u = metre od začiatku tej cesty, X.q = čas od nárazu. */
+function stfJob(S, visit){
   const T=STF_BELT, Pl=STF_PAL, La=STF_LANE, root=new THREE.Group(), at=(f,s)=>Object.assign(stfPt(f,s),{ y:STF.y }), bx=()=>stoBoxMesh(.46,.34,.4,0xb58a52,0,0,0); root.position.copy(STF.G.position); root.rotation.y=-STF.h; scene.add(root); STO.props.push(root);
   { const e={ p:[], c:[] }; for(let k=0;k<5;k++) stpBox(e,-.62,.62,.12,.17,-.62+k*.27,-.46+k*.27,0x9a7444); for(const u of [-.55,0,.45]) stpBox(e,u,u+.1,0,.12,-.62,.62,0x86643a); const p=new THREE.Mesh(stpGeo(e),STF.mat); p.position.set(Pl.f,0,Pl.s); root.add(p); const c=at(Pl.f,Pl.s); STO.boxes.push({ x:c.x, z:c.z, h:STF.h, y:STF.y, hl:.62, hw:.62, ht:.3 }); }
   const Q=[]; for(let k=0;k<8;k++){ const m=bx(); root.add(m); Q.push({ m, u:.2+k*1.7 }); } let have=null;                 // u: vzdialenosť od konca pásu
   const V=stfForklift(), D=S.act('jozo'), C={ x:0, z:0, h:STF.h, y:STF.y, hl:1.5, hw:.56, ht:2.2 }; root.add(V); STO.boxes.push(C); D.mode='drive'; D.ride=true; const K={ f:-15, d:1, v:0, w:0, hn:0, bt:0 };
   const X={ st:0, u:0, v:0, t:0, q:-1, f0:-11.5, r:2.6 }, Xa=STF_BAY.f-X.r-X.f0, Xb=X.r*Math.PI/2, Xs=STF_BAY.s+STF_BAY.w-1.94, Xl=Xa+Xb+Xs-La.m-X.r, W=stfDrop(root,V);      // rovno uličkou, oblúk doprava, rovno k regálu
   const way=u=>{ if(u<Xa) return { f:X.f0+u, s:La.m, a:0 }; u-=Xa; const a=Math.min(1,u/Xb)*Math.PI/2; return { f:STF_BAY.f-X.r+Math.sin(a)*X.r, s:La.m+X.r-Math.cos(a)*X.r+Math.max(0,u-Xb), a }; }, horn=()=>stpDing([[392,0,.32,.07],[494,0,.32,.05]]), beep=d=>stpDing([[1050,0,.3,.03/(1+d*.12)]]), wave=t=>{ const r=actReach(D,1,.5+.13*Math.sin(t*11),1.95,.2); return { aL:r.a, sL:r.s, eL:r.e }; }; STF.stop=false;
-  const R={ n:0, v:1.05, y:STF.y, end:at(-.25,T.s), pal:at(Pl.f,Pl.s-1.25), carry:()=>!!have, step:dt=>{
+  const R={ n:0, v:1.05, y:STF.y, K, D, halt:false, out:false, end:at(-.25,T.s), pal:at(Pl.f,Pl.s-1.25), carry:()=>!!have, step:dt=>{
     for(const q of Q){ const nx=Math.min(...Q.filter(o=>o!==q && o.u<q.u).map(o=>o.u),-9); q.u=Math.max(nx+.62,0,q.u-dt*R.v); q.m.visible=q.u<13.1; q.m.position.set(T.f1-.27-q.u,T.y+.17,T.s); }
-    if(state==='drive' && FOOT.on){ const e=R.end, p=R.pal; if(!have && Math.hypot(car.x-e.x,car.z-e.z)<1.45){ const q=Q.find(o=>o.u<.4); if(q){ q.u=Math.max(12.6,...Q.map(o=>o.u))+1.3; have=bx(); stoCarry(have); footStepSnd(.3); } }
+    if(state==='drive' && FOOT.on && !visit){ const e=R.end, p=R.pal; if(!have && Math.hypot(car.x-e.x,car.z-e.z)<1.45){ const q=Q.find(o=>o.u<.4); if(q){ q.u=Math.max(12.6,...Q.map(o=>o.u))+1.3; have=bx(); stoCarry(have); footStepSnd(.3); } }
       else if(have && Math.hypot(car.x-p.x,car.z-p.z)<1.5){ stoCarry(null); const k=R.n++, m=have; have=null; m.rotation.set(0,(Math.random()-.5)*.12,0); m.position.set(Pl.f+((k%2)-.5)*.6,.34+Math.floor(k/4)*.35,Pl.s+((k>>1)%2-.5)*.56); root.add(m); footStepSnd(.7); } }
     // vozík: na koncoch uličky čaká a vracia sa cúvaním
     const g=stfQ(car.x,car.z), rk=STF.rack; if(X.q>=0){ X.q+=dt; const e=Math.exp(-1.7*X.q), w=7.5; rk.rotation.x=.085*e*Math.sin(w*X.q)+.018*(1-e); W(X.q,dt,Xs,.085*e*(w*Math.cos(w*X.q)-1.7*Math.sin(w*X.q))); }
@@ -151,7 +157,7 @@ function stfJob(S){
       else if(X.st===2){ X.u=Xl-.17*(1-Math.exp(-7*X.t)); if(X.t>4.8){ X.st=3; X.v=0; } } else { X.v=Math.min(1.9,X.v+dt*1.4); X.u-=X.v*dt; if((K.bt-=dt)<=0){ K.bt=.85; beep(Math.abs(g.f-STF_BAY.f)); } if(X.u<=0){ X.st=0; STF.stop=false; K.f=X.f0; K.d=1; K.v=K.w=0; const A=STF.men.find(A=>A.loop); if(A) A.look=null; } }
       const p=way(X.u), dr=X.st===3? -1 : 1, c=stfPt(p.f,p.s), s=stfPt(p.f-.22*Math.cos(p.a),p.s-.22*Math.sin(p.a)); V.position.set(p.f,0,p.s); V.rotation.set(0,-p.a,X.st===2? -.055*Math.exp(-4*X.t)*Math.cos(11*X.t) : 0); for(const [w,r] of V.userData.w) if(X.st!==2) w.rotation.y-=dr*X.v*dt/r;
       C.x=c.x; C.z=c.z; C.h=STF.h+p.a; actPut(D,s.x,s.z,STF.h+p.a,STF.y+ROAD_Y+.62); D.over= X.st===2? X.t<.3? { lean:.3, hx:.35 } : X.t>1? X.face : null : X.st===1 && X.u<4? wave(X.t) : null; D.look= X.st===1? X.at : X.st===3? stfPt(p.f-8*Math.cos(p.a)-Math.sin(p.a),p.s-8*Math.sin(p.a)+Math.cos(p.a)) : null; return; }
-    const al=(g.f-K.f)*K.d, near=state==='drive' && FOOT.on && Math.abs(g.s-La.m)<1.35 && al>0 && al<(K.d>0? 4.2 : 3.4); if(K.w>0){ K.w-=dt; if(K.w<=0) K.d*=-1; } const vt=near || K.w>0? 0 : K.d>0? 2.5 : 1.9; K.v+=Math.max(-7*dt,Math.min(2.2*dt,vt-K.v)); K.f+=K.d*K.v*dt; if(K.w<=0 && K.d*K.f>=La.f){ K.w=2.2; K.v=0; }
+    if(R.out) return; const al=(g.f-K.f)*K.d, near=state==='drive' && FOOT.on && Math.abs(g.s-La.m)<1.35 && al>0 && al<(K.d>0? 4.2 : 3.4); if(K.w>0){ K.w-=dt; if(K.w<=0) K.d*=-1; } const vt=near || R.halt || K.w>0? 0 : K.d>0? 2.5 : 1.9; K.v+=Math.max(-7*dt,Math.min(2.2*dt,vt-K.v)); K.f+=K.d*K.v*dt; if(K.w<=0 && K.d*K.f>=La.f){ K.w=2.2; K.v=0; }
     if(K.hn>0) K.hn-=dt; if(near && K.hn<=0){ K.hn=2.6; horn(); if(R.onHorn) R.onHorn(D); } if(K.d<0 && K.v>.3 && (K.bt-=dt)<=0){ K.bt=.85; beep(Math.abs(g.f-K.f)); }
     V.position.set(K.f,0,La.m); V.rotation.set(0,0,0); C.h=STF.h; for(const [w,r] of V.userData.w) w.rotation.y-=K.d*K.v*dt/r; const c=stfPt(K.f,La.m), s=stfPt(K.f-.22,La.m); C.x=c.x; C.z=c.z; actPut(D,s.x,s.z,STF.h,STF.y+ROAD_Y+.62); D.over=null; D.look=K.d<0? stfPt(K.f-8,La.m-1) : null; },
     crash:async Z=>{ const A=STF.men.find(A=>A.loop); if(A){ const p=stfPt(-13.5,6.9); A.path=null; A.mode='carry'; actPut(A,p.x,p.z,STF.h); A.look=stfPt(STF_BAY.f,12); }

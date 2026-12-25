@@ -2175,3 +2175,51 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Zostáva:** Trasy sú len dve: Hronský Beňadik – Levice – Beša a Hronský Beňadik – Levice – Tekovské Lužany (na Zlaté Moravce vlaky nejazdia).
 - **Videá načítavania s novým vlakom:** v `media/nacitanie.mp4` je vymenený len klip `klacany` (snímky 774–987 z 2025, ostatné sú bez prekódovania a zhodné podľa MD5; výbuch v prelínačke pol sekundy stojí). `media/nacitanie-zima.mp4` je znova spojené z klipov s novým `klacany` (`CRF=31`). Obe sa v hre prehrajú bez chýb. Pôvodné videá a skript výmeny (`vymena.py`) sú do reštartu v `/tmp/levice/vlaky/` (`zaloha/media/`).
 - **Sneh na vlakoch (`winter.js`, druh `V`; volá ho `dnPatchTrains`):** strecha, náklad a vodorovné plochy zasnežené, podvozok a spodok skrine poprášené, sklá (`TC.dark`, `TC.glass`) a nočné okná čisté. Vzor je v súradniciach vozňa, aby po idúcom vlaku neplával. Množstvo je odhad. Overené v hre: všetky typy cez deň, 861 v noci, návrat do leta. Zimné video načítavania má nový klip `klacany` so zasneženým vlakom.
+
+### 2026-12-25 – Claude Code: komplex hotela Atóm pred rekonštrukciou
+- **Nový `src/atom.js`** (`hat*`, za `shops.js`): `hatMark()` po `shopsMark()`, `buildAtom()` v `staticBuild`. Nahrádza odhad z `shops.js` (Atóm odtiaľ odstránený). Budovy OSM: 1376595161 (hotel s nápisom, hala), 1378420771 (protiľahlý blok), 58388424 (dnešný Bytový dom Atóm). Podľa používateľa je to jeden komplex; na jeho želanie je v podobe **pred** rekonštrukciou, preto má bytový dom 7 podlaží, nie dnešných ~34 m.
+- **Predloha:** jediná fotka spred rekonštrukcie, od parkoviska Ditúrie (`https://www.lacneubytovanie.net/fotky/0805_v.jpg`): veža 4 polia/7 podlaží, krídlo 6 polí/5 podlaží, hnedý obklad od 4. podlažia, rám a nápis „Atóm HOTEL“ na streche, oranžový pás nad prízemím. Dnešný ružovo-sivý stav je na fotkách lialevice.sk. Úseky podľa leteckej snímky a LLS (7/5/3 a 7/5/4 podlaží).
+- **Odhad:** zadné strany, štíty, protiľahlý blok a bytový dom (rovnaký štýl), krčky, hala a jej zvýšený stred. Nečitateľný nápis v 4. poli prízemia je vynechaný.
+- **Overené (GPU):** `node --check`, snímky cez deň, v noci a v zime, kolízie bodmi, načítanie do menu, bez chýb konzoly. FPS ani jazda okolo sa nemerali.
+- **Známe obmedzenie:** kolízna výška `b.yT` je jedna pre celý pôdorys (22,3 m), teda aj nad nízkou halou a krčkami.
+- **Zistená staršia chyba (neopravená):** obojstranné ploché strechy z `flatRoof()` nemajú v zime sneh (napr. Ditúria); `atom.js` ju obchádza jednostranným materiálom.
+
+### 2026-12-25 – Claude Code: Úrad práce, sociálnych vecí a rodiny Levice
+- **Nový `src/upsvar.js`** (`ups*`, za `atom.js`, používa jeho `hatEdge`/`hatBox`): `upsMark()`, `buildUpsvar()` v `staticBuild`. Budovy: 268763975 (blok, Ľ. Štúra 53), 58396266 (pavilón, v OSM nesie názov úradu), `lls2709` (vstupná hala).
+- **Podľa fotky od používateľa (priečelie od Štúrovej):** prízemie + 5 podlaží so sivými pásmi a betónovými stĺpmi (`UPS_BAY`), betónová mreža nad vchodom, ustúpené oranžové 7. podlažie, oranžový SV koniec, voľný priestor na červených stĺpoch pri Vajanského, presklená hala so schodmi a rampou, stožiare s vlajkou, antény. Nápis nad dverami je nečitateľný, preto chýba.
+- **Z dát:** pôdorysy OSM, výšky LLS (25 m / do 10,2 m / 4,6 m), strechy z leteckej snímky.
+- **ODHAD:** zadná strana a štíty bloku, okná a farby pavilónu a výška jeho základne, rozmiestnenie klimatizácií, presná poloha stĺpov pod domom (cesta z OSM musí ostať voľná).
+- **Kolízie:** pod domom sú dva prejazdy v `b.passages` (cesta z OSM a priestor pri kraji), stĺpový rad medzi nimi je pevný. Schody a rampa kolíziu nemajú.
+- **Poučenie:** tenké hranoly na veľkej `facadeWall` stene v noci pri lampe svietia a stena nie (Lambert po vrcholoch) – stĺpy a rebrá radšej kresliť do textúry.
+- **Overené (GPU):** `node --check`, deň, noc, zima, kolízie bodmi, štart do menu, bez chýb konzoly. Jazda cez prejazd ani FPS sa neskúšali.
+
+### 2026-12-25 – Claude Code: Bio kvalita bez presunu do parku
+- **`src/story-missions.js`, misia `majoranka`:** po rozhovore s Dodom už nie je strih do parku. Patrícia stojí vo dvore dielne (`STM_FEL`), hráč do nej nastúpi a do parku (168, 72) ju odvezie sám, potom ide pešo za Majom. Kontrolný bod po rozhovore začína v Patrícii vo dvore. Texty sa nemenili.
+- **Overené (GPU):** nastúpenie cez E, jazda klávesmi z dvora až k parku (v dvoch úsekoch), výstup, scéna s Majom, opakovanie od kontrolného bodu; bez chýb konzoly. Zvyšok misie sa nemenil a neprehrával.
+
+### 2026-12-25 – Claude Code: vybité okná po náraze
+- **Nový `src/damage.js`** (`dmg*`, za `physics.js`; `dmgInit()` v `buildCarModel`). Po náraze sa vysypú okná na zasiahnutej strane (predok, zadok, ľavá, pravá; šikmý silný náraz dve strany), pri ráme ostanú zubaté zvyšky, letia črepiny a zaznie tresk skla.
+- **Hráč:** `dmgStep` (main.js, po všetkých zrážkach snímky) porovná rýchlosť s minulou snímkou; skok aspoň `DMG_V` = 7 m/s = náraz (múr ~17 km/h, stojace auto ~37 km/h – herný odhad). Zmenu od motora a pneumatík odčíta `dmgOwn` (physics.js), presná nula = zastavil skript, hranica mapy nastaví `car.edge`. **Kód, ktorý autu skokom nastaví nenulovú rýchlosť, treba doplniť o `DMG.px=null`.**
+- **NPC:** `dmgNpc` v `trafficCollide` (premávka, súperi, autá príbehu), `dmgHit` v `policeBump`.
+- **Sklo:** siete s materiálom menom `glass`; rozbitá geometria sa ukladá podľa modelu a strán (`DMG.geo`) a zdieľajú ju kópie aj vraky. Nepriehľadné sklo (Levica 307, 4nuly) má za sebou tmavé vnútro (`DMG.dark`).
+- **Oprava okien (`dmgRepair`):** R, presun (`placeCar`), výber iného vozidla, znovuzrodenie NPC a hliadky. Pri vystúpení a prestupovaní pešo škoda ostáva.
+- **Bez rozbitia:** Hummer, Phantom, limuzína, sanitka, hasiči, autobus, kamión, stroje a zaparkované autá, kým ich hráč neukradne – sklo nemajú ako samostatnú pomenovanú sieť.
+- **Overené (GPU):** `node --check`, snímky 307, M5, M3, 4nuly, Felicia, policajná; nárazy do steny zo 4 strán, slabý náraz, šmyk 45 m/s, R v jazde, zrážka s NPC z 3 strán, hliadka, vystúpenie a návrat; výpočet pri náraze 1–22 ms; bez chýb konzoly. Zvuk nepočúvaný, mobil, preteky ani misie neskúšané.
+
+### 2026-12-26 – Claude Code: preliačené plechy
+- **`src/damage.js`:** náraz od `DMG_DV` = 4 m/s (múr ~10 km/h) preliačí karosériu v mieste dotyku; hĺbka rastie so silou (najviac 36 cm vpredu a vzadu, ~18 cm na boku), kapota sa zdvihne. `dmgDent` drží najviac 6 priehlbín na auto (`DMG.dent`), opakovaný náraz na to isté miesto ju prehĺbi. Sily a hĺbky sú herný odhad.
+- **Ako:** `dmgField` je pole posunov v súradniciach auta, `dmgBend` ním posunie všetky siete karosérie (lak, sklá, svetlá, ŠPZ) a prepočíta normály; nad 0,85 m doznieva, aby rám okna sedel so sklom. Kolesá sa nehýbu. Preliačená geometria patrí jednému autu a pri zmene alebo oprave sa uvoľní (`dmgFlat`); ostatné autá používajú pôvodnú.
+- **`dmgFine`:** hrany nad 16 cm sa vopred rozpolia, inak sa veľké plochy nemajú kde ohnúť. Uhlopriečka sa volí podľa polohy bodov – pri výbere podľa poradia plech kreslený z oboch strán blikal. `dmgWarm` to pripraví pri načítaní (~0,7 s, na mobile až pri prvom náraze).
+- Odpor vody sa do nárazu neráta (`dmgOwn` okolo `waterCarTick`). Opravy a výnimky vozidiel sú rovnaké ako pri oknách. Jazdné vlastnosti sa poškodením nemenia.
+- **Overené (GPU):** snímky 6 modelov zo 4 smerov; steny, NPC, hliadka, šmyk, R, vystúpenie; 60 nárazov po sebe bez úniku pamäte, oprava vráti pôvodné siete, vrak ostane preliačený; bez chýb konzoly. Výpočet 5–36 ms, so 6 priehlbinami do ~50 ms.
+- **Zostáva:** ŠPZ sa v hlbokej priehlbine môže čiastočne zaboriť do nárazníka. Mobil, preteky a misie neskúšané.
+
+### 2026-12-26 – Claude Code: misie bez presunov, Jožo v hale, baterka, auto ostáva stáť
+- **Cesty namiesto strihov (`src/story.js`: `stoTrip`, `stoRun`):** časť misie môže mať `trip` (miesto, text úlohy; `veh` = nastúpiť do pripraveného vozidla). Hráč tam príde sám, až potom `at` pripraví scénu. Použité v 18 misiách (`src/story-missions.js`). Odvoz autobusom po zmene v ZF a ponuka „Odviezť sa bližšie?“ sú zrušené (`stoTake`, `stoLiftAsk`, `M.back`). Pri neúspechu cestou sa misia opakuje od predošlého kontrolného bodu.
+- **Ostali:** úvodný film (stanica → domov, hráč ešte neovláda postavu), epilóg vo finále, dedove spomienky 1938 a 1945 a návrat na kontrolný bod po neúspechu.
+- **Splátkový kalendár:** vchod do závodu je `STF_DOOR`, von sa ide bránou (`stfExit`). V hale jazdí Jožo na vozíku (`stfJob(S,true)`), po priblížení zlezie a bitka je vnútri (`STP.fight`). Dvor `stmZfYard` je zrušený. Rovnakým vchodom ide aj Zmena za dve eurá.
+- **Vlastné auto (`STO.v0`, `stoKeepCar`, `stoOwnCar`):** počas misie stojí zamknuté tam, kde ho hráč nechal, a po misii ho tam nájde, ak je do 300 m; inak je pri najbližšej ceste.
+- **Baterka (`src/onfoot.js`, `footLamp`):** nová vec medzi päsťami a pištoľou (Q, koliesko, 2; pištoľ je teraz 3, samopal 4, aj na BMX). Bez nej hráč v noci nesvieti.
+- **Miesta zadania:** Nočný vlak pri stanici tam, kde sa rozhovor koná, Pod radarom na heliporte.
+- **Scenár:** `scenar.md` je zosúladený, tri úpravy používateľa v misii Mačka vo vreci ostali nezapracované.
+- **Overené (GPU):** začiatok každej cesty a nástup ďalšej časti vo všetkých misiách s `trip` (na miesto test hráča preložil, trasy sa neprešli), Splátkový kalendár od závodu po koniec, koniec Zmeny za dve eurá, neúspech cestou, BMX jam s autom, baterka; bez chýb konzoly. Na dotyku neskúšané.

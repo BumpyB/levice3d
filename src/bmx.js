@@ -345,7 +345,7 @@ function bmxMesh(dt){
 }
 /* ---------- streľba z bicykla: pravé tlačidlo mieri, ľavé (alebo J) strieľa ---------- */
 function bmxAimOn(on){
-  const B=BMX; if(!!B.aim===on) return; if(on && FOOT.wpn==='fist'){ const k=['pistol','smg'].find(footHas); if(!k){ showMsg('🔫 Zbraň zatiaľ nemáš',1000); return; } if(!FOOT.g) footBuild(); footWpnSet(k); } B.aim=on; AIM.fire=false; document.body.classList.toggle('armedVeh',on);
+  const B=BMX; if(!!B.aim===on) return; if(on && !FOOT_WPN[FOOT.wpn].mag){ const k=['pistol','smg'].find(footHas); if(!k){ showMsg('🔫 Zbraň zatiaľ nemáš',1000); return; } if(!FOOT.g) footBuild(); footWpnSet(k); } B.aim=on; AIM.fire=false; document.body.classList.toggle('armedVeh',on);
   if(on){ if(!FOOT.g) footBuild(); AIM.y=B.ch+look.yaw; AIM.p=-.05; look.yaw=look.pitch=0; look.drag=false; footAmmoHud(); AIM.msg=''; }
   else { FOOT.muzO=null; if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); B.ch=AIM.y; }
 }
@@ -365,7 +365,7 @@ function bmxAimPose(q, LN, dt, k){
   cv.addEventListener('mousedown',e=>{ if(!bmxOn() || state!=='drive' || ASK.on || IS_TOUCH) return; if(e.button===2){ bmxAimOn(true); if(!locked()){ try{ const r=cv.requestPointerLock(); if(r && r.catch) r.catch(()=>{}); }catch(_){} } } else if(e.button===0 && BMX.aim){ AIM.fire=true; look.drag=false; } });
   window.addEventListener('mouseup',e=>{ if(e.button===2 && BMX.aim) bmxAimOn(false); else if(e.button===0) AIM.fire=false; });
   window.addEventListener('mousemove',e=>{ if(!BMX.aim) return; AIM.y+=e.movementX*.0021; AIM.p=Math.max(-.9,Math.min(1,AIM.p-e.movementY*.0021)); });
-  window.addEventListener('keydown',e=>{ if(!BMX.aim || e.repeat) return; if(e.code==='KeyQ' || /^Digit[23]$/.test(e.code)){ const k=e.code==='Digit2' || (e.code==='KeyQ' && FOOT.wpn==='smg')? 'pistol' : 'smg'; if(e.code!=='KeyQ' || footHas(k)) footWeapon(k); } });
+  window.addEventListener('keydown',e=>{ if(!BMX.aim || e.repeat) return; if(e.code==='KeyQ' || /^Digit[34]$/.test(e.code)){ const k=e.code==='Digit3' || (e.code==='KeyQ' && FOOT.wpn==='smg')? 'pistol' : 'smg'; if(e.code!=='KeyQ' || footHas(k)) footWeapon(k); } });
 })();
 function bmxAimCamera(dt){
   const a=AIM.y, p=AIM.p, cp=Math.cos(p), fx=Math.cos(a)*cp, fy=Math.sin(p), fz=Math.sin(a)*cp, R=3.3*look.zoom, sx=-Math.sin(a)*.75, sz=Math.cos(a)*.75, hy=car.y+ROAD_Y+1.62, x=car.x+sx-fx*R, z=car.z+sz-fz*R, k=1-Math.exp(-dt*22);

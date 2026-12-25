@@ -70,7 +70,7 @@ function raceGridSpot(key){
 
 // --- súperi: kópia súpravy modelu auta (spoločné geometrie, vlastné svetlá) ---
 function raceRivalKit(key){
-  if(RACE.kits[key]) return RACE.kits[key];
+  if(RACE.kits[key]){ dmgRepair(RACE.kits[key].g); return RACE.kits[key]; }
   const M=CAR_MODELS[key], K=M&&M.kit; if(!K) return null;
   const g=K.group.clone(true), A=[], B=[]; K.group.traverse(o=>A.push(o)); g.traverse(o=>B.push(o));
   const map=new Map(A.map((o,k)=>[o,B[k]]));
@@ -86,7 +86,7 @@ function raceRivalKit(key){
             wr:K.wr||.32, hl:K.hl||2.2, hw:K.hw||.9, mass:1, fixed:true, rival:true, key, label:M.label, maxV:M.maxSpeed||55,
             active:false, x:0, z:0, y:0, h:0, v:0, s:0, pts:null, prevN:-1, lastN:-1, stuckT:0, shockT:0, brake:false };
   if(C.head) C.head.emissiveIntensity=0;
-  RACE.kits[key]=C; return C;
+  dmgRepair(g); RACE.kits[key]=C; return C;
 }
 function raceRivalsHide(){
   for(const C of RACE.rivals){ C.active=false; C.g.visible=false; C.kn=null; const i=TRAFFIC.cars.indexOf(C); if(i>=0) TRAFFIC.cars.splice(i,1); }
@@ -410,7 +410,7 @@ function raceTrapKit(){
   const g=K.group.clone(true), A=[], B=[]; K.group.traverse(o=>A.push(o)); g.traverse(o=>B.push(o));
   for(const o of B.filter(o=>o.isSprite)) o.parent.remove(o);            // žiara majáka pôvodného modelu
   g.visible=false; scene.add(g);
-  RACE.trapKit={ group:g }; return RACE.trapKit;
+  dmgRepair(g); RACE.trapKit={ group:g }; return RACE.trapKit;
 }
 function raceTrapsSetup(T){
   RACE.traps=[];

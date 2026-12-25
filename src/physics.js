@@ -99,6 +99,7 @@ function physics(dt) {
   const yaw = f * Math.tan(car.steer) / (CAR.wb || 2.7) * (hb ? 1.25 : 1) + pull;
   car.h += yaw * dt;
   // rýchlosť ostáva v pôvodnom smere – auto sa za natočením „dotiahne" priľnavosťou (prirodzený šmyk)
+  dmgOwn(dx * f + rx * l - car.vx, dz * f + ry * l - car.vz);   // zmena od motora a pneumatík nie je náraz (damage.js)
   car.vx = dx * f + rx * l; car.vz = dz * f + ry * l;
   car.x += car.vx * dt; car.z += car.vz * dt;
   car.fwd = f; car.yaw = yaw; car.acc = acc; car.braking = braking; car.hb = hb;
@@ -139,7 +140,7 @@ function physWorld(dt, onR) {
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
   physStaticCollide(fntCollide);                            // fontána v Tlmačoch – kruhový obruč (fountain.js)
-  if (typeof waterCarTick === 'function' && !(CAR.phys && CAR.phys.amph)) waterCarTick(dt);   // voda: odpor podľa hĺbky, špliechanie (water.js)
+  if (typeof waterCarTick === 'function' && !(CAR.phys && CAR.phys.amph)) { const wx = car.vx, wz = car.vz; waterCarTick(dt); dmgOwn(car.vx - wx, car.vz - wz); }   // voda: odpor podľa hĺbky, špliechanie (water.js)
   // rieka / voda
   const waterSys = typeof WATER !== 'undefined' && WATER.recs.length > 0;   // hladiny z water.js: do rieky sa dá vojsť (hlboká voda auto utopí), múr len bez nich
   if (!waterSys && !onR && !car.bridge && !sb.pad && !onRailTrack(car.x, car.z)) for (const s of WORLD.riverGrid ? WORLD.riverGrid.query(car.x, car.z, []) : WORLD.riverSegs) {   // na moste ani na koľaji (železničný most) voda neprekáža
@@ -159,12 +160,14 @@ function physBorder() {
   if (BP && !pointInPoly(car.x, car.z, BP)) {
     let best = null; for (let i = 0; i < BP.length; i++) { const a = BP[i], b = BP[(i + 1) % BP.length], q = segClosest(car.x, car.z, a.x, a.z, b.x, b.z); if (!best || q.d < best.d) best = q; }
     const nx = best.x - car.x, nz = best.z - car.z, L = Math.hypot(nx, nz) || 1;
+    car.edge = true;   // neviditeľná hranica nie je náraz (damage.js)
     car.x += nx / L * Math.min(L + .3, .4 + L * .2); car.z += nz / L * Math.min(L + .3, .4 + L * .2);
     const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.3; car.vz += nz / L * vn * 1.3; }
     if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá', 2200); }
   }
   // hranice sveta
   const M = 20;
+  if (car.x < WORLD.minX + M || car.x > WORLD.maxX - M || car.z < WORLD.minZ + M || car.z > WORLD.maxZ - M) car.edge = true;
   if (car.x < WORLD.minX + M) { car.x = WORLD.minX + M; car.vx = Math.abs(car.vx) * .4; }
   if (car.x > WORLD.maxX - M) { car.x = WORLD.maxX - M; car.vx = -Math.abs(car.vx) * .4; }
   if (car.z < WORLD.minZ + M) { car.z = WORLD.minZ + M; car.vz = Math.abs(car.vz) * .4; }

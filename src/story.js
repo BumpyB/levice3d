@@ -1,7 +1,8 @@
 'use strict';
 // Levice 3D – príbeh: jadro misií (úlohy, postavy, nepriatelia, autá, filmové scény, navigácia, uloženie postupu)
 /* Misia (src/story-missions.js) je zoznam častí. Každá časť má `run(S)` – čo sa deje – a nepovinne `at(S)`, ktorá postaví svet na kontrolný bod;
-   po prehre sa pokračuje od poslednej časti s `at`; `cut:true` = strih, `at` sa vykoná aj pri plynulom prechode. Kód misie je async funkcia: čaká cez S.wait / S.until / S.goto a stoUpdate() čakania každú
+   po prehre sa pokračuje od poslednej časti s `at`; `cut:true` = strih na tom istom mieste, `at` sa vykoná aj pri plynulom prechode; `trip` = na
+   miesto časti sa hráč dostane sám (stoTrip). Presun strihom na iné miesto do misie nepatrí. Kód misie je async funkcia: čaká cez S.wait / S.until / S.goto a stoUpdate() čakania každú
    snímku prebúdza. Po zrušení misie sa všetky čakania odmietnu znakom STO_ABORT, takže po nej nič nebeží ďalej.
    Vo filmovej scéne je state 'cine': svet žije ďalej, ovládanie, polícia a strely stoja. Autá príbehu jazdia v TRAFFIC.cars (C.sto), aby ich
    poznala premávka, zrážky, minimapa aj strely.
@@ -56,19 +57,30 @@ function stoWaitsStep(dt){
 /* ---------- priebeh misie ---------- */
 function stoStart(id, ph){ const M=STO_MIS.find(m=>m.id===id); if(!M || state==='loading' || state==='dev') return; stoRun(M,ph||0,true); }
 async function stoRun(M, ph, fresh){
-  const d=STO.d, keep=!fresh; if(STP.in && STO.el) STO.el.stoFade.classList.add('fill'); stoContactsOff(); stoHomeOff(); HIST.stay= !!M.hist && HIST.on && HIST.year===M.hist; stoClean(); HIST.stay=false; const run=++STO.run; if(JET.on) setStartPlace('levice'); misStop(); raceStop();
-  Object.assign(STO,{ on:true, M, ph, cp:ph, failed:null, dead:false, d:keep? d : {}, t:0 }); if(fresh) STO.own=stoOwnKey();
+  const d=STO.d, keep=!fresh, V0=fresh? stoVehNow() : null; if(STP.in && STO.el) STO.el.stoFade.classList.add('fill'); stoContactsOff(); stoHomeOff(); HIST.stay= !!M.hist && HIST.on && HIST.year===M.hist; stoClean(); HIST.stay=false; const run=++STO.run; if(JET.on) setStartPlace('levice'); misStop(); raceStop();
+  Object.assign(STO,{ on:true, M, ph, cp:ph, failed:null, dead:false, d:keep? d : {}, t:0, tr:-1 }); if(fresh){ STO.own=stoOwnKey(); STO.v0=V0; }
   ARMS.noAlarm=true; ARMS.onWreck=stoWreck; const S=STO.S=stoApi(run); document.body.classList.add('stoRun'); stoHud();
   try{
-    for(let i=ph;i<M.ph.length;i++){ const P=M.ph[i]; STO.ph=i; if(P.at) STO.cp=i;
-      if(P.at && (i===ph || P.cut)){ await stoFade(true); if(run!==STO.run) return; if(state!=='cine') state='drive'; await P.at(S); if(!HIST.on) await tilesFill(car.x,car.z,()=>run===STO.run); await stoWait(.25); if(fresh && i===ph) stoTitle(M); if(!P.dark) stoFade(false); }
+    for(let i=ph;i<M.ph.length;i++){ const P=M.ph[i], N=M.ph[i+1], go=P.trip && (i>ph || (fresh && !i)); let V=null; STO.ph=i;
+      if(go){ STO.tr=i; if(!i) stoTitle(M); const got=await stoTrip(S,P.trip); if(run!==STO.run) return; STO.tr=-1; if(carKey===STO.own) STO.v0=stoVehNow(); if(got){ STO.cp=i; await P.run(S); if(run!==STO.run) return; continue; } V=FOOT.on? { x:FOOT.park.x, z:FOOT.park.z, h:FOOT.park.h } : { x:car.x, z:car.z, h:car.h }; }
+      if(P.at) STO.cp=i;
+      if(P.at && (i===ph || P.cut || go)){ await stoFade(true); if(run!==STO.run) return; if(state!=='cine') state='drive'; await P.at(S); if(FOOT.on && Math.abs(FOOT.park.x)>5e4){ if(V && Math.abs(V.x)<5e4 && !STO.park.some(p=>p.on && p.key===carKey)) stoParkOwn(V); else if(N && N.trip && !N.trip.veh) stoOwnCar(); } stoKeepCar(); if(!HIST.on) await tilesFill(car.x,car.z,()=>run===STO.run); await stoWait(.25); if(fresh && i===ph && !go) stoTitle(M); if(!P.dark) stoFade(false); }
       await P.run(S); if(run!==STO.run) return; }
     stoPassed(M);
   }catch(e){ if(e===STO_ABORT || run!==STO.run) return; if(e && e.fail!==undefined){ stoFailed(e.fail); return; } loopFail(e); stoFailed('V misii nastala chyba.'); }
 }
+/* Cesta na miesto ďalšej časti: hráč sa tam dostane sám, časť s `trip` sa nikdy nezačína presunom. T = { x, z, txt, sub, r, foot } alebo funkcia, ktorá to vráti;
+   `at` potom len pripraví scénu na mieste. T.veh = vozidlo misie, ktoré už stojí obďaleč: stačí nastúpiť a `at` sa vynechá (vráti true). */
+// kde hráč nechal vozidlo, na ktorom prišiel (STO.v0): cez misiu tam stojí zamknuté a po nej ho tam nájde
+function stoVehNow(){ if(JET.on || HIST.on) return null; const P=FOOT.on? FOOT.park : car; return Math.abs(P.x)<5e4? { x:P.x, z:P.z, h:P.h } : null; }
+function stoKeepCar(){ const k=STO.own, V=STO.v0; if(!V || HIST.on || carKey===k || !CAR_MODELS[k] || !CAR_MODELS[k].kit || STO.park.some(p=>p.key===k) || STO.home) return; stoPark(k,V.x,V.z,V.h,{ lock:true }); }
+async function stoTrip(S, T){
+  if(typeof T==='function') T=T(S); if(T.veh){ const L=STO.park.find(p=>p.key===T.veh); if(L){ L.lock=false; await S.goto(()=>L.on? L : { x:car.x, z:car.z },{ txt:T.txt, sub:T.sub, veh:T.veh, r:9e3 }); return true; } }
+  await S.goto({ x:T.x, z:T.z },{ txt:T.txt, sub:T.sub, r:T.r||12, foot:T.foot, stop:true, cond:()=>{ if(!POLICE.on) return true; STO.obj='Najprv sa zbav polície'; return false; } }); return false;
+}
 function stoPassed(M){
   const V=STO.sv, first=!V.done[M.id], R=M.gain||{}, had=stoOffer().map(q=>q.id); V.done[M.id]=(V.done[M.id]||0)+1; if(first){ V.eur+=R.eur||0; V.c+=R.c||0; V.d+=R.d||0; if(R.car && STO.mode) STO.own=stoGainCar(M); } stoSave();
-  stoClean(); stoCineOff(); STO.tEnd=performance.now(); STO.navT=0; if(M.back && STO.mode) stoTake(M.back,M.back.park); else{ stoFade(false); if(M.own) stoOwnCar(); } stoOwnNear(); stoHomeStep();
+  stoClean(); stoCineOff(); STO.tEnd=performance.now(); STO.navT=0; stoFade(false); if(M.own) stoOwnCar(); stoOwnNear(); stoHomeStep();
   if(!M.quiet){ stoEndCard('MISIA SPLNENÁ',M.name+(first && R.eur!==undefined? ' · '+(R.eur>=0? '+' : '−')+Math.abs(R.eur).toLocaleString('sk-SK',{ minimumFractionDigits:R.eur%1? 2 : 0 })+' €' : ''),true); stoJingle(true); }
   const run=STO.run; setTimeout(()=>{ if(run===STO.run && !STO.on) stoNews(had,first? { car:stoGainCar(M), arm:R.arm } : {},M.tip); },M.quiet? 700 : 4700);
 }
@@ -77,23 +89,18 @@ function stoNews(had, R, tip){
   if(!STO.mode) return; if(state!=='drive'){ const run=STO.run; setTimeout(()=>{ if(run===STO.run && !STO.on) stoNews(had,R,tip); },600); return; }      // pauza alebo mapa: správa počká
   const L=STO.L=stoOffer(), N=L.find(M=>!had.includes(M.id)), T=N||L[0], got=[R.car && '🚗 '+CAR_MODELS[R.car].name, R.arm && FOOT_WPN[R.arm].icon+' '+FOOT_WPN[R.arm].name].filter(Boolean);
   if(got.length) showMsg('Tvoje: '+got.join(' · '),4200); else if(tip) showMsg(IS_TOUCH? stoTouchTxt(tip) : tip,6500); if(!T){ STO.nav=''; showMsg('📖 Príbeh je dohraný. Mesto, vozidlá aj zbrane ti ostávajú.',6500); return; }
-  stoNav(T,!!N); const p=stoSpotOf(T), d=Math.hypot(p.x-car.x,p.z-car.z); if(d>2200 && !POLICE.on) setTimeout(()=>{ if(!STO.on && state==='drive' && !ASK.on && STO.nav===T.id) stoLiftAsk(T); },got.length? 2600 : 900);
+  stoNav(T,!!N);
 }
 function stoKm(d){ return d<950? Math.max(10,Math.round(d/10)*10)+' m' : (d/1000).toFixed(1).replace('.',',')+' km'; }
-function stoLiftAsk(M){ const p=stoSpotOf(M); gameAsk('🚌 <b>'+M.name+'</b><br>'+stoWho(M)+', '+stoKm(Math.hypot(p.x-car.x,p.z-car.z))+' odtiaľto<br><br>Odviezť sa bližšie?',()=>stoTake(stoCarSpot(p.x,p.z)),null,true,['Odviezť','Pôjdem sám']); }
-// presun mimo misie pod čiernou obrazovkou; park = kde stojí vlastné vozidlo (hráč je potom pešo), inak hráč sedí v ňom
-async function stoTake(Q, park){
-  const run=STO.run; await stoFade(true); if(run===STO.run && state==='drive'){ if(park){ stoDrive(STO.own||stoBest(),park.x,park.z,park.h); stoFoot(Q.x,Q.z,Q.h,park); } else stoDrive(STO.own||stoBest(),Q.x,Q.z,Q.h); await tilesFill(car.x,car.z,()=>run===STO.run); } if(!STO.on) stoFade(false);
-}
 async function stoFailed(why){
-  const M=STO.M, cp=STO.cp, dead=STO.dead; if(!M) return; const run=STO.run; stoCineOff(); if(state==='arrest') state='drive'; stoHudOff(); stoEndCard('MISIA NEÚSPEŠNÁ',why,false); stoJingle(false); stopPolice(); POLICE.next=hits+5;
+  const M=STO.M, cp=STO.cp, dead=STO.dead, first=STO.tr===0; if(!M) return; const run=STO.run; stoCineOff(); if(state==='arrest') state='drive'; stoHudOff(); stoEndCard('MISIA NEÚSPEŠNÁ',why,false); stoJingle(false); stopPolice(); POLICE.next=hits+5;
   await new Promise(r=>setTimeout(r,2100)); if(run!==STO.run) return; if(state==='paused') gameResume(); if(state!=='drive') return;
-  gameAsk('❌ <b>'+why+'</b><br><br>Skúsiť znova od posledného kontrolného bodu?',()=>{ stoRun(M,cp,false); },()=>{ const f=dead; stoStop(); stoOwnNear(); FOOT.hp=100; footAmmoHud(); if(f) phantomHospitalRelease(); });
+  gameAsk('❌ <b>'+why+'</b><br><br>Skúsiť znova od posledného kontrolného bodu?',()=>{ stoRun(M,cp,first); },()=>{ const f=dead; stoStop(); if(M.own) stoOwnCar(); stoOwnNear(); FOOT.hp=100; footAmmoHud(); if(f) phantomHospitalRelease(); });
 }
 // zrušenie misie (menu, iné miesto, nová misia)
 function stoStop(){ if(!STO.on && !STO.cine) return; STO.run++; stoCineOff(); stoClean(); stoWaitsStep(0); STO.tEnd=performance.now(); if(STO.el) STO.el.stoFade.classList.remove('on'); }      // aj počas čierneho prechodu, inak by obraz ostal čierny
 // vec v oboch rukách hráča pešo (null = položiť)
-function stoCarry(o){ const F=FOOT; if(F.carry && F.carry.parent) F.carry.parent.remove(F.carry); F.carry=o||null; F.carryT=0; if(o){ o.position.set(0,1.02,.42); o.rotation.set(0,0,0); F.g.add(o); if(F.P) F.P.gun.visible=F.P.smg.visible=false; } else if(F.P){ F.P.gun.visible=F.wpn==='pistol'; F.P.smg.visible=F.wpn==='smg'; } }
+function stoCarry(o){ const F=FOOT; if(F.carry && F.carry.parent) F.carry.parent.remove(F.carry); F.carry=o||null; F.carryT=0; if(o){ o.position.set(0,1.02,.42); o.rotation.set(0,0,0); F.g.add(o); if(F.P) F.P.gun.visible=F.P.smg.visible=F.P.torch.visible=false; } else footWeaponModel(); }
 function stoClean(){
   if(FOOT.carry) stoCarry(null); STO.lend={}; footWpnFit(); stpClean();
   STO.on=false; STO.failed=null; if(ARMS.noAlarm){ if(POLICE.on) stopPolice(); armsClear(); } ARMS.noAlarm=false; ARMS.onWreck=null; BMX.onBank=null; BVP.alarm=0;
@@ -130,10 +137,14 @@ function stoCarSpot(x, z){
   return b||{ x:x+9, z:z+3, h:0 };
 }
 // vlastné auto po misii (limuzína a podobne ostali v príbehu)
-function stoOwnCar(){ const k=STO.own&&CAR_MODELS[STO.own]? STO.own : 'p307'; if(FOOT.on){ if(carKey!==k){ FOOT.swap=true; const x=car.x, z=car.z, h=car.h; try{ footEnter(true,false); useCar(k,true); }finally{ FOOT.swap=false; } stoFoot(x,z,h); } else stoParkOwn(stoCarSpot(car.x,car.z)); } else if(carKey!==k){ const Q=stoCarSpot(car.x,car.z); stoDrive(k,Q.x,Q.z,Q.h); } }
+function stoOwnCar(){
+  const k=STO.own&&CAR_MODELS[STO.own]? STO.own : 'p307', V=STO.v0 && Math.hypot(STO.v0.x-car.x,STO.v0.z-car.z)<300? STO.v0 : null, x=car.x, z=car.z, h=car.h;      // V: hráč ho nechal neďaleko, ostane tam
+  if(FOOT.on){ if(carKey!==k){ FOOT.swap=true; try{ footEnter(true,false); useCar(k,true); }finally{ FOOT.swap=false; } stoFoot(x,z,h,V||undefined); } else if(Math.hypot(FOOT.park.x-x,FOOT.park.z-z)>250) stoParkOwn(V||stoCarSpot(x,z)); }
+  else if(carKey!==k){ if(V){ stoDrive(k,V.x,V.z,V.h); stoFoot(x,z,h,V); } else { const Q=stoCarSpot(x,z); stoDrive(k,Q.x,Q.z,Q.h); } }
+}
 
 /* ---------- zaparkované vozidlo misie (E = nastúpiť) ---------- */
-function stoPark(key, x, z, h, o){ const P=stoParkKit(key,x,z,h,o); if(P) STO.park.push(P); return P; }
+function stoPark(key, x, z, h, o){ STO.park=STO.park.filter(p=>p.key!==key); const P=stoParkKit(key,x,z,h,o); if(P) STO.park.push(P); return P; }
 function stoParkKit(key, x, z, h, o){
   const M=CAR_MODELS[key], K=M.kit, y=stoSpotY(x,z), P=Object.assign({ key, x, z, h, y, hl:K.hl, hw:K.hw, on:true },o||{}); if(carKey===key && !FOOT.on) return null; if(carKey===key) stoParkOwn({ x:-9e4, z:-9e4, h:0 }); if(key==='bmx') K.leave();   // bicykel bez jazdca
   pkdClear(x,z,4.5); K.group.visible=true; K.group.position.set(x,y+ROAD_Y,z); K.group.rotation.set(0,Math.PI/2-h,0); if(K.lights){ K.lights.last=undefined; K.lights(false); }
@@ -156,7 +167,7 @@ function stoCarKit(kind){
 }
 /* o: { mode:'park'|'path'|'flee'|'chase'|'follow', pts, v (max. rýchlosť m/s), hp, gun:{ dmg, range, rate, at() }, color, onDead, onEnd, name, near (gumový pás), who, ff, fling:{ x, z } (výbuch odhodí vrak, napr. z cesty) } */
 function stoCar(kind, x, z, h, o){
-  const pool=STO.cpool[kind]||(STO.cpool[kind]=[]); let C=pool.find(c=>!c.sto); if(!C){ C=stoCarKit(kind); pool.push(C); }
+  const pool=STO.cpool[kind]||(STO.cpool[kind]=[]); let C=pool.find(c=>!c.sto); if(!C){ C=stoCarKit(kind); pool.push(C); } dmgRepair(C.g);
   const s=Object.assign({ mode:'park', v:20, hp:16, pts:null },o||{}); s.hp0=s.hp; Object.assign(C,{ sto:s, rival:true, active:true, x, z, h, y:stoSpotY(x,z), v:s.v0||0, kn:null, flat:null, crashV:0, shockT:0, brake:false, pts:null, pi:0, steerA:0, revT:0, stuckT:0, gunT:1.5+Math.random(), burst:0, fixed:true, npcK:'sto'+(stoCar.n=(stoCar.n||0)+1) });
   if(C.paint && s.color!==undefined && C.paint.color) C.paint.color.setHex(s.color); C.g.visible=true; C.g.position.set(x,C.y,z); C.g.rotation.set(0,Math.PI/2-h,0); if(C.tg){ C.tx=undefined; stoTrailer(C,.016); C.tg.visible=true; } TRAFFIC.cars.push(C); STO.cars.push(C); pkdClear(x,z,4.5); return C;
 }
@@ -250,7 +261,7 @@ function stoFoe(x, z, h, o){
 }
 function stoFoeAlert(E, by){ if(E.dead || E.st!=='idle') return; E.st='fight'; E.cd=.5+Math.random()*.7; if(E.o.onAlert) E.o.onAlert(E); for(const Q of STO.foes) if(Q!==E && !Q.dead && Q.st==='idle' && Math.hypot(Q.A.x-E.A.x,Q.A.z-E.A.z)<(E.o.call||28)) setTimeout(()=>stoFoeAlert(Q),300+Math.random()*900); if(by!==false && E.o.bark!==false) stoBark(E.A,STO_BARK.see); }
 function stoFoeHit(E, dmg, at, dir, R){
-  if(E.dead || E.st==='give') return; if(E.o.fair && FOOT.wpn!=='fist'){ stoFail(E.o.fair); return; } E.hp-=Math.max(.7,dmg); armsPuff(at.x,at.y,at.z,0x7a1612,.18,.6,.4,.6,.7); if(E.hp>0 && E.hp<=(E.o.surr||0)){ E.st='give'; E.T.off=true; ARMS.targets.delete(E.T); E.A.path=null; E.A.over=null; E.A.mode=E.o.giveMode||'handsup'; E.A.look=car; if(E.o.onGive) E.o.onGive(E); return; }      // vzdal sa
+  if(E.dead || E.st==='give') return; if(E.o.fair && FOOT_WPN[FOOT.wpn].mag){ stoFail(E.o.fair); return; } E.hp-=Math.max(.7,dmg); armsPuff(at.x,at.y,at.z,0x7a1612,.18,.6,.4,.6,.7); if(E.hp>0 && E.hp<=(E.o.surr||0)){ E.st='give'; E.T.off=true; ARMS.targets.delete(E.T); E.A.path=null; E.A.over=null; E.A.mode=E.o.giveMode||'handsup'; E.A.look=car; if(E.o.onGive) E.o.onGive(E); return; }      // vzdal sa
   if(E.hp>0){ E.cd=Math.max(E.cd,.35); E.hurt=.3; stoFoeAlert(E); return; }
   E.dead=true; E.T.off=true; ARMS.targets.delete(E.T); const A=E.A; A.path=null; A.look=null; A.over=null; A.h=Math.atan2(-dir.z,-dir.x); A.mode='lie'; A.rate=7; E.vx=dir.x*2.2; E.vz=dir.z*2.2; E.slide=.45; ARMS.kills++; FOOT.hitT=.25; if(E.o.onDead) E.o.onDead(E); if(Math.random()<.4) stoBark(A,STO_BARK.die);
 }

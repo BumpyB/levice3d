@@ -118,7 +118,7 @@ function pkdReset(){ const P=PKD; if(!P.ok) return; for(const C of P.live.slice(
 function pkdBoxes(out){ if(!PKD.off) for(const C of PKD.shown) if(!C.live && !C.gone) out.push({ kind:'traffic', o:C, x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl, hw:C.hw, ht:1.5 }); }
 // krádež (onfoot.js): plný model podľa druhu a farby; vráti základ jazdných vlastností
 function pkdTake(C){
-  const key=CAR_MODELS[C.key] && CAR_MODELS[C.key].kit? C.key : 'felicia', L=PKD.det[key]||(PKD.det[key]=[]); let D=L.find(d=>!d.used); if(!D){ D=stoCarKit(key); L.push(D); } D.used=true; C.det=D; pkdGone(C);
+  const key=CAR_MODELS[C.key] && CAR_MODELS[C.key].kit? C.key : 'felicia', L=PKD.det[key]||(PKD.det[key]=[]); let D=L.find(d=>!d.used); if(!D){ D=stoCarKit(key); L.push(D); } D.used=true; dmgRepair(D.g); C.det=D; pkdGone(C);
   Object.assign(C,{ g:D.g, body:D.body, wheels:D.wheels, steer:D.steer, paint:D.paint, tail:D.tail, head:D.head, wr:D.wr, hl:D.hl, hw:D.hw, wl:null }); if(D.paint && D.paint.color) D.paint.color.setHex(C.hex); D.g.visible=true; return CAR_MODELS[key];
 }
 function pkdFreed(C){ C.jacked=false; C.active=false; if(C.det){ C.det.used=false; C.det.g.visible=false; C.det=null; } }      // opustené ďaleko alebo zničené: státie ostane prázdne
