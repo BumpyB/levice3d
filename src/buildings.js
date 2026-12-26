@@ -834,7 +834,7 @@ function buildShopDetails(){
     const ws=walls.filter(w=>w.L>=8).sort((x,y)=>score(y)-score(x));
     ws.slice(0,2).forEach((w,k)=>{
       const g0=groundH(w.mx,w.mz), sh=Math.min(2.6, w.L*.6/4), sw=sh*4;           // nápis 4:1, max. 10,4 × 2,6 m
-      const uvr=A.big(br); if(uvr){ sq(S,{x:w.mx,z:w.mz},sw,sh,w.nx,w.nz,uvr,top-sh+.35); (b.signs||(b.signs=[])).push({ x:w.mx, z:w.mz, nx:w.nx, nz:w.nz, y:top }); }
+      const uvr=b.ownLogo? null : A.big(br); if(uvr){ sq(S,{x:w.mx,z:w.mz},sw,sh,w.nx,w.nz,uvr,top-sh+.35); (b.signs||(b.signs=[])).push({ x:w.mx, z:w.mz, nx:w.nx, nz:w.nz, y:top }); }
       if(k===0){ const gw=Math.min(w.L*.5,14); G.push({ x:w.mx, z:w.mz, ux:w.ux, uz:w.uz, nx:w.nx, nz:w.nz, w:gw, y:g0-.05, h:3.6 }); }
     });
     nBig++;

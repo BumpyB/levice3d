@@ -7,7 +7,7 @@
 const PKD_NEAR=70, PKD_LIVE=12, PKD_LIVE_R=26, PKD_CAP=[60,170];      // m: podrobný tvar a tieň; najviac skutočných prekážok a ako ďaleko; miesta v InstancedMesh (blízke, vzdialené)
 const PKD_PICK=[['felicia',.42],['p307',.72],['e46',.94],['m5',1]];    // podiely modelov (súčtovo)
 const PKD_COLORS=[0xf2f2ee,0xa9adb2,0x1b1c1f,0x4a4f55,0xc9ccd0,0x1d3f8a,0xb5161b,0x6a1f2b,0x3c6f9e,0x2a5a35,0x8d9299,0xd8d4c4];
-const PKD={ ok:false, M:{}, cars:new Map(), live:[], shown:[], keep:[], det:{}, gen:0, x:1e9, z:1e9, px:1e9, pz:1e9, lx:1e9, lz:1e9, built:-1, t:0, more:false, draw:false, off:true };
+const PKD={ ok:false, M:{}, cars:new Map(), live:[], shown:[], keep:[], hurt:[], det:{}, gen:0, x:1e9, z:1e9, px:1e9, pz:1e9, lx:1e9, lz:1e9, built:-1, t:0, more:false, draw:false, off:true };
 const _pkM=new THREE.Matrix4(), _pkE=new THREE.Euler(0,0,0,'YXZ'), _pkQ=new THREE.Quaternion(), _pkP=new THREE.Vector3(), _pkS=new THREE.Vector3(1,1,1), _pkC=new THREE.Color();
 
 /* ---------- tvary ---------- */
@@ -38,11 +38,23 @@ function pkdInit(){
   return P.ok=true;
 }
 
+// okná ako samostatná tabuľa tesne pred karosériou – ukáže sa až rozbitá (damage.js). Sklo = najväčšia nelakovaná farba nad pásom dverí; strechu (vodorovné plochy)
+// vynechá a každú stranu posunie von zvlášť, inak by sa okná pri tmavej streche spojili do jedného
+function pkdPane(G){
+  const p=G.attributes.position, c=G.attributes.color, a=G.attributes.aPnt, I=G.index, P=[], N=[], T=[], S=new Map(), A=new THREE.Vector3(), B=new THREE.Vector3(), C=new THREE.Vector3();
+  for(let i=0;i<I.count;i+=3){ const t=[0,1,2].map(k=>I.getX(i+k)); if(a.getX(t[0])!==0) continue; A.fromBufferAttribute(p,t[0]); B.fromBufferAttribute(p,t[1]).sub(A); C.fromBufferAttribute(p,t[2]).sub(A); if(A.y+(B.y+C.y)/3<.8) continue;
+    B.cross(C); const l=B.length(); if(l<1e-7) continue; const k=[c.getX(t[0]),c.getY(t[0]),c.getZ(t[0])].map(v=>Math.round(v*255)).join(), n=[B.x/l,B.y/l,B.z/l]; S.set(k,(S.get(k)||0)+l); T.push({ t, k, n }); }
+  const best=[...S].sort((x,y)=>y[1]-x[1])[0];
+  for(const { t, k, n } of T){ if(k!==best[0] || Math.abs(n[1])>.93) continue; const cx=(p.getX(t[0])+p.getX(t[1])+p.getX(t[2]))/3, cz=(p.getZ(t[0])+p.getZ(t[1])+p.getZ(t[2]))/3, sd=Math.abs(n[0])>Math.abs(n[2]), ox=sd? Math.sign(cx)*.009 : 0, oz=sd? 0 : Math.sign(cz)*.009, f=n[0]*ox+n[2]*oz<0? -1 : 1;
+    for(const i of t){ P.push(p.getX(i)+ox,p.getY(i)+(sd? 0 : .006),p.getZ(i)+oz); N.push(n[0]*f,n[1]*f,n[2]*f); } }
+  const R=new THREE.BufferGeometry(); R.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); R.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); R.computeBoundingSphere(); R.userData.shared=true; return R;
+}
+
 /* ---------- jedno auto ---------- */
 class PkdCar{
   constructor(id, key, hex){ const D=PKD.M[key].D; Object.assign(this,{ pkd:true, id, key, hex, park:true, fixed:true, active:true, mass:key==='felicia'? .8 : 1, hl:D.hl, hw:D.hw, wr:D.wheels[0][3], wl:{ wx:Math.abs(D.wheels[0][0]), wz:[D.wheels[0][2],D.wheels[2][2]], wr:D.wheels[0][3] },
-    wheels:[], steer:[], paint:null, tail:null, head:null, x:0, z:0, y:0, h:0, v:0, s:0, kn:null, flat:null, pts:null, shockT:0, crashV:0, steerA:0, tx:0, tz:0, live:false, gone:false, mv:false, npcK:'pkd'+id, m:new Float32Array(16), _g:null }); }
-  get g(){ if(!this._g){ const g=this._g=new THREE.Group(), o=new THREE.Mesh(pkdTint(PKD.M[this.key],this.hex),PKD.mat); o.castShadow=o.receiveShadow=true; g.add(o); pkdPose(this); } return this._g; }      // vlastná sieť vznikne, až keď ju niekto potrebuje
+    wheels:[], steer:[], paint:null, tail:null, head:null, x:0, z:0, y:0, h:0, v:0, s:0, kn:null, flat:null, pts:null, shockT:0, crashV:0, steerA:0, tx:0, tz:0, live:false, gone:false, mv:false, hurt:false, npcK:'pkd'+id, m:new Float32Array(16), _g:null }); }
+  get g(){ if(!this._g){ const g=this._g=new THREE.Group(), o=new THREE.Mesh(pkdTint(PKD.M[this.key],this.hex),PKD.mat); o.castShadow=o.receiveShadow=true; g.add(o); const M=PKD.M[this.key]; dmgPane(g,M.pane||(M.pane=pkdPane(M.geo[0])),0x131820); dmgMark(g,'s',true); g.userData.dmgWh=M.D.wheels.map(([x,y,z,r])=>[z,y,r*r*1.03,x]); pkdPose(this); } return this._g; }      // vlastná sieť vznikne, až keď ju niekto potrebuje
   set g(v){ this._g=v; }
 }
 function pkdRnd(x, z, k){ const s=Math.sin(Math.round(x*2)*12.9898+Math.round(z*2)*78.233+k*37.719)*43758.5453; return s-Math.floor(s); }
@@ -83,17 +95,21 @@ function pkdGather(x, z){
 }
 function pkdDraw(x, z){
   const P=PKD; P.draw=false; P.px=x; P.pz=z; for(const k in P.M) for(const I of P.M[k].im) I.count=0;
-  for(const C of P.shown){ if(C.live || C.gone) continue; const k=Math.hypot(C.x-x,C.z-z)<PKD_NEAR? 0 : 1, I=P.M[C.key].im[k]; if(I.count>=PKD_CAP[k]) continue; I.instanceMatrix.array.set(C.m,I.count*16); _pkC.setHex(C.hex).toArray(I.instanceColor.array,I.count*3); I.count++; }
+  for(const C of P.hurt){ const on=C.live || P.shown.includes(C), g=C.g; if(on===(g.parent===scene)) continue; if(on) scene.add(g); else scene.remove(g); }
+  for(const C of P.shown){ if(C.live || C.gone || C.hurt) continue; const k=Math.hypot(C.x-x,C.z-z)<PKD_NEAR? 0 : 1, I=P.M[C.key].im[k]; if(I.count>=PKD_CAP[k]) continue; I.instanceMatrix.array.set(C.m,I.count*16); _pkC.setHex(C.hex).toArray(I.instanceColor.array,I.count*3); I.count++; }
   for(const k in P.M) for(const I of P.M[k].im){ I.visible=I.count>0; if(!I.count) continue; I.instanceMatrix.updateRange.count=I.count*16; I.instanceMatrix.needsUpdate=true; I.instanceColor.updateRange.count=I.count*3; I.instanceColor.needsUpdate=true; }
 }
 function pkdOn(C){ C.live=true; PKD.live.push(C); TRAFFIC.cars.push(C); scene.add(C.g); C.g.visible=true; pkdPose(C); PKD.draw=true; }
-function pkdOff(C){ C.live=false; for(const L of [PKD.live,TRAFFIC.cars]){ const i=L.indexOf(C); if(i>=0) L.splice(i,1); } if(C._g && C._g.parent) C._g.parent.remove(C._g); PKD.draw=true; }
+function pkdOff(C){ C.live=false; for(const L of [PKD.live,TRAFFIC.cars]){ const i=L.indexOf(C); if(i>=0) L.splice(i,1); } if(C._g && C._g.parent && (!C.hurt || C.gone)) C._g.parent.remove(C._g); PKD.draw=true; }
+// nabúrané auto: ďalej sa kreslí vlastnou sieťou, nie hromadne; pri mnohých sa najstaršie mimo dosahu vráti do pôvodného stavu
+function pkdHurt(C){ const H=PKD.hurt; if(C.hurt) return; C.hurt=true; H.push(C); PKD.draw=true; if(H.length>(IS_TOUCH? 6 : 16)){ const o=H.find(c=>!c.live && c!==C); if(o) pkdHeal(o); } }
+function pkdHeal(C){ const i=PKD.hurt.indexOf(C); if(i>=0) PKD.hurt.splice(i,1); C.hurt=false; if(C._g){ if(!C.live && C._g.parent) C._g.parent.remove(C._g); dmgRepair(C._g); } PKD.draw=true; }
 // najbližšie autá sú skutočné prekážky
 function pkdLive(x, z){
   const P=PKD, W=[]; P.lx=x; P.lz=z; for(const C of P.shown){ if(C.gone) continue; const d=Math.hypot(C.x-x,C.z-z)-(C.live? 3 : 0); if(d<PKD_LIVE_R) W.push([d,C]); }
   W.sort((a,b)=>a[0]-b[0]); const S=new Set(W.slice(0,PKD_LIVE).map(q=>q[1])); for(const C of P.live.slice()) if(!S.has(C) && !C.kn) pkdOff(C); for(const C of S) if(!C.live) pkdOn(C);
 }
-function pkdHide(){ const P=PKD; if(P.off) return; P.off=true; for(const C of P.live.slice()) pkdOff(C); for(const k in P.M) for(const I of P.M[k].im) I.visible=false; P.x=1e9; }
+function pkdHide(){ const P=PKD; if(P.off) return; P.off=true; for(const C of P.live.slice()) pkdOff(C); for(const C of P.hurt) scene.remove(C.g); for(const k in P.M) for(const I of P.M[k].im) I.visible=false; P.x=1e9; }
 // každú snímku (main.js, dev.js) pred updateTraffic
 function pkdStep(dt){
   const P=PKD; if(!P.ok && (!TRAFFIC.ok && state!=='dev' || !pkdInit())) return; const cine=state==='cine', c= cine || state==='dev'? camera.position : car, x=c.x, z=c.z, up=JET.on? car.y-groundH(car.x,car.z) : 0;
@@ -112,13 +128,13 @@ function pkdClear(x, z, r){
   const P=PKD; if(!P.ok || Math.abs(x)>5e4 || P.keep.some(K=>Math.hypot(K.x-x,K.z-z)+r<=K.r+.5)) return; P.keep.push({ x, z, r });
   for(const C of P.cars.values()) if(!C.gone && !C.mv && Math.hypot(C.x-x,C.z-z)<r+C.hl) pkdGone(C);
 }
-function pkdGone(C){ if(C.gone) return; C.gone=true; C.active=false; C.kn=null; if(C.live) pkdOff(C); FOOT.hits.delete(C); PKD.draw=true; }      // zničené, ukradnuté alebo odpratané
-function pkdReset(){ const P=PKD; if(!P.ok) return; for(const C of P.live.slice()) pkdOff(C); P.cars.clear(); P.keep.length=0; P.gen++; P.x=1e9; }      // návrat do menu: parkoviská ako na začiatku
+function pkdGone(C){ if(C.gone) return; C.gone=true; C.active=false; C.kn=null; if(C.live) pkdOff(C); if(C.hurt) pkdHeal(C); FOOT.hits.delete(C); PKD.draw=true; }      // zničené, ukradnuté alebo odpratané
+function pkdReset(){ const P=PKD; if(!P.ok) return; for(const C of P.live.slice()) pkdOff(C); for(const C of P.hurt.slice()) pkdHeal(C); P.cars.clear(); P.keep.length=0; P.gen++; P.x=1e9; }      // návrat do menu: parkoviská ako na začiatku
 // skutočné autá pre strely a výbuchy aj ďalej, než siahajú prekážky (jet-lock.js jetVehBoxes)
 function pkdBoxes(out){ if(!PKD.off) for(const C of PKD.shown) if(!C.live && !C.gone) out.push({ kind:'traffic', o:C, x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl, hw:C.hw, ht:1.5 }); }
 // krádež (onfoot.js): plný model podľa druhu a farby; vráti základ jazdných vlastností
 function pkdTake(C){
-  const key=CAR_MODELS[C.key] && CAR_MODELS[C.key].kit? C.key : 'felicia', L=PKD.det[key]||(PKD.det[key]=[]); let D=L.find(d=>!d.used); if(!D){ D=stoCarKit(key); L.push(D); } D.used=true; dmgRepair(D.g); C.det=D; pkdGone(C);
+  const key=CAR_MODELS[C.key] && CAR_MODELS[C.key].kit? C.key : 'felicia', L=PKD.det[key]||(PKD.det[key]=[]); let D=L.find(d=>!d.used); if(!D){ D=stoCarKit(key); L.push(D); } D.used=true; dmgRepair(D.g); if(C.hurt) dmgCopy(C._g,D.g,C.h); C.det=D; pkdGone(C);
   Object.assign(C,{ g:D.g, body:D.body, wheels:D.wheels, steer:D.steer, paint:D.paint, tail:D.tail, head:D.head, wr:D.wr, hl:D.hl, hw:D.hw, wl:null }); if(D.paint && D.paint.color) D.paint.color.setHex(C.hex); D.g.visible=true; return CAR_MODELS[key];
 }
 function pkdFreed(C){ C.jacked=false; C.active=false; if(C.det){ C.det.used=false; C.det.g.visible=false; C.det=null; } }      // opustené ďaleko alebo zničené: státie ostane prázdne

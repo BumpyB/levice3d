@@ -56,7 +56,7 @@ function truckRecolor(M){
 function truckMats(){
   const M={
     paint:truckMat(0xffffff), paintD:truckMat(0xbdbdbd), dark:truckMat(0x26292d), black:truckMat(0x101216),
-    steel:truckMat(0x9aa1a8), chrome:truckMat(0xc6cbd0), glass:truckMat(0x1b2429), tire:truckMat(0x141518),
+    steel:truckMat(0x9aa1a8), chrome:truckMat(0xc6cbd0), glass:truckMat(0x1b2429,{ name:'glass' }), tire:truckMat(0x141518),
     rim:truckMat(0x6e747b), plate:truckMat(0xeeece2), refl:truckMat(0xc4231f), orange:truckMat(0xe07a15), yellow:truckMat(0xf2c31b),
     curtain:truckMat(0xffffff), curtainD:truckMat(0xbdbdbd), curtainL:truckMat(0xffffff),
     frame:truckMat(0x7a7a7a),                                       // podvozok a rámy návesu (tmavý kov)
@@ -218,6 +218,7 @@ function truckMakeModel(style0){
     if(style==='rampa') addGlow(tg,tGlow,0xff3320,1.0, s*1.36,truckRampProfile(-6.6)-.2,-6.6);   // na boku rampy
     else addGlow(tg,tGlow,0xff3320,1.1, s*1.05,1.4,-6.9);    // zadné svetlá návesu
     addGlow(tg,hGlow,0xfff2cf,.9, s*.8,3.8,6.6); }           // obrysové svetlá na nose návesu
+  dmgMark(g,'b',true,wheels); dmgMark(tg,'t',true,tWheels);
   g.visible=false; tg.visible=false;
   return { style, M, g, tg, wheels, steer, tWheels, hGlow, tGlow, hl:TRC.HL, hw:TRC.HW };
 }
@@ -423,7 +424,7 @@ function truckSpawn(t){
       t.tx=t.x-fx*(TRC.KING+TRV.AXLE); t.tz=t.z-fz*(TRC.KING+TRV.AXLE);   // nápravy návesu za točňom
       t.mx=t.x-fx*(TRC.KING+TRV.KING); t.mz=t.z-fz*(TRC.KING+TRV.KING);
       t.my=t.y;
-      t.g.visible=true; t.tg.visible=true; truckPose(t,1/60);
+      dmgRepair(t.g); dmgRepair(t.tg); t.g.visible=true; t.tg.visible=true; truckPose(t,1/60);
       return true;
     }
   }
@@ -620,7 +621,7 @@ function truckCollide(){
     const vx=Math.cos(b.V.h)*b.V.v, vz=Math.sin(b.V.h)*b.V.v, vn=(car.vx-vx)*wx+(car.vz-vz)*wz;
     if(vn>=0) continue;
     const bk=physBounce(1.5); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz;                // kamión je ťažký, auto sa odrazí (ťažké vozidlo hráča nie)
-    if(-vn>3) thud(Math.min(1,-vn/16));
+    if(-vn>3) thud(Math.min(1,-vn/16)); dmgBody(b,b.cab? b.V.g : b.V.tg,cx,cy,wx,wz,-vn*.5,b.y);
     if(-vn>4) b.V.v*=.5;
   }
 }

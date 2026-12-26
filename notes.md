@@ -1463,7 +1463,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 ### 2026-12-16 – Claude Code: ďalšie levické stavby (`src/village-marks.js`)
 - **Obytný dom s obchodmi, Nám. E. M. Šoltésovej 2** (`vmBuildDrexler`, OSM 58382373; A. Drexler, 1937–1938) podľa priečelia, rezu, pôdorysov a fotky z Registra modernej architektúry (register-architektury.sk, objekt 313). Biela farba je odhad (čiernobiela fotka), súčasné vývesky nepoznáme.
 - **Zborový dom Cirkvi bratskej, S. Chalupku 7** (`vmBuildCb`, OSM 58323770; M. Žitňanský, 1983–1985) podľa fotiek z registra (objekt 164). Odhad: výška nižších častí 8 m, bočné okná, vyššia sála vzadu.
-- **Budova so Slovenskou sporiteľňou** (OSM 58388139, 31 m, a susedná 58381588): `buildingStyle` – kancelárska budova nad 25 m dostane fasádu výškovej budovy (predtým mala rímsy meštianskeho domu). Skutočná fasáda nie je doložená – chýba fotka. Pribudli 3 bankomaty (`VM_ATMS`, polohy OSM, tvar odhad).
+- **Budova so Slovenskou sporiteľňou** (OSM 58388139, 31 m, a susedná 58381588): `buildingStyle` – kancelárska budova nad 25 m dostane fasádu výškovej budovy (predtým mala rímsy meštianskeho domu). Od 2026-12-26 má vlastný model podľa fotiek (`src/sporitelna.js`). Pribudli 3 bankomaty (`VM_ATMS`, polohy OSM, tvar odhad).
 - Pomôcky: `vmPrism` (hranol z pôdorysu), `vmGlassBox` (okno s priečkami).
 - **Onyx:** budova s týmto názvom sa v OSM, na Commons ani vo vyhľadávaní nenašla (len kamenárska firma Zlatý Onyx Levice) – čaká na upresnenie používateľa.
 - **Zostáva:** funkcionalistický dom na Marxovej 9 (register, objekt 231; J. Konrad, 1932) – fotka je, poloha nie (ulica sa dnes zrejme volá inak).
@@ -2223,3 +2223,76 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Miesta zadania:** Nočný vlak pri stanici tam, kde sa rozhovor koná, Pod radarom na heliporte.
 - **Scenár:** `scenar.md` je zosúladený, tri úpravy používateľa v misii Mačka vo vreci ostali nezapracované.
 - **Overené (GPU):** začiatok každej cesty a nástup ďalšej časti vo všetkých misiách s `trip` (na miesto test hráča preložil, trasy sa neprešli), Splátkový kalendár od závodu po koniec, koniec Zmeny za dve eurá, neúspech cestou, BMX jam s autom, baterka; bez chýb konzoly. Na dotyku neskúšané.
+
+### 2026-12-26 – Claude Code: strana v príbehu podľa odohraných misií
+- **Zmena:** v misii Burek alebo betón (`volba`) sa už nevyberá strana. Beťár sa pridá k tomu, u koho **prvého spraví všetky misie 2. kapitoly** (`STO_SIDE`: Riťúlia 4, Dostavba 3). Dovtedy môže robiť pre obe.
+- **`src/story.js`:** `stoJoin(V)` nastaví `sv.side` po každej misii (`stoPassed`) a pri načítaní postupu (`stoLoad`); poradie berie z poradia kľúčov v `sv.done`. Strana zvolená v staršom postupe ostáva.
+- **`src/story-missions.js`:** `volba` sa otvorí, keď je `sv.side` známa (predtým po ľubovoľných štyroch misiách), scéna je jedna a bez otázky. Pravidlo je v opise misií `pivo` a `med`. Nedokončené misie druhej strany z 2. kapitoly ostávajú otvorené aj potom.
+- **Texty:** 3 nové vety nahraté (`data/vox.js`), `scenar.md` zosúladený; tri úpravy používateľa v misii Mačka vo vreci ostali nezapracované.
+- **Overené (GPU, `/tmp/levice/strana.js`):** určenie strany v rôznom poradí misií, scéna na hrade, odmena a otvorenie 3. kapitoly pre obe strany; bez chýb konzoly. Celé misie 2. kapitoly sa neprehrávali.
+
+### 2026-12-26 – Claude Code: motor vlakov 861 a 813 znie ako autobus
+- **`src/audio.js`:** `updateRailcarAudio` – slučka z autobusu (`LEVICE_ENGINE_BUS`) pre najbližší motorový vlak 861 alebo 813 do 260 m (`RAILCAR_DIST`), vlastný zdroj, takže autobus môže ísť vedľa. Výška a hlasitosť podľa rýchlosti a zrýchlenia (rozbeh nahlas, v stanici voľnobeh). 913 a stredný vozeň 861 motor nemajú. `busEngineLoop` – spoločné dekódovanie nahrávky pre autobus aj vlak. Hodnoty sú odhad.
+- **Overené v hre meraním** (hlasitosť a výška): státie, rozbeh, ustálená jazda, brzdenie, 150 a 400 m, 362 a nákladný vlak bez tohto zvuku; bez chýb. Sluchom to nikto neposudzoval.
+
+### 2026-12-26 – Claude Code: prestrelka pri nákupnom centre namiesto stretnutia na hrade
+- **Misia `volba` je teraz „Totálny výpredaj“** (`src/story-missions.js`; id ostalo kvôli uloženému postupu). Zadáva Dodo v dielni. Pri strane `d` hráč dobýja nákupné centrum Riťúlia od rotundy po vchod (5 + 5 + 4 protivníci), pri strane `c` bráni vchod (5 + 4 + 5). Potom obom šéfom naraz zazvoní telefón ako predtým na hrade. Kontrolný bod je v polovici.
+- **Pomocné funkcie:** `stmOcCars` (zaparkované autá ako krytie), `stmOcFoes` (skupina protivníkov jednej strany; pridaná aj do `HELPERS` v `tools/screenplay.py`), miesto pred vchodom `STM_OC`. Bojuje sa za súmraku, v noci nebolo protivníkov vidieť.
+- **Nápis Dituria:** tabuľu kreslil `buildShopDetails` podľa názvu z OSM. `namMark` (`src/namestie.js`) budovu premenuje na Riťúlia a `ownLogo` vynechá všeobecnú tabuľu (`src/buildings.js`); vlastné logá ostali.
+- **Texty:** nové vety nahraté, `scenar.md` zosúladený, tri úpravy používateľa v misii Mačka vo vreci stále čakajú.
+- **Overené (GPU, `/tmp/levice/oc-misia.js`, `oc-bod.js`):** obe strany od zadania po koniec, opakovanie od kontrolného bodu, starý názov sa na žiadne plátno nekreslí, bez chýb konzoly. Protivníkov zabíjal test, hráč sa na miesto presunul skriptom: obtiažnosť a cesta z dielne nie sú odohrané.
+
+### 2026-12-26 – Claude Code: prenasledovatelia v misiách majú skutočné zrážky
+- **Chyba:** autá príbehu (`stoCarDrive`, `src/story.js`) poznali len budovy. NPC auto raz odstrčili a potom ním prešli, ostatné vozidlá, stromy a lampy nevnímali vôbec.
+- **Oprava (len `mode:'chase'` do 260 m od hráča):** `stoSolids` zozbiera vozidlá, náves hráča, vozidlá a rekvizity misie; `stoCarSolid` rieši prienik obdĺžnikov, stromy a lampy; `stoCarBump` ráz podľa hmotnosti. Náraz nad 6 m/s uberá výdrž, po čelnom auto cúvne a 4 s ide po ceste (`s.blind`). Platí aj pre auto odhodené hráčom.
+- **`stoCarAvoid`:** vybočenie o 2,2 alebo 3,9 m a brzdenie, rozhoduje sa 4× za sekundu, preto sa dá prenasledovateľ vlákať do premávky.
+- **Týka sa misií** Nachtrag, Jeden stôl a Priamy prenos. Autá v režime `path` (Fero, Cico) sa správajú ako predtým.
+- **Overené (GPU, `/tmp/levice/nahan*.js`):** stojace auto, NPC auto z premávky, kamión naprieč, protismer, pomalšie auto, jazda mestom s kamiónom; prienik najviac 0,01 m, bez chýb konzoly. Hráča viedol skript, celá misia od začiatku do konca neodohraná.
+
+### 2026-12-26 – Claude Code: mimo misie bez navigácie
+- **Zmena (na želanie používateľa):** keď nebeží misia, hra nevedie hráča k ďalšej: žiadna trasa, vzdialená značka vo svete ani panel „Ďalšia misia“. Miesta otvorených misií sú len na mape; na minimape sa ikona ukáže, až keď je miesto v jej výreze (predtým sa lepila na okraj).
+- **`src/story.js`:** zrušené `stoNav`, `stoNavNext`, `stoNavHud` a `STO.nav/navT/navNew`. Do 170 m od miesta stojí zadávateľ so značkou (`STO.cont`, `STO.mk2`) ako predtým. Klávesa U / 📖 mimo misie ukáže len hodnosť, peniaze a počet misií na mape (`stoStatus`). Po misii, ktorá otvorí novú, príde krátka správa bez miesta (`stoNews`).
+- **`src/hud.js`:** na veľkej mape sa úkryty kreslia pred misiami, ikona garáže zakrývala značku misie na Kasárenskej.
+- **Overené (GPU, `/tmp/levice/nonav.js`):** voľný pohyb, mapa, príchod k zadávateľovi a štart misie, trasa počas misie, koniec misie; bez chýb konzoly. Na dotyku neskúšané.
+
+### 2026-12-26 – Claude Code: poškodenie ostatných áut a strojov
+- **Čo:** preliačené plechy a vysypané okná majú aj Hummer, Phantom, limuzína, sanitka, hasiči, autobus, ťahač, náves, Zetor, vlečka, kombajn a zaparkované autá – v rukách hráča aj ako NPC, do ktorého hráč narazí. Bez škôd ostávajú BMX, BVP, vlaky, lietadlá, vrtuľník a náves za kamiónom hráča.
+- **`damage.js`:** `dmgMark(g, druh, self, skip)` označí model (`userData.dmgK/dmgSelf`, neohybné uzly `noDmg`), druhy plechu sú v `DMG_K` (s auto, m Hummer a sanitka, b veľké stroje, t náves). `dmgRig` zozbiera siete, `dmgFace` nájde skutočný povrch v mieste nárazu (kapota traktora je užšia ako blatníky). `dmgCoords` si pamätá súradnice podľa geometrie aj matice (premávka a súprava hráča zdieľajú geometriu).
+- **Namaľované okná** (Hummer, Phantom, autobus) a okná zaparkovaných áut (`pkdPane`, podľa farby skla) majú pred sebou skrytú tabuľu (`dmgPane`), `dmgBreak` ju ukáže až rozbitú. Skutočné sklá sú materiály s menom `glass`.
+- **Nárazy do NPC:** `dmgBody` v `farmCollide`, `truckCollide`, `busCollide` a `footBoxPush`. Oprava pri novom zjavení (`busSpawn`, `truckSpawn`, `farmActivate`, `rescueDispatch`…). `dmgCopy` prenesie škody pri nastúpení do nabúraného vozidla.
+- **Dlhé vozidlo hráča:** `physStaticCollide` zapíše do `DMG.off`, ktorý kruh narazil, priehlbina je na tom mieste.
+- **Zaparkované autá:** nabúrané (`PKD.hurt`, najviac 16, mobil 6) sa kreslí vlastnou sieťou aj po odchode, `pkdDraw` ho v hromadnom kreslení vynechá; opraví sa návratom do menu alebo keď ho vytlačia novšie.
+- **Overené (GPU):** snímky všetkých modelov zo 4 stavov, strany okien, nárazy do NPC s miestom priehlbiny, dlhý autobus pri zadnom a prednom kruhu, zaparkované auto po odchode a návrate, prestup, R, zastavenie skriptom, šmyk, pamäť (počet geometrií sa po opakovaní nemení), bez chýb v konzole. Príprava pri načítaní 0,67 s spolu, z toho nové vozidlá asi 0,29 s. Prvý náraz do NPC stroja 20–50 ms.
+- **Neoverené:** mobil, misie, preteky, zvuk, zimný vzhľad.
+
+### 2026-12-26 – Claude Code: pervitín a prístrešok v mestskom parku
+- **Nový modul `src/pervitin.js` (`prv*`):** v prístrešku v parku (270, 42) stojí bezmenný díler. Za 20 € (vo voľnej jazde, kde peniaze nie sú, zadarmo) idú autá 60 s dvakrát rýchlejšie. Na mape má fialovú značku, počas misie, pretekov, v lietadle a v historickom svete tam nie je. Pôvod dílera sa v hre zámerne neuvádza.
+- **Fyzika:** `prvK()` násobí v `physics()` výkon aj maximálku; `updateTransmission` (`src/audio.js`) ráta s dlhšími prevodmi; `loop` počas účinku počíta 4 kroky na snímku namiesto 2, aby auto v 600 km/h neprešlo stenou. BMX, BVP, vlak a iné vozidlá s vlastným `drive` sa nemenia.
+- **Prístrešok:** najprv odhad v `pervitin.js`, potom prerobený podľa fotiek, pozri záznam o Mestskom parku nižšie.
+- **Overené (GPU, `/tmp/levice/prv.js`):** maximálka Peugeot 182 → 363 km/h, BMW 297 → 594 km/h, nákup, málo peňazí, koniec účinku, voľná jazda, mapa; bez chýb. Náraz do steny v plnej rýchlosti a dotyk neskúšané.
+### 2026-12-26 – Claude Code: oblečenie chodcov – hiphop okolo roku 2006 a rómska móda
+- **Diely (`prsWear` v `src/person.js`):** široké nohavice `thighB`/`shinB`, kraťasy `shortB`, široké rukávy `upArmB`/`foreB`, dlhé tričko `torsoT` so spodkom `skirtT` (hýbe sa ako sukňa, inak ním prerážali stehná), mikina `torsoH`, kapucňa, šiltovka dozadu `capB`, šatka, klobúk, cop na temene `hairT`, dlhá sukňa `skirtL`; len zblízka okuliare, reťaz, náušnice a čísla na drese.
+- **Vzhľad (`prsLook`):** nové polia `sub` (náhradné diely), `ext` (doplnky `[diel, matica, farba]`), `skirtK`, `tail`. Staré vzhľady (polícia, záchranári, postavy príbehu) sa nemenia.
+- **Výber (`src/peds.js`):** `pedHiphop` pre všetkých, `pedRom` pre rómsky hovoriacich (`p.lang==='rom'`): pestré košele a vesty, klobúky, dlhé sukne, šatky, zlato; asi tretina z nich nosí hiphop so zlatom. Pleť sa vyberá nezávisle od oblečenia. V zime mikiny namiesto tričiek. Platí aj pre cestujúcich na stanici (tí jazyk nemajú, takže hiphop) a cyklistov (bez sukne a dlhého trička; `colorPed` sa volá až po určení jazyka).
+- **Predlohy:** fotky od používateľa slúžili len na oblečenie (mikina, veľké okuliare, cop na temene), podoby ľudí sa nepreberali. Farby a pomery sú odhad.
+- **Overené (GPU, `/tmp/levice/moda2.js`, `moda3.js`):** zblízka, zozadu, zjednodušený model a skutočný chodec v hre, bez chýb v konzole. Zima len bez chyby výberu, bez snímky. Počet snímok za sekundu ani mobil nemerané. Protestujúci a návštevníci vianočných trhov majú pôvodné oblečenie.
+
+### 2026-12-26 – Claude Code: Mestský park podľa fotiek (altánok, jazierko, mostík, fontána, ryba)
+- **Nový modul `src/park.js` (`prk*`):** predlohou boli fotky používateľa. Obrys jazierka, os mostíka, bod fontány a ihrisko sú z OSM, pôdorys altánku z LLS (`lls3445`).
+- **Jazierko:** `prkPrepare` pridá plochu s `own:true` do `waterAreas` a hladinu do `WATER.recs`; `prkGroundCut` vyreže otvor v textúre zeme (`scene.js`), kamenný svah a dno sú vlastná sieť. Výšku pre autá a chodcov dáva `prkH` v `surfaceH` (`bridges.js`): mostík, svah alebo dno, voda siaha asi po kolená. Klub 89 pozri nižšie. `prkClear` odstráni stromy z vody.
+- **Mostík:** plocha s kruhovou časťou, zábradlie s kolíziou, dá sa cez neho prejsť aj autom. **Fontána:** `prkUpdate`, v zime netečie. **Altánok:** schody a podlaha sú `SURF_PADS`, díler stojí vnútri. **Ryba:** nahradila `artBuildRyba` (zmazaná z `public-art.js`).
+- **Odhad:** hĺbka vody, polomer kruhovej časti mostíka, poloha podkovovitého múrika pri fontáne, rozmery ryby, výšky altánku. Ortofoto ZBGIS malo odstávku, múrik sa podľa neho dá spresniť.
+- **Overené (GPU, `/tmp/levice/pv.js`, `pt.js`):** snímky v lete aj v zime, auto a hráč cez mostík, auto vo vode, vstup do altánku a nákup; bez chýb konzoly. Neskúšané: mobil, noc, historické misie, počet snímok za sekundu.
+
+### 2026-12-26 – Claude Code: Klub 89 pri jazierku v Mestskom parku
+- **`src/park.js` (`prkKlubMark`, `prkKlubBuild`):** budova `lls3444` s brečtanom a valbovou strechou, otvorený prístrešok (OSM 1080246433) a drevená terasa na stĺpoch nad vodou (OSM 429579549) s kvetináčmi a slnečníkmi – podľa fotky používateľa.
+- **Terasa:** výšku podlahy vracia `prkH` cez `PRK.ter`, nie `SURF_PADS` – hĺbka vody volá `surfaceH` bez `refY` a hráč by na terase „stál vo vode“.
+- **Sneh na streche:** `prkHip` má trojuholníky lícom hore a jednostranný materiál, inak dve strany ostali bez snehu.
+- **Odhad:** strany budovy, ktoré na fotke nevidno, rozmery slnečníkov a nábytku.
+- **Overené (GPU, `/tmp/levice/kt.js`, `pv.js k1,k2 zima`):** chôdza po terase, okraj drží, prechod prístreškom, stena drží, leto, zima, noc.
+
+### 2026-12-26 – Claude Code: budova Slovenskej sporiteľne a Prima banky na Mlynskej
+- **Nový modul `src/sporitelna.js` (`spo*`)** podľa 7 fotiek používateľa: `spoMark` (pred `tilesInit`) prevezme OSM 58388139, 58381588, 58397472, 58388012 a garáže 58382242; `spoBuild` stavia vežu (`spoTower`), prízemie s výkladmi (`spoGround`), pavilóny s halou (`spoPavilions`) a garáže (`spoGarages`). Všetko v miestnej sústave u/v od západného rohu sporiteľne (`spoW`, `spoL`), steny `spoWall` kreslia v metroch perom `spoPen`.
+- **Kolízie:** prízemie má `yT` nízko, vyššie časti sú samostatné telesá `spoSolid` (id −9600 až −9604), aby sa nad pavilónmi dalo preletieť.
+- **Odhad:** poloha vyšších hmôt (odvodená z fotiek, LLS ich zlialo do jedného tvaru; výšky s LLS sedia), poloha, hĺbka a výška vyvýšenej haly, zasklenie na streche, steny pavilónov, ktoré na fotkách nevidno. Reklamná plocha a graffiti sú zámerne bez textu. Spevnená plocha pred vchodom do sporiteľne chýba, je tam trávnik.
+- **Overené (GPU, `/tmp/levice/pv.js s1…s12`, `spk.js`):** pohľady z miest fotiek v lete, tri v zime a tri v noci, kolízie v 12 bodoch, bez chýb konzoly. Neskúšané: jazda autom do stien, historické misie, mobil, počet snímok za sekundu.

@@ -18,7 +18,7 @@ const RES_VMAX=21, RES_DEF={
 // počiatok = stred vozidla na zemi, predok +z; materiály podľa druhu spoločné
 function rescueModel(kind){
   const G=new THREE.Group(), P=farmParts(), D=RES_DEF[kind], med=kind==='med';
-  const body=farmMat(med? 0xf2d21b : 0xc3161c), white=farmMat(0xf1f1ec), dark=farmMat(0x1a1c1f), glass=farmMat(0x22303a), grey=farmMat(0x8d9399),
+  const body=farmMat(med? 0xf2d21b : 0xc3161c), white=farmMat(0xf1f1ec), dark=farmMat(0x1a1c1f), glass=farmMat(0x22303a,{ name:'glass' }), grey=farmMat(0x8d9399),
         bl=farmMat(0x2550c8,{ emissive:0x2f62ff, emissiveIntensity:.2 }), br=bl.clone(), tail=farmMat(0x8f1414,{ emissive:0xa01a1c, emissiveIntensity:.4 }), head=farmMat(0xf4f0de,{ emissive:0xf4ecd0, emissiveIntensity:.5 });
   for(const m of [bl,br,tail,head]) m.userData.glow=true;
   const decal=(w,h,x,y,z,side,W,H,draw)=>G.add(farmDecal(farmTextTex(W,H,draw),w,h,x,y,z,side));
@@ -62,7 +62,7 @@ function rescueModel(kind){
   G.traverse(o=>{ if(o.isMesh && !o.material.transparent) o.castShadow=true; });
   const glow=[1,-1].map(s=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:D.glow, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, fog:false })); sp.material.userData.glow=true;
     sp.scale.set(2.2,2.2,1); sp.position.set(s*(med? .36 : .62),med? 2.75 : 3.2,med? .75 : 3.0); G.add(sp); return sp; });
-  G.visible=false; scene.add(G);
+  dmgMark(G,med? 'm' : 'b',true,wheels); G.visible=false; scene.add(G);
   return { g:G, wheels, steer, wr, zf, zr, bl, br, glow };
 }
 function rescueStretcher(){   // nosidlá na kolieskach, lôžko vo výške .68 m, predok (nohy pacienta) +z
@@ -175,7 +175,7 @@ function rescueDispatch(I){
     if(cut>0) pts=pts.slice(0,cut); pts.push({ x:T.x, z:T.z });
     const P=rescueTrack(pts), L=P.length>1? P[P.length-1].c : 0; if(L<90 || L>1100) continue;
     Object.assign(U,{ st:'go', I, P, s:0, end:Math.max(20,L-RES_DEF[I.kind].stop), v:9, lo:1.4, loT:1.4, ovT:0, stuck:0, ghost:0, x:P[0].x, z:P[0].z, h:Math.atan2(P[1].z-P[0].z,P[1].x-P[0].x), steerA:0, crew:[], hits:0, done:0, away:0, abort:false });
-    U.x-=Math.sin(U.h)*1.4; U.z+=Math.cos(U.h)*1.4; U.y=typeof roadTopH==='function'? roadTopH(P[0].x,P[0].z) : surfaceH(U.x,U.z,groundH(U.x,U.z)).h; U.g.visible=true; rescuePose(U,0); rescueSiren(U,true);
+    U.x-=Math.sin(U.h)*1.4; U.z+=Math.cos(U.h)*1.4; U.y=typeof roadTopH==='function'? roadTopH(P[0].x,P[0].z) : surfaceH(U.x,U.z,groundH(U.x,U.z)).h; dmgRepair(U.g); U.g.visible=true; rescuePose(U,0); rescueSiren(U,true);
     showMsg(RES_DEF[I.kind].msg,2200); return true; }
   return false;
 }

@@ -52,7 +52,7 @@ function buildPhantomModel(){
   const side=new THREE.MeshPhongMaterial({ map:phantomSideTex(), specular:0x9a9aa8, shininess:95 });
   const chrome=new THREE.MeshPhongMaterial({ color:0xd2d6dc, specular:0xffffff, shininess:130 });
   const black=new THREE.MeshLambertMaterial({ color:0x111214 });
-  const glassM=new THREE.MeshPhongMaterial({ color:0x18222a, specular:0xaab4bc, shininess:120 });
+  const glassM=new THREE.MeshPhongMaterial({ color:0x18222a, specular:0xaab4bc, shininess:120 }); glassM.name='glass';
   const head=new THREE.MeshPhongMaterial({ color:0xf4f8fb, specular:0xffffff, shininess:120, emissive:0xfff8ea, emissiveIntensity:0 });
   const tail=new THREE.MeshPhongMaterial({ color:0xa8101a, specular:0xff9a9a, shininess:90, emissive:0xff1010, emissiveIntensity:.12 });
   const box=(w,h,d,mat,x,y,z,par)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); (par||body).add(m); return m; };
@@ -91,6 +91,10 @@ function buildPhantomModel(){
     const t=new THREE.Mesh(new THREE.CylinderGeometry(PHANTOM_WR,PHANTOM_WR,.28,24),[tireM, s<0? rimM : tireM, s>0? rimM : tireM]); t.rotation.z=Math.PI/2; spin.add(t);
     wheels.push(spin); if(z>0) steer.push(node); }
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  // bočné okná sú namaľované (phantomSideTex) – pri náraze ich nahradia skryté tabule skla
+  const win=[[[.98,1.19],[.44,1.55],[.08,1.55],[.08,1.19]],[[-.02,1.19],[-.02,1.55],[-1.0,1.56],[-1.0,1.19]],[[-1.08,1.19],[-1.08,1.56],[-1.22,1.56],[-1.70,1.21]]];
+  for(const s of [-1,1]) dmgPane(body,dmgPaneGeo(win.map(q=>q.map(([z,y])=>[s*(PHANTOM_W/2+.012),y,z]))),0x18222a);
+  dmgMark(g,'s',false,wheels);
   return { g, wheels, steer, paint, tail, head, wr:PHANTOM_WR, hl:PHANTOM_L/2+.06, hw:1.03 };
 }
 

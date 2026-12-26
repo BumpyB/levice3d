@@ -100,8 +100,49 @@ function prsKit(q){
   K.cap=M([prsHair(()=>.172,.02,sh,hi? [.15,.171,.173,.19,.21,.23,.246] : [.16,.173,.21,.245]), prsLoft([[.168,.066,.062,.118,.7],[.176,.07,.066,.118,.85],[.182,.06,.054,.114]],hi? 12 : 6)]);
   // pištoľ v pravej ruke policajta (v sústave predlaktia, hlaveň v smere ruky)
   K.gun=M([prsBox(.04,.2,.055,0,-PRS.HANDL-.07,.02,[1,1,1]), prsBox(.036,.055,.11,0,-PRS.HANDL,-.045,[.9,.9,.9])]);
+  prsWear(K,q,s,sb,sh,rows,mix,M,thin,tt,palm);
   for(const g of Object.values(K)){ g.userData.shared=true; g.computeBoundingSphere(); }
   return PRS.kit[q]=K;
+}
+
+/* Oblečenie davu: voľné hiphopové veci okolo roku 2006 (široké nohavice, dlhé tričko, dres, mikina s kapucňou) a rómska móda (dlhá sukňa, šatka, klobúk).
+   Doplnky vidno len zblízka (q > 0), ďaleko ostáva obrys. */
+function prsWear(K, q, s, sb, sh, rows, mix, M, thin, tt, palm){
+  const hi=q>0, sr=hi? 14 : 6;
+  // široké nohavice: nízky rozkrok, nad topánkou poskladaná látka; kraťasy až pod koleno
+  K.thighB=prsLoft(thin([[-.47,.05,.055],[-.45,.084,.094],[-.34,.09,.101],[-.2,.094,.108],[-.06,.093,.106],[.02,.08,.09],[.055,.045,.05]]),s);
+  const leg=prsLoft(hi? [[-.424,.08,.104,.012,.62],[-.41,.088,.112,.012,.82],[-.375,.079,.094,.006,.9],[-.35,.088,.102,.004],[-.315,.079,.091,0,.9],[-.285,.084,.096],[-.13,.085,.097,-.004],[-.02,.082,.093],[.03,.06,.066],[.045,.02,.02]]
+                       : [[-.43,.07,.112,.02,.55],[-.36,.087,.1,.006],[-.02,.082,.093],[.045,.03,.03]],s);
+  K.shinB=leg;
+  K.shortB=prsLoft(hi? [[-.215,.082,.092,0,.6],[-.2,.092,.102,0,.85],[-.02,.088,.098],[.03,.06,.066],[.045,.02,.02]] : [[-.2,.092,.102,0,.8],[.045,.05,.055]],s);
+  // široké rukávy: tričko po lakeť, mikina s nazbieranou manžetou
+  K.upArmB=prsLoft(thin([[-.285,.03,.03,0,.6],[-.28,.068,.074,0,.8],[-.27,.07,.077],[-.12,.066,.074],[-.02,.06,.07],[.02,.046,.055],[.036,.02,.026]]),s);
+  const fore=prsLoft(thin([[-.255,.03,.033,0,.7],[-.24,.036,.039,0,.75],[-.21,.058,.062],[-.1,.058,.063],[-.02,.057,.062],[.03,.03,.03]]),s);
+  K.foreB= hi? fore : M([fore,palm]);
+  // tričko až pod zadok a mikina s kapucňou na chrbte, vreckom a šnúrkami
+  const tT=[[-.12,.198,.16],[-.1,.199,.161],[-.09,.198,.16],[-.06,.196,.158],[.06,.188,.144],[.16,.186,.138],[.27,.192,.138,.003],[.37,.2,.14,.005],[.45,.21,.131],[.528,.198,.102,-.004],[.558,.138,.082,-.008],[.575,.074,.068,-.008,.75],[.585,.058,.056,-.008,.7]];
+  const tH=[[-.15,.176,.142,0,.6],[-.135,.184,.15,0,.7],[-.09,.186,.152,0,.76],[-.075,.206,.168],[.05,.2,.154],[.16,.196,.147],[.27,.2,.147,.003],[.37,.206,.148,.005],[.45,.215,.137],[.528,.202,.109,-.004],[.56,.142,.092,-.008],[.58,.088,.082,-.008,.8],[.6,.074,.07,-.01,.6]];
+  const far=a=>[a[1],a[3],a[6],a[8],a[9],a[a.length-1]];
+  K.torsoT=prsLoft(hi? tT : far(tT),sb,2.35);
+  K.skirtT=prsLoft(hi? [[-.225,.2,.17,0,.6],[-.21,.208,.178,0,.84],[-.195,.208,.178],[-.12,.202,.166],[-.05,.188,.12],[0,.15,.05]] : [[-.215,.206,.176,0,.85],[-.12,.202,.162],[-.03,.17,.08]],sb,2.35);      // spodok trička sa hýbe ako sukňa, inak by ním pri kroku prerazili stehná
+  const back=prsLoft([[.4,.03,.02,-.135,.7],[.44,.085,.045,-.135,.9],[.5,.115,.058,-.122],[.56,.118,.06,-.1],[.605,.1,.05,-.085,.9],[.61,.07,.03,-.085,.55]],hi? 12 : 6);
+  if(!hi) K.torsoH=M([prsLoft(far(tH),sb,2.35),back]);
+  else{ const L=[prsLoft(tH,sb,2.35),back,prsBox(.2,.13,.014,0,.03,.156,[.86,.86,.86])]; for(const e of [-1,1]) L.push(prsBox(.007,.13,.007,e*.04,.47,.137,[1.7,1.7,1.7])); K.torsoH=M(L); }
+  // dlhá sukňa s volánom
+  K.skirtL=prsLoft(hi? [[-.77,.235,.205,0,.6],[-.755,.245,.215,0,.8],[-.63,.222,.192,0,.72],[-.62,.214,.184],[-.4,.198,.168],[-.42+.17,.19,.16],[-.06,.18,.142],[.06,.166,.124]] : [[-.76,.24,.21,0,.8],[-.06,.18,.142],[.06,.166,.124]],sb);
+  // na hlave: kapucňa, šiltovka dozadu, šatka, klobúk, vyholené boky s copom na temene
+  const hood=prsHair(k=>k>.5? .19 : k>.2? .06 : -.02,.03,sh,hi? [.0,.03,...rows] : [.0,...rows]); K.hood=hood;
+  { const c=K.cap.clone(); c.rotateY(Math.PI); c.translate(0,0,-.012); K.capB=c; }
+  K.scarf=M([prsHair(k=>mix(k,.2,.07,-.01),.016,sh,hi? [.0,.03,...rows] : [.0,...rows]), prsLoft([[-.1,.02,.01,-.115,.8],[-.03,.05,.02,-.105],[.05,.055,.03,-.095]],hi? 8 : 5)]);
+  K.hat=M([prsLoft([[.176,.132,.152,-.006,.75],[.186,.134,.154,-.006]],sr), prsLoft([[.18,.092,.108,-.006,.45],[.2,.092,.108,-.006,.5],[.202,.09,.106,-.006],[.27,.08,.092,-.006],[.285,.055,.066,-.006,.85]],sr)]);
+  K.hairT=M([prsHair(k=>mix(k,.215,.2,.17),.009,sh,rows), prsLoft([[.24,.018,.018,-.03,.6],[.262,.014,.014,-.032,.7],[.3,.024,.024,-.045],[.35,.017,.017,-.062],[.38,.005,.005,-.075]],hi? 8 : 5)]);
+  if(!hi) return;
+  // okuliare s veľkými tmavými sklami (rám má farbu inštancie), reťaz, náušnice, čísla na drese
+  const G=[]; for(const e of [-1,1]){ G.push(prsBox(.058,.041,.006,e*.034,.135,.0955,[1,1,1],e*.26), prsBox(.049,.032,.006,e*.0345,.135,.0985,[.05,.05,.06],e*.26), prsBox(.005,.013,.1,e*.08,.142,.043,[1,1,1])); } G.push(prsBox(.016,.008,.007,0,.143,.1,[1,1,1])); K.shades=M(G);
+  const chain=z=>{ const g=new THREE.TorusGeometry(.085,.0065,5,20); g.scale(1,1.35,1); g.rotateX(-.17); g.translate(0,.462,z-.012); prsTint(g,[1,1,1]); return M([g, prsBox(.045,.045,.012,0,.345,z+.006,[1.1,1.1,1.1])]); };
+  K.chain=chain(.15);
+  { const E=[]; for(const e of [-1,1]){ const g=new THREE.TorusGeometry(.017,.0028,4,12); g.rotateY(Math.PI/2); g.translate(e*.086,.082,-.004); E.push(prsTint(g,[1,1,1])); } K.rings=M(E); }
+  for(const n of ['06','23','50']) K['num'+n]=M([actNumber(n,.19,.142,.13,1),actNumber(n,.19,.142,.19,-1)]);
 }
 
 /* ---------- póza ---------- */
@@ -123,24 +164,27 @@ function prsMatrices(B, q, fem, skirt, M){
   j(M[3],B,-PRS.HIPX,H,0,q.lR,-q.sp); j(M[5],M[3],0,-PRS.THIGH,0,q.kR,0);
   j(M[6],_pU, sx,PRS.SHY-H,0,q.aL,q.sL); j(M[8],M[6],0,-PRS.UPARM,0,q.eL,0);
   j(M[7],_pU,-sx,PRS.SHY-H,0,q.aR,q.sR); j(M[9],M[7],0,-PRS.UPARM,0,q.eR,0);
-  if(skirt){ j(M[10],B,0,H,0,(q.lL+q.lR)*.5,0); M[10].scale(_pS.set(1,1,1+Math.min(1,Math.abs(q.lL-q.lR))*.75)); }   // sukňa sa rozšíri s krokom
+  if(skirt){ j(M[10],B,0,H,0,(q.lL+q.lR)*.5,0); M[10].scale(_pS.set(1,1,1+Math.min(1,Math.abs(q.lL-q.lR))*(skirt===true? .75 : skirt))); }   // sukňa sa rozšíri s krokom
   return M;
 }
 const PRS_M=()=>Array.from({ length:11 },()=>new THREE.Matrix4());
 // ktoré diely a v akej matici / farbe tvoria postavu so vzhľadom L
 const PRS_PARTS=[['thigh',2,'pants'],['thigh',3,'pants'],['shin',4,'shin'],['shin',5,'shin'],['shoe',4,'shoe'],['shoe',5,'shoe'],['upArm',6,'shirt'],['upArm',7,'shirt'],['fore',8,'sleeve'],['fore',9,'sleeve'],['hand',8,'skin'],['hand',9,'skin'],['head',1,'skin']];
-/* vzhľad: { shirt, pants, shin, shoe, sleeve, skin, hair, cap: THREE.Color, torso:'torsoM|F|J', hs:'hairS|L|B'|null, capOn, skirt, fem } */
+/* vzhľad: { shirt, pants, shin, shoe, sleeve, skin, hair, cap: THREE.Color, torso:'torsoM|F|J', hs:'hairS|L|B'|null, capOn, skirt, fem }
+   navyše: sub = náhradné diely { thigh:'thighB', … }, ext = doplnky [[diel, matica, farba], …], skirtK = tvar sukne (prsWear) */
 function prsLook(o){
   const C=v=>new THREE.Color(v), L={ shirt:C(o.shirt), pants:C(o.pants), skin:C(o.skin), hair:C(o.hair||0), shoe:C(o.shoe===undefined? 0x2a2624 : o.shoe), torso:o.torso||'torsoM', hs:o.hs===undefined? 'hairS' : o.hs,
     capOn:o.cap!==undefined, cap:C(o.cap||0), skirt:!!o.skirt, fem:!!o.fem, vest:C(o.vest===undefined? o.shirt : o.vest), gun:o.gun? C(0x1e1f22) : null };
   L.sleeve= o.short? L.skin : L.shirt; L.bottom=L.pants; L.shin= o.bare? L.skin : L.pants; if(L.skirt){ L.pants=L.shin= o.tights? C(o.tights) : L.skin; }
+  if(o.tail){ L.skirt=.68; L.bottom=L.shirt; }      // dlhé tričko: číslo = o koľko sa rozšíri s krokom
+  L.sub=o.sub||null; L.skirtK= o.tail? 'skirtT' : o.skirtK||'skirt'; L.ext=(o.ext||[]).map(([k,i,c])=>[k,i,C(c)]);
   return L;
 }
 // jedna nehybná postava ako jediná sieť (1 volanie kreslenia); camo = samostatný materiál nohavíc
 function prsStatic(L, q, trousers){
   const K=prsKit(1), M=prsMatrices(new THREE.Matrix4(),q,L.fem,L.skirt,PRS_M()).map(m=>m.clone()), list=[], leg=[];
-  for(const [k,i,c] of PRS_PARTS){ const p={ g:K[k], m:M[i], c:L[c] }; if(trousers && (k==='thigh' || k==='shin')) leg.push({ g:K[k], m:M[i] }); else list.push(p); }
-  list.push({ g:K[L.torso], m:M[0], c:L.vest }); if(L.hs) list.push({ g:K[L.hs], m:M[1], c:L.hair }); if(L.capOn) list.push({ g:K.cap, m:M[1], c:L.cap }); if(L.skirt) list.push({ g:K.skirt, m:M[10], c:L.bottom });
+  for(const [k,i,c] of PRS_PARTS){ const p={ g:K[L.sub && L.sub[k] || k], m:M[i], c:L[c] }; if(trousers && (k==='thigh' || k==='shin')) leg.push({ g:K[k], m:M[i] }); else list.push(p); }
+  list.push({ g:K[L.torso], m:M[0], c:L.vest }); if(L.hs) list.push({ g:K[L.hs], m:M[1], c:L.hair }); if(L.capOn) list.push({ g:K.cap, m:M[1], c:L.cap }); if(L.skirt) list.push({ g:K[L.skirtK], m:M[10], c:L.bottom }); for(const [k,i,c] of L.ext) list.push({ g:K[k], m:M[i], c });
   const G=new THREE.Group(); G.add(new THREE.Mesh(prsMerge(list),prsMat())); if(leg.length) G.add(new THREE.Mesh(prsMerge(leg),trousers));
   return G;
 }
@@ -149,9 +193,9 @@ function prsMat(){ if(!PRS.mat){ PRS.mat=new THREE.MeshLambertMaterial({ vertexC
 /* ---------- dav (inštancie) ---------- */
 function prsCrowdInit(n){
   const G=new THREE.Group(), mk=(q,k,per)=>{ const m=new THREE.InstancedMesh(prsKit(q)[k],prsMat(),n*per); m.frustumCulled=false; m.count=0; m.visible=false;
-    m.castShadow=!IS_TOUCH && (q>0 || k==='thigh' || k==='shin' || /^torso|skirt/.test(k));   // mobil: chodci bez tieňa; ďaleko vrhá tieň len trup a nohy
+    m.castShadow=!IS_TOUCH && (q>0 || /^(thigh|shin|short|torso|skirt)/.test(k));   // mobil: chodci bez tieňa; ďaleko vrhá tieň len trup a nohy
     m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*per*3),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(m); return m; };
-  const set=q=>{ const o={}; for(const k in prsKit(q)) o[k]=mk(q,k,/thigh|shin|shoe|upArm|fore|hand/.test(k)? 2 : 1); return o; };
+  const set=q=>{ const o={}; for(const k in prsKit(q)) o[k]=mk(q,k,/thigh|shin|short|shoe|upArm|fore|hand/.test(k)? 2 : 1); return o; };
   PRS.im=[set(0),set(1)]; scene.add(G);
   for(let i=0;i<n;i++) PRS.rec.push({ on:false, B:new THREE.Matrix4(), q:prsPose(), L:null });
   return G;
@@ -173,8 +217,8 @@ function prsFlush(){
     // ďaleko (nad 60 m): matice dielov sa prepočítajú každý 3. snímok, medzitým sa použijú uložené (posun ~5 cm nevidno)
     if(d*zoom>60){ M=R.M||(R.M=PRS_M()); if(!((PRS_TICK+ri)%3) || !(PRS_TICK-R.mt<4) || Math.abs(e[12]-R.mx)+Math.abs(e[13]-R.my)+Math.abs(e[14]-R.mz)>.6){ prsMatrices(R.B,R.q,L.fem,L.skirt,M); R.mt=PRS_TICK; R.mx=e[12]; R.my=e[13]; R.mz=e[14]; } }
     else prsMatrices(R.B,R.q,L.fem,L.skirt,M);
-    for(const [k,i,c] of PRS_PARTS) if(S[k]) prsPut(S[k],M[i],L[c]);
-    prsPut(S[L.torso],M[0],L.vest); if(L.gun) prsPut(S.gun,M[9],L.gun); if(L.hs) prsPut(S[L.hs],M[1],L.hair); if(L.capOn) prsPut(S.cap,M[1],L.cap); if(L.skirt) prsPut(S.skirt,M[10],L.bottom);
+    for(const [k0,i,c] of PRS_PARTS){ const k=L.sub && L.sub[k0] || k0; if(S[k]) prsPut(S[k],M[i],L[c]); }
+    prsPut(S[L.torso],M[0],L.vest); if(L.gun) prsPut(S.gun,M[9],L.gun); if(L.hs) prsPut(S[L.hs],M[1],L.hair); if(L.capOn) prsPut(S.cap,M[1],L.cap); if(L.skirt) prsPut(S[L.skirtK],M[10],L.bottom); for(const [k,i,c] of L.ext) if(S[k]) prsPut(S[k],M[i],c);
   }
   for(const S of PRS.im) for(const k in S){ const m=S[k], n=m.count; m.visible=n>0; if(!n) continue;
     m.instanceMatrix.updateRange.count=n*16; m.instanceColor.updateRange.count=n*3; m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true; }

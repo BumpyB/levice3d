@@ -447,6 +447,7 @@ function surfaceH(x,z,refY,extra){
   let g=xcH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // vyvýšené priecestia (rail-humps.js) a ostrovy kruhových objazdov (roundabouts.js)
   let inCh=false;
   if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z,refY!==undefined); if(wc && wc.h<g){ g=wc.h; inCh=true; } }   // koryto potoka (water.js) – mimo ciest, pod mostom pokračuje
+  { const p=prkH(x,z); if(p!==null) g=p; }   // jazierko a mostík v Mestskom parku (park.js)
   if(!WORLD.bridgeGrid || refY===undefined) return { h:g, seg:null };
   WORLD.bridgeGrid.query(x,z,_qbr);
   let best=null;

@@ -29,9 +29,9 @@ Značky v texte:
 
 ## O čom je príbeh
 
-Beťár sa po piatich rokoch v Anglicku vracia do Levíc a chce späť otcovu dielňu. Kúpila ju Riťúlia, teraz ju má v nájme Dodo a nájom berie akási Nadácia A. D. Beťár preto začne ako Dodov poslíček a dostane sa medzi dve strany. Prvou je Riťúlia Ďusa Husorýža, ktorému patrí centrum mesta. Druhou je Dostavba inžiniera Odklada, ktorý stavia bloky v Mochovciach. V polovici príbehu si musí vybrať, ku komu sa pridá.
+Beťár sa po piatich rokoch v Anglicku vracia do Levíc a chce späť otcovu dielňu. Kúpila ju Riťúlia, teraz ju má v nájme Dodo a nájom berie akási Nadácia A. D. Beťár preto začne ako Dodov poslíček a dostane sa medzi dve strany. Prvou je Riťúlia Ďusa Husorýža, ktorému patrí centrum mesta. Druhou je Dostavba inžiniera Odklada, ktorý stavia bloky v Mochovciach. Môže robiť pre obe, ale pridá sa k tej, u ktorej prvej spraví všetky misie 2. kapitoly.
 
-Nech si vyberie kohokoľvek, zistí to isté: obe strany platia desať percent Cicovi, predsedovi strany Asociálni demokrati. Tomu vyhovuje, že sa bijú, lebo potom nikto nepočíta peniaze. Beťár, Kika a novinárka Zuza preto pustia nahrávku od spoločného stola naživo na Námestí hrdinov.
+Nech sa pridá ku komukoľvek, zistí to isté: obe strany platia desať percent Cicovi, predsedovi strany Asociálni demokrati. Tomu vyhovuje, že sa bijú, lebo potom nikto nepočíta peniaze. Beťár, Kika a novinárka Zuza preto pustia nahrávku od spoločného stola naživo na Námestí hrdinov.
 
 ## Čo sa v príbehu vracia
 
@@ -42,7 +42,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - **Dlh za rukavice:** Šichta ho spomenie na konci misie Zmena za dve eurá. Že ide o osemdesiat centov, povie až v telefonáte v misii Jeden stôl a potom v poslednom rozhovore príbehu.
 - **„Kým sa bijete, nikto nepočíta.“** Cico to povie v misii Jeden stôl a vo finále to znie z nahrávky.
 - **Štvrtý blok je hotový na 99 percent** ako vlani. Inšpektor Presný nameral 86.
-- **Rovnaké zvonenie** oboch šéfov v misii Burek alebo betón.
+- **Rovnaké zvonenie** oboch šéfov v misii Totálny výpredaj.
 - **Beťárova čiapka:** Splátkový kalendár a Jeden stôl.
 - **Rozhodnutia hráča s následkom vo finále:**
   - nechá Jožovi polovicu peňazí: Jožo odvezie druhý zátaras
@@ -795,7 +795,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Zadáva Valibuk pred Deska barom · otvorí sa po misii Diera v streche · odmena 400 €.
 
 - 340 · **MIESTO:** Deska bar
-- 341 · **POPIS:** Vlastenci z Deska baru sú smädní. Privez im kamión s pivom od Kalnej. Sud číslo sedem neotváraj.
+- 341 · **POPIS:** Vlastenci z Deska baru sú smädní. Privez im kamión s pivom od Kalnej. Sud číslo sedem neotváraj.<br><br>⚖️ Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
 
 #### Pred Deska barom, deň
 
@@ -1040,7 +1040,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Zadáva Magda Naviacová na parkovisku pri stanici · otvorí sa po misii Diera v streche · odmena 800 € a samopal.
 
 - 473 · **MIESTO:** parkovisko pri stanici
-- 474 · **POPIS:** Majiteľ limuzíny je manažér dostavby v Mochovciach. Namiesto trestného oznámenia ponúka prácu: niekto mu ukradol medený kábel.
+- 474 · **POPIS:** Majiteľ limuzíny je manažér dostavby v Mochovciach. Namiesto trestného oznámenia ponúka prácu: niekto mu ukradol medený kábel.<br><br>⚖️ Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
 
 #### Parkovisko pri stanici, deň
 
@@ -1191,580 +1191,619 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 ## 2. kapitola · Dve strany
 
-### 18 · Burek alebo betón <!-- volba -->
+### 18 · Totálny výpredaj <!-- volba -->
 
-> Zadáva Dodo na Levickom hrade · otvorí sa po ľubovoľných štyroch zo šiestich misií Riťúlie a Dostavby v 2. kapitole · odmena: auto EBND M5 (Riťúlia) alebo M5 Camo (Dostavba).
+> Zadáva Dodo na Kasárenskej · otvorí sa, keď hráč spraví všetky misie 2. kapitoly u jednej strany (Riťúlia 4, Dostavba 3) · odmena: auto EBND M5 (Riťúlia) alebo M5 Camo (Dostavba).
 
-- 555 · **MIESTO:** Levický hrad
-- 556 · **POPIS:** Riťúlia aj Dostavba chcú vedieť, na koho strane stojíš. Stretnutie je na hrade. Potom už cesta späť nebude.
+- 555 · **MIESTO:** autoservis na Kasárenskej
+- 556 · **POPIS:** Riťúlia a Dostavba sa prestali dohadovať. Dnes večer sa bude strieľať pri nákupnom centre. Ideš za toho, u koho si odrobil všetku prácu. Cesta späť už nebude.
 
-#### Levický hrad, súmrak
+#### Dvor dielne, deň
 
-> Na jednej strane stoja Ďuso a Elena, na druhej Odklad a Magda. Dodo a Kika sú pri Beťárovi.
+> Stranu si hráč nevyberá. Beťár ide za toho, u koho prvého spravil všetky misie.
 
-- 557 · **Dodo:** Obaja chcú, aby si sa rozhodol dnes. Preto hrad. Tu sa to robilo vždy.
-- 558 · **Ďuso Husorýž:** Beťár. Burek, alebo betón?
-- 559 · **Elena:** Riťúlia ti vráti otcovu dielňu. Aj s nájomnou zmluvou.
-- 560 · **Ing. Odklad:** Dostavba vám dá prácu na dobu neurčitú. Ako štvrtý blok.
-- 561 · **Magda Naviacová:** K tomu trinásty plat, stravné lístky a prilba.
+- 557 · **Dodo:** Dohadovanie skončilo. Dnes večer sa strieľa pri nákupnom centre.
 
-> Obom šéfom naraz zazvoní telefón, tou istou melódiou. Obaja zdvihnú.
+> Ak robil pre Dostavbu:
 
-- 562 · **Ďuso Husorýž:** Áno, pane.
-- 563 · **Ing. Odklad:** Samozrejme, pán predseda.
+- 558 · **Kika:** Dostavba ide na Riťúliu. Robíš pre nich, takže ideš prvý.
+- 559 · **Beťár:** A čo tam mám robiť?
+- 560 · **Dodo:** Nakupovať určite nie.
 
-> Zložia.
+> Ak robil pre Riťúliu:
 
-- 564 · **Kika:** Počul si to? Zvonilo im naraz.
-- 565 · **Beťár:** Náhoda.
-- 566 · **Dodo:** V Leviciach? To by bola prvá.
-
-> Hráč si vyberie stranu. Podľa nej sa otvorí jedna z dvoch 3. kapitol.
-
-- 567 · **OTÁZKA:** ⚖️ <b>Ku komu sa pridáš?</b><br><br><b>RIŤÚLIA</b> – Ďuso a Elena: námestie, nočné jazdy, zeleň a kuchári.<br><b>DOSTAVBA</b> – Odklad a Magda: vrtuľník, inšpektor a obrnený konvoj.<br><br>Rozhodnutie platí do konca príbehu.
-- 568 · **PRVÁ VOĽBA:** RIŤÚLIA
-- 569 · **DRUHÁ VOĽBA:** DOSTAVBA
-
-> Ak si vyberie Riťúliu:
-
-- 570 · **Beťár:** Riťúlia.
-- 571 · **Ďuso Husorýž:** Múdro. U nás je teplo, burek a parkovanie zadarmo.
-- 572 · **Ing. Odklad:** Budete to ľutovať. Písomne a v troch kópiách.
-
-> Ak si vyberie Dostavbu:
-
-- 573 · **Beťár:** Dostavba.
-- 574 · **Ing. Odklad:** Výborne. Nástup zajtra o šiestej. Koniec nikdy.
-- 575 · **Ďuso Husorýž:** Betón sa nedá jesť, chlapče.
+- 561 · **Kika:** Dostavba ide na Riťúliu. Robíš pre Ďusa, takže ju ideš brániť.
+- 562 · **Beťár:** Koľko ich príde?
+- 563 · **Dodo:** Viac ako na výpredaj.
 
 > V oboch prípadoch:
 
-- 576 · **Beťár (v duchu):** Nech sa pridám ku komukoľvek, obom volá ten istý človek. Len som ešte nevedel, kto.
+- 564 · **Kika:** Centrum je po záverečnej prázdne. Aspoň niečo.
+
+#### Nákupné centrum Riťúlia, súmrak
+
+- 565 · **ÚLOHA:** Choď k nákupnému centru Riťúlia
+- 566 · **POD ÚLOHOU:** pešia zóna pri rotunde
+
+> Za Dostavbu: Beťár sa prestrieľa od rotundy cez pešiu ulicu až k vchodu, ochranka príde v troch skupinách.
+
+- 567 · **Magda Naviacová (telefón):** Vyčistite pešiu zónu. Sklo nám do faktúry nedávajte.
+- 568 · **ÚLOHA:** Vystrieľaj ochranku pri rotunde
+
+> Za Riťúliu: Beťár stojí pri vchode a odrazí tri útoky chlapov Dostavby.
+
+- 569 · **Ďuso Husorýž (telefón):** Beťár, idú od rotundy! Do môjho centra nikto nevojde bez nákupu!
+- 570 · **ÚLOHA:** Ubráň vchod do centra
+
+> Za Dostavbu, druhá polovica. Valibuk sa ozve, len ak mu hráč vozil pivo:
+
+- 571 · **Valibuk (telefón):** Beťár! Veď ty si nám vozil pivo!
+- 572 · **ÚLOHA:** Prestrieľaj sa k vchodu do centra
+- 573 · **Ďuso Husorýž (telefón):** Všetci von! Aj tí, čo majú prestávku!
+- 574 · **ÚLOHA:** Zlikviduj posledných pred vchodom
+
+> Za Riťúliu, druhá polovica:
+
+- 575 · **Ing. Odklad (telefón):** Chlapi, druhá vlna. Postupujte podľa harmonogramu.
+- 576 · **Vlado (vysielačka):** Šéf, podľa harmonogramu sme tu boli už vlani.
+- 577 · **ÚLOHA:** Odraz útok od hlavnej cesty
+- 578 · **ÚLOHA:** Odraz posledný útok z oboch strán
+
+#### Pred vchodom po prestrelke
+
+> Z centra vyjde Ďuso, od cesty príde Odklad. Dodo a Kika sú pri Beťárovi. Ak bojoval za Dostavbu:
+
+- 579 · **Ďuso Husorýž:** Vystrieľal si mi celú ochranku! Vieš, koľko stoja uniformy?
+- 580 · **Ing. Odklad:** Škody zahrnieme do naviac prác.
+
+> Ak bojoval za Riťúliu:
+
+- 581 · **Ďuso Husorýž:** Burek máš odteraz zadarmo. Do konca mesiaca.
+- 582 · **Ing. Odklad:** To nebol útok. To bola obhliadka staveniska.
+
+> Obom šéfom naraz zazvoní telefón, tou istou melódiou. Obaja zdvihnú.
+
+- 583 · **Ďuso Husorýž:** Áno, pane.
+- 584 · **Ing. Odklad:** Samozrejme, pán predseda.
+
+> Zložia.
+
+- 585 · **Ďuso Husorýž:** Na dnes stačí. Všetci domov.
+- 586 · **Ing. Odklad:** Súhlasím. Pokračujeme podľa plánu.
+- 587 · **Kika:** Počul si to? Zvonilo im naraz.
+- 588 · **Beťár:** Náhoda.
+- 589 · **Dodo:** V Leviciach? To by bola prvá.
+- 590 · **Beťár (v duchu):** Nech sa pridám ku komukoľvek, obom volá ten istý človek. Len som ešte nevedel, kto.
+
+#### Drobné nápisy
+
+- 591 · **NEPRIATEĽ:** ochranka Riťúlie
+- 592 · **NEPRIATEĽ:** chlap Dostavby
 
 ## 3. kapitola · Riťúlia
 
 ### 19 · Mestská zeleň <!-- zelen -->
 
-> Len na strane Riťúlie. Zadáva Elena na Námestí hrdinov · otvorí sa po misii Burek alebo betón · odmena 1800 €.
+> Len na strane Riťúlie. Zadáva Elena na Námestí hrdinov · otvorí sa po misii Totálny výpredaj · odmena 1800 €.
 
-- 577 · **MIESTO:** Námestie hrdinov
-- 578 · **POPIS:** Riťúlia má za mestom skleník. Štyristo rastlín treba odviezť sanitkou, lebo sanitku nikto nezastavuje. Takmer nikto.
+- 593 · **MIESTO:** Námestie hrdinov
+- 594 · **POPIS:** Riťúlia má za mestom skleník. Štyristo rastlín treba odviezť sanitkou, lebo sanitku nikto nezastavuje. Takmer nikto.
 
 #### Námestie hrdinov, súmrak
 
-- 579 · **Elena:** Vitaj v Riťúlii. Prvá práca je ekologická. Projekt mestskej zelene.
-- 580 · **Beťár:** Budeme sadiť stromčeky?
-- 581 · **Ďuso Husorýž:** Sadili sme na jar. Teraz je zber.
-- 582 · **Elena:** Štyristo rastlín odvezieš sanitkou. Sanitku tu nikto nezastavuje, každý je rád, že vôbec prišla.
-- 583 · **Beťár:** A keby predsa?
-- 584 · **Elena:** Tak je pacient veľmi, veľmi zelený.
-- 585 · **ÚLOHA:** Choď ku skleníku za mestom
-- 586 · **POD ÚLOHOU:** sanitka s rastlinami je pri ceste
+- 595 · **Elena:** Vitaj v Riťúlii. Prvá práca je ekologická. Projekt mestskej zelene.
+- 596 · **Beťár:** Budeme sadiť stromčeky?
+- 597 · **Ďuso Husorýž:** Sadili sme na jar. Teraz je zber.
+- 598 · **Elena:** Štyristo rastlín odvezieš sanitkou. Sanitku tu nikto nezastavuje, každý je rád, že vôbec prišla.
+- 599 · **Beťár:** A keby predsa?
+- 600 · **Elena:** Tak je pacient veľmi, veľmi zelený.
+- 601 · **ÚLOHA:** Choď ku skleníku za mestom
+- 602 · **POD ÚLOHOU:** sanitka s rastlinami je pri ceste
 
 #### Sanitka zo skleníka
 
 > Hráč vezie rastliny sanitkou zo skleníka za mestom k silám. Po chvíli ho chce hliadka odprevadiť. Jej ďalšie hlášky sú v prílohe pri policajnom amplióne.
 
-- 587 · **ÚLOHA:** Odvez rastliny k silám
-- 588 · **POD ÚLOHOU:** K = majáky a siréna
-- 589 · **Hliadka (amplión):** Kolegovia zo záchranky! Urobíme vám sprievod do nemocnice!
-- 590 · **Beťár:** Do nemocnice nie. Pacient je alergický na uniformy.
-- 591 · **NÁPIS:** Hliadka ťa chce odprevadiť do nemocnice. Stras ju!
-- 592 · **ÚLOHA:** Sprievod pri vykládke nechceme. Stras ho _(v cieli, kým ho naháňajú)_
+- 603 · **ÚLOHA:** Odvez rastliny k silám
+- 604 · **POD ÚLOHOU:** K = majáky a siréna
+- 605 · **Hliadka (amplión):** Kolegovia zo záchranky! Urobíme vám sprievod do nemocnice!
+- 606 · **Beťár:** Do nemocnice nie. Pacient je alergický na uniformy.
+- 607 · **NÁPIS:** Hliadka ťa chce odprevadiť do nemocnice. Stras ju!
+- 608 · **ÚLOHA:** Sprievod pri vykládke nechceme. Stras ho _(v cieli, kým ho naháňajú)_
 
 #### Pri silách
 
-- 593 · **Elena:** Štyristo rastlín, nula otázok. Máš talent.
-- 594 · **Beťár:** Jednu otázku mám. Na kvetináčoch je nálepka: Dotácia na zeleň, Nadácia A. D.
-- 595 · **Elena:** Nadácia platí skleník, strýko platí nadáciu. Kto to je, nevie ani on.
-- 596 · **Beťár:** A pýtal sa?
-- 597 · **Elena:** Raz. Potom mu tri dni netiekla voda.
+- 609 · **Elena:** Štyristo rastlín, nula otázok. Máš talent.
+- 610 · **Beťár:** Jednu otázku mám. Na kvetináčoch je nálepka: Dotácia na zeleň, Nadácia A. D.
+- 611 · **Elena:** Nadácia platí skleník, strýko platí nadáciu. Kto to je, nevie ani on.
+- 612 · **Beťár:** A pýtal sa?
+- 613 · **Elena:** Raz. Potom mu tri dni netiekla voda.
 
 #### Neúspech
 
-- 598 · **NEÚSPECH:** Odprevadili ťa do nemocnice. Primár sa čuduje dodnes
+- 614 · **NEÚSPECH:** Odprevadili ťa do nemocnice. Primár sa čuduje dodnes
 
 ### 20 · Hodina chémie <!-- kuchar -->
 
 > Len na strane Riťúlie. Zadáva Ďuso Husorýž na Námestí hrdinov · otvorí sa po misii Mestská zeleň · odmena 2200 €.
 
-- 599 · **MIESTO:** Námestie hrdinov
-- 600 · **POPIS:** Za mestom stojí karavan, v ktorom sa varí pervitín. Strážia ho chlapi Dostavby. Ďuso chce, aby tam zajtra nebol.
+- 615 · **MIESTO:** Námestie hrdinov
+- 616 · **POPIS:** Za mestom stojí karavan, v ktorom sa varí pervitín. Strážia ho chlapi Dostavby. Ďuso chce, aby tam zajtra nebol.
 
 #### Námestie hrdinov, deň
 
-- 601 · **Ďuso Husorýž:** Za mestom varia pervitín. To svinstvo mi kántri ľudí. Raz prídu do vinotéky, druhý raz sa už nepostavia.
-- 602 · **Beťár:** Takže je to vec svedomia?
-- 603 · **Ďuso Husorýž:** A nájomného.
-- 604 · **Elena:** Stojí tam karavan. Strážia ho chlapi, čo inak strážia Dostavbu.
-- 605 · **Beťár:** Čo s ním mám urobiť?
-- 606 · **Ďuso Husorýž:** Nech tam zajtra nie je čo strážiť.
-- 607 · **ÚLOHA:** Choď ku karavanu za mestom
-- 608 · **POD ÚLOHOU:** zastav obďaleč, strážia ho
+- 617 · **Ďuso Husorýž:** Za mestom varia pervitín. To svinstvo mi kántri ľudí. Raz prídu do vinotéky, druhý raz sa už nepostavia.
+- 618 · **Beťár:** Takže je to vec svedomia?
+- 619 · **Ďuso Husorýž:** A nájomného.
+- 620 · **Elena:** Stojí tam karavan. Strážia ho chlapi, čo inak strážia Dostavbu.
+- 621 · **Beťár:** Čo s ním mám urobiť?
+- 622 · **Ďuso Husorýž:** Nech tam zajtra nie je čo strážiť.
+- 623 · **ÚLOHA:** Choď ku karavanu za mestom
+- 624 · **POD ÚLOHOU:** zastav obďaleč, strážia ho
 
 #### Karavan za mestom, súmrak
 
 > Karavan strážia ozbrojení chlapi. Z komína sa dymí.
 
-- 609 · **ÚLOHA:** Dostaň sa ku karavanu
-- 610 · **ÚLOHA:** Pozri sa, kto je v karavane
+- 625 · **ÚLOHA:** Dostaň sa ku karavanu
+- 626 · **ÚLOHA:** Pozri sa, kto je v karavane
 
 > Chemik stojí s rukami hore.
 
-- 611 · **Chemik:** Nestrieľajte! Dvadsaťpäť rokov som učil chémiu!
-- 612 · **Beťár:** A teraz varíte toto?
-- 613 · **Chemik:** Najprv kvôli hypotéke. Potom som to ochutnal. Od septembra som nespal.
-- 614 · **Chemik:** Kto s tým začne, prestane spať, potom jesť, potom mať zuby. A nakoniec ľudí okolo seba.
-- 615 · **Beťár:** Čo to syčí?
-- 616 · **Chemik:** Plyn. Kohútik som minulý týždeň vymenil za kávu.
+- 627 · **Chemik:** Nestrieľajte! Dvadsaťpäť rokov som učil chémiu!
+- 628 · **Beťár:** A teraz varíte toto?
+- 629 · **Chemik:** Najprv kvôli hypotéke. Potom som to ochutnal. Od septembra som nespal.
+- 630 · **Chemik:** Kto s tým začne, prestane spať, potom jesť, potom mať zuby. A nakoniec ľudí okolo seba.
+- 631 · **Beťár:** Čo to syčí?
+- 632 · **Chemik:** Plyn. Kohútik som minulý týždeň vymenil za kávu.
 
 > Chemik uteká preč. Hráč má trinásť sekúnd.
 
-- 617 · **ÚLOHA:** Utekaj!
-- 618 · **POD ÚLOHOU:** aspoň štyridsať metrov od karavanu
+- 633 · **ÚLOHA:** Utekaj!
+- 634 · **POD ÚLOHOU:** aspoň štyridsať metrov od karavanu
 
 #### Po výbuchu
 
 > Z karavanu ostal obhorený rám.
 
-- 619 · **Chemik:** Končím. Idem sa liečiť a potom naspäť učiť. Tam ma vydierali len rodičia.
-- 620 · **Chemik:** Tu je zošit. Kto bral, kto platil a kam išiel zisk.
-- 621 · **Beťár:** Stráže platila Dostavba. Nájom chcela Riťúlia. A zisk išiel… A. D.
-- 622 · **Chemik:** Zaujímavá reakcia, však?
+- 635 · **Chemik:** Končím. Idem sa liečiť a potom naspäť učiť. Tam ma vydierali len rodičia.
+- 636 · **Chemik:** Tu je zošit. Kto bral, kto platil a kam išiel zisk.
+- 637 · **Beťár:** Stráže platila Dostavba. Nájom chcela Riťúlia. A zisk išiel… A. D.
+- 638 · **Chemik:** Zaujímavá reakcia, však?
 
 > Zvoní telefón.
 
-- 623 · **Ďuso Husorýž (telefón):** Karavan zhorel? Dobre. Aspoň niečo v tomto meste horí načas.
+- 639 · **Ďuso Husorýž (telefón):** Karavan zhorel? Dobre. Aspoň niečo v tomto meste horí načas.
 
 #### Neúspech a drobné nápisy
 
-- 624 · **NEÚSPECH:** Karavan vybuchol aj s tebou
-- 625 · **NEPRIATEĽ:** strážca karavanu
+- 640 · **NEÚSPECH:** Karavan vybuchol aj s tebou
+- 641 · **NEPRIATEĽ:** strážca karavanu
 
 ### 21 · Primátorská jazda <!-- jazda -->
 
 > Len na strane Riťúlie. Zadáva Elena na Námestí hrdinov · otvorí sa po misii Mestská zeleň · odmena 1500 €.
 
-- 626 · **MIESTO:** Námestie hrdinov
-- 627 · **POPIS:** Primátor Mačiak oslavoval a potrebuje odvoz do kaštieľa v Kalinčiakove. Auto je požičané, sedadlá svetlé a žalúdok slabý.
+- 642 · **MIESTO:** Námestie hrdinov
+- 643 · **POPIS:** Primátor Mačiak oslavoval a potrebuje odvoz do kaštieľa v Kalinčiakove. Auto je požičané, sedadlá svetlé a žalúdok slabý.
 
 #### Námestie hrdinov, noc
 
 > Pri Phantome sa ledva drží na nohách primátor Mačiak.
 
-- 628 · **ÚLOHA:** Choď k primátorovmu autu
-- 629 · **POD ÚLOHOU:** stojí na ceste pri námestí
-- 630 · **Primátor Mačiak:** Beťár! Ty si ten… s tou… vecou!
-- 631 · **Elena:** Pán primátor otváral kruhový objazd. Štvrtýkrát.
-- 632 · **Beťár:** Štyri objazdy?
-- 633 · **Elena:** Jeden. Ale otvára sa mu dobre.
-- 634 · **Elena:** Odvez ho do kaštieľa v Kalinčiakove. Hladko. Sedadlá sú svetlé a nie sú naše.
+- 644 · **ÚLOHA:** Choď k primátorovmu autu
+- 645 · **POD ÚLOHOU:** stojí na ceste pri námestí
+- 646 · **Primátor Mačiak:** Beťár! Ty si ten… s tou… vecou!
+- 647 · **Elena:** Pán primátor otváral kruhový objazd. Štvrtýkrát.
+- 648 · **Beťár:** Štyri objazdy?
+- 649 · **Elena:** Jeden. Ale otvára sa mu dobre.
+- 650 · **Elena:** Odvez ho do kaštieľa v Kalinčiakove. Hladko. Sedadlá sú svetlé a nie sú naše.
 
 #### Cesta do Kalinčiakova
 
 > Primátor cestou rozpráva. Pri prudkej jazde sa mu dvíha žalúdok.
 
-- 635 · **ÚLOHA:** Odvez primátora do kaštieľa
-- 636 · **POD ÚLOHOU:** jazdi plynule – žiadne prudké brzdenie ani zákruty
-- 637 · **Primátor Mačiak:** Ja som toto mesto postavil. Teda predal. Teda… spomaľ.
-- 638 · **Primátor Mačiak:** Vieš, kto je tu šéf? Ja! V utorok a vo štvrtok, od ôsmej do dvanástej.
-- 639 · **Primátor Mačiak:** Každý mesiac nosím dve obálky. Jednu od Ďusa, druhú od Odklada.
-- 640 · **Beťár:** A komu ich nosíte?
-- 641 · **Primátor Mačiak:** Tomu, čo sedí v strede stola. Pst.
-- 642 · **Primátor Mačiak:** Kto dal na túto cestu toľko zákrut? Aha. Ja.
+- 651 · **ÚLOHA:** Odvez primátora do kaštieľa
+- 652 · **POD ÚLOHOU:** jazdi plynule – žiadne prudké brzdenie ani zákruty
+- 653 · **Primátor Mačiak:** Ja som toto mesto postavil. Teda predal. Teda… spomaľ.
+- 654 · **Primátor Mačiak:** Vieš, kto je tu šéf? Ja! V utorok a vo štvrtok, od ôsmej do dvanástej.
+- 655 · **Primátor Mačiak:** Každý mesiac nosím dve obálky. Jednu od Ďusa, druhú od Odklada.
+- 656 · **Beťár:** A komu ich nosíte?
+- 657 · **Primátor Mačiak:** Tomu, čo sedí v strede stola. Pst.
+- 658 · **Primátor Mačiak:** Kto dal na túto cestu toľko zákrut? Aha. Ja.
 
 #### Kaštieľ Kalinčiakovo
 
-- 643 · **Primátor Mačiak:** Dobrý chlapec. Nikomu nehovor o tom stole.
-- 644 · **Beťár:** O akom stole?
-- 645 · **Primátor Mačiak:** No o tom, kde sedíme všetci. Ďuso, Odklad, náčelník, ja… a on. Tu v záhrade, každý piatok o ôsmej.
-- 646 · **Beťár:** Kto je on?
-- 647 · **Primátor Mačiak:** Dobrú noc.
+- 659 · **Primátor Mačiak:** Dobrý chlapec. Nikomu nehovor o tom stole.
+- 660 · **Beťár:** O akom stole?
+- 661 · **Primátor Mačiak:** No o tom, kde sedíme všetci. Ďuso, Odklad, náčelník, ja… a on. Tu v záhrade, každý piatok o ôsmej.
+- 662 · **Beťár:** Kto je on?
+- 663 · **Primátor Mačiak:** Dobrú noc.
 
 > Z tmy vyjde Zuza s mobilom.
 
-- 648 · **Zuza Tlačová:** Fotka je. Titulok tiež. A o tom stole mi ešte povieš.
+- 664 · **Zuza Tlačová:** Fotka je. Titulok tiež. A o tom stole mi ešte povieš.
 
 #### Neúspech a drobné nápisy
 
-- 649 · **NEÚSPECH:** Primátor zaspal a kaštieľ zamkli
-- 650 · **NEÚSPECH:** Sedadlá už nie sú svetlé
-- 651 · **UKAZOVATEĽ:** Primátorov žalúdok
+- 665 · **NEÚSPECH:** Primátor zaspal a kaštieľ zamkli
+- 666 · **NEÚSPECH:** Sedadlá už nie sú svetlé
+- 667 · **UKAZOVATEĽ:** Primátorov žalúdok
 
 ## 3. kapitola · Dostavba
 
 ### 22 · Pod radarom <!-- balik -->
 
-> Len na strane Dostavby. Zadáva Magda Naviacová na parkovisku pri stanici · otvorí sa po misii Burek alebo betón · odmena 2000 €.
+> Len na strane Dostavby. Zadáva Magda Naviacová na parkovisku pri stanici · otvorí sa po misii Totálny výpredaj · odmena 2000 €.
 
-- 652 · **MIESTO:** heliport pri nemocnici
-- 653 · **POPIS:** Štvrtému bloku chýba ventil, ktorý je v papieroch už dávno namontovaný. Treba ho doviezť vrtuľníkom a tak, aby ho nevidel radar.
+- 668 · **MIESTO:** heliport pri nemocnici
+- 669 · **POPIS:** Štvrtému bloku chýba ventil, ktorý je v papieroch už dávno namontovaný. Treba ho doviezť vrtuľníkom a tak, aby ho nevidel radar.
 
 #### Heliport pri nemocnici, deň
 
-- 654 · **Magda Naviacová:** Ventil pre štvrtý blok. V papieroch je už osem rokov namontovaný.
-- 655 · **Beťár:** A v skutočnosti?
-- 656 · **Magda Naviacová:** V skutočnosti ho práve naložili do vrtuľníka.
-- 657 · **Magda Naviacová:** Elektráreň stráži radar. Leťte najviac šesťdesiat metrov nad zemou.
-- 658 · **Beťár:** A keď poletím vyššie?
-- 659 · **Magda Naviacová:** Tak ventil doletí aj bez vás.
-- 660 · **ÚLOHA:** Choď k vrtuľníku
-- 661 · **POD ÚLOHOU:** stojí na heliporte pri nemocnici
+- 670 · **Magda Naviacová:** Ventil pre štvrtý blok. V papieroch je už osem rokov namontovaný.
+- 671 · **Beťár:** A v skutočnosti?
+- 672 · **Magda Naviacová:** V skutočnosti ho práve naložili do vrtuľníka.
+- 673 · **Magda Naviacová:** Elektráreň stráži radar. Leťte najviac šesťdesiat metrov nad zemou.
+- 674 · **Beťár:** A keď poletím vyššie?
+- 675 · **Magda Naviacová:** Tak ventil doletí aj bez vás.
+- 676 · **ÚLOHA:** Choď k vrtuľníku
+- 677 · **POD ÚLOHOU:** stojí na heliporte pri nemocnici
 
 #### Let do Mochoviec
 
 > Hráč letí s Mi-8 najviac šesťdesiat metrov nad zemou. Vyššie ho zachytí radar.
 
-- 662 · **ÚLOHA:** Dovez ventil do Mochoviec
-- 663 · **POD ÚLOHOU:** medzerník hore · Shift dole · W vpred · najviac 60 m nad zemou
-- 664 · **NÁPIS:** ⚠️ Priveľmi vysoko – klesni pod 60 m
-- 665 · **Vlado (vysielačka):** Tu Vlado. Vidím ťa z okna. Radar vraj nie. Drž sa pri zemi. _(po ceste)_
-- 666 · **Vlado (vysielačka):** Pristaň na ploche pred bránou. A nezhoď mi čiapku. _(tesne pred cieľom)_
-- 667 · **ÚLOHA:** Pristaň v kruhu
+- 678 · **ÚLOHA:** Dovez ventil do Mochoviec
+- 679 · **POD ÚLOHOU:** medzerník hore · Shift dole · W vpred · najviac 60 m nad zemou
+- 680 · **NÁPIS:** ⚠️ Priveľmi vysoko – klesni pod 60 m
+- 681 · **Vlado (vysielačka):** Tu Vlado. Vidím ťa z okna. Radar vraj nie. Drž sa pri zemi. _(po ceste)_
+- 682 · **Vlado (vysielačka):** Pristaň na ploche pred bránou. A nezhoď mi čiapku. _(tesne pred cieľom)_
+- 683 · **ÚLOHA:** Pristaň v kruhu
 
 #### Pred bránou Mochoviec
 
-- 668 · **Vlado:** To je ten ventil, čo sme minulý rok odpísali ako ukradnutý.
-- 669 · **Beťár:** Takže je namontovaný, ukradnutý aj doručený?
-- 670 · **Vlado:** A trikrát zaplatený. Desať percent z každej platby ide nejakej nadácii.
-- 671 · **Beťár:** A. D.
-- 672 · **Vlado:** Ty to vieš a ešte ťa neprepustili?
+- 684 · **Vlado:** To je ten ventil, čo sme minulý rok odpísali ako ukradnutý.
+- 685 · **Beťár:** Takže je namontovaný, ukradnutý aj doručený?
+- 686 · **Vlado:** A trikrát zaplatený. Desať percent z každej platby ide nejakej nadácii.
+- 687 · **Beťár:** A. D.
+- 688 · **Vlado:** Ty to vieš a ešte ťa neprepustili?
 
 #### Neúspech a drobné nápisy
 
-- 673 · **NEÚSPECH:** Kontrola prišla skôr než ventil
-- 674 · **NEÚSPECH:** Radar ťa zachytil
-- 675 · **UKAZOVATEĽ:** Radar ťa hľadá
+- 689 · **NEÚSPECH:** Kontrola prišla skôr než ventil
+- 690 · **NEÚSPECH:** Radar ťa zachytil
+- 691 · **UKAZOVATEĽ:** Radar ťa hľadá
 
 ### 23 · Presné meranie <!-- kufrik -->
 
 > Len na strane Dostavby. Zadáva Magda Naviacová na parkovisku pri stanici · otvorí sa po misii Pod radarom · odmena 1200 €.
 
-- 676 · **MIESTO:** parkovisko pri stanici
-- 677 · **POPIS:** Do Levíc prišiel inšpektor Presný a nedá sa podplatiť. Dostavba chce aspoň jeho kufrík s meraniami.
+- 692 · **MIESTO:** parkovisko pri stanici
+- 693 · **POPIS:** Do Levíc prišiel inšpektor Presný a nedá sa podplatiť. Dostavba chce aspoň jeho kufrík s meraniami.
 
 #### Parkovisko pri stanici, deň
 
-- 678 · **Ing. Odklad:** Prišiel inšpektor. Volá sa Presný.
-- 679 · **Beťár:** To je priezvisko?
-- 680 · **Ing. Odklad:** Bohužiaľ, aj povaha.
-- 681 · **Magda Naviacová:** Víno nevzal. Obálku nevzal. Vrátil nám aj pero. V kufríku má merania štvrtého bloku.
-- 682 · **Magda Naviacová:** Náš človek mu ho dnes na námestí vezme. Vy ho od neho prevezmete.
-- 683 · **Beťár:** A čo keď si ho nechá?
-- 684 · **Magda Naviacová:** Lojzo? Ten by si nenechal ani vlastné meno.
-- 685 · **ÚLOHA:** Choď na Námestie hrdinov
-- 686 · **POD ÚLOHOU:** Lojzo tam má pre teba kufrík
+- 694 · **Ing. Odklad:** Prišiel inšpektor. Volá sa Presný.
+- 695 · **Beťár:** To je priezvisko?
+- 696 · **Ing. Odklad:** Bohužiaľ, aj povaha.
+- 697 · **Magda Naviacová:** Víno nevzal. Obálku nevzal. Vrátil nám aj pero. V kufríku má merania štvrtého bloku.
+- 698 · **Magda Naviacová:** Náš človek mu ho dnes na námestí vezme. Vy ho od neho prevezmete.
+- 699 · **Beťár:** A čo keď si ho nechá?
+- 700 · **Magda Naviacová:** Lojzo? Ten by si nenechal ani vlastné meno.
+- 701 · **ÚLOHA:** Choď na Námestie hrdinov
+- 702 · **POD ÚLOHOU:** Lojzo tam má pre teba kufrík
 
 #### Námestie hrdinov
 
 > Lojzo s kufríkom uteká pred Beťárom. Inšpektor na neho ukazuje.
 
-- 687 · **ÚLOHA:** Prevezmi kufrík od Lojza
-- 688 · **Inšpektor Presný:** Zlodej! To je služobný kufrík! Má inventárne číslo!
-- 689 · **Magda Naviacová (telefón):** Lojzo mi nedvíha telefón. Asi dostal lepšiu ponuku. Bežte!
-- 690 · **ÚLOHA:** Chyť Lojza s kufríkom
+- 703 · **ÚLOHA:** Prevezmi kufrík od Lojza
+- 704 · **Inšpektor Presný:** Zlodej! To je služobný kufrík! Má inventárne číslo!
+- 705 · **Magda Naviacová (telefón):** Lojzo mi nedvíha telefón. Asi dostal lepšiu ponuku. Bežte!
+- 706 · **ÚLOHA:** Chyť Lojza s kufríkom
 
 > Lojzo stojí s rukami hore.
 
-- 691 · **Rýchly Lojzo:** Dobre, dobre! Riťúlia dáva dvojnásobok. A burek!
+- 707 · **Rýchly Lojzo:** Dobre, dobre! Riťúlia dáva dvojnásobok. A burek!
 
 > Príde inšpektor Presný.
 
-- 692 · **Inšpektor Presný:** To je môj kufrík. Inventárne číslo štrnásť, lomeno C.
+- 708 · **Inšpektor Presný:** To je môj kufrík. Inventárne číslo štrnásť, lomeno C.
 
 > Zvoní telefón.
 
-- 693 · **Magda Naviacová (telefón):** Máte ho? Výborne. Nikomu ho nedávajte. Najmä nie majiteľovi.
+- 709 · **Magda Naviacová (telefón):** Máte ho? Výborne. Nikomu ho nedávajte. Najmä nie majiteľovi.
 
 > Hráč sa rozhodne. Ak dá kufrík inšpektorovi, Presný vo finále vystúpi s pečiatkou.
 
-- 694 · **OTÁZKA:** V kufríku sú skutočné merania štvrtého bloku. Komu ho dáš?
-- 695 · **PRVÁ VOĽBA:** Inšpektorovi
-- 696 · **DRUHÁ VOĽBA:** Magde
+- 710 · **OTÁZKA:** V kufríku sú skutočné merania štvrtého bloku. Komu ho dáš?
+- 711 · **PRVÁ VOĽBA:** Inšpektorovi
+- 712 · **DRUHÁ VOĽBA:** Magde
 
 > Ak ho dá inšpektorovi:
 
-- 697 · **Inšpektor Presný:** Vy mi ho vraciate? V tomto meste?
-- 698 · **Beťár:** Koľko ste namerali?
-- 699 · **Inšpektor Presný:** Osemdesiatšesť percent. Nie deväťdesiatdeväť.
-- 700 · **Beťár:** A tých trinásť?
-- 701 · **Inšpektor Presný:** Percentá sa tu kradnú tiež. Desať z nich má meno: A. D.
+- 713 · **Inšpektor Presný:** Vy mi ho vraciate? V tomto meste?
+- 714 · **Beťár:** Koľko ste namerali?
+- 715 · **Inšpektor Presný:** Osemdesiatšesť percent. Nie deväťdesiatdeväť.
+- 716 · **Beťár:** A tých trinásť?
+- 717 · **Inšpektor Presný:** Percentá sa tu kradnú tiež. Desať z nich má meno: A. D.
 
 > Ak si ho nechá pre Magdu:
 
-- 702 · **Beťár:** Je mi ľúto. Mám prácu na dobu neurčitú.
-- 703 · **Inšpektor Presný:** Aj ja som mal. V každom okrese trochu inú.
-- 704 · **Beťár (v duchu):** Osemdesiatšesť percent. A príloha: provízia pre A. D.
-- 705 · **Inšpektor Presný:** Čítali ste to. Teraz to už viete aj vy.
+- 718 · **Beťár:** Je mi ľúto. Mám prácu na dobu neurčitú.
+- 719 · **Inšpektor Presný:** Aj ja som mal. V každom okrese trochu inú.
+- 720 · **Beťár (v duchu):** Osemdesiatšesť percent. A príloha: provízia pre A. D.
+- 721 · **Inšpektor Presný:** Čítali ste to. Teraz to už viete aj vy.
 
 #### Neúspech
 
-- 706 · **NEÚSPECH:** Lojzo predal kufrík Riťúlii
+- 722 · **NEÚSPECH:** Lojzo predal kufrík Riťúlii
 
 ### 24 · Dokumentácia <!-- konvoj -->
 
 > Len na strane Dostavby. Zadáva Ing. Odklad na parkovisku pri stanici · otvorí sa po misii Pod radarom · odmena 2600 €.
 
-- 707 · **MIESTO:** parkovisko pri stanici
-- 708 · **POPIS:** Dva kamióny s najcennejším nákladom dostavby idú do Mochoviec. Riťúlia ich chce zastaviť. Beťár dostal BVP z vyradeného majetku.
+- 723 · **MIESTO:** parkovisko pri stanici
+- 724 · **POPIS:** Dva kamióny s najcennejším nákladom dostavby idú do Mochoviec. Riťúlia ich chce zastaviť. Beťár dostal BVP z vyradeného majetku.
 
 #### Cesta do Mochoviec, úsvit
 
 > Na ceste stoja dva kamióny a BVP.
 
-- 709 · **ÚLOHA:** Choď ku konvoju na ceste do Mochoviec
-- 710 · **POD ÚLOHOU:** kamióny aj BVP čakajú pri ceste
-- 711 · **Ing. Odklad:** Dnes ide najcennejší náklad celej dostavby. Dva kamióny.
-- 712 · **Beťár:** Palivo?
-- 713 · **Ing. Odklad:** Horšie. Dokumentácia.
-- 714 · **Magda Naviacová:** Riťúlia ju chce spáliť. Preto máte toto.
-- 715 · **Beťár:** Kde ste vzali BVP?
-- 716 · **Magda Naviacová:** Armáda ho vyradila. My sme ho zaradili. Do nákladov.
+- 725 · **ÚLOHA:** Choď ku konvoju na ceste do Mochoviec
+- 726 · **POD ÚLOHOU:** kamióny aj BVP čakajú pri ceste
+- 727 · **Ing. Odklad:** Dnes ide najcennejší náklad celej dostavby. Dva kamióny.
+- 728 · **Beťár:** Palivo?
+- 729 · **Ing. Odklad:** Horšie. Dokumentácia.
+- 730 · **Magda Naviacová:** Riťúlia ju chce spáliť. Preto máte toto.
+- 731 · **Beťár:** Kde ste vzali BVP?
+- 732 · **Magda Naviacová:** Armáda ho vyradila. My sme ho zaradili. Do nákladov.
 
 #### Konvoj
 
 > Hráč v BVP chráni kamióny pred štyrmi vlnami áut Riťúlie. Tretia vlna je zátaras.
 
-- 717 · **ÚLOHA:** Ochráň dva kamióny
-- 718 · **POD ÚLOHOU:** myš mieri · ľavé tlačidlo kanón · Q zbraň · drž sa pri nich
-- 719 · **POD ÚLOHOU:** kamióny sú bez ochrany, vráť sa k nim!
-- 720 · **POD ÚLOHOU:** stojíš kamiónom v ceste, pusti ich
-- 721 · **NÁPIS:** ⚠️ Útok Riťúlie – vlna {}/{}
-- 722 · **Valibuk (vysielačka):** Beťár! My sme mali byť kamaráti! Zapáľ to a ideme na pivo! _(pri druhej vlne)_
-- 723 · **NÁPIS:** ⚠️ Zátaras! Obíď kamióny a rozstrieľaj ho
-- 724 · **Magda Naviacová (vysielačka):** Cesta je zablokovaná. Uvoľnite ju, prosím. Kanónom. _(pri zátarase)_
+- 733 · **ÚLOHA:** Ochráň dva kamióny
+- 734 · **POD ÚLOHOU:** myš mieri · ľavé tlačidlo kanón · Q zbraň · drž sa pri nich
+- 735 · **POD ÚLOHOU:** kamióny sú bez ochrany, vráť sa k nim!
+- 736 · **POD ÚLOHOU:** stojíš kamiónom v ceste, pusti ich
+- 737 · **NÁPIS:** ⚠️ Útok Riťúlie – vlna {}/{}
+- 738 · **Valibuk (vysielačka):** Beťár! My sme mali byť kamaráti! Zapáľ to a ideme na pivo! _(pri druhej vlne)_
+- 739 · **NÁPIS:** ⚠️ Zátaras! Obíď kamióny a rozstrieľaj ho
+- 740 · **Magda Naviacová (vysielačka):** Cesta je zablokovaná. Uvoľnite ju, prosím. Kanónom. _(pri zátarase)_
 
 #### Pred vrátnicou Mochoviec
 
-- 725 · **Vlado:** Osemnásť ton šanónov. Všetky prázdne.
-- 726 · **Beťár:** Strieľali na mňa kvôli prázdnym šanónom?
-- 727 · **Vlado:** Na každom je nadpis. Audit chodí len popri polici.
-- 728 · **Beťár:** Jeden prázdny nie je. Zápisnica: každý piatok o ôsmej, kaštieľ Kalinčiakovo. Päť podpisov.
-- 729 · **Vlado:** Ďuso, Odklad, Mačiak, Nevoľník. A ten piaty má len iniciály.
+- 741 · **Vlado:** Osemnásť ton šanónov. Všetky prázdne.
+- 742 · **Beťár:** Strieľali na mňa kvôli prázdnym šanónom?
+- 743 · **Vlado:** Na každom je nadpis. Audit chodí len popri polici.
+- 744 · **Beťár:** Jeden prázdny nie je. Zápisnica: každý piatok o ôsmej, kaštieľ Kalinčiakovo. Päť podpisov.
+- 745 · **Vlado:** Ďuso, Odklad, Mačiak, Nevoľník. A ten piaty má len iniciály.
 
 #### Neúspech a drobné nápisy
 
-- 730 · **NEÚSPECH:** Kamión s dokumentáciou zhorel
-- 731 · **UKAZOVATEĽ:** Kamióny
+- 746 · **NEÚSPECH:** Kamión s dokumentáciou zhorel
+- 747 · **UKAZOVATEĽ:** Kamióny
 
 ## 4. kapitola · Jeden stôl
 
 ### 25 · Jeden stôl <!-- stol -->
 
-> Zadáva Zuza Tlačová na Námestí hrdinov · otvorí sa po všetkých troch misiách zvolenej strany · bez odmeny.
+> Zadáva Zuza Tlačová na Námestí hrdinov · otvorí sa po všetkých troch misiách strany, ku ktorej sa Beťár pridal · bez odmeny.
 
-- 732 · **MIESTO:** Námestie hrdinov
-- 733 · **POPIS:** Novinárka Zuza zistila, že v kaštieli v Kalinčiakove je dnes večer jediná rezervácia. Päť stoličiek pri jednom stole.
+- 748 · **MIESTO:** Námestie hrdinov
+- 749 · **POPIS:** Novinárka Zuza zistila, že v kaštieli v Kalinčiakove je dnes večer jediná rezervácia. Päť stoličiek pri jednom stole.
 
 #### Pred kaštieľom Kalinčiakovo, noc
 
-- 734 · **ÚLOHA:** Choď ku kaštieľu v Kalinčiakove
-- 735 · **POD ÚLOHOU:** Zuza a Kika čakajú pri ceste
-- 736 · **Zuza Tlačová:** Kaštieľ v Kalinčiakove. Dnes večer jediná rezervácia. Päť stoličiek.
-- 737 · **Kika:** Ďuso, Odklad, primátor, náčelník… a piata?
-- 738 · **Zuza Tlačová:** Piatu platí Nadácia A. D.
-- 739 · **Beťár:** Idem dnu.
-- 740 · **Kika:** Telefón nechaj zapnutý, nahrávam každé slovo. A preboha, vypni si zvonenie.
-- 741 · **Beťár:** Mne aj tak nikto nevolá.
+- 750 · **ÚLOHA:** Choď ku kaštieľu v Kalinčiakove
+- 751 · **POD ÚLOHOU:** Zuza a Kika čakajú pri ceste
+- 752 · **Zuza Tlačová:** Kaštieľ v Kalinčiakove. Dnes večer jediná rezervácia. Päť stoličiek.
+- 753 · **Kika:** Ďuso, Odklad, primátor, náčelník… a piata?
+- 754 · **Zuza Tlačová:** Piatu platí Nadácia A. D.
+- 755 · **Beťár:** Idem dnu.
+- 756 · **Kika:** Telefón nechaj zapnutý, nahrávam každé slovo. A preboha, vypni si zvonenie.
+- 757 · **Beťár:** Mne aj tak nikto nevolá.
 
 #### Záhrada kaštieľa
 
 > Hráč sa pešo prekradne okolo štyroch stráží s baterkami.
 
-- 742 · **ÚLOHA:** Dostaň sa k stolu v záhrade kaštieľa
-- 743 · **POD ÚLOHOU:** vyhýbaj sa svetlu bateriek · nebež, beh je počuť
+- 758 · **ÚLOHA:** Dostaň sa k stolu v záhrade kaštieľa
+- 759 · **POD ÚLOHOU:** vyhýbaj sa svetlu bateriek · nebež, beh je počuť
 
 #### Pri stole
 
 > Za prestretým stolom sedia Cico, Ďuso, Odklad, primátor a náčelník. Beťár kľačí obďaleč s telefónom v ruke.
 
-- 744 · **Cico:** Naľavo Riťúlia, napravo Dostavba. A účet platia obe.
-- 745 · **Ďuso Husorýž:** Moji ľudia sa bijú s jeho ľuďmi. Stojí ma to peniaze.
-- 746 · **Ing. Odklad:** Mňa tiež. A harmonogram.
-- 747 · **Cico:** Výborne. Kým sa bijete, nikto nepočíta. A my berieme desať percent z oboch.
-- 748 · **Primátor Mačiak:** A keď na to ľudia prídu?
-- 749 · **Cico:** Potom založíme novú stranu. Asociálni demokrati boli tiež noví.
-- 750 · **Beťár (v duchu):** A. D. Asociálni demokrati.
-- 751 · **Náčelník Nevoľník:** A čo ten chlapec s čiapkou? Pracuje pre všetkých.
-- 752 · **Cico:** Všetko hodíme naňho. Má na to presne tú správnu čiapku.
+- 760 · **Cico:** Naľavo Riťúlia, napravo Dostavba. A účet platia obe.
+- 761 · **Ďuso Husorýž:** Moji ľudia sa bijú s jeho ľuďmi. Stojí ma to peniaze.
+- 762 · **Ing. Odklad:** Mňa tiež. A harmonogram.
+- 763 · **Cico:** Výborne. Kým sa bijete, nikto nepočíta. A my berieme desať percent z oboch.
+- 764 · **Primátor Mačiak:** A keď na to ľudia prídu?
+- 765 · **Cico:** Potom založíme novú stranu. Asociálni demokrati boli tiež noví.
+- 766 · **Beťár (v duchu):** A. D. Asociálni demokrati.
+- 767 · **Náčelník Nevoľník:** A čo ten chlapec s čiapkou? Pracuje pre všetkých.
+- 768 · **Cico:** Všetko hodíme naňho. Má na to presne tú správnu čiapku.
 
 > Beťárovi zazvoní telefón.
 
-- 753 · **Majster Šichta (telefón):** Haló, tu ZF. Stále nám dlhuješ osemdesiat centov!
-- 754 · **Náčelník Nevoľník:** Kto je tam?!
-- 755 · **Kika (telefón):** Mám to celé. Zmizni odtiaľ!
+- 769 · **Majster Šichta (telefón):** Haló, tu ZF. Stále nám dlhuješ osemdesiat centov!
+- 770 · **Náčelník Nevoľník:** Kto je tam?!
+- 771 · **Kika (telefón):** Mám to celé. Zmizni odtiaľ!
 
 #### Útek
 
 > V ceste sú ozbrojení ochrankári, za stodolou čaká EBND M5.
 
-- 756 · **Náčelník Nevoľník (vysielačka):** Zavrite brány! Volám všetky hliadky. Aj tie na dovolenke!
-- 757 · **Kika (telefón):** Auto je za stodolou. Bež!
-- 758 · **ÚLOHA:** Utekaj k autu za stodolou
-- 759 · **POD ÚLOHOU:** Shift = šprint · strieľaj, ak ti stoja v ceste
-- 760 · **ÚLOHA:** Odvez nahrávku do dielne
-- 761 · **POD ÚLOHOU:** stras políciu aj ochranku
-- 762 · **NÁPIS:** Náčelník poslal všetky hliadky okresu!
-- 763 · **Cico (telefón):** Chlapče, viem byť vďačný. Koľko chceš? Dve eurá? Na hodinu! _(počas jazdy)_
-- 764 · **Beťár:** Za dve eurá som už robil.
-- 765 · **ÚLOHA:** S políciou za chrbtom nie _(v cieli, kým ho naháňajú)_
+- 772 · **Náčelník Nevoľník (vysielačka):** Zavrite brány! Volám všetky hliadky. Aj tie na dovolenke!
+- 773 · **Kika (telefón):** Auto je za stodolou. Bež!
+- 774 · **ÚLOHA:** Utekaj k autu za stodolou
+- 775 · **POD ÚLOHOU:** Shift = šprint · strieľaj, ak ti stoja v ceste
+- 776 · **ÚLOHA:** Odvez nahrávku do dielne
+- 777 · **POD ÚLOHOU:** stras políciu aj ochranku
+- 778 · **NÁPIS:** Náčelník poslal všetky hliadky okresu!
+- 779 · **Cico (telefón):** Chlapče, viem byť vďačný. Koľko chceš? Dve eurá? Na hodinu! _(počas jazdy)_
+- 780 · **Beťár:** Za dve eurá som už robil.
+- 781 · **ÚLOHA:** S políciou za chrbtom nie _(v cieli, kým ho naháňajú)_
 
 #### Dvor dielne na Kasárenskej
 
-- 766 · **Zuza Tlačová:** Keď to vytlačím, do rána skúpia celý náklad.
-- 767 · **Kika:** Treba to pustiť naživo. Na námestí, pred všetkými.
-- 768 · **Dodo:** Tam bude Nevoľník so všetkým, čo má.
-- 769 · **Beťár:** Tak pôjdeme s niečím, čo nezastaví.
-- 770 · **Dodo:** Mám kamaráta v kasárňach. Dlhuje mi za karburátor.
+- 782 · **Zuza Tlačová:** Keď to vytlačím, do rána skúpia celý náklad.
+- 783 · **Kika:** Treba to pustiť naživo. Na námestí, pred všetkými.
+- 784 · **Dodo:** Tam bude Nevoľník so všetkým, čo má.
+- 785 · **Beťár:** Tak pôjdeme s niečím, čo nezastaví.
+- 786 · **Dodo:** Mám kamaráta v kasárňach. Dlhuje mi za karburátor.
 
 #### Neúspech a drobné nápisy
 
-- 771 · **NEÚSPECH:** Stráž ťa zbadala. Stôl sa rozišiel skôr, než niečo povedal
-- 772 · **UKAZOVATEĽ:** Stráž si ťa všíma
-- 773 · **NEPRIATEĽ:** ochranka
+- 787 · **NEÚSPECH:** Stráž ťa zbadala. Stôl sa rozišiel skôr, než niečo povedal
+- 788 · **UKAZOVATEĽ:** Stráž si ťa všíma
+- 789 · **NEPRIATEĽ:** ochranka
 
 ### 26 · Priamy prenos <!-- finale -->
 
 > Zadáva Kika pred kasárňami · otvorí sa po misii Jeden stôl · odmena 1 €.
 
-- 774 · **MIESTO:** kasárne
-- 775 · **POPIS:** O desiatej pôjde nahrávka na obrazovku na Námestí hrdinov. Náčelník zavrel celé centrum. V kasárňach však majú v inventári o jedno BVP viac.
+- 790 · **MIESTO:** kasárne
+- 791 · **POPIS:** O desiatej pôjde nahrávka na obrazovku na Námestí hrdinov. Náčelník zavrel celé centrum. V kasárňach však majú v inventári o jedno BVP viac.
 
 #### Kasárne, úsvit
 
-- 776 · **Zuza Tlačová:** O desiatej zapnem prenos. Nahrávka pôjde na veľkú obrazovku aj do reproduktorov.
-- 777 · **Kika:** Nevoľník dal zavrieť centrum. Tri zátarasy. Vraj praskla voda.
-- 778 · **Beťár:** A čo máme my?
-- 779 · **Dodo:** Kasárne majú v inventári o jedno BVP viac. Papierovo neexistuje.
-- 780 · **Beťár:** Konečne niečo, čo v tomto okrese neexistuje, a predsa funguje.
-- 781 · **Kika:** Kanónom len do áut. Na námestí sú ľudia.
-- 782 · **ÚLOHA:** Nastúp do BVP
-- 783 · **POD ÚLOHOU:** E = nasadnúť
+- 792 · **Zuza Tlačová:** O desiatej zapnem prenos. Nahrávka pôjde na veľkú obrazovku aj do reproduktorov.
+- 793 · **Kika:** Nevoľník dal zavrieť centrum. Tri zátarasy. Vraj praskla voda.
+- 794 · **Beťár:** A čo máme my?
+- 795 · **Dodo:** Kasárne majú v inventári o jedno BVP viac. Papierovo neexistuje.
+- 796 · **Beťár:** Konečne niečo, čo v tomto okrese neexistuje, a predsa funguje.
+- 797 · **Kika:** Kanónom len do áut. Na námestí sú ľudia.
+- 798 · **ÚLOHA:** Nastúp do BVP
+- 799 · **POD ÚLOHOU:** E = nasadnúť
 
 #### Cez zátarasy na námestie
 
 > Hráč prerazí v BVP tri zátarasy. Vo vysielačke pritom počuje náčelníka aj oboch šéfov.
 
-- 784 · **ÚLOHA:** Preraz zátarasy a dostaň sa na námestie
-- 785 · **POD ÚLOHOU:** myš mieri · ľavé tlačidlo kanón · Q zbraň
-- 786 · **Náčelník Nevoľník (vysielačka):** Všetkým hliadkam! Po meste ide tank bez diaľničnej známky. Zastavte ho!
-- 787 · **Hliadka (vysielačka):** Náčelník, máme tu len radar a dopravný kužeľ.
-- 788 · **Náčelník Nevoľník (vysielačka):** Tak ho aspoň odmerajte!
-- 789 · **Jožo Dlžoba (vysielačka):** Beťár! Vrátil som sa ti splatiť dlh. Druhý zátaras som odviezol na palete! _(pri druhom zátarase, ak si Jožovi nechal polovicu peňazí)_
-- 790 · **Ďuso Husorýž (vysielačka):** Beťár, zober si peniaze a choď domov. Toto nie je tvoj stôl.
-- 791 · **Beťár:** Nie. Je to všetkých stôl. Aj ho všetci zaplatili.
-- 792 · **Ing. Odklad (vysielačka):** Beťár, buďte rozumný! Môžeme to odložiť?
+- 800 · **ÚLOHA:** Preraz zátarasy a dostaň sa na námestie
+- 801 · **POD ÚLOHOU:** myš mieri · ľavé tlačidlo kanón · Q zbraň
+- 802 · **Náčelník Nevoľník (vysielačka):** Všetkým hliadkam! Po meste ide tank bez diaľničnej známky. Zastavte ho!
+- 803 · **Hliadka (vysielačka):** Náčelník, máme tu len radar a dopravný kužeľ.
+- 804 · **Náčelník Nevoľník (vysielačka):** Tak ho aspoň odmerajte!
+- 805 · **Jožo Dlžoba (vysielačka):** Beťár! Vrátil som sa ti splatiť dlh. Druhý zátaras som odviezol na palete! _(pri druhom zátarase, ak si Jožovi nechal polovicu peňazí)_
+- 806 · **Ďuso Husorýž (vysielačka):** Beťár, zober si peniaze a choď domov. Toto nie je tvoj stôl.
+- 807 · **Beťár:** Nie. Je to všetkých stôl. Aj ho všetci zaplatili.
+- 808 · **Ing. Odklad (vysielačka):** Beťár, buďte rozumný! Môžeme to odložiť?
 
 #### Obrana prenosového voza
 
 > Na Námestí hrdinov stojí prenosový voz a veľká obrazovka. Hráč ich osemdesiat sekúnd bráni pred chlapmi Nadácie.
 
-- 793 · **Zuza Tlačová:** Potrebujem osemdesiat sekúnd! Drž ich od voza!
-- 794 · **ÚLOHA:** Udrž prenos v éteri
-- 795 · **POD ÚLOHOU:** neodchádzaj od prenosového voza
-- 796 · **POD ÚLOHOU:** vráť sa k prenosovému vozu!
-- 797 · **Náčelník Nevoľník (vysielačka):** Vypnite im prúd! Aké batérie? Tak vypnite batérie!
-- 798 · **Kika:** Polovica je vonku! Ešte chvíľu!
-- 799 · **Gejza (vysielačka):** Beťár, tu Gejza. Most sme im zavreli autami. Kto pomohol nám, tomu pomôžeme my. _(ak je hotová misia Cudzia vojna)_
-- 800 · **NÁPIS:** 📺 Ste v priamom prenose!
-- 801 · **ÚLOHA:** Zbav sa posledných chlapov Nadácie
+- 809 · **Zuza Tlačová:** Potrebujem osemdesiat sekúnd! Drž ich od voza!
+- 810 · **ÚLOHA:** Udrž prenos v éteri
+- 811 · **POD ÚLOHOU:** neodchádzaj od prenosového voza
+- 812 · **POD ÚLOHOU:** vráť sa k prenosovému vozu!
+- 813 · **Náčelník Nevoľník (vysielačka):** Vypnite im prúd! Aké batérie? Tak vypnite batérie!
+- 814 · **Kika:** Polovica je vonku! Ešte chvíľu!
+- 815 · **Gejza (vysielačka):** Beťár, tu Gejza. Most sme im zavreli autami. Kto pomohol nám, tomu pomôžeme my. _(ak je hotová misia Cudzia vojna)_
+- 816 · **NÁPIS:** 📺 Ste v priamom prenose!
+- 817 · **ÚLOHA:** Zbav sa posledných chlapov Nadácie
 
 #### Premietanie na námestí
 
 > Obrazovka ukazuje nahrávku od stola. Pod ňou je dav, celá päťka od stola, Zuza, Kika a Beťár. Cicov hlas znie z reproduktorov a má sedieť s vetou z misie Jeden stôl.
 
-- 802 · **Cico (amplión):** Kým sa bijete, nikto nepočíta. A my berieme desať percent z oboch.
-- 803 · **Ďuso Husorýž:** Desať percent? Mne povedal osem!
-- 804 · **Ing. Odklad:** Mne dvanásť!
+- 818 · **Cico (amplión):** Kým sa bijete, nikto nepočíta. A my berieme desať percent z oboch.
+- 819 · **Ďuso Husorýž:** Desať percent? Mne povedal osem!
+- 820 · **Ing. Odklad:** Mne dvanásť!
 
 > Dav dvíha ruky.
 
-- 805 · **Pani Irma:** Hanba! A na chodník pred domom vraj nebolo!
-- 806 · **Primátor Mačiak:** Odstupujem. Zo zdravotných dôvodov. Je mi zle.
-- 807 · **Zuza Tlačová:** Zo zdravotných, alebo z trestných?
-- 808 · **Náčelník Nevoľník:** Ja len riadim dopravu!
-- 809 · **Inšpektor Presný:** Štvrtý blok: osemdesiatšesť percent. Mám na to pečiatku. _(ak si dal kufrík inšpektorovi)_
-- 810 · **Zuza Tlačová:** A k tomu tri tisícky faktúr. Všetky s podpismi. _(ak máš kópiu faktúr)_
-- 811 · **Cico:** To je vytrhnuté z kontextu!
-- 812 · **Beťár:** Z akého?
-- 813 · **Cico:** Z môjho!
+- 821 · **Pani Irma:** Hanba! A na chodník pred domom vraj nebolo!
+- 822 · **Primátor Mačiak:** Odstupujem. Zo zdravotných dôvodov. Je mi zle.
+- 823 · **Zuza Tlačová:** Zo zdravotných, alebo z trestných?
+- 824 · **Náčelník Nevoľník:** Ja len riadim dopravu!
+- 825 · **Inšpektor Presný:** Štvrtý blok: osemdesiatšesť percent. Mám na to pečiatku. _(ak si dal kufrík inšpektorovi)_
+- 826 · **Zuza Tlačová:** A k tomu tri tisícky faktúr. Všetky s podpismi. _(ak máš kópiu faktúr)_
+- 827 · **Cico:** To je vytrhnuté z kontextu!
+- 828 · **Beťár:** Z akého?
+- 829 · **Cico:** Z môjho!
 
 > Cico uteká.
 
-- 814 · **Ing. Odklad:** Beťár! Vezmite moju limuzínu. V papieroch aj tak už neexistuje.
-- 815 · **ÚLOHA:** Dobehni k Odkladovej limuzíne
-- 816 · **POD ÚLOHOU:** stojí na ceste z námestia
+- 830 · **Ing. Odklad:** Beťár! Vezmite moju limuzínu. V papieroch aj tak už neexistuje.
+- 831 · **ÚLOHA:** Dobehni k Odkladovej limuzíne
+- 832 · **POD ÚLOHOU:** stojí na ceste z námestia
 
 #### Naháňačka na letisko
 
 > Hráč v prestrelenej limuzíne naháňa Cicov Phantom. Cico pritom telefonuje.
 
-- 817 · **ÚLOHA:** Zastav Cica, kým nedôjde na letisko
-- 818 · **POD ÚLOHOU:** narážaj do jeho auta
-- 819 · **Cico (telefón):** Haló, letisko? Pripravte lietadlo. Idem na služobnú cestu. Na desať rokov.
-- 820 · **Cico (telefón):** To auto stálo milión! Teda vás! Vás stálo milión!
-- 821 · **Kika (telefón):** Beťár, prenos stále beží. Celý okres ti fandí!
-- 822 · **Cico (telefón):** Tristotisíc! Hotovosť mám v kufri! Doslova!
+- 833 · **ÚLOHA:** Zastav Cica, kým nedôjde na letisko
+- 834 · **POD ÚLOHOU:** narážaj do jeho auta
+- 835 · **Cico (telefón):** Haló, letisko? Pripravte lietadlo. Idem na služobnú cestu. Na desať rokov.
+- 836 · **Cico (telefón):** To auto stálo milión! Teda vás! Vás stálo milión!
+- 837 · **Kika (telefón):** Beťár, prenos stále beží. Celý okres ti fandí!
+- 838 · **Cico (telefón):** Tristotisíc! Hotovosť mám v kufri! Doslova!
 
 #### Pri ceste
 
-- 823 · **Cico:** Viete vy, kto som?!
-- 824 · **Beťár:** Áno. Od dnes to vedia všetci.
-- 825 · **Cico:** O štyri roky na to zabudnú.
-- 826 · **Beťár:** Tak to pustíme znova.
+- 839 · **Cico:** Viete vy, kto som?!
+- 840 · **Beťár:** Áno. Od dnes to vedia všetci.
+- 841 · **Cico:** O štyri roky na to zabudnú.
+- 842 · **Beťár:** Tak to pustíme znova.
 
 > Príde náčelník Nevoľník a dá Cicovi putá.
 
-- 827 · **Náčelník Nevoľník:** Pán predseda, v mene zákona. Prosím vás, nič osobné.
+- 843 · **Náčelník Nevoľník:** Pán predseda, v mene zákona. Prosím vás, nič osobné.
 
 #### Epilóg
 
 > Námestie hrdinov, Beťár a Ďuso.
 
-- 828 · **Ďuso Husorýž:** Dielňa je tvoja. Za jedno euro, nech je to legálne.
-- 829 · **Beťár:** Mám len dve.
-- 830 · **Ďuso Husorýž:** Nevydávam.
+- 844 · **Ďuso Husorýž:** Dielňa je tvoja. Za jedno euro, nech je to legálne.
+- 845 · **Beťár:** Mám len dve.
+- 846 · **Ďuso Husorýž:** Nevydávam.
 
 > Nevoľník riadi dopravu.
 
-- 831 · **Náčelník Nevoľník:** Vy vpravo! Vy vľavo! A vy stojte, vy ste môj bratranec!
-- 832 · **Beťár (v duchu):** Náčelník Nevoľník naozaj len riadi dopravu.
+- 847 · **Náčelník Nevoľník:** Vy vpravo! Vy vľavo! A vy stojte, vy ste môj bratranec!
+- 848 · **Beťár (v duchu):** Náčelník Nevoľník naozaj len riadi dopravu.
 
 > Pred bránou Mochoviec stoja Odklad, Magda a Vlado.
 
-- 833 · **Ing. Odklad:** Štvrtý blok je hotový na deväťdesiatdeväť percent!
-- 834 · **Vlado:** Ako vlani.
-- 835 · **Magda Naviacová:** Stabilita je tiež výsledok.
+- 849 · **Ing. Odklad:** Štvrtý blok je hotový na deväťdesiatdeväť percent!
+- 850 · **Vlado:** Ako vlani.
+- 851 · **Magda Naviacová:** Stabilita je tiež výsledok.
 
 > Dvor otcovej dielne, súmrak. Dodo, Kika, Zuza a Beťár.
 
-- 836 · **Dodo:** Takže máš dielňu. A čo budeš opravovať?
-- 837 · **Beťár:** Všetko, čo tu pokazili.
-- 838 · **Dodo:** To ti vydrží do dôchodku.
+- 852 · **Dodo:** Takže máš dielňu. A čo budeš opravovať?
+- 853 · **Beťár:** Všetko, čo tu pokazili.
+- 854 · **Dodo:** To ti vydrží do dôchodku.
 
 > Zvoní telefón.
 
-- 839 · **Majster Šichta (telefón):** Haló, tu ZF. Stále nám dlhuješ osemdesiat centov!
-- 840 · **Beťár:** Tu máš euro. Drobné si nechaj.
+- 855 · **Majster Šichta (telefón):** Haló, tu ZF. Stále nám dlhuješ osemdesiat centov!
+- 856 · **Beťár:** Tu máš euro. Drobné si nechaj.
 
 > Zatmenie.
 
-- 841 · **TITULOK:** KONIEC
-- 842 · **TITULOK:** Nitky v Leviciach · mesto je tvoje
+- 857 · **TITULOK:** KONIEC
+- 858 · **TITULOK:** Nitky v Leviciach · mesto je tvoje
 
 #### Neúspech a drobné nápisy
 
-- 843 · **NEÚSPECH:** Prenosový voz ostal bez ochrany
-- 844 · **UKAZOVATEĽ:** Prenos {} %
-- 845 · **NEÚSPECH:** Cico odletel. Vraj na dlhú dovolenku
-- 846 · **UKAZOVATEĽ:** Cicovo auto
-- 847 · **NEÚSPECH:** Cico ti ušiel
-- 848 · **NEPRIATEĽ:** zátaras
-- 849 · **NEPRIATEĽ:** chlap od Nadácie
-- 850 · **TABUĽA:** PRIAMY PRENOS
-- 851 · **TABUĽA:** PRENOS O CHVÍĽU
-- 852 · **TABUĽA:** NAŽIVO
-- 853 · **TABUĽA:** JEDEN STÔL, PÄŤ STOLIČIEK, DESAŤ PERCENT
+- 859 · **NEÚSPECH:** Prenosový voz ostal bez ochrany
+- 860 · **UKAZOVATEĽ:** Prenos {} %
+- 861 · **NEÚSPECH:** Cico odletel. Vraj na dlhú dovolenku
+- 862 · **UKAZOVATEĽ:** Cicovo auto
+- 863 · **NEÚSPECH:** Cico ti ušiel
+- 864 · **NEPRIATEĽ:** zátaras
+- 865 · **NEPRIATEĽ:** chlap od Nadácie
+- 866 · **TABUĽA:** PRIAMY PRENOS
+- 867 · **TABUĽA:** PRENOS O CHVÍĽU
+- 868 · **TABUĽA:** NAŽIVO
+- 869 · **TABUĽA:** JEDEN STÔL, PÄŤ STOLIČIEK, DESAŤ PERCENT
 
 ## NOVEMBER 1938
 
@@ -1772,68 +1811,68 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 > Rozpráva dedo na lavičke pred panelákom · otvorí sa po misii Mačka vo vreci. Hrá sa v lietadle Avia B-534 na mape z rokov 1920 až 1934. Celá misia je rozhovor deda s Beťárom.
 
-- 854 · **MIESTO:** lavička pred panelákom
-- 855 · **POPIS:** Dvojplošník Avia B-534 proti kolónam, ktoré postupujú na Levice. Na mape z tridsiatych rokov.
+- 870 · **MIESTO:** lavička pred panelákom
+- 871 · **POPIS:** Dvojplošník Avia B-534 proti kolónam, ktoré postupujú na Levice. Na mape z tridsiatych rokov.
 
 #### Levice v novembri 1938
 
 > Zábery na mesto, kolónu, čatu pri ceste a letiacu Aviu.
 
-- 856 · **Dedo:** Písal sa november tridsaťosem. Levice mali jedno námestie, jeden hrad a toľko áut, že si ich zrátal na prstoch.
-- 857 · **Beťár:** Dedo, to mi rozprávaš zakaždým, keď opravujem prevodovku.
-- 858 · **Dedo:** Po Viedenskej arbitráži mala mesto obsadiť maďarská armáda. Naši dostali rozkaz stiahnuť sa.
-- 859 · **Dedo:** Lenže pri ceste ostala jedna čata s dvoma kanónmi. Rozkaz vraj nepočuli.
-- 860 · **Dedo:** Ani ja som ho nepočul. Mal som už naštartovaný motor.
-- 861 · **Beťár:** Dedo, veď ty si bol mechanik.
-- 862 · **Dedo:** Mechanik s lietadlom je predsa pilot.
+- 872 · **Dedo:** Písal sa november tridsaťosem. Levice mali jedno námestie, jeden hrad a toľko áut, že si ich zrátal na prstoch.
+- 873 · **Beťár:** Dedo, to mi rozprávaš zakaždým, keď opravujem prevodovku.
+- 874 · **Dedo:** Po Viedenskej arbitráži mala mesto obsadiť maďarská armáda. Naši dostali rozkaz stiahnuť sa.
+- 875 · **Dedo:** Lenže pri ceste ostala jedna čata s dvoma kanónmi. Rozkaz vraj nepočuli.
+- 876 · **Dedo:** Ani ja som ho nepočul. Mal som už naštartovaný motor.
+- 877 · **Beťár:** Dedo, veď ty si bol mechanik.
+- 878 · **Dedo:** Mechanik s lietadlom je predsa pilot.
 
 #### Kolóna od juhu
 
-- 863 · **ÚLOHA:** Zastav kolónu na južnej ceste
-- 864 · **POD ÚLOHOU:** W/S výškovka · A/D krídelká · Q/E smerovka · ľavé tlačidlo guľomety · pravé alebo B bomba
-- 865 · **POD ÚLOHOU:** Joystick riadi · STREĽBA guľomety · BOMBA bomby _(na mobile)_
-- 866 · **POD ÚLOHOU:** Zničené: {} z {}
-- 867 · **Dedo:** Išli po ceste od juhu. Nákladné autá, tančíky, všetko pekne v rade.
-- 868 · **Dedo:** Na vojakov som nestrieľal. Keď počuli motor, rozutekali sa do poľa sami. _(keď hráč zasiahne prvé auto a vojaci vyskáču)_
-- 869 · **Beťár:** A koľko ich bolo? _(keď je zničená polovica kolóny)_
-- 870 · **Dedo:** Desať. Možno dvadsať. Bol prach.
+- 879 · **ÚLOHA:** Zastav kolónu na južnej ceste
+- 880 · **POD ÚLOHOU:** W/S výškovka · A/D krídelká · Q/E smerovka · ľavé tlačidlo guľomety · pravé alebo B bomba
+- 881 · **POD ÚLOHOU:** Joystick riadi · STREĽBA guľomety · BOMBA bomby _(na mobile)_
+- 882 · **POD ÚLOHOU:** Zničené: {} z {}
+- 883 · **Dedo:** Išli po ceste od juhu. Nákladné autá, tančíky, všetko pekne v rade.
+- 884 · **Dedo:** Na vojakov som nestrieľal. Keď počuli motor, rozutekali sa do poľa sami. _(keď hráč zasiahne prvé auto a vojaci vyskáču)_
+- 885 · **Beťár:** A koľko ich bolo? _(keď je zničená polovica kolóny)_
+- 886 · **Dedo:** Desať. Možno dvadsať. Bol prach.
 
 #### Kolóna od východu
 
-- 871 · **ÚLOHA:** Zastav kolónu na východnej ceste
-- 872 · **Dedo:** A vtedy prišla druhá kolóna, od východu.
-- 873 · **Beťár:** Pred chvíľou bola len jedna!
-- 874 · **Dedo:** Pred chvíľou si ma ešte počúval.
+- 887 · **ÚLOHA:** Zastav kolónu na východnej ceste
+- 888 · **Dedo:** A vtedy prišla druhá kolóna, od východu.
+- 889 · **Beťár:** Pred chvíľou bola len jedna!
+- 890 · **Dedo:** Pred chvíľou si ma ešte počúval.
 
 #### Tri stíhačky CR.32
 
-- 875 · **ÚLOHA:** Priprav sa
-- 876 · **POD ÚLOHOU:** Letí sem niečo od juhu
-- 877 · **Dedo:** Potom prileteli tri fiaty.
-- 878 · **Beťár:** Autá?
-- 879 · **Dedo:** Dvojplošníky, ty autičkár.
-- 880 · **ÚLOHA:** Zostreľ tri stíhačky CR.32
-- 881 · **POD ÚLOHOU:** Mier na červenú bodku pred lietadlom
-- 882 · **POD ÚLOHOU:** Zostrelené: {} z 3 · mier na červenú bodku pred lietadlom
-- 883 · **Dedo:** Jeden išiel dole. Pilot vyskočil a zakýval mi. _(po prvom zostrele)_
-- 884 · **Beťár:** Zakýval?
-- 885 · **Dedo:** Možno päsťou.
-- 886 · **ÚLOHA:** Letisko volá, nepočuješ
+- 891 · **ÚLOHA:** Priprav sa
+- 892 · **POD ÚLOHOU:** Letí sem niečo od juhu
+- 893 · **Dedo:** Potom prileteli tri fiaty.
+- 894 · **Beťár:** Autá?
+- 895 · **Dedo:** Dvojplošníky, ty autičkár.
+- 896 · **ÚLOHA:** Zostreľ tri stíhačky CR.32
+- 897 · **POD ÚLOHOU:** Mier na červenú bodku pred lietadlom
+- 898 · **POD ÚLOHOU:** Zostrelené: {} z 3 · mier na červenú bodku pred lietadlom
+- 899 · **Dedo:** Jeden išiel dole. Pilot vyskočil a zakýval mi. _(po prvom zostrele)_
+- 900 · **Beťár:** Zakýval?
+- 901 · **Dedo:** Možno päsťou.
+- 902 · **ÚLOHA:** Letisko volá, nepočuješ
 
 #### Záver
 
-- 887 · **Dedo:** A tak sme ich zastavili.
-- 888 · **Beťár:** Dedo, v učebnici je, že desiateho novembra Levice obsadili.
-- 889 · **Dedo:** V učebnici áno. Ja som letel deviateho.
+- 903 · **Dedo:** A tak sme ich zastavili.
+- 904 · **Beťár:** Dedo, v učebnici je, že desiateho novembra Levice obsadili.
+- 905 · **Dedo:** V učebnici áno. Ja som letel deviateho.
 
 > Posledná tabuľa hovorí, ako to bolo naozaj.
 
-- 890 · **TITULOK:** Po Viedenskej arbitráži z 2. novembra 1938 sa československá armáda z prideleného územia stiahla. Maďarská armáda vstúpila do Levíc 10. novembra 1938. Let, ktorý si práve odlietal, sa nikdy nestal.
+- 906 · **TITULOK:** Po Viedenskej arbitráži z 2. novembra 1938 sa československá armáda z prideleného územia stiahla. Maďarská armáda vstúpila do Levíc 10. novembra 1938. Let, ktorý si práve odlietal, sa nikdy nestal.
 
 #### Neúspech a drobné nápisy
 
-- 891 · **NEÚSPECH:** Kolóna prerazila obranu
-- 892 · **UKAZOVATEĽ:** Naša čata pri ceste
+- 907 · **NEÚSPECH:** Kolóna prerazila obranu
+- 908 · **UKAZOVATEĽ:** Naša čata pri ceste
 
 ## MAREC 1945
 
@@ -1841,65 +1880,65 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 > Rozpráva dedo na lavičke pred panelákom · otvorí sa po misii Rozkaz som nepočul. Hrá sa v lietadle Messerschmitt Bf 109.
 
-- 893 · **MIESTO:** lavička pred panelákom
-- 894 · **POPIS:** Bf 109 slovenských vzdušných zbraní nad pontónovými mostami cez Hron. Tanky, protilietadlové kanóny, jaky a benzín na osem minút.
+- 909 · **MIESTO:** lavička pred panelákom
+- 910 · **POPIS:** Bf 109 slovenských vzdušných zbraní nad pontónovými mostami cez Hron. Tanky, protilietadlové kanóny, jaky a benzín na osem minút.
 
 #### Hron v marci 1945
 
 > Zábery na mosty, tanky a letiaci Bf 109.
 
-- 895 · **Dedo:** Marec štyridsaťpäť. Na ľavom brehu Hrona stála Červená armáda a stavala mosty.
-- 896 · **Beťár:** A na ktorej strane si bol ty?
-- 897 · **Dedo:** Na strane benzínu. Mal som ho na osem minút.
-- 898 · **Beťár:** Dedo, to bola tá nesprávna strana.
-- 899 · **Dedo:** Bola. Preto som ti túto časť doteraz nerozprával.
-- 900 · **Dedo:** Rozkaz znel rozbiť mosty. Nikto nepovedal, koľko ich bude.
+- 911 · **Dedo:** Marec štyridsaťpäť. Na ľavom brehu Hrona stála Červená armáda a stavala mosty.
+- 912 · **Beťár:** A na ktorej strane si bol ty?
+- 913 · **Dedo:** Na strane benzínu. Mal som ho na osem minút.
+- 914 · **Beťár:** Dedo, to bola tá nesprávna strana.
+- 915 · **Dedo:** Bola. Preto som ti túto časť doteraz nerozprával.
+- 916 · **Dedo:** Rozkaz znel rozbiť mosty. Nikto nepovedal, koľko ich bude.
 
 #### Prvý most
 
-- 901 · **ÚLOHA:** Rozbi prvý most cez Hron
-- 902 · **POD ÚLOHOU:** Zhadzuj bomby na mostovku – treba rozbiť {} polia
-- 903 · **POD ÚLOHOU:** Rozbité polia mosta: {} z {}
-- 904 · **Dedo:** Most bol z lodiek a dosiek. Dve dobré bomby a plával do Želiezoviec.
+- 917 · **ÚLOHA:** Rozbi prvý most cez Hron
+- 918 · **POD ÚLOHOU:** Zhadzuj bomby na mostovku – treba rozbiť {} polia
+- 919 · **POD ÚLOHOU:** Rozbité polia mosta: {} z {}
+- 920 · **Dedo:** Most bol z lodiek a dosiek. Dve dobré bomby a plával do Želiezoviec.
 
 #### Druhý most
 
-- 905 · **ÚLOHA:** Rozbi druhý most
-- 906 · **Dedo:** Prvý bol dole. Lenže o kilometer nižšie už stavali druhý.
-- 907 · **Beťár:** A čo si robil?
-- 908 · **Dedo:** To isté. Len s menším benzínom.
+- 921 · **ÚLOHA:** Rozbi druhý most
+- 922 · **Dedo:** Prvý bol dole. Lenže o kilometer nižšie už stavali druhý.
+- 923 · **Beťár:** A čo si robil?
+- 924 · **Dedo:** To isté. Len s menším benzínom.
 
 #### Tretí most
 
 > Priletia dva jaky.
 
-- 909 · **ÚLOHA:** Rozbi tretí most
-- 910 · **Dedo:** Tretí most. A s ním prileteli dva jaky.
-- 911 · **Beťár:** Nie tri?
-- 912 · **Dedo:** Tri boli fiaty. Dávaj pozor.
+- 925 · **ÚLOHA:** Rozbi tretí most
+- 926 · **Dedo:** Tretí most. A s ním prileteli dva jaky.
+- 927 · **Beťár:** Nie tri?
+- 928 · **Dedo:** Tri boli fiaty. Dávaj pozor.
 
 > Most je zničený, dochádza benzín.
 
-- 913 · **Dedo:** Benzín bol skoro na nule. Otočil som to na západ.
-- 914 · **ÚLOHA:** Uleť na západ alebo zostreľ jaky
-- 915 · **POD ÚLOHOU:** Drž sa zelenej značky
-- 916 · **ÚLOHA:** Domov
+- 929 · **Dedo:** Benzín bol skoro na nule. Otočil som to na západ.
+- 930 · **ÚLOHA:** Uleť na západ alebo zostreľ jaky
+- 931 · **POD ÚLOHOU:** Drž sa zelenej značky
+- 932 · **ÚLOHA:** Domov
 
 #### Záver
 
-- 917 · **Dedo:** Tri mosty sme im rozbili. Do rána postavili štvrtý.
-- 918 · **Beťár:** Takže to bolo celé zbytočné.
-- 919 · **Dedo:** Celé. A to je na tom to jediné, čo si treba zapamätať.
+- 933 · **Dedo:** Tri mosty sme im rozbili. Do rána postavili štvrtý.
+- 934 · **Beťár:** Takže to bolo celé zbytočné.
+- 935 · **Dedo:** Celé. A to je na tom to jediné, čo si treba zapamätať.
 
 > Posledná tabuľa hovorí, ako to bolo naozaj.
 
-- 920 · **TITULOK:** V noci na 25. marca 1945 prekročili sovietske vojská Hron medzi Levicami a Želiezovcami a začali postup na Bratislavu. Doklad o slovenských stíhačkách nad týmto úsekom nepoznáme – let, ktorý si práve odlietal, je vymyslený.
+- 936 · **TITULOK:** V noci na 25. marca 1945 prekročili sovietske vojská Hron medzi Levicami a Želiezovcami a začali postup na Bratislavu. Doklad o slovenských stíhačkách nad týmto úsekom nepoznáme – let, ktorý si práve odlietal, je vymyslený.
 
 #### Neúspech a drobné nápisy
 
-- 921 · **NEÚSPECH:** Došiel ti benzín
-- 922 · **NEÚSPECH:** Cez Hron prešlo priveľa tankov
-- 923 · **UKAZOVATEĽ:** Na pravom brehu: {} z {}
+- 937 · **NEÚSPECH:** Došiel ti benzín
+- 938 · **NEÚSPECH:** Cez Hron prešlo priveľa tankov
+- 939 · **UKAZOVATEĽ:** Na pravom brehu: {} z {}
 
 ## Príloha: texty mimo misií
 
@@ -1907,184 +1946,184 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 > Titul v príbehu podľa počtu hotových misií.
 
-- 924 · **HODNOSŤ:** Nezamestnaný _(na začiatku)_
-- 925 · **HODNOSŤ:** Pracovník za dve eurá _(od 1 hotovej misie)_
-- 926 · **HODNOSŤ:** Hľadaný pre paštétu _(od 2 hotových misií)_
-- 927 · **HODNOSŤ:** Poslíček _(od 3 hotových misií)_
-- 928 · **HODNOSŤ:** Autičkár _(od 5 hotových misií)_
-- 929 · **HODNOSŤ:** Vybavovač _(od 8 hotových misií)_
-- 930 · **HODNOSŤ:** Človek na telefóne _(od 11 hotových misií)_
-- 931 · **HODNOSŤ:** Pravá ruka _(od 14 hotových misií)_
-- 932 · **HODNOSŤ:** Ten, čo vie priveľa _(od 17 hotových misií)_
-- 933 · **HODNOSŤ:** Ten, čo to povedal nahlas _(po skončení príbehu)_
+- 940 · **HODNOSŤ:** Nezamestnaný _(na začiatku)_
+- 941 · **HODNOSŤ:** Pracovník za dve eurá _(od 1 hotovej misie)_
+- 942 · **HODNOSŤ:** Hľadaný pre paštétu _(od 2 hotových misií)_
+- 943 · **HODNOSŤ:** Poslíček _(od 3 hotových misií)_
+- 944 · **HODNOSŤ:** Autičkár _(od 5 hotových misií)_
+- 945 · **HODNOSŤ:** Vybavovač _(od 8 hotových misií)_
+- 946 · **HODNOSŤ:** Človek na telefóne _(od 11 hotových misií)_
+- 947 · **HODNOSŤ:** Pravá ruka _(od 14 hotových misií)_
+- 948 · **HODNOSŤ:** Ten, čo vie priveľa _(od 17 hotových misií)_
+- 949 · **HODNOSŤ:** Ten, čo to povedal nahlas _(po skončení príbehu)_
 
 ### Všeobecné nápisy <!-- @gen -->
 
 > Ukazujú sa vo viacerých misiách. Dedova otázka príde po oboch historických misiách, keď sa hráč vráti k jeho lavičke.
 
-- 934 · **NÁPIS:** Zatiaľ jazdíš len na BMX – prvé auto dostaneš od Doda
-- 935 · **NEÚSPECH:** Zastrelili ťa
-- 936 · **NEÚSPECH:** Zatkla ťa polícia
-- 937 · **NEÚSPECH:** Lietadlo je zničené
-- 938 · **NEÚSPECH:** Vozidlo je na šrot
-- 939 · **OTÁZKA:** 👴 <b>Dedo spomína</b><br>„Ktorú chceš počuť ešte raz?“
-- 940 · **VOĽBA:** November 1938
-- 941 · **VOĽBA:** Nič
-- 942 · **VOĽBA:** Marec 1945
+- 950 · **NÁPIS:** Zatiaľ jazdíš len na BMX – prvé auto dostaneš od Doda
+- 951 · **NEÚSPECH:** Zastrelili ťa
+- 952 · **NEÚSPECH:** Zatkla ťa polícia
+- 953 · **NEÚSPECH:** Lietadlo je zničené
+- 954 · **NEÚSPECH:** Vozidlo je na šrot
+- 955 · **OTÁZKA:** 👴 <b>Dedo spomína</b><br>„Ktorú chceš počuť ešte raz?“
+- 956 · **VOĽBA:** November 1938
+- 957 · **VOĽBA:** Nič
+- 958 · **VOĽBA:** Marec 1945
 
 ### Protivníci v prestrelkách <!-- @enemy -->
 
 > Kričia ozbrojení protivníci v prestrelkách.
 
-- 943 · **Nepriateľ (zbadá ťa):** Tam je!
-- 944 · **Nepriateľ (zbadá ťa):** Strieľajte!
-- 945 · **Nepriateľ (zbadá ťa):** Hej! Čo tu robíš?
-- 946 · **Nepriateľ (zbadá ťa):** Máme návštevu!
-- 947 · **Nepriateľ (padne):** Aaa!
-- 948 · **Nepriateľ (padne):** Dostal ma…
+- 959 · **Nepriateľ (zbadá ťa):** Tam je!
+- 960 · **Nepriateľ (zbadá ťa):** Strieľajte!
+- 961 · **Nepriateľ (zbadá ťa):** Hej! Čo tu robíš?
+- 962 · **Nepriateľ (zbadá ťa):** Máme návštevu!
+- 963 · **Nepriateľ (padne):** Aaa!
+- 964 · **Nepriateľ (padne):** Dostal ma…
 
 ### Beťár pri hraní <!-- @hero -->
 
 > Krátke výkriky pri hraní.
 
-- 949 · **Beťár (zásah):** Au!
-- 950 · **Beťár (zásah):** Do kelu!
-- 951 · **Beťár (zásah):** To bolelo.
-- 952 · **Beťár (trik):** To je ono!
-- 953 · **Beťár (trik):** Paráda!
+- 965 · **Beťár (zásah):** Au!
+- 966 · **Beťár (zásah):** Do kelu!
+- 967 · **Beťár (zásah):** To bolelo.
+- 968 · **Beťár (trik):** To je ono!
+- 969 · **Beťár (trik):** Paráda!
 
 ### Policajný amplión <!-- @amp -->
 
 > Hlas z policajného auta alebo vrtuľníka pri naháňačke. Vyberá sa náhodne podľa toho, na čom hráč uteká.
 
-- 954 · **Polícia (autu):** Stoj, polícia!
-- 955 · **Polícia (autu):** V mene zákona, stojte!
-- 956 · **Polícia (autu):** Zastavte vozidlo!
-- 957 · **Polícia (autu):** Zastavte vozidlo pri krajnici!
-- 958 · **Polícia (autu):** Okamžite zastavte!
-- 959 · **Polícia (autu):** Vypnite motor a vystúpte s rukami nad hlavou!
-- 960 · **Polícia (autu):** Polícia! Zastavte, lebo použijeme donucovacie prostriedky!
-- 961 · **Polícia (autu):** Vodič, zastavte! Nemáte kam ujsť!
-- 962 · **Polícia (autu):** Toto je posledná výzva, zastavte!
-- 963 · **Polícia (autu):** Uvoľnite cestu! Polícia!
-- 964 · **Polícia (pešiemu):** Ruky hore!
-- 965 · **Polícia (pešiemu):** Ľahnite si na zem!
-- 966 · **Polícia (pešiemu):** Zahoďte zbraň!
-- 967 · **Polícia (pešiemu):** Stoj, lebo strelím!
-- 968 · **Polícia (cyklistovi):** Zosadnite z bicykla!
-- 969 · **Polícia (cyklistovi):** Cyklista, zastavte!
-- 970 · **Polícia (vrtuľník):** Tu polícia, vo vrtuľníku! Zastavte vozidlo!
-- 971 · **Polícia (vrtuľník):** Vidíme vás zhora, zastavte!
-- 972 · **Polícia (sanitke):** Držte sa za nami, kolegovia!
-- 973 · **Polícia (sanitke):** Nemocnica je opačným smerom!
-- 974 · **Polícia (sanitke):** Uvoľnite cestu záchranke!
-- 975 · **Polícia (sanitke):** Kolegovia, čo ten pacient tak vonia?
-- 976 · **Polícia (sanitke):** Kolegovia, kam to idete?
+- 970 · **Polícia (autu):** Stoj, polícia!
+- 971 · **Polícia (autu):** V mene zákona, stojte!
+- 972 · **Polícia (autu):** Zastavte vozidlo!
+- 973 · **Polícia (autu):** Zastavte vozidlo pri krajnici!
+- 974 · **Polícia (autu):** Okamžite zastavte!
+- 975 · **Polícia (autu):** Vypnite motor a vystúpte s rukami nad hlavou!
+- 976 · **Polícia (autu):** Polícia! Zastavte, lebo použijeme donucovacie prostriedky!
+- 977 · **Polícia (autu):** Vodič, zastavte! Nemáte kam ujsť!
+- 978 · **Polícia (autu):** Toto je posledná výzva, zastavte!
+- 979 · **Polícia (autu):** Uvoľnite cestu! Polícia!
+- 980 · **Polícia (pešiemu):** Ruky hore!
+- 981 · **Polícia (pešiemu):** Ľahnite si na zem!
+- 982 · **Polícia (pešiemu):** Zahoďte zbraň!
+- 983 · **Polícia (pešiemu):** Stoj, lebo strelím!
+- 984 · **Polícia (cyklistovi):** Zosadnite z bicykla!
+- 985 · **Polícia (cyklistovi):** Cyklista, zastavte!
+- 986 · **Polícia (vrtuľník):** Tu polícia, vo vrtuľníku! Zastavte vozidlo!
+- 987 · **Polícia (vrtuľník):** Vidíme vás zhora, zastavte!
+- 988 · **Polícia (sanitke):** Držte sa za nami, kolegovia!
+- 989 · **Polícia (sanitke):** Nemocnica je opačným smerom!
+- 990 · **Polícia (sanitke):** Uvoľnite cestu záchranke!
+- 991 · **Polícia (sanitke):** Kolegovia, čo ten pacient tak vonia?
+- 992 · **Polícia (sanitke):** Kolegovia, kam to idete?
 
 ### Policajti pešo <!-- @cops -->
 
 > Policajti, ktorí vystúpili z auta.
 
-- 977 · **Policajt:** Stoj! Polícia!
-- 978 · **Policajt:** Zahoď zbraň!
-- 979 · **Policajt:** Ruky hore!
-- 980 · **Policajt:** Ľahni na zem!
-- 981 · **Policajt:** Ani sa nehni!
-- 982 · **Policajt:** Au! Som zasiahnutý!
+- 993 · **Policajt:** Stoj! Polícia!
+- 994 · **Policajt:** Zahoď zbraň!
+- 995 · **Policajt:** Ruky hore!
+- 996 · **Policajt:** Ľahni na zem!
+- 997 · **Policajt:** Ani sa nehni!
+- 998 · **Policajt:** Au! Som zasiahnutý!
 
 ### Záchranári a hasiči <!-- @rescue -->
 
 > Sanitka pri zranenom a hasiči po uhasení ohňa.
 
-- 983 · **Záchranár:** Počujete ma?
-- 984 · **Záchranár:** Nehýbte sa, pomôžeme vám.
-- 985 · **Záchranár:** Dýcha, berieme ho!
-- 986 · **Hasič:** Uhasené!
+- 999 · **Záchranár:** Počujete ma?
+- 1000 · **Záchranár:** Nehýbte sa, pomôžeme vám.
+- 1001 · **Záchranár:** Dýcha, berieme ho!
+- 1002 · **Hasič:** Uhasené!
 
 ### Protestujúci <!-- @protest -->
 
 > Protestujúci v meste, muž s tabuľou „kiskaty uže“ pred Deska barom a muž, ktorý čúra na stenu v Hronských Kľačanoch.
 
-- 987 · **Protestujúci:** Za slušné Slovensko!
-- 988 · **Protestujúci:** Hanba!
-- 989 · **Protestujúci:** Aj toto je odpoveď?!
-- 990 · **Protestujúci:** Zavolajte políciu!
-- 991 · **Protestujúci:** Au! Ja tu len stojím!
-- 992 · **Muž s tabuľou:** Kiskaty uže!
-- 993 · **Muž s tabuľou:** Hanba!
-- 994 · **Muž s tabuľou:** Au! Ja tu len protestujem!
-- 995 · **Muž s tabuľou:** Toto si zapamätám!
-- 996 · **Muž pri stene:** Au! Veď len čúram!
-- 997 · **Muž pri stene:** Nevidíš, že som zaneprázdnený?!
-- 998 · **Muž pri stene:** Toto si zapamätám!
+- 1003 · **Protestujúci:** Za slušné Slovensko!
+- 1004 · **Protestujúci:** Hanba!
+- 1005 · **Protestujúci:** Aj toto je odpoveď?!
+- 1006 · **Protestujúci:** Zavolajte políciu!
+- 1007 · **Protestujúci:** Au! Ja tu len stojím!
+- 1008 · **Muž s tabuľou:** Kiskaty uže!
+- 1009 · **Muž s tabuľou:** Hanba!
+- 1010 · **Muž s tabuľou:** Au! Ja tu len protestujem!
+- 1011 · **Muž s tabuľou:** Toto si zapamätám!
+- 1012 · **Muž pri stene:** Au! Veď len čúram!
+- 1013 · **Muž pri stene:** Nevidíš, že som zaneprázdnený?!
+- 1014 · **Muž pri stene:** Toto si zapamätám!
 
 ### Chodci a cyklisti po slovensky <!-- @pedssk -->
 
 > Náhodné výkriky chodcov a cyklistov.
 
-- 999 · **Chodec (zrážka):** Au! Dávaj pozor!
-- 1000 · **Chodec (zrážka):** Ty si normálny?!
-- 1001 · **Chodec (zrážka):** Jaj, moja noha!
-- 1002 · **Chodec (zrážka):** Kto ti dal vodičák?!
-- 1003 · **Chodec (zrážka):** Zavolám policajtov!
-- 1004 · **Chodec (zrážka):** Pomaly, šofér!
-- 1005 · **Chodec (zrážka):** Však tu je chodník!
-- 1006 · **Chodec (zrážka):** Ježiši Mária!
-- 1007 · **Chodec (trúbenie):** Čo trúbiš?!
-- 1008 · **Chodec (trúbenie):** Pokoj, pokoj!
-- 1009 · **Chodec (trúbenie):** Ideš ako blázon!
-- 1010 · **Chodec (trúbenie):** No dobre, dobre…
-- 1011 · **Chodec (trúbenie):** Veď idem!
-- 1012 · **Chodec (uskočí):** Hej, pozor!
-- 1013 · **Chodec (uskočí):** Uff, to bolo tesne!
-- 1014 · **Chodec (uskočí):** Spomaľ!
-- 1015 · **Chodec (uskočí):** Ty pirát!
+- 1015 · **Chodec (zrážka):** Au! Dávaj pozor!
+- 1016 · **Chodec (zrážka):** Ty si normálny?!
+- 1017 · **Chodec (zrážka):** Jaj, moja noha!
+- 1018 · **Chodec (zrážka):** Kto ti dal vodičák?!
+- 1019 · **Chodec (zrážka):** Zavolám policajtov!
+- 1020 · **Chodec (zrážka):** Pomaly, šofér!
+- 1021 · **Chodec (zrážka):** Však tu je chodník!
+- 1022 · **Chodec (zrážka):** Ježiši Mária!
+- 1023 · **Chodec (trúbenie):** Čo trúbiš?!
+- 1024 · **Chodec (trúbenie):** Pokoj, pokoj!
+- 1025 · **Chodec (trúbenie):** Ideš ako blázon!
+- 1026 · **Chodec (trúbenie):** No dobre, dobre…
+- 1027 · **Chodec (trúbenie):** Veď idem!
+- 1028 · **Chodec (uskočí):** Hej, pozor!
+- 1029 · **Chodec (uskočí):** Uff, to bolo tesne!
+- 1030 · **Chodec (uskočí):** Spomaľ!
+- 1031 · **Chodec (uskočí):** Ty pirát!
 
 ### Chodci po rómsky <!-- @pedsrom -->
 
 > V poznámke je preklad.
 
-- 1016 · **Chodec (zrážka):** Jaj, Devla! _(Ježiši, Bože!)_
-- 1017 · **Chodec (zrážka):** Sal dilino?! _(Si blázon?!)_
-- 1018 · **Chodec (zrážka):** Jaj, mro pindro! _(Jaj, moja noha!)_
-- 1019 · **Chodec (zrážka):** Dikh, kaj džas! _(Pozeraj, kam ideš!)_
-- 1020 · **Chodec (zrážka):** So kerdžal?! _(Čo si to urobil?!)_
-- 1021 · **Chodec (zrážka):** Ačh, dilino! _(Stoj, blázon!)_
-- 1022 · **Chodec (zrážka):** Dža lokes! _(Spomaľ!)_
-- 1023 · **Chodec (trúbenie):** So keres?! _(Čo robíš?!)_
-- 1024 · **Chodec (trúbenie):** Lokes, lokes! _(Pomaly, pokoj!)_
-- 1025 · **Chodec (trúbenie):** Lačhes, lačhes… _(Dobre, dobre…)_
-- 1026 · **Chodec (trúbenie):** Mukh man! _(Nechaj ma!)_
-- 1027 · **Chodec (trúbenie):** Džav, džav! _(Idem, idem!)_
-- 1028 · **Chodec (uskočí):** Dyg more! _(Pozri, človeče!)_
-- 1029 · **Chodec (uskočí):** Ačh! _(Stoj!)_
+- 1032 · **Chodec (zrážka):** Jaj, Devla! _(Ježiši, Bože!)_
+- 1033 · **Chodec (zrážka):** Sal dilino?! _(Si blázon?!)_
+- 1034 · **Chodec (zrážka):** Jaj, mro pindro! _(Jaj, moja noha!)_
+- 1035 · **Chodec (zrážka):** Dikh, kaj džas! _(Pozeraj, kam ideš!)_
+- 1036 · **Chodec (zrážka):** So kerdžal?! _(Čo si to urobil?!)_
+- 1037 · **Chodec (zrážka):** Ačh, dilino! _(Stoj, blázon!)_
+- 1038 · **Chodec (zrážka):** Dža lokes! _(Spomaľ!)_
+- 1039 · **Chodec (trúbenie):** So keres?! _(Čo robíš?!)_
+- 1040 · **Chodec (trúbenie):** Lokes, lokes! _(Pomaly, pokoj!)_
+- 1041 · **Chodec (trúbenie):** Lačhes, lačhes… _(Dobre, dobre…)_
+- 1042 · **Chodec (trúbenie):** Mukh man! _(Nechaj ma!)_
+- 1043 · **Chodec (trúbenie):** Džav, džav! _(Idem, idem!)_
+- 1044 · **Chodec (uskočí):** Dyg more! _(Pozri, človeče!)_
+- 1045 · **Chodec (uskočí):** Ačh! _(Stoj!)_
 
 ### Chodci po maďarsky <!-- @pedshu -->
 
 > V poznámke je preklad.
 
-- 1030 · **Chodec (zrážka):** Jaj, a lábam! _(Jaj, moja noha!)_
-- 1031 · **Chodec (zrážka):** Megőrültél?! _(Zbláznil si sa?!)_
-- 1032 · **Chodec (zrážka):** Vigyázz már! _(Dávaj už pozor!)_
-- 1033 · **Chodec (zrážka):** Ki adott neked jogsit?! _(Kto ti dal vodičák?!)_
-- 1034 · **Chodec (zrážka):** Hívom a rendőrséget! _(Volám políciu!)_
-- 1035 · **Chodec (zrážka):** Lassabban, sofőr! _(Pomalšie, šofér!)_
-- 1036 · **Chodec (zrážka):** Ez itt járda! _(Tu je chodník!)_
-- 1037 · **Chodec (zrážka):** Jézus Mária! _(Ježiši Mária!)_
-- 1038 · **Chodec (trúbenie):** Mit dudálsz?! _(Čo trúbiš?!)_
-- 1039 · **Chodec (trúbenie):** Nyugi, nyugi! _(Pokoj, pokoj!)_
-- 1040 · **Chodec (trúbenie):** Jól van, jól van… _(Dobre, dobre…)_
-- 1041 · **Chodec (trúbenie):** Megyek már! _(Veď už idem!)_
-- 1042 · **Chodec (trúbenie):** Úgy hajtasz, mint egy őrült! _(Jazdíš ako blázon!)_
-- 1043 · **Chodec (uskočí):** Hé, vigyázz! _(Hej, pozor!)_
-- 1044 · **Chodec (uskočí):** Ez necces volt! _(To bolo tesne!)_
-- 1045 · **Chodec (uskočí):** Lassíts! _(Spomaľ!)_
-- 1046 · **Chodec (uskočí):** Te őrült! _(Ty blázon!)_
+- 1046 · **Chodec (zrážka):** Jaj, a lábam! _(Jaj, moja noha!)_
+- 1047 · **Chodec (zrážka):** Megőrültél?! _(Zbláznil si sa?!)_
+- 1048 · **Chodec (zrážka):** Vigyázz már! _(Dávaj už pozor!)_
+- 1049 · **Chodec (zrážka):** Ki adott neked jogsit?! _(Kto ti dal vodičák?!)_
+- 1050 · **Chodec (zrážka):** Hívom a rendőrséget! _(Volám políciu!)_
+- 1051 · **Chodec (zrážka):** Lassabban, sofőr! _(Pomalšie, šofér!)_
+- 1052 · **Chodec (zrážka):** Ez itt járda! _(Tu je chodník!)_
+- 1053 · **Chodec (zrážka):** Jézus Mária! _(Ježiši Mária!)_
+- 1054 · **Chodec (trúbenie):** Mit dudálsz?! _(Čo trúbiš?!)_
+- 1055 · **Chodec (trúbenie):** Nyugi, nyugi! _(Pokoj, pokoj!)_
+- 1056 · **Chodec (trúbenie):** Jól van, jól van… _(Dobre, dobre…)_
+- 1057 · **Chodec (trúbenie):** Megyek már! _(Veď už idem!)_
+- 1058 · **Chodec (trúbenie):** Úgy hajtasz, mint egy őrült! _(Jazdíš ako blázon!)_
+- 1059 · **Chodec (uskočí):** Hé, vigyázz! _(Hej, pozor!)_
+- 1060 · **Chodec (uskočí):** Ez necces volt! _(To bolo tesne!)_
+- 1061 · **Chodec (uskočí):** Lassíts! _(Spomaľ!)_
+- 1062 · **Chodec (uskočí):** Te őrült! _(Ty blázon!)_
 
 ### Návštevníci vianočných trhov <!-- @market -->
 
-- 1047 · **Návštevník trhov:** Veselé Vianoce!
-- 1048 · **Návštevník trhov:** Au! Moja kapustnica!
-- 1049 · **Návštevník trhov:** Vylial si mi punč!
-- 1050 · **Návštevník trhov:** Tu sú trhy, nie cesta!
-- 1051 · **Návštevník trhov:** Ani na Vianoce nie je pokoj!
+- 1063 · **Návštevník trhov:** Veselé Vianoce!
+- 1064 · **Návštevník trhov:** Au! Moja kapustnica!
+- 1065 · **Návštevník trhov:** Vylial si mi punč!
+- 1066 · **Návštevník trhov:** Tu sú trhy, nie cesta!
+- 1067 · **Návštevník trhov:** Ani na Vianoce nie je pokoj!

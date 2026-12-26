@@ -61,11 +61,11 @@ function physics(dt) {
   // jazdný model z testovacej plochy (arkádový bicyklový model): výkon klesá s rýchlosťou až po maximálku
   const CP = CAR.phys || CAR_MODELS.p307, gK = onR ? 0 : (CP.grassK ?? 1), grass = 1 - .25 * gK;   // gK: ako veľmi brzdí tráva (kombajn takmer vôbec – cars.js)
   // prestrelené pneumatiky (guľomet vrtuľníka, helicopter.js): nižšia maximálka, ťahá na stranu defektu, menšia priľnavosť
-  const FL = car.flat || PHYS_NO_FLAT, nFlat = FL[0] + FL[1] + FL[2] + FL[3], vK = PHYS_FLAT_VK[nFlat];   // všetky 4 na diskoch: ~10 km/h (znehybnené)
+  const FL = car.flat || PHYS_NO_FLAT, nFlat = FL[0] + FL[1] + FL[2] + FL[3], pK = prvK(), vK = PHYS_FLAT_VK[nFlat];   // všetky 4 na diskoch: ~10 km/h (znehybnené)
   physFlatRepair(dt, nFlat);
   const G = zimGrip(onR);   // v zime sneh a poľadovica (winter.js)
-  let acc = 0, braking = false;
-  if (up) acc += f >= -.5 ? (CP.power * vK * (1 - Math.max(0, f) / (CP.maxSpeed * vK)) + .4) * grass : 9 * G.brake;          // z cúvania najprv zabrzdí
+  let acc = 0, braking = false;   // pK = pervitín (pervitin.js): dvojnásobný výkon, s polovičným odporom vyjde presne dvojnásobná maximálka
+  if (up) acc += f >= -.5 ? (CP.power * vK * (1 - Math.max(0, f) / (CP.maxSpeed * vK * pK)) + .4) * pK * grass : 9 * G.brake;          // z cúvania najprv zabrzdí
   if (down) { if (f > .5) { acc -= 9.5 * G.brake; braking = true; } else if (f > -9) acc -= 3; }                   // brzda, potom cúvanie
   if (up && f >= -.5) acc = Math.min(acc, G.acc);   // na snehu sa kolesá pretáčajú
   // nitro (ľavý Shift): nádrž vydrží 2 s, z prázdnej sa 10 s dobíja (počas toho sa nedá použiť)
@@ -82,7 +82,7 @@ function physics(dt) {
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
   // odpor vzduchu podľa auta: rovnováha s výkonom pri ~97 % maximálky (BMW ~297 km/h, Peugeot ~182 km/h)
   const drag = CP.drag || (CP.drag = (CP.power * .03 + .4) / ((CP.maxSpeed * .97) ** 2));
-  acc -= drag / (vK * vK) * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + Math.sign(f) * Math.min(Math.abs(f) / dt, (1.2 + .03 * Math.abs(f)) * gK);   // tráva: ~70 km/h
+  acc -= drag / (vK * vK * pK) * f * Math.abs(f) + (up || down ? 0 : Math.sign(f) * Math.min(Math.abs(f) / dt, .6)) + Math.sign(f) * Math.min(Math.abs(f) / dt, (1.2 + .03 * Math.abs(f)) * gK);   // tráva: ~70 km/h
   f += acc * dt;
   // volant: plynulé natáčanie, v rýchlosti menší uhol; zatáčanie podľa rázvoru (v·tan δ / L)
   const steerIn = (left || right) ? (right ? 1 : 0) - (left ? 1 : 0) : TOUCH.steer;   // joystick: plynulé riadenie
@@ -177,7 +177,7 @@ function physBorder() {
 // statické prekážky pre každý kruh vozidla: poloha auta sa dočasne posunie do stredu kruhu, odtlačenie platí pre celé vozidlo
 function physStaticCollide(fn){
   const offs = CAR.colOffs || [0], R = CAR.colR || 1.35, dx = Math.cos(car.h), dz = Math.sin(car.h);
-  for (const o of offs) { car.x += dx * o; car.z += dz * o; fn(R); car.x -= dx * o; car.z -= dz * o; }
+  for (const o of offs) { const vx = car.vx, vz = car.vz; car.x += dx * o; car.z += dz * o; fn(R); car.x -= dx * o; car.z -= dz * o; if (car.vx !== vx || car.vz !== vz) DMG.off = o; }
 }
 // zrážky s budovami (kruh s polomerom R vs polygón)
 function physBldCollide(R) {

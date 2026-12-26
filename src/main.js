@@ -69,7 +69,7 @@ window.addEventListener('keydown', e=>{
   if(e.code==='KeyJ' && state==='drive' && (AIM.on || BMX.aim) && !JET.on && !FOOT.on) return;   // J = paľba zo zbrane vozidla
   if(e.code==='KeyJ' && !e.repeat && state==='drive' && !FOOT.on && !JET.on){ jumpPanel(true); return; }   // pešo je J streľba
   if(e.code==='KeyJ' && !e.repeat && state==='drive' && JET.on){ misPanel(true); return; }   // v lietadle misie
-  if(e.code==='KeyU' && !e.repeat && state==='drive'){ stoMenu(); return; }   // príbeh: ďalší cieľ, v misii kontrolný bod (story.js)
+  if(e.code==='KeyU' && !e.repeat && state==='drive'){ stoMenu(); return; }   // príbeh: stav, v misii kontrolný bod (story.js)
   if(e.code==='KeyI' && !e.repeat && state==='drive' && JET.on) ckpToggle();   // pohľad z kabíny (cockpit.js)
   if(state==='menu') menuKey(e);   // výber vozidla a miesta (menu.js)
   if(e.code==='KeyM'){
@@ -561,7 +561,7 @@ function loopStep(tms){
   if(state==='drive'){
     if(JET.on){ (JET.type==='l39'? l39Update : jetUpdate)(dt); }   // stíhačka MiG-29 / L-39 Albatros (Tekovský Hrádok)
     else if(FOOT.on){ footUpdate(dt); l39BoardHint(); }   // hráč pešo (src/onfoot.js)
-    else { const drv=CAR.drive||physics; drv(dt/2); drv(dt/2); if(FOOT.left) physStaticCollide(footLeftCollide); physStaticCollide(rescueCollide); if(STO.on || STO.home) physStaticCollide(stoCollide); l39BoardHint(); }   // opustené auto je prekážka  // dva kroky fyziky na snímku (stabilnejší šmyk); pri stojane ponúkne nastúpenie
+    else { const drv=CAR.drive||physics, n=PRV.t>0? 4 : 2; for(let i=0;i<n;i++) drv(dt/n); if(FOOT.left) physStaticCollide(footLeftCollide); physStaticCollide(rescueCollide); if(STO.on || STO.home) physStaticCollide(stoCollide); l39BoardHint(); }   // opustené auto je prekážka  // dva kroky fyziky na snímku (stabilnejší šmyk); pri stojane ponúkne nastúpenie
     driveT+=dt; odo+=(FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz))*dt;
     if(horn.nodes){ hornT-=dt; if(hornT<=0){ hornScare(); hornT=.6; } }
     if(!HIST.on) updatePlace(dt);
@@ -597,10 +597,12 @@ function loopStep(tms){
   if(!HIST.on){
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
+  prvUpdate(dt);           // díler a účinok pervitínu (pervitin.js)
   updateMochovce(dt);
   updateJumps(dt); }   // skokové výzvy (jumps.js)
   updateMissions(dt);   // misie s lietadlami (missions.js)
   updateKnock(dt);   // padajúce zrazené lampy, tabule a stromy (knock.js)
+  prkUpdate(state==='paused'? 0 : dt);   // fontána v Mestskom parku (park.js)
   sqrUpdate(state==='paused'? 0 : dt);   // fontány na Námestí hrdinov (square.js)
   fogCullUpdate();
 
@@ -684,6 +686,7 @@ async function boot(){
     biedLevel(); vinLevel(); hbLevel(); siklosLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
     roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
+    prkPrepare();            // jazierko v Mestskom parku: obrys a hladina (park.js) – po úpravách terénu
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
     await new Promise(r=>requestAnimationFrame(()=>r()));
@@ -703,6 +706,8 @@ async function boot(){
     shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotel Rozkvet – vlastný model (shops.js)
     hatMark();             // komplex hotela Atóm pred rekonštrukciou – vlastný model (atom.js)
     upsMark();             // úrad práce na Štúrovej – vlastný model (upsvar.js)
+    spoMark();             // budova Slovenskej sporiteľne a pavilóny na Mlynskej (sporitelna.js)
+    prkMark();             // altánok v Mestskom parku – vlastný model (park.js)
     junMark();             // strieška vstupu CK Junior (junior.js)
     biedMark();            // Biedronka na ulici Timravy – vlastný model podľa fotiek (biedronka.js)
     vinMark();             // Vinohrady: Obchodná galéria s Billou a druhá Biedronka (vinohrady.js)
@@ -732,6 +737,7 @@ async function boot(){
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
     varClear(); biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    prkClear();                 // Mestský park: jazierko a altánok bez stromov (park.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     vdClear();              // ESt Veľký Ďur: areál bez stromov (seps-dur.js)
@@ -762,6 +768,9 @@ async function boot(){
     staticBuild(buildDeskaBar);
     staticBuild(buildSiklos);         // pamätník Šiklóš na Vápniku (siklos.js)
     staticBuild(buildT34Kalna);       // tank T-34-85 v Kalnej nad Hronom
+    staticBuild(spoBuild);            // budova Slovenskej sporiteľne a pavilóny (sporitelna.js)
+    for(const f of [prkGazeboBuild,prkPondBuild,prkBridgeBuild,prkFishBuild,prkKlubBuild]) staticBuild(f);   // Mestský park (park.js)
+    prkFountainBuild();
     staticBuild(artBuildStefanik);    // socha M. R. Štefánika v mestskom parku (public-art.js)
     staticBuild(artBuildMozaiky);     // dve fasádne mozaiky – rohová budova a hala ESt Levice
     staticBuild(artBuildTrojnyStlp);  // Trojičný stĺp 1777 (public-art.js)
@@ -777,7 +786,6 @@ async function boot(){
     staticBuild(artBuildGitara);      // socha ženy s gitarou – Z. Nejedlého, pred internátom
     staticBuild(artBuildMatka);       // socha ženy s dieťaťom – Dopravná ulica
     staticBuild(artBuildDievcata);    // súsošie troch dievčat – mestský park
-    staticBuild(artBuildRyba);        // mozaiková ryba na pieskovisku v parku
     staticBuild(artBuildRybnicky);    // bronzové súsošie pri obchode – Rybníky III.
     staticBuild(artBuildMozaikaHrad); // voľne stojaca mozaika pri levickom hrade
     staticBuild(artBuildBmwStlp);     // vrak BMW na stĺpe pri nadjazde Kalnickej cesty

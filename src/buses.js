@@ -198,15 +198,23 @@ function buildBusGeometry(){
   const wsGlass=new THREE.PlaneGeometry(BUS_WS.x*2-.02, BUS_WS.yB-BUS_WS.yA-.02);
   wsGlass.translate(0,(BUS_WS.yA+BUS_WS.yB)/2,hl-.05); wsGlass.userData.shared=true;
   const wsMat=new THREE.MeshPhongMaterial({ color:0x2c3d48, specular:0xa9bcc8, shininess:80, transparent:true, opacity:.38, depthWrite:false, side:THREE.DoubleSide });
-  wsMat.userData.shared=true;
+  wsMat.userData.shared=true; wsMat.name='glass';
+  const panes=busPanes();
   const roofUnit=new THREE.BoxGeometry(1.7,.32,1); roofUnit.translate(0,BUS_H+.16,0);
   const ears=new THREE.BoxGeometry(.08,.5,.16);
   const wheel=new THREE.CylinderGeometry(.5,.5,.32,14); wheel.rotateZ(Math.PI/2);
   const hub=new THREE.CylinderGeometry(.24,.24,.34,10); hub.rotateZ(Math.PI/2);
   const CM=busCabMats();
   return { geos, roofUnit, ears, wheel, hub, dark, hubMat:new THREE.MeshLambertMaterial({ color:0xb9bec4 }),
-    wsGlass, wsMat, cab:busCabParts(CM), drv:busDriverParts(CM),
+    wsGlass, wsMat, panes, cab:busCabParts(CM), drv:busDriverParts(CM),
     schemes:{ city:busSchemeMats('city'), region:busSchemeMats('region') } };
+}
+// skryté tabule pred namaľovanými oknami (busTextures: m od zadku) – ukážu sa až rozbité; dvere a otvor okna šoféra ostávajú
+function busPanes(){
+  const X=BUS_W/2+.012, B=BUS_L/2, y0=1.05, y1=2.78, R=[], L=[], cut=[[4.6,5.85],[BUS_L-1.65,BUS_L-.45]];
+  for(let k=0;k<7;k++){ const a=.25+k*1.55+(k? .025 : 0), b=k<6? .25+(k+1)*1.55-.025 : BUS_L-.9, q=(S,x,a,b)=>{ if(b-a>.25) S.push([[x,y0,a-B],[x,y0,b-B],[x,y1,b-B],[x,y1,a-B]]); };
+    if(k<6) q(L,X,a,b); let u=a; for(const [c,d] of cut){ if(d<=u || c>=b) continue; q(R,-X,u,c); u=d; } q(R,-X,u,b); }
+  return [R,L,[[[-1.036,1.7,-B-.012],[1.036,1.7,-B-.012],[1.036,2.85,-B-.012],[-1.036,2.85,-B-.012]]]].map(dmgPaneGeo);
 }
 function makeBusMesh(){
   const G=busGeo, grp=new THREE.Group(), body=new THREE.Group(); grp.add(body);
@@ -223,7 +231,8 @@ function makeBusMesh(){
   for(const z of [BUS_AXF,BUS_AXR]) for(const sx of [-1,1]){
     const w=new THREE.Mesh(G.wheel,G.dark); w.position.set(sx*(BUS_W/2-.2),.5,z); grp.add(w);
     const h=new THREE.Mesh(G.hub,G.hubMat); h.position.set(sx*(BUS_W/2-.19),.5,z); grp.add(h); }
-  grp.userData={ parts, ru, drv }; busScheme(grp,'city'); dnBusGlow(grp);
+  for(const p of G.panes) dmgPane(body,p,0x16222b);
+  grp.userData={ parts, ru, drv }; dmgMark(grp,'b',false,[drv]); busScheme(grp,'city'); dnBusGlow(grp);
   scene.add(grp); return grp;
 }
 // prefarbenie autobusu podľa linky (mestská = elektrobus, prímestská = staršia Arriva); strešná jednotka: batérie / klimatizácia
@@ -423,7 +432,7 @@ function busSpawn(B, nearCar){
     while(B.ns<L.stops.length && L.stops[B.ns]<s+2) B.ns++;
     // vlečka (poloha zadnej nápravy) – body po trase za predkom
     for(let k2=14;k2>=0;k2--){ const q=lineAt(L,s-k2*.6); B.trail.push({ x:q.x, z:q.z }); }
-    B.x=p.x; B.z=p.z; B.h=Math.atan2(p.dz,p.dx);
+    B.x=p.x; B.z=p.z; B.h=Math.atan2(p.dz,p.dx); dmgRepair(B.mesh);
     return true;
   }
   B.active=false; return false;
@@ -643,6 +652,6 @@ function busCollide(){
     else { nx/=d; ny/=d; }
     const push=R-d, wx=nx*fx-ny*fz, wz=nx*fz+ny*fx;           // normála do sveta
     car.x+=wx*push; car.z+=wz*push;
-    const vn=car.vx*wx+car.vz*wz; if(vn<0){ const bk=physBounce(1.4); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz; if(-vn>4) thud(Math.min(1,-vn/15)); }
+    const vn=car.vx*wx+car.vz*wz; if(vn<0){ const bk=physBounce(1.4); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz; if(-vn>4) thud(Math.min(1,-vn/15)); dmgBody({ x:B.cx, z:B.cz, h:B.h },B.mesh,cxl,cyl,wx,wz,-vn*.5,B.y); }
   }
 }

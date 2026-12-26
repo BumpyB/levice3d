@@ -133,7 +133,7 @@ function renderMini(){
   if(jet) alnMapDraw(mctx, s, rot, 72, false);   // dopravné lietadlá (airliners.js)
   if(jet) misMapDraw(mctx, s, rot, 72);   // ciele misie (missions.js)
   if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
-  if(!jet){ jumpMapDraw(mctx, s, rot, 150); stoMapDraw(mctx, s, rot, 84, false); }   // skokové výzvy (jumps.js), príbeh (story.js)
+  if(!jet){ jumpMapDraw(mctx, s, rot, 150); stoMapDraw(mctx, s, rot, 84, false); prvMapDraw(mctx, s, rot, 84); }   // skokové výzvy (jumps.js), príbeh (story.js)
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -243,8 +243,8 @@ function renderBigMap(){
   if(!old) alnMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // dopravné lietadlá aj pre vodiča (airliners.js)
   if(jet) misMapDraw(g, s, 0, Math.min(W,H)/2-14);
   raceMapDraw(g, s, true);   // trasa pretekov a súperi (race.js)
-  if(!jet){ if(!old) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2); stoMapDraw(g, s, 0, Math.min(W,H)/2-14, true); }   // skokové výzvy (jumps.js), príbeh (story.js)
-  if(!old && !jet) safeMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // garáže – úkryty (safehouses.js)
+  if(!old && !jet) safeMapDraw(g, s, 0, Math.hypot(W,H)/2, true);   // garáže – úkryty (safehouses.js); pred misiami, aby ich značky neprekryli
+  if(!jet){ if(!old) jumpMapDraw(g, s, 0, Math.hypot(W,H)/2); stoMapDraw(g, s, 0, Math.min(W,H)/2-14, true); prvMapDraw(g, s, 0, Math.hypot(W,H)/2); }   // skokové výzvy (jumps.js), príbeh (story.js)
   // hliadky
   if(POLICE.on){
     for(const U of POLICE.units){ g.fillStyle=(performance.now()%500)<250? '#ff2a2a' : '#2a5bff'; g.strokeStyle='#fff';

@@ -15,7 +15,7 @@ MISSIONS=('story-intro.js','story-missions.js','hist-missions.js')
 # texty mimo objektu misie: funkcia → misia, v ktorej ich vidno
 HELPERS={ 'story-intro.js':{ 'stiGate':'garaz' }, 'story-factory.js':{ 'stfSignTex':'zf','stfBuild':'zf' }, 'story-places.js':{ 'stpLidBuild':'pasteta','stpBoardTex':'kurier' },
   'story.js':dict.fromkeys(('stoDown','stoBusted','stoWreck','stoHomeTales','STO_NOCAR'),'@gen'),
-  'story-missions.js':{ 'stmSlaps':'pasteta','stmCatch':'majoranka','stmRally':'zatva','stmGuards':'stol','stmStage':'finale' }, 'hist-missions.js':{ 'hsm38Fight':'rok38','hsm45Bridge':'rok45' } }
+  'story-missions.js':{ 'stmSlaps':'pasteta','stmCatch':'majoranka','stmRally':'zatva','stmGuards':'stol','stmStage':'finale','stmOcFoes':'volba' }, 'hist-missions.js':{ 'hsm38Fight':'rok38','hsm45Bridge':'rok45' } }
 # príloha: názvy oddielov; potom oddiel, súbor, premenná (pole alebo objekt), kto to hovorí
 EXT={ '@rank':'Hodnosti','@gen':'Všeobecné nápisy','@enemy':'Protivníci v prestrelkách','@hero':'Beťár pri hraní','@amp':'Policajný amplión','@cops':'Policajti pešo','@rescue':'Záchranári a hasiči','@protest':'Protestujúci','@market':'Návštevníci vianočných trhov',
   '@pedssk':'Chodci a cyklisti po slovensky','@pedsrom':'Chodci po rómsky','@pedshu':'Chodci po maďarsky' }

@@ -9,7 +9,7 @@
    Režim príbehu (STO.mode) zapína karta PRÍBEH v hlavnom menu. Zoznam misií v ňom nie je: otvorené misie sú ikony na mape a začnú sa, keď hráč
    príde na miesto (stoContacts). Zbrane a vozidlá má hráč len tie, ktoré v príbehu získal (gain.arm, gain.car). */
 const STO={ on:false, mode:false, run:0, M:null, ph:0, cp:0, S:null, d:{}, t:0, W:[], F:[], failed:null, acts:new Map(), men:[], foes:[], cars:[], park:[], props:[], boxes:[], cpool:{},
-  obj:'', sub:'', bar:null, timer:null, mark:null, mk:null, route:null, rtT:0, call:null, cq:[], cine:null, fadeEl:null, own:null, lend:{}, L:[], nav:'', navT:0, navNew:false, home:null, tEnd:-1e9, dvx:0, dvz:0, care:null, regenT:9, cont:null, contAsk:null, sv:null, dead:false };
+  obj:'', sub:'', bar:null, timer:null, mark:null, mk:null, route:null, rtT:0, call:null, cq:[], cine:null, fadeEl:null, own:null, lend:{}, L:[], home:null, tEnd:-1e9, dvx:0, dvz:0, care:null, regenT:9, cont:null, contAsk:null, sv:null, dead:false };
 const STO_ABORT={ abort:true }, STO_KEY='levice-story';
 const STO_RANK=[[0,'Nezamestnaný'],[1,'Pracovník za dve eurá'],[2,'Hľadaný pre paštétu'],[3,'Poslíček'],[5,'Autičkár'],[8,'Vybavovač'],[11,'Človek na telefóne'],[14,'Pravá ruka'],[17,'Ten, čo vie priveľa'],[99,'Ten, čo to povedal nahlas']];
 
@@ -18,8 +18,14 @@ function stoSave(){ try{ localStorage.setItem(STO_KEY,JSON.stringify(STO.sv)); }
 function stoLoad(){
   let v=null; try{ v=JSON.parse(localStorage.getItem(STO_KEY)); }catch(e){} const V=STO.sv=Object.assign({ v:1, done:{}, c:0, d:0, eur:0, side:null, end:0, flag:{} }, v && v.v===1? v : {});
   if(STO_MIS.some(M=>stoMain(M) && V.done[M.id])) V.done.uvod=V.done.garaz=1;      // postup z verzie, ktorá sa začínala rovno prvou misiou
+  stoJoin(V);
 }
-function stoReset(){ try{ localStorage.removeItem(STO_KEY); }catch(e){} STO.nav=''; stoLoad(); }
+// hráč si stranu nevyberá v ponuke: pridá sa k tomu, u koho prvého spraví všetky misie 2. kapitoly (kľúče v done sú v poradí, v akom misie splnil)
+const STO_SIDE={ c:['pivo','mekac','osada','zatva'], d:['med','faktura','vlak'] };
+function stoJoin(V){
+  if(V.side) return; const K=Object.keys(V.done), end=s=>STO_SIDE[s].every(k=>V.done[k])? Math.max(...STO_SIDE[s].map(k=>K.indexOf(k))) : Infinity, c=end('c'), d=end('d'); if(c!==d) V.side=c<d? 'c' : 'd';
+}
+function stoReset(){ try{ localStorage.removeItem(STO_KEY); }catch(e){} stoLoad(); }
 function stoDone(id){ return !!(STO.sv && STO.sv.done[id]); }
 function stoMain(M){ return M.a<5 && !M.hid; }      // misia hlavného príbehu (bez úvodu a dedových spomienok)
 function stoCount(){ return STO_MIS.filter(M=>stoMain(M) && stoDone(M.id)).length; }
@@ -79,17 +85,17 @@ async function stoTrip(S, T){
   await S.goto({ x:T.x, z:T.z },{ txt:T.txt, sub:T.sub, r:T.r||12, foot:T.foot, stop:true, cond:()=>{ if(!POLICE.on) return true; STO.obj='Najprv sa zbav polície'; return false; } }); return false;
 }
 function stoPassed(M){
-  const V=STO.sv, first=!V.done[M.id], R=M.gain||{}, had=stoOffer().map(q=>q.id); V.done[M.id]=(V.done[M.id]||0)+1; if(first){ V.eur+=R.eur||0; V.c+=R.c||0; V.d+=R.d||0; if(R.car && STO.mode) STO.own=stoGainCar(M); } stoSave();
-  stoClean(); stoCineOff(); STO.tEnd=performance.now(); STO.navT=0; stoFade(false); if(M.own) stoOwnCar(); stoOwnNear(); stoHomeStep();
+  const V=STO.sv, first=!V.done[M.id], R=M.gain||{}, had=stoOffer().map(q=>q.id); V.done[M.id]=(V.done[M.id]||0)+1; stoJoin(V); if(first){ V.eur+=R.eur||0; V.c+=R.c||0; V.d+=R.d||0; if(R.car && STO.mode) STO.own=stoGainCar(M); } stoSave();
+  stoClean(); stoCineOff(); STO.tEnd=performance.now(); stoFade(false); if(M.own) stoOwnCar(); stoOwnNear(); stoHomeStep();
   if(!M.quiet){ stoEndCard('MISIA SPLNENÁ',M.name+(first && R.eur!==undefined? ' · '+(R.eur>=0? '+' : '−')+Math.abs(R.eur).toLocaleString('sk-SK',{ minimumFractionDigits:R.eur%1? 2 : 0 })+' €' : ''),true); stoJingle(true); }
   const run=STO.run; setTimeout(()=>{ if(run===STO.run && !STO.on) stoNews(had,first? { car:stoGainCar(M), arm:R.arm } : {},M.tip); },M.quiet? 700 : 4700);
 }
-// po misii: čo hráč získal, ktoré misie sa otvorili, a keď je ďalšia ďaleko, ponúkne odvoz
+// po misii: čo hráč získal a či sa otvorila nová misia (kde je, ukazuje len mapa)
 function stoNews(had, R, tip){
   if(!STO.mode) return; if(state!=='drive'){ const run=STO.run; setTimeout(()=>{ if(run===STO.run && !STO.on) stoNews(had,R,tip); },600); return; }      // pauza alebo mapa: správa počká
-  const L=STO.L=stoOffer(), N=L.find(M=>!had.includes(M.id)), T=N||L[0], got=[R.car && '🚗 '+CAR_MODELS[R.car].name, R.arm && FOOT_WPN[R.arm].icon+' '+FOOT_WPN[R.arm].name].filter(Boolean);
-  if(got.length) showMsg('Tvoje: '+got.join(' · '),4200); else if(tip) showMsg(IS_TOUCH? stoTouchTxt(tip) : tip,6500); if(!T){ STO.nav=''; showMsg('📖 Príbeh je dohraný. Mesto, vozidlá aj zbrane ti ostávajú.',6500); return; }
-  stoNav(T,!!N);
+  const L=STO.L=stoOffer(), N=L.find(M=>!had.includes(M.id)), got=[R.car && '🚗 '+CAR_MODELS[R.car].name, R.arm && FOOT_WPN[R.arm].icon+' '+FOOT_WPN[R.arm].name].filter(Boolean);
+  if(got.length) showMsg('Tvoje: '+got.join(' · '),4200); else if(tip) showMsg(IS_TOUCH? stoTouchTxt(tip) : tip,6500); 
+  if(!L.length) showMsg('📖 Príbeh je dohraný. Mesto, vozidlá aj zbrane ti ostávajú.',6500); else if(N && !tip) showMsg((got.length? 'Tvoje: '+got.join(' · ')+' · ' : '')+'📖 Nová misia je na mape',4200);
 }
 function stoKm(d){ return d<950? Math.max(10,Math.round(d/10)*10)+' m' : (d/1000).toFixed(1).replace('.',',')+' km'; }
 async function stoFailed(why){
@@ -188,27 +194,60 @@ function stoCarStep(C, dt, live){
   if(!live) return; const s=C.sto; if(!s) return; if(s.hitT>0) s.hitT-=dt; const dP=Math.hypot(car.x-C.x,car.z-C.z); s.dist=dP;
   if(C.crashV){ const v=C.crashV; C.crashV=0; if(v>4 && !s.tough){ stoCarHit(C,(v-3)*.55*Math.min(3,physPlayerMass()),null); if(!C.active) return; } }
   if(C.kn && s.mode!=='park' && !s.dead && Math.hypot(C.kn.vx,C.kn.vz)<5.5 && Math.abs(C.kn.w)<1.4){ const K=C.kn; C.h+=K.w*dt; C.v=Math.max(0,K.vx*Math.cos(C.h)+K.vz*Math.sin(C.h)); C.kn=null; s.near2=true; }   // len sa oň niekto opiera: ide ďalej, inak by ho tlačenie držalo na mieste
-  if(C.kn){ const K=C.kn, sp=Math.hypot(K.vx,K.vz); if(sp>.05){ const dec=Math.min(sp,8*dt); K.vx-=K.vx/sp*dec; K.vz-=K.vz/sp*dec; } K.w*=Math.exp(-dt*2.4); if(Math.abs(K.w)<.05) K.w=0; const nx=C.x+K.vx*dt, nz=C.z+K.vz*dt; if(inBuildingY(nx,nz,C.y)){ K.vx*=-.3; K.vz*=-.3; K.w*=.5; } else{ C.x=nx; C.z=nz; }
+  if(C.kn){ const K=C.kn, sp=Math.hypot(K.vx,K.vz); if(sp>.05){ const dec=Math.min(sp,8*dt); K.vx-=K.vx/sp*dec; K.vz-=K.vz/sp*dec; } K.w*=Math.exp(-dt*2.4); if(Math.abs(K.w)<.05) K.w=0; const nx=C.x+K.vx*dt, nz=C.z+K.vz*dt; if(inBuildingY(nx,nz,C.y)){ K.vx*=-.3; K.vz*=-.3; K.w*=.5; } else{ C.x=nx; C.z=nz; } if(s.mode==='chase' && dP<260){ stoCarSolid(C,s,dP); if(!C.active) return; }
     C.h+=K.w*dt; C.v=Math.hypot(K.vx,K.vz); C.steerA=0; K.t+=dt; if(C.v<(s.mode==='park'? .2 : 5.5) || K.t>1.6){ C.kn=null; if(s.mode==='park') C.v=0; else C.v*=Math.max(0,Math.cos(Math.atan2(K.vz,K.vx)-C.h)); C.pi=0; s.near2=true; } C.y+=(surfaceH(C.x,C.z,C.y).h-C.y)*Math.min(1,dt*10); if(C.tg) stoTrailer(C,dt); return; }
   if(s.mode==='park' || s.stop){ C.v=Math.max(0,C.v-(s.dead? 7 : 9)*dt); C.brake=C.v>.3; C.x+=Math.cos(C.h)*C.v*dt; C.z+=Math.sin(C.h)*C.v*dt; }
-  else stoCarDrive(C,s,dt,dP);
+  else{ stoCarDrive(C,s,dt,dP); if(!C.active) return; }
   C.y+=(surfaceH(C.x,C.z,C.y).h-C.y)*Math.min(1,dt*10); if(C.tg) stoTrailer(C,dt); if(s.gun && !s.dead) stoCarGun(C,s,dt,dP);
+}
+// prekážky okolo auta príbehu: všetky vozidlá, náves hráča, vozidlá a rekvizity misie
+function stoSolids(C, R){
+  const L=[], add=(b,vx,vz,o)=>{ if(Math.abs(b.x-C.x)<R+b.hl && Math.abs(b.z-C.z)<R+b.hl && Math.abs((b.y||0)-C.y)<2.5) L.push({ x:b.x, z:b.z, h:b.h, hl:b.hl, hw:b.hw, vx, vz, o }); };
+  for(const b of armsVeh()){ const o=b.o; if(o===C || !o || o===car) continue; if(b.kind==='traffic'){ if(!o.active && !o.pkd) continue; const v=o.kn? 0 : o.v||0; add({ x:o.x, z:o.z, y:b.y, h:o.h, hl:b.hl, hw:b.hw },o.kn? o.kn.vx : Math.cos(o.h)*v,o.kn? o.kn.vz : Math.sin(o.h)*v,o.pkd && !o.live? null : o); } else{ const v=typeof o.v==='number'? o.v : 0; add(b,Math.cos(b.h)*v,Math.sin(b.h)*v,null); } }
+  if(!FOOT.on && carKey==='truck' && CAR.extra){ const g=CAR.extra[0]; add({ x:g.position.x, z:g.position.z, y:car.y, h:Math.PI/2-g.rotation.y, hl:TRV.HL, hw:TRV.HW },car.vx,car.vz,null); }
+  for(const P of STO.park) if(P.on) add(P,0,0,null); for(const b of STO.boxes) if(!b.off && !b.B) add(b,0,0,null); return L;
+}
+// vyhýbanie prenasledovateľa: o koľko metrov vybočiť (+ vpravo) a akou rýchlosťou ísť; rozhoduje sa 4× za sekundu, preto sa dá vlákať do premávky
+function stoCarAvoid(C, s, tx, tz, dt){
+  if((s.avT=(s.avT||0)-dt)>0) return; s.avT=.25; const a=Math.atan2(tz-C.z,tx-C.x), fx=Math.cos(a), fz=Math.sin(a), look=9+C.v*1.2, L=stoSolids(C,look+4); let best=null;
+  for(const dl of [0,2.2,-2.2,3.9,-3.9]){ let t=9, v=99, g0=99; for(const b of L){ const dx=b.x-C.x, dz=b.z-C.z, c=Math.abs(Math.cos(b.h-a)), n=Math.abs(Math.sin(b.h-a)), al=dx*fx+dz*fz, la=-dx*fz+dz*fx-dl, g=al-b.hl*c-b.hw*n-C.hl; if(al<=0 || g>look || Math.abs(la)>C.hw+b.hl*n+b.hw*c+.35) continue; const bv=b.vx*fx+b.vz*fz, w=Math.max(0,g)/Math.max(.5,C.v-bv); if(w<t){ t=w; v=bv; g0=g; } }
+    if(dl && inBuildingY(C.x+fx*9-fz*dl,C.z+fz*9+fx*dl,C.y)) t=0; const q=Math.min(t,1.6)-Math.abs(dl)*.04-Math.abs(dl-(s.dl||0))*.02; if(!best || q>best.q) best={ q, t, dl, v, g:g0 }; }
+  s.dl=best.dl; s.av=best.t<1? Math.max(3,best.v+best.g*1.1) : 1e9;
+}
+// ráz do prekážky: n = smer od nej k autu, m = jej hmotnosť; vráti silu nárazu (m/s)
+function stoCarBump(C, s, nx, nz, m, ox, oz, dP){
+  const K=C.kn, vx=K? K.vx : Math.cos(C.h)*C.v, vz=K? K.vz : Math.sin(C.h)*C.v, vn=(vx-ox)*nx+(vz-oz)*nz; if(vn>=0) return 0; const mc=C.mass||1, j=-1.2*vn*m/(m+mc), ux=vx+nx*j, uz=vz+nz*j;
+  if(K){ K.vx=ux; K.vz=uz; } else{ const v=ux*Math.cos(C.h)+uz*Math.sin(C.h); C.v=Math.max(-2,v); if(-vn>4 && C.v<4 && !(C.revT>0)){ C.stuckT=0; C.revT=1.1; s.blind=4; s.near2=true; s.rp=0; } }      // čelne: cúvne a chvíľu ide po ceste, nie priamo na hráča do tej istej prekážky
+  if(-vn>3){ if(dP<90) thud(Math.min(1,-vn/16)*(1-dP/110)); dmgHit(C.g,C.h,-nx,-nz,-vn*m/(m+mc),ux,uz,C.y); } if(-vn>6 && !s.tough) stoCarHit(C,(-vn-5)*.8*m/(m+mc),null); return -vn;
+}
+// pevné prekážky prenasledovateľa: vozidlá sa odrazia podľa hmotnosti, strom, lampa a stĺp ho zastavia
+function stoCarSolid(C, s, dP){
+  const cx=Math.cos(C.h), cz=Math.sin(C.h), put=(x,z)=>{ if(!inBuildingY(x,z,C.y)){ C.x=x; C.z=z; } };
+  for(const b of stoSolids(C,C.hl+2)){ const bx=Math.cos(b.h), bz=Math.sin(b.h), dx=C.x-b.x, dz=C.z-b.z; let dep=1e9, nx=0, nz=0;
+    for(const [ux,uz] of [[cx,cz],[-cz,cx],[bx,bz],[-bz,bx]]){ const d=dx*ux+dz*uz, p=C.hl*Math.abs(cx*ux+cz*uz)+C.hw*Math.abs(cx*uz-cz*ux)+b.hl*Math.abs(bx*ux+bz*uz)+b.hw*Math.abs(bx*uz-bz*ux)-Math.abs(d); if(p<dep){ dep=p; const k=d<0? -1 : 1; nx=ux*k; nz=uz*k; } if(p<=0) break; }
+    if(dep<=0) continue; const o=b.o, m=o? (o.tg? 9 : o.mass||1) : 9, mc=C.mass||1; put(C.x+nx*dep*m/(m+mc),C.z+nz*dep*m/(m+mc)); const v=stoCarBump(C,s,nx,nz,m,b.vx,b.vz,dP); if(!C.active) return;
+    if(o && m<9 && (v>1.2 || o.kn)){ const j=1.2*v*mc/(m+mc), K=o.kn||(o.kn={ vx:b.vx, vz:b.vz, w:0, t:0 }); K.vx-=nx*j; K.vz-=nz*j; K.w=Math.max(-2.5,Math.min(2.5,K.w+(nx*bz-nz*bx)*j*.12)); K.t=0; o.v=Math.hypot(K.vx,K.vz); o.brake=true; if(!o.pkd && !inBuildingY(o.x-nx*dep*mc/(m+mc),o.z-nz*dep*mc/(m+mc),C.y)){ o.x-=nx*dep*mc/(m+mc); o.z-=nz*dep*mc/(m+mc); } } }
+  const R=C.hw+.1, L=[]; for(const f of [C.hl-R,R-C.hl]){ const x=C.x+cx*f, z=C.z+cz*f; L.length=0; if(WORLD.treeGrid) for(const t of WORLD.treeGrid.query(x,z,[])) if(!t.fallen && !t._fallDir && C.y-groundH(t.x,t.z)<2.5) L.push([t.x,t.z,t.r]);
+    for(const b of WORLD.bldGrid.query(x,z,[])) if(b.knock && !b.ghost && !b.knock.fallen && !b.knock._fallDir && C.y-groundH(b.cx,b.cz)<3) L.push([b.cx,b.cz,.2]);
+    for(const [tx,tz,tr] of L){ const dx=C.x+cx*f-tx, dz=C.z+cz*f-tz, d=Math.hypot(dx,dz)||.01, q=R+tr-d; if(q<=0) continue; put(C.x+dx/d*q,C.z+dz/d*q); stoCarBump(C,s,dx/d,dz/d,40,0,0,dP); if(!C.active) return; } }
 }
 function stoCarDrive(C, s, dt, dP){
   let tx, tz, turn=0, vm=s.v, end=1e9; const T= s.mode==='chase'? (s.at? s.at() : { x:car.x+car.vx*.3, z:car.z+car.vz*.3, v:Math.hypot(car.vx,car.vz) }) : null;
-  if(T){ const d=Math.hypot(T.x-C.x,T.z-C.z), see=d<45 && !losBlocked(C.x,C.z,T.x,T.z); s.rp=(s.rp||0)-dt; if(!see && (s.rp<=0 || !s.pts)){ s.rp=1.4; s.pts=stoPath(C,T); C.pi=0; }
+  if(T){ const d=Math.hypot(T.x-C.x,T.z-C.z), see=d<45 && !(s.blind>0) && !losBlocked(C.x,C.z,T.x,T.z); if(s.blind>0) s.blind-=dt; s.rp=(s.rp||0)-dt; if(!see && (s.rp<=0 || !s.pts)){ s.rp=1.4; s.pts=stoPath(C,T); C.pi=0; }
     vm= see? Math.min(s.v,(T.v||0)+(d>(s.gap||9)? 4+d*.35 : (d-(s.gap||9)*.7)*1.5)) : s.v*1.12; if(see){ tx=T.x; tz=T.z; if(s.side){ const q=Math.atan2(car.vz,car.vx); if(d<26 && (T.v||0)>6){ tx+=-Math.sin(q)*s.side*3.4; tz+=Math.cos(q)*s.side*3.4; } } } }
   if(tx===undefined){ if(!s.pts || s.pts.length<2){ C.v=Math.max(0,C.v-8*dt); return; } if(s.near2){ s.near2=false; let bi=0, bd=1e18; for(let k=0;k<s.pts.length-1;k++){ const c=segClosest(C.x,C.z,s.pts[k].x,s.pts[k].z,s.pts[k+1].x,s.pts[k+1].z); if(c.d<bd){ bd=c.d; bi=k; } } C.pi=bi; }
     const f=followPath(C,s.pts,4+C.v*.38,10+C.v*1.05), E=s.pts[s.pts.length-1]; tx=f.x; tz=f.z; turn=f.turn; end=Math.hypot(E.x-C.x,E.z-C.z); const last=C.pi>=s.pts.length-2;
     if(s.near && !T){ const al=(C.x-car.x)*Math.cos(C.h)+(C.z-car.z)*Math.sin(C.h); vm*=al<0? 1.18 : dP>s.near? Math.max(.42,1-(dP-s.near)/240) : 1.05; }      // gumový pás: neujde mimo dosahu, ale ani nestojí
     if(last && !T){ vm=Math.min(vm,Math.sqrt(Math.max(0,2*5*(end-(s.stopAt||2))))); if(end<(s.stopAt||2)+1.2){ C.v=0; s.mode='park'; const g=s.onEnd; if(g) g(C); return; } } }
+  const solid=T && dP<260; if(solid){ stoCarAvoid(C,s,tx,tz,dt); vm=Math.min(vm,s.av); if(s.dl){ const l=Math.hypot(tx-C.x,tz-C.z)||1, ux=(tx-C.x)/l, uz=(tz-C.z)/l, D=Math.max(7,Math.min(l,7+C.v*.5)); tx=C.x+ux*D-uz*s.dl; tz=C.z+uz*D+ux*s.dl; } }
   let a=Math.atan2(tz-C.z,tx-C.x)-C.h; a=Math.atan2(Math.sin(a),Math.cos(a)); const rev=C.revT>0; if(rev){ C.revT-=dt; a=-a; }
   const big=C.tg? 1.5 : 1; C.steerA+=(Math.max(-.6,Math.min(.6,a*1.6))-C.steerA)*Math.min(1,dt*7); let vt= rev? -5 : Math.min(vm,(C.tg? 5 : 7)+(vm-5)*Math.max(0,1-Math.abs(a)/1.05),(C.tg? 5 : 8)+vm*Math.max(0,1-turn/(C.tg? 1 : 1.35)));
   if(C.flat){ const n=C.flat[0]+C.flat[1]+C.flat[2]+C.flat[3]; if(n) vt=Math.min(vt,n>=2? 5 : 12); }
   if(!rev && s.polite){ const g=npcProbe(C,C.npcK,C.x,C.z,C.h,C.hl,C.hw,Math.max(3,Math.min(13,C.v*.9+2))); if(g<1e8) vt=Math.min(vt,Math.max(0,(g-1)*.9)); }
-  else if(!rev) for(const o of TRAFFIC.cars){ if(o===C || !o.active || o.sto || o.kn) continue; const dx=o.x-C.x, dz=o.z-C.z; if(dx*dx+dz*dz>30) continue; const al=dx*Math.cos(C.h)+dz*Math.sin(C.h); if(al>0 && C.v>4){ const l=Math.hypot(dx,dz)||1; o.kn={ vx:dx/l*C.v*.55, vz:dz/l*C.v*.55, w:(Math.random()-.5)*2, t:0 }; C.v*=.86; if(dP<90) thud(.5); } }   // bezohľadný vodič autá odstrčí
+  else if(!rev && !solid) for(const o of TRAFFIC.cars){ if(o===C || !o.active || o.sto || o.kn) continue; const dx=o.x-C.x, dz=o.z-C.z; if(dx*dx+dz*dz>30) continue; const al=dx*Math.cos(C.h)+dz*Math.sin(C.h); if(al>0 && C.v>4){ const l=Math.hypot(dx,dz)||1; o.kn={ vx:dx/l*C.v*.55, vz:dz/l*C.v*.55, w:(Math.random()-.5)*2, t:0 }; C.v*=.86; if(dP<90) thud(.5); } }   // bezohľadný vodič autá odstrčí
   C.brake=vt<C.v-.6; const acc=(s.acc||6)*(C.tg? .45 : 1); C.v+=Math.max(-11*dt,Math.min(acc*dt,vt-C.v)); const ox=C.x, oz=C.z; C.h+=C.v*Math.tan(C.steerA)/(2.6*big*(C.tg? 1.4 : 1))*dt; C.x+=Math.cos(C.h)*C.v*dt; C.z+=Math.sin(C.h)*C.v*dt;
-  if(dP<260 && (inBuildingY(C.x+Math.cos(C.h)*C.hl,C.z+Math.sin(C.h)*C.hl,C.y) || inBuildingY(C.x,C.z,C.y))){ C.x=ox; C.z=oz; C.v*=-.15; C.stuckT+=dt*3; } if(Math.abs(C.v)<1.2 && !rev && vt>3) C.stuckT+=dt; else C.stuckT=Math.max(0,C.stuckT-dt); if(C.stuckT>1.5){ C.stuckT=0; C.revT=1.1; s.near2=true; s.rp=0; }
+  if(dP<260 && (inBuildingY(C.x+Math.cos(C.h)*C.hl,C.z+Math.sin(C.h)*C.hl,C.y) || inBuildingY(C.x,C.z,C.y))){ C.x=ox; C.z=oz; if(solid && C.v>7 && !s.tough){ thud(.6*Math.max(0,1-dP/110)); stoCarHit(C,(C.v-5)*.8,null); if(!C.active) return; s.blind=4; } C.v*=-.15; C.stuckT+=dt*3; } if(Math.abs(C.v)<1.2 && !rev && vt>3) C.stuckT+=dt; else C.stuckT=Math.max(0,C.stuckT-dt); if(C.stuckT>1.5){ C.stuckT=0; C.revT=1.1; s.near2=true; s.rp=0; }
+  if(solid) stoCarSolid(C,s,dP);
 }
 const _stA=new THREE.Vector3(), _stB=new THREE.Vector3(), _stD=new THREE.Vector3();
 // spolujazdec strieľa z okna krátkymi dávkami
@@ -324,10 +363,10 @@ function stoRouteDraw(g, s, big){ const U=STO.route; if(U && U.pts.length>1){ fo
 function stoMapDraw(g, s, rot, R, big){
   const dot=(x,z,c,r,t)=>{ let X=(x-car.x)*s, Z=(z-car.z)*s; const d=Math.hypot(X,Z); if(d>R){ if(!t) return; X*=R/d; Z*=R/d; } g.fillStyle=c; g.strokeStyle='#14202e'; g.lineWidth=1.5; g.beginPath(); g.arc(X,Z,r,0,Math.PI*2); g.fill(); g.stroke(); };
   if(STO.on){ hsmMapDraw(dot,big); stoRouteDraw(g,s,big); for(const E of STO.foes) if(!E.dead && E.st!=='give') dot(E.A.x,E.A.z,'#ff3b30',big? 4 : 4.5); for(const C of STO.cars) if(C.sto && C.active && C.sto.mk) dot(C.x,C.z,C.sto.mk,5.5,true); if(STO.mark){ const p=stoMarkAt(STO.mark); dot(p.x,p.z,'#ffd23f',6.5,true); } return; }
-  if(!stoFree()) return; stoRouteDraw(g,s,big);      // otvorené misie: písmeno kontaktu, cieľ navigácie je väčší a na veľkej mape má každá aj názov
-  for(const M of STO.L.slice().sort((a,b)=>(a.id===STO.nav)-(b.id===STO.nav))){ const p=stoSpotOf(M), nav=M.id===STO.nav, red=M.side==='c' || M.c, blue=M.side==='d' || M.d; let X=(p.x-car.x)*s, Z=(p.z-car.z)*s; const d=Math.hypot(X,Z), out=d>R; if(out){ if(!big && !nav && d>R*9) continue; X*=R/d; Z*=R/d; }
-    g.save(); g.translate(X,Z); g.rotate(-rot); g.fillStyle=red? '#c8443a' : blue? '#2f7fd0' : '#ffd23f'; g.strokeStyle=nav? '#fff' : '#14202e'; g.lineWidth=nav? 2.5 : 1.5; g.beginPath(); g.arc(0,0,nav? 10 : 8,0,Math.PI*2); g.fill(); g.stroke(); g.font='700 '+(nav? 13 : 11)+'px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=red || blue? '#fff' : '#14202e'; g.fillText(M.mk||'P',0,.5);
-    if(big){ const l=X>0 && out, t=M.name+(nav || out? ' · '+stoKm(Math.hypot(p.x-car.x,p.z-car.z)) : ''); g.font=(nav? '800 14px' : '700 12px')+' Segoe UI, sans-serif'; g.textAlign=l? 'right' : 'left'; g.lineJoin='round'; g.lineWidth=4; g.strokeStyle='rgba(14,20,30,.88)'; g.strokeText(t,l? -15 : 15,.5); g.fillStyle=nav? '#ffd23f' : '#fff'; g.fillText(t,l? -15 : 15,.5); } g.restore(); }
+  if(!stoFree()) return;      // otvorené misie: len písmeno kontaktu na jeho mieste, bez trasy a bez smeru; na veľkej mape aj s názvom
+  for(const M of STO.L){ const p=stoSpotOf(M), red=M.side==='c' || M.c, blue=M.side==='d' || M.d; let X=(p.x-car.x)*s, Z=(p.z-car.z)*s; const d=Math.hypot(X,Z), out=d>R; if(out){ if(!big) continue; X*=R/d; Z*=R/d; }
+    g.save(); g.translate(X,Z); g.rotate(-rot); g.fillStyle=red? '#c8443a' : blue? '#2f7fd0' : '#ffd23f'; g.strokeStyle='#14202e'; g.lineWidth=1.5; g.beginPath(); g.arc(0,0,big? 10 : 8,0,Math.PI*2); g.fill(); g.stroke(); g.font='700 '+(big? 13 : 11)+'px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillStyle=red || blue? '#fff' : '#14202e'; g.fillText(M.mk||'P',0,.5);
+    if(big){ const l=X>0 && out, t=M.name+(out? ' · '+stoKm(Math.hypot(p.x-car.x,p.z-car.z)) : ''); g.font='700 12px Segoe UI, sans-serif'; g.textAlign=l? 'right' : 'left'; g.lineJoin='round'; g.lineWidth=4; g.strokeStyle='rgba(14,20,30,.88)'; g.strokeText(t,l? -15 : 15,.5); g.fillStyle='#fff'; g.fillText(t,l? -15 : 15,.5); } g.restore(); }
 }
 
 /* ---------- HUD misie ---------- */
@@ -352,14 +391,9 @@ const STO_TOUCH=[['WASD chôdza, myš pohľad · pri bicykli stlač E','joystick
   ['medzerník hore · Shift dole · W vpred','STÚPAŤ · KLESAŤ · joystick vpred'],['myš mieri · ľavé tlačidlo kanón · Q zbraň','ťahaj prstom = mierenie · STREĽBA = kanón'],['Shift = šprint · ','']];
 function stoTouchTxt(t){ if(IS_TOUCH) for(const [a,b] of STO_TOUCH) t=t.replace(a,b); return t; }
 function stoHud(){
-  if(!STO.el) stoCss(); const e=STO.el.stoHud; if(!STO.on){ stoNavHud(e); return; } e.classList.toggle('on',!!STO.obj); let h='<small>'+(STO.M? STO.M.name : '')+'</small><b class="o">'+STO.obj+'</b>'; if(STO.sub) h+='<div class="s">'+stoTouchTxt(STO.sub)+'</div>';
+  if(!STO.el) stoCss(); const e=STO.el.stoHud; if(!STO.on){ e.classList.remove('on'); return; } e.classList.toggle('on',!!STO.obj); let h='<small>'+(STO.M? STO.M.name : '')+'</small><b class="o">'+STO.obj+'</b>'; if(STO.sub) h+='<div class="s">'+stoTouchTxt(STO.sub)+'</div>';
   if(STO.timer){ const t=Math.max(0,STO.timer.t), m=Math.floor(t/60), s=Math.ceil(t-m*60); h+='<div class="t'+(t<15? ' low' : '')+'">⏱ '+(s===60? (m+1)+':00' : m+':'+String(s).padStart(2,'0'))+'</div>'; }
   for(const B of [STO.bar,STO.care]) if(B){ const k=Math.max(0,Math.min(1,B.k!==undefined? B.k : B.v/B.max)); h+='<div class="s">'+B.n+'</div><div class="bar"><i style="width:'+(k*100).toFixed(0)+'%;background:'+(B.c||(k>.5? '#58c26a' : k>.25? '#ffb53a' : '#ff5d4f'))+'"></i></div>'; }
-  if(e._h!==h){ e._h=h; e.innerHTML=h; }
-}
-// mimo misie: kam teraz (chvíľu po zmene cieľa)
-function stoNavHud(e){
-  const M=STO.navT>0 && stoFree() && STO.L.find(q=>q.id===STO.nav); e.classList.toggle('on',!!M); if(!M) return; const p=stoSpotOf(M), h='<small>'+(STO.navNew? 'Nová misia' : 'Ďalšia misia')+'</small><b class="o">'+(M.ic? M.ic+' ' : '')+M.name+'</b><div class="s">'+stoWho(M)+' · '+stoKm(Math.hypot(p.x-car.x,p.z-car.z))+'<br>'+stoRank()+' · '+stoEur()+(STO.L.length>1? '<br>'+(IS_TOUCH? '📖' : 'U')+' = iná misia ('+STO.L.length+' otvorené)' : '')+'</div>';
   if(e._h!==h){ e._h=h; e.innerHTML=h; }
 }
 function stoHudOff(){ if(STO.el) STO.el.stoHud.classList.remove('on'); }
@@ -475,38 +509,34 @@ function stoUpdate(dt){
   stoWaitsStep(dt); if(STO.on){ stoMarkStep(dt); if((STO.hudT=(STO.hudT||0)-dt)<=0){ STO.hudT=.1; stoHud(); } }
 }
 
-/* ---------- medzi misiami: ponuka na mape, navigácia, kontaktné osoby ---------- */
+/* ---------- medzi misiami: ponuka na mape (bez navigácie), kontaktné osoby ---------- */
 function stoSpotOf(M){ if(M._p===undefined){ const q=typeof M.spot==='function'? M.spot() : M.spot; M._p=q? (q.lat? Object.assign(project(q.lat,q.lon),{ h:q.h||0 }) : q) : null; } return M._p; }
 function stoWho(M){ return [M.wn||(M.who && STO_CAST[M.who].n),M.pl].filter(Boolean).join(' · '); }
 // hráč sa v príbehu voľne pohybuje (nie misia, lietadlo ani preteky)?
 function stoFree(){ return STO.mode && !STO.on && !JET.on && RACE.phase!=='run' && RACE.phase!=='count'; }
-function stoMode(on){ STO.mode=on; document.body.classList.toggle('stoMode',on); STO.L=[]; STO.nav=''; STO.navT=0; if(!on){ stoContactsOff(); stoHomeOff(); if(FOOT.wpn==='fist') footWpnSet('pistol'); } footWpnFit(); }
+function stoMode(on){ STO.mode=on; document.body.classList.toggle('stoMode',on); STO.L=[]; if(!on){ stoContactsOff(); stoHomeOff(); if(FOOT.wpn==='fist') footWpnSet('pistol'); } footWpnFit(); }
 // štart z hlavného menu: prvýkrát úvodná scéna, inak od domu hrdinu s najlepším vlastným vozidlom
 function stoBegin(){
   stoMode(true); if(!stoDone('uvod')){ if(!STO.el) stoCss(); STO.el.stoFade.classList.add('fill'); setTimeout(()=>STO.el.stoFade.classList.remove('fill'),700); stoStart('uvod'); return; }
-  const Q=stiHomeSpot(); STO.own=stoBest(); stoDrive(STO.own,Q.park.x,Q.park.z,Q.park.h); stoFoot(Q.x,Q.z,Q.h,Q.park); STO.L=stoOffer(); stoHomeStep(); if(STO.L.length) stoNav(STO.L[0],false); else showMsg('📖 Príbeh je dohraný. Mesto, vozidlá aj zbrane ti ostávajú.',5000);
+  const Q=stiHomeSpot(); STO.own=stoBest(); stoDrive(STO.own,Q.park.x,Q.park.z,Q.park.h); stoFoot(Q.x,Q.z,Q.h,Q.park); STO.L=stoOffer(); stoHomeStep(); if(!STO.L.length) showMsg('📖 Príbeh je dohraný. Mesto, vozidlá aj zbrane ti ostávajú.',5000);
 }
-// cieľ navigácie: M = misia, null = vypnúť (ikony na mape ostanú)
-function stoNav(M, fresh){ STO.nav=M? M.id : '-'; STO.navNew=!!fresh; STO.navT=M? 15 : 0; if(!STO.on) stoMark(M? stoSpotOf(M) : null,{ r:2.4, top:2.6, nav:true }); stoHud(); }
-function stoNavNext(){
-  const L=STO.L=stoOffer(), i=L.findIndex(M=>M.id===STO.nav); if(!L.length){ showMsg(STO.sv.end? '📖 Príbeh je dohraný' : '📖 Teraz nie je otvorená žiadna misia',2200); return; }
-  if(i<0 || STO.navT<=0) stoNav(L[Math.max(0,i)],false); else if(i<L.length-1) stoNav(L[i+1],false); else{ stoNav(null); showMsg('Navigácia vypnutá · misie ostávajú na mape',1700); }      // najprv pripomenie cieľ, potom prepína
-}
-/* U (na dotyku 📖 alebo ťuknutie na úlohu): v misii návrat ku kontrolnému bodu alebo jej koniec, medzi misiami ďalší cieľ */
+// U mimo misie: hodnosť, peniaze a počet otvorených misií; miesta sú na mape
+function stoStatus(){ const n=(STO.L=stoOffer()).length; showMsg('📖 '+stoRank()+' · '+stoEur()+' · '+(n? 'misie na mape: '+n : STO.sv.end? 'príbeh je dohraný' : 'žiadna otvorená misia'),2600); }
+/* U (na dotyku 📖 alebo ťuknutie na úlohu): v misii návrat ku kontrolnému bodu alebo jej koniec, medzi misiami stav príbehu */
 function stoMenu(){
-  if(state!=='drive' || ASK.on) return; if(!STO.on){ if(JET.on) return; if(STO.mode) stoNavNext(); else showMsg('📖 Príbeh sa spúšťa v hlavnom menu'+(IS_TOUCH? '' : ' (Esc)'),2200); return; }
+  if(state!=='drive' || ASK.on) return; if(!STO.on){ if(JET.on) return; if(STO.mode) stoStatus(); else showMsg('📖 Príbeh sa spúšťa v hlavnom menu'+(IS_TOUCH? '' : ' (Esc)'),2200); return; }
   if(STO.failed!==null) return; const M=STO.M, cp=STO.cp, back=()=>{ if(state==='paused') state='drive'; if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); };
   state='paused'; document.body.classList.add('jumpOpen'); if(document.pointerLockElement) document.exitPointerLock(); const f=fn=>()=>{ document.body.classList.remove('jumpOpen'); back(); if(fn) fn(); };
-  gameAsk('📖 <b>'+M.name+'</b><br>'+(STO.obj||M.info||''),f(()=>stoRun(M,cp,false)),f(),true,['Od kontrolného bodu','Hrať ďalej','Ukončiť misiu'],f(()=>{ const m=STO.mode; stoStop(); if(M.id==='uvod'){ STO.sv.done.uvod=1; stoSave(); stoBegin(); return; } stoOwnCar(); if(m){ stoHomeStep(); stoNav(M,false); } showMsg('Misia ukončená',1500); }));
+  gameAsk('📖 <b>'+M.name+'</b><br>'+(STO.obj||M.info||''),f(()=>stoRun(M,cp,false)),f(),true,['Od kontrolného bodu','Hrať ďalej','Ukončiť misiu'],f(()=>{ const m=STO.mode; stoStop(); if(M.id==='uvod'){ STO.sv.done.uvod=1; stoSave(); stoBegin(); return; } stoOwnCar(); if(m) stoHomeStep(); showMsg('Misia ukončená',1500); }));
 }
 // osoba, ktorá misiu zadáva, stojí na mieste, kým je hráč do 170 m; misia bez osoby (M.who) má len značku
 function stoContMake(M){ const p=stoSpotOf(M), A=M.who? stoAct(M.who) : null; pkdClear(p.x,p.z,9); if(A){ actPut(A,p.x,p.z,p.h||0); A.mode=M.pose||'idle'; } STO.cont={ M, A, p, arm:true }; }
-function stoContactsOff(){ if(STO.cont){ if(STO.cont.A) stoManFree(STO.cont.A); STO.cont=null; } if(STO.mark && STO.mark.nav) stoMark(null); if(STO.mk2) STO.mk2.g.visible=false; }
+function stoContactsOff(){ if(STO.cont){ if(STO.cont.A) stoManFree(STO.cont.A); STO.cont=null; } if(STO.mk2) STO.mk2.g.visible=false; }
 function stoContacts(dt){
-  if(!stoFree() || state!=='drive'){ if(STO.mk && STO.mark && STO.mark.nav) STO.mk.g.visible=false; if(STO.mk2) STO.mk2.g.visible=false; return; } if(STO.navT>0) STO.navT-=dt;
-  if((STO.cT=(STO.cT||0)-dt)<=0){ STO.cT=.8; const L=STO.L=stoOffer(); stoHomeStep(); if(STO.nav!=='-' && !L.some(M=>M.id===STO.nav) && L.length && performance.now()>STO.tEnd+6000) stoNav(L[0],false); const N=L.find(M=>M.id===STO.nav); if(!N && STO.mark && STO.mark.nav) stoMark(null); else if(N && !STO.mark) stoMark(stoSpotOf(N),{ r:2.4, top:2.6, nav:true });
+  if(!stoFree() || state!=='drive'){ if(STO.mk2) STO.mk2.g.visible=false; return; }
+  if((STO.cT=(STO.cT||0)-dt)<=0){ STO.cT=.8; const L=STO.L=stoOffer(); stoHomeStep();
     let b=null, bd=170; for(const M of L){ const p=stoSpotOf(M), d=Math.hypot(p.x-car.x,p.z-car.z); if(d<bd){ bd=d; b=M; } } if(STO.cont && STO.cont.M!==b){ if(STO.cont.A) stoManFree(STO.cont.A); STO.cont=null; } if(b && !STO.cont) stoContMake(b); }
-  if(STO.mark) stoMarkStep(dt); const C=STO.cont; if(C && C.M.id!==STO.nav) stoMarkPose(STO.mk2||(STO.mk2=stoMarkMake()),C.p,{ r:2.4, top:2.6 }); else if(STO.mk2) STO.mk2.g.visible=false;
+  const C=STO.cont; if(C) stoMarkPose(STO.mk2||(STO.mk2=stoMarkMake()),C.p,{ r:2.4, top:2.6 }); else if(STO.mk2) STO.mk2.g.visible=false;
   if(ASK.on || performance.now()<STO.tEnd+(C && C.M.auto? 1500 : 6500)) return; const slow=Math.hypot(car.vx,car.vz)<2, D=STO.home && STO.home.A;
   if(D && FOOT.on && slow && !POLICE.on && stoHomeTales(D)) return; if(!C) return; const d=Math.hypot(C.p.x-car.x,C.p.z-car.z); if(C.A) C.A.look=d<14? car : null; if(d>10) C.arm=true;
   if(!C.arm || d>(C.M.auto? 6 : FOOT.on? 2.6 : 5.5) || (!slow && !C.M.auto)) return; if(POLICE.on){ if(performance.now()>(STO.polT||0)){ STO.polT=performance.now()+6000; showMsg('🚨 Najprv sa zbav polície',1800); } return; }

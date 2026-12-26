@@ -39,6 +39,7 @@ const NAM_SPEC={
 function namMark(){
   for(const b of WORLD.buildings){ const k=Object.keys(NAM_ID).find(n=>NAM_ID[n]===b.id); if(!k || b.custom) continue;
     b.custom='nam-'+k; NAM.b[k]=b; }
+  { const D=NAM.b.dituria; if(D){ D.name='Riťúlia'; D.ownLogo=true; if(D.shop) D.shop.name='Riťúlia'; } }      // skutočný názov z OSM sa v hre nesmie ukázať; logá má centrum vlastné (ditLogo)
   // mestský úrad – nová budova (kolízia, minimapa, stíhačka)
   const out=namLL(NAM_MSU_OUT), c=centroid(out), area=polyArea(out);
   const m={ pts:out, cx:c.x, cz:c.z, area, levels:3, lv:3, kind:'public', name:'Mestský úrad Levice', historic:'building', id:2261596, custom:'nam-msu' };

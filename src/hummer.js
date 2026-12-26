@@ -114,7 +114,7 @@ function buildHummerModel(scheme){
   const side=new THREE.MeshPhongMaterial({ map:hummerLiveryTex(scheme), specular:0x555555, shininess:60 });
   const black=new THREE.MeshLambertMaterial({ color:0x1c1d1f }), dark=new THREE.MeshLambertMaterial({ color:0x2c2e31 });
   const chrome=new THREE.MeshPhongMaterial({ color:0xc9ced4, specular:0xffffff, shininess:110 });
-  const glassM=new THREE.MeshPhongMaterial({ color:0x162026, specular:0xaab4bc, shininess:120 });
+  const glassM=new THREE.MeshPhongMaterial({ color:0x162026, specular:0xaab4bc, shininess:120 }); glassM.name='glass';
   const head=new THREE.MeshPhongMaterial({ color:0xeef3f6, specular:0xffffff, shininess:120, emissive:0xfff4d8, emissiveIntensity:0 });
   const tail=new THREE.MeshPhongMaterial({ color:0xb3121c, specular:0xff9a9a, shininess:90, emissive:0xff1010, emissiveIntensity:.12 });
   const amber=new THREE.MeshPhongMaterial({ color:0xff8a00, emissive:0xff7a00, emissiveIntensity:.25 });
@@ -160,6 +160,10 @@ function buildHummerModel(scheme){
     const t=new THREE.Mesh(new THREE.CylinderGeometry(HUMMER_WR,HUMMER_WR,.33,22),[tireM, s<0? rimM : tireM, s>0? rimM : tireM]); t.rotation.z=Math.PI/2; spin.add(t);
     wheels.push(spin); if(z>0) steer.push(node); }
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
+  // bočné okná sú namaľované v polepe (hummerLiveryTex) – pri náraze ich nahradia skryté tabule skla
+  const win=[[[.06,1.5],[1.0,1.5],[.74,1.92],[.06,1.92]],[[-.92,1.5],[-.08,1.5],[-.08,1.92],[-.92,1.92]]]; if(scheme!=='eagle') win.push([[-2.22,1.5],[-1.06,1.5],[-1.06,1.92],[-2.22,1.92]]);
+  for(const s of [-1,1]) dmgPane(body,dmgPaneGeo(win.map(q=>q.map(([z,y])=>[s*(HUMMER_W/2+.012),y,z]))),0x1a2329);
+  dmgMark(g,'m',false,wheels);
   return { g, wheels, steer, paint, tail, head, wr:HUMMER_WR, hl:HUMMER_L/2+.08, hw:1.02 };
 }
 // parkovacie miesto pred Deska barom: okraj cesty pred terasou, auto pozdĺž cesty

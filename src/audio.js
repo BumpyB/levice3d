@@ -295,7 +295,7 @@ function engineRpm(v){
 // pri ťahaní naplno vysoko pod obmedzovačom, pri pokojnej jazde skoro; TRANS.cruise = držíš plyn, ale auto už nezrýchľuje
 const TRANS={ gear:0, shiftT:0, sp:0, acc:0, rpm:900, cruise:0 };
 function updateTransmission(dt){
-  const CP=CAR.phys||CAR_MODELS.p307, P=ENGINE_PROFILES[CP.engine]||ENGINE_PROFILES.diesel, sp=Math.hypot(car.vx,car.vz);
+  const CP=CAR.phys||CAR_MODELS.p307, P=ENGINE_PROFILES[CP.engine]||ENGINE_PROFILES.diesel, sp=Math.hypot(car.vx,car.vz)/prvK();   // na pervitíne dlhšie prevody, inak motor drží obmedzovač (pervitin.js)
   const a=(sp-TRANS.sp)/Math.max(dt,1e-3); TRANS.sp=sp; TRANS.acc+=(a-TRANS.acc)*Math.min(1,dt*3);
   const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up;
   if(!CP.gears){
@@ -340,23 +340,29 @@ function updateEngine(){
   audio.nitro.bp.frequency.setTargetAtTime(1100+rpm*.25, audio.ctx.currentTime, .05);
   updateBusAudio();
   updateTrainAudio();
+  updateRailcarAudio();
   updateFeliciaAudio();
   updateNpcTractorAudio();
   updateCombineAudio();
+}
+// slučka motora autobusu: nahrávka sa dekóduje raz, vlastný zdroj má autobus aj motorový vlak (môžu ísť vedľa seba)
+function busEngineLoop(d){
+  const c=audio.ctx;
+  if(!audio.busBuf){
+    const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
+    const a=new Int16Array(u.buffer), buf=audio.busBuf=c.createBuffer(1,a.length,d.sr), ch=buf.getChannelData(0);
+    for(let i=0;i<a.length;i++) ch[i]=a[i]/32768;
+  }
+  const src=c.createBufferSource(); src.buffer=audio.busBuf; src.loop=true;
+  const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1600;
+  const gn=c.createGain(); gn.gain.value=0; src.connect(lp); lp.connect(gn); gn.connect(audio.master); src.start();
+  return { src, lp, gn };
 }
 // zvuk prímestského autobusu (Irisbus Crossway): slučka z nahrávky, hlasitosť podľa vzdialenosti a otáčky podľa rýchlosti
 function updateBusAudio(){
   const d=window.LEVICE_ENGINE_BUS; if(!audio.ctx || !d || !d.b64) return;
   const c=audio.ctx;
-  if(!audio.busEng){
-    const bin=atob(d.b64), u=new Uint8Array(bin.length); for(let i=0;i<u.length;i++) u[i]=bin.charCodeAt(i);
-    const a=new Int16Array(u.buffer), buf=c.createBuffer(1,a.length,d.sr), ch=buf.getChannelData(0);
-    for(let i=0;i<a.length;i++) ch[i]=a[i]/32768;
-    const src=c.createBufferSource(); src.buffer=buf; src.loop=true;
-    const lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=1600;
-    const gn=c.createGain(); gn.gain.value=0; src.connect(lp); lp.connect(gn); gn.connect(audio.master); src.start();
-    audio.busEng={ src, lp, gn };
-  }
+  if(!audio.busEng) audio.busEng=busEngineLoop(d);
   let best=null, minD=85;
   if(state==='drive' && !audio.muted && typeof BUSES!=='undefined'){
     for(const B of BUSES){ if(!B.active || !B.L || !B.L.region) continue;
@@ -401,6 +407,26 @@ function updateTrainAudio(){
   const gw= dw<220? .38*Math.pow(1-dw/220,1.8)*Math.min(1,vw/6) : 0;
   W.gn.gain.setTargetAtTime(gw, t, .15);
   if(gw>0){ W.src.playbackRate.setTargetAtTime(Math.max(.45,Math.min(1.4,vw/16.5)), t, .3); W.lp.frequency.setTargetAtTime(900+5000*Math.pow(1-dw/220,2), t, .2); }
+}
+
+// naftové motorové vlaky 861 a 813: motor autobusu, o niečo hlbší a počuť ho ďalej; 913 a stredný vozeň 861 motor nemajú.
+// Pri rozbehu ide motor do otáčok, pri dojazde a státí v stanici ostáva voľnobeh. Hlasitosť a otáčky sú odhad.
+const RAILCAR_TYPES=/^m(861|813)$/, RAILCAR_DIST=260;
+function updateRailcarAudio(){
+  const d=window.LEVICE_ENGINE_BUS; if(!audio.ctx || !d || !d.b64 || typeof TRAINS==='undefined') return;
+  const t=audio.ctx.currentTime; let best=null, min=RAILCAR_DIST;
+  if((state==='drive'||state==='menu') && !audio.muted)
+    for(const T of TRAINS.moving) for(const k of T.cars){ if(!RAILCAR_TYPES.test(k.type) || k.cx===undefined || !k.mesh.visible) continue;
+      const e=Math.max(0, Math.hypot(k.cx-car.x, k.cz-car.z)-k.L/2); if(e<min){ min=e; best=T; } }
+  if(!audio.railcar){ if(!best) return; audio.railcar={ ...busEngineLoop(d), T:null, v:0, t, load:0 }; }
+  const R=audio.railcar;
+  if(!best){ R.gn.gain.setTargetAtTime(0, t, .15); R.T=null; return; }
+  const v=Math.abs(best.v), dt=t-R.t; if(R.T!==best){ R.T=best; R.v=v; R.t=t; R.load=0; }
+  else if(dt>.1){ const acc=(v-R.v)/dt; R.load+=((acc>.08? 1 : acc<-.08? 0 : .45)*Math.min(1,v*2)-R.load)*Math.min(1,dt*2); R.v=v; R.t=t; }   // záťaž podľa zrýchlenia
+  const sp=Math.min(1, v/22), near=1-min/RAILCAR_DIST;
+  R.gn.gain.setTargetAtTime(.30*Math.pow(near,1.8)*(.6+.4*R.load), t, .15);
+  R.src.playbackRate.setTargetAtTime(.82+sp*.42+R.load*.2, t, .3);
+  R.lp.frequency.setTargetAtTime(500+(700+sp*800+R.load*700)*near, t, .2);
 }
 
 // výstrely z výfuku pri podraďovaní: krátke dunivé „puky“ (šum cez dolnú priepusť)

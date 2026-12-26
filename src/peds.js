@@ -129,9 +129,6 @@ function addWalk(pts, deckRoad, rural){
 }
 
 /* --- vzhľad --- */
-const SHIRTS=[0xd8433a,0x2f6fb5,0x3d9b5a,0xe0a526,0x7b4bb0,0xf2f2f2,0x2b2f36,0xe07a3a,0x47a7b8,0xc94f86,0x8a6d4b,0x5a7d2a,0xb8c2cc,0x9c2f3f,
-             0xff1a1a,0xff4d00,0xe60073,0x00bfff,0xffd700,0x00ff7f,0xff69b4,0x8a2be2];   // aj pestré farby (rómska komunita v Leviciach)
-const PANTS=[0x2b3a55,0x23262b,0x4a4f57,0x6b5a45,0x31476e,0x8c8270,0x3b3f2e,0x000080,0x800000,0x006400,0x4b0082];
 const SKIN=[0xf1c9a5,0xe3b48c,0xd7a27a,0xb57a52,0x8a5a3a,0xf5d5b8];
 const HAIR=[0x2a1d14,0x4a2f1c,0x6b4423,0xc9a35a,0x1a1a1a,0x9a9a9a,0xd8d0c0,0x8a3b1e];
 // hlášky chodcov: každý chodec hovorí po rómsky, po slovensky alebo po maďarsky (každé s pravdepodobnosťou 1/3)
@@ -178,21 +175,46 @@ const SAY={
 };
 const SAY_LANGS=['rom','sk','hu'];
 // dediny okolia (Hronské Kľačany): domáci Slováci – svetlá pleť, bežné farby oblečenia, hovoria po slovensky
-const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c], SHIRTS_VILLAGE=SHIRTS.slice(0,14);
+const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c];
 let pedIM=null;
-const SHOES=[0x2a2624,0x1c1d20,0x5b3d28,0xe8e8e6,0x6e7278,0x2f3f5c,0x8c2f2f];
 function initPeds(){
   const NT=PED_N+PAX_N+CYC_N+COP_N+RES_N;   // za chodcami cestujúci na stanici, jazdci na bicykloch, policajti pešo a záchranári
   pedIM={ group:prsCrowdInit(NT) };   // model postavy a kreslenie davu: person.js
   for(let k=0;k<PED_N;k++) PEDS.push({ k, active:false });
   initBubble();
 }
+/* Móda: chodci nosia voľné hiphopové oblečenie okolo roku 2006, rómsky hovoriaci rómsku módu (časť mladých tiež hiphop, k tomu zlato).
+   Pleť s oblečením nesúvisí, vyberá sa zvlášť. Diely sú v prsWear (person.js). */
+const HH_TOP=[0xf4f4f2,0xf4f4f2,0x17181c,0x17181c,0xb3171f,0x1c3f8f,0x1f9e86,0x2f7a3c,0xe8862a,0x6b2f8f,0x8d9299,0xe9c21f], HH_PANTS=[0x2c3d63,0x3f5a8c,0x6d8bb5,0x1b1d22,0x1b1d22,0x8b8f96,0x8a7a58,0x4b5138], HH_SHOE=[0xf4f4f2,0xf4f4f2,0xf4f4f2,0xc79a5b,0x1c1d20,0xb3171f];      // biele tenisky, pieskové pracovné topánky
+const ROM_TOP=[0xc2182b,0xe0307a,0x7a1fa0,0x1aa39a,0xf2b81c,0x1d4fc0,0xf4f1e8,0x15161a,0x0f8a4a], ROM_HAIR=[0x120e0c,0x1f1611,0x2a1d14,0x4a2f1c], GOLD=0xe6b32e;
+const PED_BAGGY={ thigh:'thighB', shin:'shinB' }, PED_WIDE={ upArm:'upArmB' }, PED_HOOD={ upArm:'upArmB', fore:'foreB' };
+function pedHiphop(fem, ride, gold){
+  const r=Math.random, x=[], top=pick(HH_TOP), hood=r()<(ZIM.on? 1 : fem? .35 : .45), shorts=!hood && r()<.2, tight=fem && !hood && r()<.6;      // tight: úzke tielko k širokým nohaviciam; v zime len mikiny
+  const o={ fem, shirt:top, pants:pick(HH_PANTS), shoe:pick(HH_SHOE), short:!hood, bare:shorts, sub:Object.assign({},PED_BAGGY,shorts? { shin:'shin' } : null,hood? PED_HOOD : tight? null : PED_WIDE),
+    torso: tight? 'torsoF' : ride? (hood? 'torsoJ' : 'torsoM') : hood? 'torsoH' : 'torsoT', hs: fem? (r()<.6? 'hairL' : 'hairB') : r()<.2? null : r()<.08? 'hairT' : 'hairS' };
+  if(shorts){ x.push(['shortB',4,o.pants],['shortB',5,o.pants]); }
+  if(o.torso==='torsoT' && r()<.4) x.push(['num'+pick(['06','23','50']),0,top===0xf4f4f2 || top===0xe9c21f? 0xb3171f : 0xf4f4f2]);      // dres s číslom
+  else if(r()<(gold? .75 : .35) && (o.torso==='torsoT' || o.torso==='torsoH')) x.push(['chain',0,r()<.6 || gold? GOLD : 0xd4d8de]);
+  const h=r(); if(hood && !ride && h<.35){ x.push(['hood',1,top]); if(!fem) o.hs=null; } else if(h<(fem? .2 : .62)){ if(r()<.45) x.push(['capB',1,pick(HH_TOP)]); else o.cap=pick(HH_TOP); if(o.hs==='hairT') o.hs='hairS'; }
+  if(r()<.22) x.push(['shades',1,pick([0x101114,0x101114,0xf0d018,0xf4f4f2])]);
+  if(fem && r()<.6) x.push(['rings',1,GOLD]);
+  o.tail=o.torso==='torsoT'; o.ext=x; return o;
+}
+function pedRom(fem, ride){
+  const r=Math.random, x=[], top=pick(ROM_TOP);
+  if(r()<(fem? .3 : .4)) return pedHiphop(fem,ride,true);
+  if(fem){      // výrazná blúzka, dlhá sukňa s volánom, kruhové náušnice, niekedy šatka
+    const o={ fem, shirt:top, pants:pick(ROM_TOP), shoe:0x1c1d20, short:!ZIM.on && r()<.4, torso:'torsoF', hs:r()<.75? 'hairL' : 'hairB', skirt:!ride, skirtK:'skirtL', ext:x };
+    o.tights=o.pants;      // spodnička vo farbe sukne: koleno pri kroku nepresvitá
+    x.push(['rings',1,GOLD]); if(r()<.3){ x.push(['scarf',1,pick(ROM_TOP)]); o.hs=null; } return o; }
+  const vest=r()<.45, o={ fem, shirt:top, pants:pick([0x15161a,0x22252c,0xf0ece0,0x3a2f28]), shoe:pick([0x111111,0xf4f4f2,0x5a3018]), vest: vest? pick([0x15161a,0x3a2f28,0x4a1420]) : top, torso:'torsoM', hs:r()<.2? 'hairT' : 'hairS', ext:x };      // pestrá košeľa, často s vestou
+  if(r()<.3){ x.push(['hat',1,pick([0x15161a,0x3a2f28,0xe8e0cc])]); o.hs='hairS'; } if(r()<.3) x.push(['shades',1,pick([0x101114,GOLD])]);
+  return o;
+}
 function colorPed(p){
-  const V=p.village, ride=p.ped!==undefined, r=Math.random, fem=r()<.5, shirt=pick(V? SHIRTS_VILLAGE : SHIRTS);   // cyklista (ped = šliapanie) bez sukne
-  const skirt=fem && !ride && r()<.3, jacket=!skirt && r()<(fem? .25 : .4);
-  PRS.rec[p.k].L=prsLook({ fem, shirt, pants:pick(PANTS), skin:pick(V? SKIN_VILLAGE : SKIN), hair:pick(HAIR), shoe:pick(SHOES), skirt, tights:skirt && r()<.5? 0x2b2a2e : undefined,
-    torso: jacket && !fem? 'torsoJ' : fem? 'torsoF' : 'torsoM', short:!jacket && r()<.45, bare:!skirt && !jacket && r()<.1,      // krátke rukávy, šortky
-    hs: fem? (r()<.65? 'hairL' : 'hairB') : r()<.08? null : 'hairS', cap: r()<(fem? .04 : .18)? pick(SHIRTS_VILLAGE) : undefined });
+  const V=p.village, ride=p.ped!==undefined, fem=Math.random()<.5, rom=p.lang==='rom', o= rom? pedRom(fem,ride) : pedHiphop(fem,ride,false);   // cyklista (ped = šliapanie) bez sukne a dlhého trička
+  o.skin=pick(V? SKIN_VILLAGE : SKIN); o.hair=pick(rom? ROM_HAIR : HAIR);
+  PRS.rec[p.k].L=prsLook(o);
 }
 
 /* --- rozmiestnenie --- */

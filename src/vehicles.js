@@ -93,6 +93,7 @@ function vehBoardTake(V){
   if(V.v>4.5){ showMsg('Ide príliš rýchlo – počkaj, kým spomalí',1700); return false; }
   const F=FOOT, o=V.o, key=V.take(); if(!key) return true;
   if(F.left && !F.left.C && F.left.key===key) footLeftClear();
+  const K=CAR_MODELS[key] && CAR_MODELS[key].kit; if(K){ dmgRepair(K.group); dmgCopy(o.g||o.mesh||(o.K && o.K.group),K.group,o.h); }      // nabúrané vozidlo ostane nabúrané
   const same=carKey===key; footSwapInto({ key, x:o.x, z:o.z, h:o.h, y:surfaceH(o.x,o.z,car.y).h });
   if(same){ F.left=null; carGroup.visible=true; }          // rovnaký model stojí len raz
   if(CAR.enter) CAR.enter();

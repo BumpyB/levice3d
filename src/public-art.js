@@ -486,7 +486,7 @@ const ART_POINTS2=[
   [ 'gitara',    4.5, ()=>artByStreet('Z. Nejedlého',8,12,[48.20860,18.60180]) ],// pred internátom na Z. Nejedlého (odhad rešerše)
   [ 'matka',     4.5, ()=>artNearLL(48.2127357,18.5955705,10) ],   // OSM 13256103534 – kamenné dielo na Dopravnej
   [ 'dievcata',  3.2, ()=>artNearLL(48.2155090,18.6039760,14) ],   // súsošie troch dievčat – Mestský park (rešerša)
-  [ 'ryba',      4.0, ()=>artNearLL(48.2153910,18.6044150,12) ],   // ryba na pieskovisku – ihrisko Čarovná rybka (rešerša)
+  [ 'ryba',      8.3, ()=>({ x:PRK_FISH.x, z:PRK_FISH.z }) ],   // mozaiková ryba – ihrisko Čarovná rybka, model je v park.js
   [ 'rybnicky',  4.0, ()=>artNearLL(48.2060500,18.6125000,16) ],   // Rybníky III. vedľa obchodu (zastávka Koruna)
   [ 'mozaika',   4.0, ()=>({ x:project(...ART_MOS_HRAD.c).x, z:project(...ART_MOS_HRAD.c).z }) ],   // OSM way 1490770461 – pri buste Kittenbergera; fotka od používateľa (body 13664175105/6 ~170 m západne nesedia)
   [ 'hodiny',    2.4, ()=>artByStreet('M. R. Štefánika',13,20,[48.21600,18.59950]) ],// tzv. slnečné hodiny (odhad)
@@ -1330,65 +1330,6 @@ function artMosaicTex(seed,cols,n,rep){
   const t=new THREE.CanvasTexture(cv); t.wrapS=t.wrapT=THREE.RepeatWrapping;
   if(rep) t.repeat.set(rep[0],rep[1]);
   t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t;
-}
-
-/* ================================================================
-   MOZAIKOVÁ RYBA NA PIESKOVISKU – mestský park, ihrisko Čarovná rybka
-   (Levice). Podklad: galéria MY SME „(Ne)známe sochy v Leviciach“
-   („Umeleckým dielom je aj ryba na pieskovisku v parku“, J. Némethová)
-   a fotografia klenby z rešerše. Autor, rok a rozmery nie sú uvedené –
-   nezistené.
-   Podľa fotiek: veľká hracia plastika (~5 m) – mozaiková klenba z
-   nepravidelných trojuholníkových kamienkov (béžová, modrá, okrová,
-   tehlová) s dvoma kruhovými tunelmi (modrý rám, biena obruba), cez
-   ne deti preliezajú do vnútra s pieskom; na chrbte oranžová kovová
-   koruna s hrotmi a tenkými modrými drôtmi so špirálkami, za ňou
-   červené kovové rebrá a mozaiková chvostová plutva.
-   Odhady: rozmery, farebnosť mozaiky, poloha (súradnica z rešerše).
-   ================================================================ */
-function artBuildRyba(){
-  const sp=artSeed('ryba');
-  const P=artPlace({ x:sp.x, z:sp.z },{ x:sp.fx, z:sp.fz }), G=P.G;
-  const sandM=new THREE.MeshLambertMaterial({ color:0xd6c193 }); sandM.userData.shared=true;
-  const sand=new THREE.Mesh(new THREE.CylinderGeometry(3.6,3.6,.10,22),sandM); sand.position.y=.05; sand.receiveShadow=true; G.add(sand);
-  const cols=['#e6e0d2','#cfc6b2','#b9c7d6','#7c9bc4','#3f5d92','#c98d63','#a85a44','#d8b95a','#8fa89a','#efe9dd','#9c8fa0'];
-  const bodyM=new THREE.MeshLambertMaterial({ map:artMosaicTex(241,cols,520,[2,2]) }); bodyM.userData.shared=true;
-  // tel – mozaiková klenba (deti preliezajú kruhovými tunelmi)
-  const dome=new THREE.Mesh(new THREE.SphereGeometry(2.05,20,12,0,Math.PI*2,0,Math.PI*.62),bodyM);
-  dome.position.set(.15,.10,0); dome.scale.set(1.15,.92,1.0); dome.castShadow=true; dome.receiveShadow=true; G.add(dome);
-  const blueM=new THREE.MeshLambertMaterial({ map:artMosaicTex(251,['#3f5d92','#5d7fb0','#2b4472','#8fa6c8','#c9d3e0'],320,[1,1]) });
-  blueM.userData.shared=true;
-  const darkM=new THREE.MeshLambertMaterial({ color:0x2b2823, side:THREE.DoubleSide }); darkM.userData.shared=true;
-  for(const s of [-1,1]){                                                        // kruhové otvory s modrým rámom
-    const t=new THREE.Mesh(new THREE.TorusGeometry(.78,.15,8,18),blueM);
-    t.position.set(.15+s*.35,.72,.98); t.rotation.x=.16; t.castShadow=true; G.add(t);
-    const h=new THREE.Mesh(new THREE.CylinderGeometry(.74,.74,.9,16,1,true),darkM);
-    h.position.set(.15+s*.35,.72,.55); h.rotation.x=Math.PI/2; G.add(h);
-  }
-  // mozaiková chvostová plutva vzadu
-  const tail=new THREE.Mesh(new THREE.BoxGeometry(.16,1.45,1.05),bodyM);
-  tail.position.set(-2.05,1.10,0); tail.rotation.set(0,0,.30); tail.castShadow=true; G.add(tail);
-  // oranžová kovová koruna na chrbte
-  const org=new THREE.MeshPhongMaterial({ color:0xdc6a1c, specular:0x1a1208, shininess:20, flatShading:true }); org.userData.shared=true;
-  const band=new THREE.Mesh(new THREE.CylinderGeometry(.92,1.02,.34,14),org); band.position.set(.15,2.30,0); band.castShadow=true; G.add(band);
-  for(let i=0;i<5;i++){ const a=i/5*Math.PI*2;
-    const c=new THREE.Mesh(new THREE.ConeGeometry(.28,.72,4),org);
-    c.position.set(.15+Math.cos(a)*.78,2.75,Math.sin(a)*.78); c.rotation.set(Math.sin(a)*.22,0,-Math.cos(a)*.22); c.castShadow=true; G.add(c);
-    const rod=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.5,5),new THREE.MeshLambertMaterial({ color:0x3f74b5 }));
-    rod.material.userData.shared=true; rod.position.set(.15+Math.cos(a)*.78,3.28,Math.sin(a)*.78); G.add(rod);
-    const sp2=new THREE.Mesh(new THREE.TorusGeometry(.10,.022,6,10),rod.material);      // modrá špirála na drôte
-    sp2.position.set(.15+Math.cos(a)*.78,3.52,Math.sin(a)*.78); sp2.rotation.x=Math.PI/2; G.add(sp2);
-  }
-  // červené rebrá (kovový oblúk za rybou)
-  const red=new THREE.MeshPhongMaterial({ color:0xa7261f, specular:0x180b09, shininess:22, flatShading:true }); red.userData.shared=true;
-  for(let i=0;i<4;i++){ const rr=2.5-i*.30;
-    const a=new THREE.Mesh(new THREE.TorusGeometry(rr,.075,7,20,Math.PI*.92),red);
-    a.position.set(-1.30-i*.46,.10,0); a.rotation.set(0,Math.PI/2,-.12); a.castShadow=true; G.add(a); }
-  const fin=new THREE.Mesh(new THREE.BoxGeometry(.07,1.20,.62),red); fin.position.set(-.70,2.05,0); fin.rotation.z=.24; fin.castShadow=true; G.add(fin);
-  const eyeM=new THREE.MeshLambertMaterial({ color:0x2c2a26 }); eyeM.userData.shared=true;
-  for(const s of [-1,1]){ const e=new THREE.Mesh(new THREE.SphereGeometry(.11,8,6),eyeM); e.position.set(1.95,1.15,s*.66); G.add(e); }
-  artBarrier(sp.x,sp.z,4.4,4.4,0,'ryba-park',P.gy+3.6);
-  console.log('Mozaiková ryba na pieskovisku (mestský park): '+Math.round(sp.x)+','+Math.round(sp.z));
 }
 
 /* ================================================================

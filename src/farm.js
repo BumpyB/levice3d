@@ -62,7 +62,7 @@ function farmTireMat(){ return farmMat(0x232323); }
 function buildCombineModel(){
   const G=new THREE.Group(), P=farmParts();
   const green=farmMat(0xadcb2a), green2=farmMat(0x8fae1e), white=farmMat(0xe9ebe6), grey=farmMat(0x8a8f94), dark=farmMat(0x3a3d40), black=farmMat(0x161616),
-        red=farmMat(0xd3261b), glass=new THREE.MeshPhongMaterial({ color:0x4f6b7c, specular:0x99aabb, shininess:60, transparent:true, opacity:.55, depthWrite:false }),
+        red=farmMat(0xd3261b), glass=new THREE.MeshPhongMaterial({ name:'glass', color:0x4f6b7c, specular:0x99aabb, shininess:60, transparent:true, opacity:.55, depthWrite:false }),
         yel=farmMat(0xd8c447), tire=farmTireMat();
   // spodná časť tela (zelená), sivý pás pri zemi
   P.box(green, 2.3, 1.5, 5.3, 0, 1.6, -1.55);
@@ -172,6 +172,7 @@ function buildCombineModel(){
   for(const sd of [-1,1]){ const s=farmGlowSprite(0xfff3d8, 1.1); s.position.set(sd*.9, cy+1.62, cz-.95); G.add(s); lights.push(s); }
   // zadné červené svetlá
   for(const sd of [-1,1]){ const s=farmGlowSprite(0xff2a1c, .7); s.position.set(sd*1.0, 2.0, -4.95); G.add(s); lights.push(s); s.userData.tail=true; }
+  dmgMark(G,'b',true,[...wheels,reel,auger,stream]);
   return { g:G, wheels, steer, reel, auger, stream, beacon, bGlow, lights };
 }
 
@@ -181,7 +182,7 @@ function buildZetorModel(){
   const G=new THREE.Group(), P=farmParts();
   const red=farmMat(0xd81f15), black=farmMat(0x141414), dark=farmMat(0x2c2c2c), grey=farmMat(0x6c6e70), chrome=farmMat(0xcfcfcf),
         redD=farmMat(0xd81f15,{ side:THREE.DoubleSide }), tire=farmTireMat(),
-        glass=new THREE.MeshPhongMaterial({ color:0x5c7080, specular:0x99aabb, shininess:60, transparent:true, opacity:.4, depthWrite:false }),
+        glass=new THREE.MeshPhongMaterial({ name:'glass', color:0x5c7080, specular:0x99aabb, shininess:60, transparent:true, opacity:.4, depthWrite:false }),
         lamp=new THREE.MeshLambertMaterial({ color:0xf4f4ee, emissive:0x000000 });
   // rám a motor (čierne), kapota (červená), maska (čierna s mriežkou), predné závažie
   P.box(black, .72, .55, 2.5, 0, .78, 1.35);
@@ -250,6 +251,7 @@ function buildZetorModel(){
   for(const x of [-.14,.14]){ const s=farmGlowSprite(0xfff1d6, 1.0); s.position.set(x,1.42,2.78); G.add(s); lights.push(s); }
   for(const sd of [-1,1]){ const s=farmGlowSprite(0xfff1d6, .9); s.position.set(sd*.38,y1+.11,.84); G.add(s); lights.push(s); }
   for(const sd of [-1,1]){ const s=farmGlowSprite(0xff2a1c, .55); s.position.set(sd*.82,1.25,-.62); s.userData.tail=true; G.add(s); lights.push(s); }
+  dmgMark(G,'b',true,wheels);
   return { g:G, wheels, steer, beacon, bGlow, lights, lamp };
 }
 
@@ -291,6 +293,7 @@ function buildTrailerModel(){
   for(const sd of [-1,1]){ const w=farmWheel(.45,.3,0x5a5f58,.55,14,tire); w.position.set(sd*.92,.45,0); front.add(w); wheels.push(w); }
   for(const sd of [-1,1]){ const w=farmWheel(.45,.3,0x5a5f58,.55,14,tire); w.position.set(sd*.92,.45,-3.3); G.add(w); wheels.push(w); }
   const lights=[]; for(const sd of [-1,1]){ const s=farmGlowSprite(0xff2a1c,.5); s.position.set(sd*1.0,.95,-4.5); s.userData.tail=true; G.add(s); lights.push(s); }
+  dmgMark(G,'b',true,[front,load,...wheels]);
   return { g:G, front, wheels, load, lights };
 }
 
@@ -414,7 +417,7 @@ function farmCombineSpawn(C, ox, oz, rmin, rmax){
     const P=C.pts, s0=P[P.length-1].c*Math.random()*.6, A=farmPointAt(P,s0);
     if(!farmHidden(A.x,A.z)) continue;
     C.s=s0; C.x=A.x; C.z=A.z; C.h=Math.atan2(A.b.z-A.a.z,A.b.x-A.a.x); C.v=0; C.y=groundH(C.x,C.z);
-    C.done=false; C.idleT=0; C.augerA=0; C.augerOut=false; C.active=true; C.g.visible=true;
+    C.done=false; C.idleT=0; C.augerA=0; C.augerOut=false; C.active=true; C.g.visible=true; dmgRepair(C.g);
     C.wantTractor=farmJet() || Math.random()<.6;   // traktor s vlečkou chodí ku kombajnu len niekedy (zo stíhačky pri každom, kde je voľný traktor)
     return true; }
   return false;
@@ -491,7 +494,7 @@ function farmTractorRoadSpawn(T){
   return false;
 }
 function farmActivate(T){
-  T.active=true; T.g.visible=true; T.tr.g.visible=T.trailer; T.steerA=0; T.stuckT=0;
+  dmgRepair(T.g); dmgRepair(T.tr.g); T.active=true; T.g.visible=true; T.tr.g.visible=T.trailer; T.steerA=0; T.stuckT=0;
   // vlečka rovno za traktorom
   const fx=Math.cos(T.h), fz=Math.sin(T.h);
   T.tF.x=T.x-fx*3.25; T.tF.z=T.z-fz*3.25; T.tR.x=T.tF.x-fx*3.3; T.tR.z=T.tF.z-fz*3.3; T.trY=T.y;
@@ -705,7 +708,7 @@ function farmBodies(){
   for(const C of FARM.combines) if(C.active){ add(C.x,C.z,C.h,-.6,4.6,1.55,C.y,C); add(C.x,C.z,C.h,3.6,1.05,2.15,C.y,C); }
   for(const T of FARM.tractors){ if(!T.active) continue;
     add(T.x,T.z,T.h,T.cz,T.hl,T.hw,T.y,T);
-    if(T.trailer && T.hB!==undefined) add(T.tF.x,T.tF.z,T.hB,-1.75,2.75,1.2,T.y,T); }
+    if(T.trailer && T.hB!==undefined) { add(T.tF.x,T.tF.z,T.hB,-1.75,2.75,1.2,T.y,T); out[out.length-1].tr=true; } }
   return out;
 }
 // zrážka hráča so strojmi: stroje sú ťažké a stoja pevne, auto sa odrazí
@@ -726,7 +729,7 @@ function farmCollide(){
     const V=b.V, vx=Math.cos(V.h)*V.v, vz=Math.sin(V.h)*V.v, vn=(car.vx-vx)*wx+(car.vz-vz)*wz;
     if(vn>=0) continue;
     const bk=physBounce(1.4); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz;   // ťažké vozidlo hráča sa neodrazí
-    if(-vn>3) thud(Math.min(1,-vn/14));
+    if(-vn>3) thud(Math.min(1,-vn/14)); dmgBody(b,b.tr? V.tr.g : V.g,cx,cy,wx,wz,-vn*.5,b.y);
     if(-vn>2 && V.v!==undefined){ V.v*=.3; if(V.isCombine) V.waitT=2; }
   }
 }

@@ -493,7 +493,8 @@ function footBoxPush(B,R,bounce){
   if(d<1e-6){ const px=B.hl-Math.abs(lx), py=B.hw-Math.abs(ly); if(px<py){ ex=Math.sign(lx)||1; ey=0; d=-px; } else { ex=0; ey=Math.sign(ly)||1; d=-py; } }
   else { ex/=d; ey/=d; }
   const push=R-d, wx=ex*fx-ey*fz, wz=ex*fz+ey*fx; car.x+=wx*push; car.z+=wz*push;
-  const vn=car.vx*wx+car.vz*wz; if(vn<0){ car.vx-=vn*(1+bounce*.3)*wx; car.vz-=vn*(1+bounce*.3)*wz; if(-vn>4 && !FOOT.on) thud(Math.min(1,-vn/15)); }
+  const vn=car.vx*wx+car.vz*wz; if(vn<0){ car.vx-=vn*(1+bounce*.3)*wx; car.vz-=vn*(1+bounce*.3)*wz; if(-vn>4 && !FOOT.on) thud(Math.min(1,-vn/15));
+    if(!FOOT.on && !B.M){ const K=!B.g && B.key && CAR_MODELS[B.key] && CAR_MODELS[B.key].kit; dmgBody(B,B.g||(K && K.group),cx,cy,wx,wz,-vn*.6,B.y); } }      // opustené auto, záchranári, vozidlo misie; vrak (B.M) už nie
 }
 // za jazdy: opustené auto je prekážka (volá main.js cez physStaticCollide – kruhy vozidla)
 function footLeftCollide(R){ if(FOOT.left) footBoxPush(FOOT.left,R,1.2); }
