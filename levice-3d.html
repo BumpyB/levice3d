@@ -1356,6 +1356,44 @@
       padding: 6px 8px;
     }
 
+    #mpPick {
+      margin-top: 6px;
+    }
+
+    #mpPick button {
+      min-width: 0;
+      padding: 6px 8px;
+    }
+
+    #mpMore label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      margin-top: 8px;
+      font-size: 13px;
+    }
+
+    #mpName {
+      flex: 1;
+      min-width: 0;
+      padding: 7px 10px;
+      font: 700 14px Segoe UI, sans-serif;
+      color: #fff;
+      background: rgba(255, 255, 255, .1);
+      border: 1px solid rgba(255, 255, 255, .3);
+      border-radius: 8px;
+      user-select: text;
+      -webkit-user-select: text;
+    }
+
+    #mpMore small {
+      display: block;
+      margin-top: 6px;
+      font-size: 11px;
+      line-height: 1.35;
+      opacity: .75;
+    }
+
     #heroPick {
       margin-top: 6px;
     }
@@ -3432,6 +3470,7 @@
         <div>Čas jazdy <b id="drvT">0:00</b></div>
         <div id="altRow">Nadm. výška <b id="alt">–</b></div>
         <div class="nohist">Zrazení chodci <b id="hits">0</b></div>
+        <div id="mpRow" style="display:none">🌐 Hráči online <b id="mpN"></b></div>
       </div>
       <div id="thrBar">
         <div id="thrFill"></div>
@@ -3553,6 +3592,12 @@
       <div class="pick" id="timePick"></div>
       <div class="pickHint">Postava<span class="kbOnly"> · P</span></div>
       <div class="pick" id="heroPick"></div>
+      <div id="mpBox" style="display:none">
+        <div class="pickHint">Hráči</div>
+        <div class="pick" id="mpPick"></div>
+        <div id="mpMore"><label>Prezývka <input id="mpName" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
+          <small>Ostatní uvidia tvoju prezývku a polohu v hre. Denná doba a ročné obdobie sú online pre všetkých rovnaké, premávku má každý svoju.</small></div>
+      </div>
       <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
       </div>
       <div id="placeCap"></div>
@@ -5704,6 +5749,7 @@
   <script src="src/park.js"></script>
   <script src="src/sporitelna.js"></script>
   <script src="src/pervitin.js"></script>
+  <script src="src/multiplayer.js"></script>
   <script src="src/main.js"></script>
 </body>
 

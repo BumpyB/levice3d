@@ -635,6 +635,7 @@ function loopStep(tms){
   jetHudDraw();   // HUD stíhačky (zameriavač, sklon, náklon) – po konečnej polohe kamery
   updateTiles(car.x, car.z, Math.max(.5, Math.min((IS_TOUCH? 2 : 3), 6-(performance.now()-LOOP_T0)))+(JET.on || carAloft()? 2 : 0));   // dostavba dlaždíc okolo auta – menej, keď táto snímka už mala veľa práce; stíhačka letí rýchlo – viac času
   updateHorizon(dt);
+  mpUpdate(dt);   // ostatní hráči online a spoločný čas (multiplayer.js) – pred dnUpdate
   dnUpdate(dt, state==='drive');   // deň a noc (cyklus beží len počas jazdy)
   updateSky(dt); zimUpdate(dt); xmsUpdate(dt);   // sneh a vločky (winter.js) – po dnUpdate
   if(!HIST.on){ updateAirliners(dt, state!=='paused'); alnHit(); }   // dopravné lietadlá vo výške (airliners.js)
@@ -889,7 +890,7 @@ async function boot(){
     const signPre=new THREE.Mesh(new THREE.PlaneGeometry(1,1), citySignMat('Levice','','',false)); signPre.receiveShadow=true; scene.add(signPre);   // tabuľa obce vznikne až s dlaždicou – shader vopred
     jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     scene.remove(signPre); signPre.geometry.dispose(); memKeepPrograms();
-    buildTimePick(); buildQualPick(); buildFilmPick(); buildZimPick();
+    buildTimePick(); buildQualPick(); buildFilmPick(); buildZimPick(); mpMenuInit();
     menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
     memFreeBldTex(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
     setLoad(100,'Hotovo!');

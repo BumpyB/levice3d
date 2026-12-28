@@ -2,3 +2,5 @@
 dist/
 __pycache__/
 tools/voice-models/
+.wrangler/
+node_modules/

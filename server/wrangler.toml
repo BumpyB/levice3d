@@ -1,0 +1,17 @@
+# Levice 3D – server pre hru viacerých hráčov (Cloudflare Workers + Durable Object, stačí bezplatný účet)
+# nasadenie:  cd server && npx wrangler@4 login && npx wrangler@4 deploy
+name = "levice3d-online"
+main = "worker.js"
+compatibility_date = "2026-10-01"
+
+[vars]
+# stránky, z ktorých sa dá pripojiť (oddelené čiarkou); file:// a localhost sú povolené vždy
+ORIGINS = "https://bumpyb.github.io"
+
+[[durable_objects.bindings]]
+name = "MIESTNOST"
+class_name = "Miestnost"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Miestnost"]
