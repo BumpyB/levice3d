@@ -132,7 +132,7 @@ function physWorld(dt, onR) {
     const drop = () => { const k = (bc.s.hw + 1.8) / bc.d; return sb.h - groundH(car.x - bc.ox + bc.ox * k, car.z - bc.oz + bc.oz * k) > 1; };
     if (bc.d > lim && (!atEnd || drop()) && !surfPadAt(car.x, car.z)) {   // na plac pri moste (SURF_PADS) sa dá zísť – zábradlie tam nie je
       const nx = bc.ox / bc.d, nz = bc.oz / bc.d, push = bc.d - lim; car.x -= nx * push; car.z -= nz * push;
-      const vn = car.vx * nx + car.vz * nz; if (vn > 0) { car.vx -= vn * 1.4 * nx; car.vz -= vn * 1.4 * nz; }
+      const vn = car.vx * nx + car.vz * nz; if (vn > 0) { const k = physWallK(vn); car.vx -= vn * k * nx; car.vz -= vn * k * nz; }
     }
   }
   // zrážky s budovami: dlhé vozidlá (autobus, kamión, kombajn) sa skúšajú vo viacerých kruhoch pozdĺž osi (CAR.colOffs, cars.js)
@@ -149,7 +149,7 @@ function physWorld(dt, onR) {
       let nx = car.x - c.x, nz = car.z - c.z; const L = Math.hypot(nx, nz) || 1; nx /= L; nz /= L;
       car.x = c.x + nx * (s.hw + 1.2); car.z = c.z + nz * (s.hw + 1.2);
       const vn = car.vx * nx + car.vz * nz;
-      if (vn < 0) { car.vx -= vn * 1.3 * nx; car.vz -= vn * 1.3 * nz; }
+      if (vn < 0) { const k = physWallK(vn); car.vx -= vn * k * nx; car.vz -= vn * k * nz; }
     }
   }
   physBorder();
@@ -162,16 +162,16 @@ function physBorder() {
     const nx = best.x - car.x, nz = best.z - car.z, L = Math.hypot(nx, nz) || 1;
     car.edge = true;   // neviditeľná hranica nie je náraz (damage.js)
     car.x += nx / L * Math.min(L + .3, .4 + L * .2); car.z += nz / L * Math.min(L + .3, .4 + L * .2);
-    const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.3; car.vz += nz / L * vn * 1.3; }
+    const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.02; car.vz += nz / L * vn * 1.02; }
     if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá', 2200); }
   }
   // hranice sveta
   const M = 20;
   if (car.x < WORLD.minX + M || car.x > WORLD.maxX - M || car.z < WORLD.minZ + M || car.z > WORLD.maxZ - M) car.edge = true;
-  if (car.x < WORLD.minX + M) { car.x = WORLD.minX + M; car.vx = Math.abs(car.vx) * .4; }
-  if (car.x > WORLD.maxX - M) { car.x = WORLD.maxX - M; car.vx = -Math.abs(car.vx) * .4; }
-  if (car.z < WORLD.minZ + M) { car.z = WORLD.minZ + M; car.vz = Math.abs(car.vz) * .4; }
-  if (car.z > WORLD.maxZ - M) { car.z = WORLD.maxZ - M; car.vz = -Math.abs(car.vz) * .4; }
+  if (car.x < WORLD.minX + M) { car.x = WORLD.minX + M; car.vx = Math.abs(car.vx) * .03; }
+  if (car.x > WORLD.maxX - M) { car.x = WORLD.maxX - M; car.vx = -Math.abs(car.vx) * .03; }
+  if (car.z < WORLD.minZ + M) { car.z = WORLD.minZ + M; car.vz = Math.abs(car.vz) * .03; }
+  if (car.z > WORLD.maxZ - M) { car.z = WORLD.maxZ - M; car.vz = -Math.abs(car.vz) * .03; }
 }
 
 // statické prekážky pre každý kruh vozidla: poloha auta sa dočasne posunie do stredu kruhu, odtlačenie platí pre celé vozidlo
@@ -224,7 +224,7 @@ function physBldCollide(R) {
       if (inside) { nx = -nx; nz = -nz; car.x = mx + nx * R; car.z = mz + nz * R; }
       else { const push = R - md; car.x += nx * push; car.z += nz * push; }
       const vn = car.vx * nx + car.vz * nz;
-      if (vn < 0) { car.vx -= vn * 1.5 * nx; car.vz -= vn * 1.5 * nz; }
+      if (vn < 0) { const k = physWallK(vn); car.vx -= vn * k * nx; car.vz -= vn * k * nz; }
       if (b.pump && vn < 0) fuelPumpHit(b, -vn);               // tankovací stojan vybuchne (fuel.js)
     }
   }
@@ -239,7 +239,7 @@ function physTreeCollide(cR) {
       if (d < Rt && d > 1e-6 && t._kn && knockHit(t, 'tree', t.x, t.z)) continue;   // strom spadne (knock.js)
       if (d < Rt && d > 1e-6) {
         nx /= d; nz /= d; car.x = t.x + nx * Rt; car.z = t.z + nz * Rt;
-        const vn = car.vx * nx + car.vz * nz; if (vn < 0) { car.vx -= vn * 1.5 * nx; car.vz -= vn * 1.5 * nz; }
+        const vn = car.vx * nx + car.vz * nz; if (vn < 0) { const k = physWallK(vn); car.vx -= vn * k * nx; car.vz -= vn * k * nz; }
       }
     }
   }
@@ -259,4 +259,7 @@ function physFlatRepair(dt, n) {
   if ((physFlatRepair.t = (physFlatRepair.t || 0) + dt) > 4) { car.flat = [0, 0, 0, 0]; physFlatRepair.t = 0; showMsg('🔧 Pneumatiky vymenené', 1500); }
 }
 function physPlayerMass() { const CP = CAR.phys; return (CP && CP.mass) || 1; }
-function physBounce(k) { return physPlayerMass() > 1.5 ? 1 : k; }
+function physBounce(k) { if (physPlayerMass() > 1.5) return 1; DMG.wall = 1.3; return 1 + (k - 1) * .2; }
+// náraz do pevnej prekážky: vn = rýchlosť kolmo do nej (záporná). Plechy náraz pohltia, auto pri nej zastane a cukne najviac 0,5 m/s späť – nesmie sa odraziť.
+// DMG.wall: poškodenie a pády BMX boli ladené na skok rýchlosti s odrazom (1,5 × vn), preto si ho o tento rozdiel zväčšia.
+function physWallK(vn) { DMG.wall = 1.4; return 1 + Math.min(.08, .5 / Math.max(.1, Math.abs(vn))); }

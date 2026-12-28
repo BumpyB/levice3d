@@ -889,8 +889,8 @@ function namBuildDituria(){
 // pôvodné miesto. Z nerezového plechu je vajíčko a dve ponúkajúce ruky, z medi (zeleno patinovanej) je plášť,
 // ktorý sa prelýna cez vajce, a odtrhnutý kruhový kryt. Rozmery, náklon aj poloha sú odhad z troch fotiek
 // používateľa: vajce ~1,85 m vysoké, plášť nad neho presahuje ~0,45 m, kruh z malých kockiek má priemer ~3,7 m.
-// Body: prechozí pás OSM (way 41060327) asi 19 m západne od stredu sklenenej rotundy, čelom od OC.
-const NAM_VAJCE={ lat:48.218468, lon:18.606109, tilt:.3, tiltShell:.2, k:1.34, phiMax:2.05, rx:.78, ry:.92 };
+// Poloha: na spojnici stredu sklenenej rotundy s bodom lat/lon, `dC` metrov od stredu (na želanie používateľa bližšie k OC), čelom od OC.
+const NAM_VAJCE={ lat:48.218468, lon:18.606109, dC:12.8, tilt:.3, tiltShell:.2, k:1.34, phiMax:2.05, rx:.78, ry:.92 };
 
 // patinovaná meď – zelené fľaky s hnedými prechodmi (plášť a kryt)
 function vajcePatinaTex(){
@@ -964,12 +964,12 @@ function vajceHand(st){
 }
 
 function namBuildVajce(){
-  const V=NAM_VAJCE, c=project(V.lat,V.lon), C0=project(...NAM_DIT.drum.c);
+  const V=NAM_VAJCE, c=project(V.lat,V.lon), C0=project(...NAM_DIT.drum.c); { const k=V.dC/Math.hypot(c.x-C0.x,c.z-C0.z); c.x=C0.x+(c.x-C0.x)*k; c.z=C0.z+(c.z-C0.z)*k; }
   const h=Math.atan2(c.z-C0.z, c.x-C0.x);                       // čelom od rotundy (smer OC → plastika)
   let g0=1e9, g1=-1e9;
   for(let k=0;k<=8;k++){ const a=k/8*Math.PI*2, v=groundH(c.x+Math.cos(a)*1.85, c.z+Math.sin(a)*1.85);
     g0=Math.min(g0,v); g1=Math.max(g1,v); }
-  const y0=(g0+g1)/2, fx=Math.cos(h), fz=Math.sin(h);
+  const y0=g1+.09, fx=Math.cos(h), fz=Math.sin(h);      // podstavec nad dlažbu, inak ostane utopený
   const G=new THREE.Group(); G.position.set(c.x,y0,c.z); G.rotation.y=Math.PI/2-h; scene.add(G);
   const st=new THREE.MeshPhongMaterial({ color:0xd6dbdf, specular:0xffffff, shininess:150, flatShading:true });
   const cu=new THREE.MeshPhongMaterial({ map:vajcePatinaTex(), specular:0x24352e, shininess:22, flatShading:true, side:THREE.DoubleSide });
@@ -998,10 +998,10 @@ function namBuildVajce(){
   sh.castShadow=true; SG.add(sh);
   const disc=new THREE.Mesh(vajceDiscGeo(.50,1.7),cu);
   disc.position.set(.22,cy+.26,V.rx*.78); disc.rotation.set(-.46,-.18,.08); disc.castShadow=true; SG.add(disc);
-  // kolízia (chodec ani auto neprejde), plastika je viditeľná aj pre stíhačku
+  // kolízia len po obryse sochy, nízky podstavec sa dá prejsť (chodec ani auto cez sochu neprejde), plastika je viditeľná aj pre stíhačku
   const P=(s,w)=>({ x:c.x+fx*s-fz*w, z:c.z+fz*s+fx*w });
-  const pb={ pts:[P(-1.85,-1.85),P(1.85,-1.85),P(1.85,1.85),P(-1.85,1.85)], cx:c.x, cz:c.z, area:13.7, levels:0,
-    type:'barrier', noRender:true, id:'vajce', rad:2.2, yT:y0+2.2 };
+  const pb={ pts:[...Array(10)].map((_,k)=>P(Math.cos(k*Math.PI/5)*1.15,Math.sin(k*Math.PI/5)*1.3)), cx:c.x, cz:c.z, area:4.4, levels:0,
+    type:'barrier', noRender:true, id:'vajce', rad:1.4, yT:y0+2.2 };
   if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(c.x,c.z,pb);
 }
 

@@ -621,7 +621,7 @@ function truckCollide(){
     const vx=Math.cos(b.V.h)*b.V.v, vz=Math.sin(b.V.h)*b.V.v, vn=(car.vx-vx)*wx+(car.vz-vz)*wz;
     if(vn>=0) continue;
     const bk=physBounce(1.5); car.vx-=vn*bk*wx; car.vz-=vn*bk*wz;                // kamión je ťažký, auto sa odrazí (ťažké vozidlo hráča nie)
-    if(-vn>3) thud(Math.min(1,-vn/16)); dmgBody(b,b.cab? b.V.g : b.V.tg,cx,cy,wx,wz,-vn*.5,b.y);
+    if(-vn>3) thud(Math.min(1,-vn/16),'heavy'); dmgBody(b,b.cab? b.V.g : b.V.tg,cx,cy,wx,wz,-vn*.5,b.y);
     if(-vn>4) b.V.v*=.5;
   }
 }

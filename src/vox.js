@@ -1,7 +1,7 @@
 'use strict';
 // Levice 3D – hovorené slovo: hlasy postáv príbehu, chodcov, cyklistov a policajného amplióna + titulky
 /* Nahrávky sú v data/vox.js (window.LEVICE_VOX = { kľúč: mp3 base64 }), kľúč je odtlačok „hlas|text“, takže zmena textu len vyžaduje
-   novú nahrávku tej jednej vety (tools/voices.py, bez modelov tools/vox_espeak.py). Keď nahrávka chýba, beží aspoň titulok s dĺžkou podľa textu. */
+   novú nahrávku tej jednej vety (tools/voices_omni.py, bez modelov tools/vox_espeak.py). Keď nahrávka chýba, beží aspoň titulok s dĺžkou podľa textu. */
 const VOX={ D:window.LEVICE_VOX||{}, buf:new Map(), src:null, nz:null, sub:null, subT:0, last:0, duck:1, busyT:0 };
 function voxKey(who, text){
   const s=unescape(encodeURIComponent(who+'|'+text)); let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619)>>>0; } return h.toString(36);

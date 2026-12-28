@@ -171,14 +171,19 @@ function fuelCanopy(F, br){
     else { const pq=namCcw(q); slab(B,pq,yl+.25,1); slab(B,pq,yl,-1); for(const e of namEdges(pq,o.cx,o.cz)) chQuad(B,[e.c.x,yl,e.c.z],[e.a.x,yl,e.a.z],[e.a.x,yl+.25,e.a.z],[e.c.x,yl+.25,e.c.z],[e.nx,0,e.nz],[[0,0],[1,0],[1,1],[0,1]]); chMesh(B,m); } }
   return { x:o.cx, z:o.cz };
 }
+// plocha presne po teréne tesne pod úrovňou kolies (POOL_Y); hĺbku nezapisuje, o poradí nad cestami rozhoduje renderOrder – vyššia plocha by odrezala spodok pneumatík
+function fuelDrape(B, poly, uv){
+  for(const t of THREE.ShapeUtils.triangulateShape(poly.map(p=>new THREE.Vector2(p.x,p.z)),[])) groundPieces(t.map(i=>[poly[i].x,poly[i].z]),L=>{
+    for(let k=1;k<L.length-1;k++) for(const p of [L[0],L[k],L[k+1]]){ B.pos.push(p[0],groundH(p[0],p[1])+POOL_Y,p[1]); B.nrm.push(0,1,0); const q=uv(p[0],p[1]); B.uv.push(q[0],q[1]); } });
+}
 // asfalt celej stanice a svetlejší betón pod prístreškom – pás po teréne, prekryje obrubníky obslužných ciest z OSM
 function fuelPad(F){
   const tex=(k,base,r0)=>{ if(FUEL_ST.M[k]) return FUEL_ST.M[k]; const t=new THREE.CanvasTexture(texCanvas(256,256,(g,w,h)=>{ const r=artRnd(r0); g.fillStyle=base; g.fillRect(0,0,w,h);
       for(let i=0;i<2600;i++){ g.globalAlpha=.10+r()*.16; g.fillStyle=r()<.5?'#2f3235':'#c9c9c4'; g.fillRect(r()*w,r()*h,1.5,1.5); } for(let i=0;i<7;i++){ g.globalAlpha=.07; g.fillStyle='#1b1c1e'; g.beginPath(); g.ellipse(r()*w,r()*h,8+r()*18,5+r()*12,r()*3,0,7); g.fill(); }
       if(k==='padC'){ g.globalAlpha=.35; g.strokeStyle='#6d6e6c'; g.lineWidth=2; g.strokeRect(0,0,w,h); } })); t.wrapS=t.wrapT=THREE.RepeatWrapping; t.anisotropy=8;
-    return FUEL_ST.M[k]=new THREE.MeshLambertMaterial({ map:t, polygonOffset:true, polygonOffsetFactor:k==='padC'?-6:-4, polygonOffsetUnits:k==='padC'?-6:-4 }); };
-  const put=(poly,y,m)=>{ const B={ pos:[], nrm:[], uv:[] }; lztDrape(B,poly,4,y,(x,z)=>[x/5,z/5]); const q=lztMesh(B,m); if(q && q.isObject3D && !q.parent) scene.add(q); if(q){ q.castShadow=false; q.receiveShadow=true; } };
-  put(F.P,ROAD_Y+.035,tex('padA','#6f7275',311)); if(F.C) put(F.C,ROAD_Y+.055,tex('padC','#a7a7a2',313));
+    return FUEL_ST.M[k]=new THREE.MeshLambertMaterial({ map:t, depthWrite:false, polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:-8 }); };
+  const put=(poly,ord,m)=>{ const B={ pos:[], nrm:[], uv:[] }; fuelDrape(B,poly,(x,z)=>[x/5,z/5]); const q=lztMesh(B,m,ord); if(q && q.isObject3D && !q.parent) scene.add(q); if(q){ q.castShadow=false; q.receiveShadow=true; } };
+  put(F.P,5.2,tex('padA','#6f7275',311)); if(F.C) put(F.C,5.4,tex('padC','#a7a7a2',313));
 }
 function fuelPylon(F, br){
   if(!F.pylon) return; let x=F.x+F.pylon[0], z=F.z+F.pylon[1], nr=nearestRoad(x,z); if(nr){ const need=nr.seg.hw+1.6; if(nr.d<need){ const l=Math.hypot(x-nr.x,z-nr.z)||1, dx=(x-nr.x)/l, dz=(z-nr.z)/l; x+=dx*(need-nr.d); z+=dz*(need-nr.d); } }
@@ -199,9 +204,9 @@ function fuelNight(lo){
 // kruh svetla po teréne okolo prístrešku (viditeľný len v noci)
 function fuelSpill(F){
   if(!FUEL_ST.spill){ const t=new THREE.CanvasTexture(texCanvas(128,128,g=>{ const r=g.createRadialGradient(64,64,0,64,64,64); r.addColorStop(0,'rgba(255,250,232,.9)'); r.addColorStop(.5,'rgba(255,246,220,.45)'); r.addColorStop(1,'rgba(255,240,205,0)'); g.fillStyle=r; g.fillRect(0,0,128,128); }));
-    const m=new THREE.MeshBasicMaterial({ map:t, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-8, polygonOffsetUnits:-8 }); m.userData.glow=true; m.visible=false; FUEL_ST.spill=m; }
+    const m=new THREE.MeshBasicMaterial({ map:t, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:-12 }); m.userData.glow=true; m.visible=false; FUEL_ST.spill=m; }
   const o=footprintOBB(namCcw(F.C),Math.abs(polyArea(F.C))), a=o.a+9, b=o.b+9, at=(u,v)=>({ x:o.cx+o.ux*u-o.uz*v, z:o.cz+o.uz*u+o.ux*v }), B={ pos:[], nrm:[], uv:[] };
-  lztDrape(B,[at(-a,-b),at(a,-b),at(a,b),at(-a,b)],3,ROAD_Y+.09,(x,z)=>{ const dx=x-o.cx, dz=z-o.cz; return [(dx*o.ux+dz*o.uz)/(2*a)+.5,(-dx*o.uz+dz*o.ux)/(2*b)+.5]; });
+  fuelDrape(B,[at(-a,-b),at(a,-b),at(a,b),at(-a,b)],(x,z)=>{ const dx=x-o.cx, dz=z-o.cz; return [(dx*o.ux+dz*o.uz)/(2*a)+.5,(-dx*o.uz+dz*o.ux)/(2*b)+.5]; });
   const q=lztMesh(B,FUEL_ST.spill,2); q.receiveShadow=false;
 }
 function buildFuel(){

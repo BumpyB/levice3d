@@ -1,5 +1,5 @@
 'use strict';
-// Levice 3D – poľnohospodárske stroje: kombajn CLAAS Medion 310 (žne len na poliach z OSM, v noci so svetlami na streche kabíny)
+// Levice 3D – poľnohospodárske stroje: kombajn CLAAS Medion 310 (žne len na poliach z OSM a len v lete, v noci so svetlami na streche kabíny)
 // a traktor Zetor 7245 4×4 s vlečkou alebo bez – niekedy ide vedľa kombajnu a preberá zrno, inak jazdí po cestách mimo Levíc.
 // Modely sú procedurálne podľa fotiek (predok +z, ľavý bok +x, zem y = 0); časti s rovnakým materiálom sa zlučujú (menej volaní kreslenia).
 const FARM={ ok:false, fields:[], combine:null, combines:[], tractors:[], jetMode:false, initial:false, spot:null, spawnT:0, roadT:4, glowTex:null, dustTex:null, t:0 };
@@ -615,6 +615,8 @@ function updateFarm(dt, live){
   // prepnutie auto ↔ stíhačka: stroje sa rozmiestnia znova (zo stíhačky viac kombajnov okolo letiska)
   if(jet!==FARM.jetMode){ FARM.jetMode=jet; for(const C of FARM.combines) if(C.active) farmCombineDespawn(C); for(const T of FARM.tractors) if(T.active) farmDespawnTractor(T);
     FARM.spawnT=0; FARM.initial=jet; }
+  // v zime sa nežne: žiadne kombajny ani traktory s vlečkou pri nich, traktory na cestách ostávajú
+  if(ZIM.on){ FARM.initial=false; for(const C of FARM.combines) if(C.active) farmCombineDespawn(C); for(const T of FARM.tractors) if(T.active && T.mode!=='road') farmDespawnTractor(T); }
   FARM.t+=dt;
   const on=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.25)/.4)) : 0;
   const nC=jet? FARM.combines.length : IS_TOUCH? 2 : 3, fog=farmFogFar(), far=jet? fog+900 : 1500;   // zo stíhačky zánik až ďaleko za miestom vzniku (fog+100…+600)
@@ -622,7 +624,7 @@ function updateFarm(dt, live){
     // kombajny: vznik na poli mimo dohľadu, zánik ďaleko
     FARM.spawnT-=dt;
     if(FARM.initial){ for(const C of FARM.combines) if(!C.active) farmCombineSpawn(C, car.x, car.z, 300, 3500); FARM.initial=false; FARM.spawnT=1; }
-    else if(FARM.spawnT<=0 && FARM.fields.length){ FARM.spawnT=jet? .5 : 3;
+    else if(!ZIM.on && FARM.spawnT<=0 && FARM.fields.length){ FARM.spawnT=jet? .5 : 3;
       const C=FARM.combines.slice(0,nC).find(C=>!C.active);
       if(C){ if(!jet){ // autom: radšej pred autom tesne za hranicou výhľadu (800 m), aby sa k nemu dalo dôjsť – predtým len mimo dohľadu,
           // teda väčšinou za autom, a hráč od neho odišiel; inak kdekoľvek 150–900 m mimo očí

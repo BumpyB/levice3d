@@ -43,7 +43,7 @@ function bmxGrip(R){
   for(const [i,s] of [[8,1],[9,-1]]){ const g=R.P[i].geometry, P=g.attributes.position, r=.03; for(let j=0;j<P.count;j++){ const y=P.getY(j), t=(-.336-y)/r; if(t<=0) continue; const x=P.getX(j)*s; P.setXY(j,s*((r+x)*Math.cos(t)-r),-.336-(r+x)*Math.sin(t)); } P.needsUpdate=true; g.computeVertexNormals(); }
 }
 function bmxCarKit(){
-  const group=new THREE.Group(), body=new THREE.Group(), bike=bmxBike(0x1f8f8c), R=actMake(ACT_HERO);
+  const group=new THREE.Group(), body=new THREE.Group(), bike=bmxBike(0x1f8f8c), R=heroMake();
   bmxGrip(R); group.name='bmx'; group.add(body); body.add(bike.g); body.add(R.g); group.visible=false; scene.add(group);
   const gun=actHold(R,actProp('gun'),-1), smg=actHold(R,actProp('smg'),-1), muz=new THREE.Object3D(); muz.position.set(0,-PRS.HANDL-.2,.02); gun.parent.add(muz); gun.visible=smg.visible=false;   // zbraň v pravej ruke (pravé tlačidlo myši)
   BMX.K={ group, body, bike, R, gun, smg, muz }; bmxPose(0,true);
@@ -85,8 +85,8 @@ function bmxDrive(dt){
   else bmxGround(dt,I,rel,smooth);
   // prekážky: rýchlosť pred nárazom a po ňom – prudká zmena = pád
   const vx0=car.vx, vz0=car.vz;
-  if(!B.gr) physWorld(dt,!offRoad);
-  const dv=Math.hypot(car.vx-vx0,car.vz-vz0);
+  DMG.wall=1; if(!B.gr) physWorld(dt,!offRoad);
+  const dv=Math.hypot(car.vx-vx0,car.vz-vz0)*(DMG.wall||1);
   if(!B.crash && dv>.05){
     if(dv>4.2) bmxCrash(dv,'náraz');
     else if(car.air){ B.vx=car.vx; B.vz=car.vz; } else B.s=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h); }
@@ -199,7 +199,7 @@ function bmxGrind(dt, I, rel){
 function bmxCrash(sp, why){
   const B=BMX; if(B.crash>0) return; const v=Math.min(9,Math.hypot(car.vx,car.vz)*.7);
   B.crash=.001; B.cv={ vx:car.air? B.vx*.7 : car.vx*.8, vz:car.air? B.vz*.7 : car.vz*.8, h:1.0, vh:1.6+sp*.12, roll:0, fwd:0, v, spin:(Math.random()<.5? -1 : 1)*(2+Math.random()*3), a:0, tilt:0 };
-  car.air=false; B.gr=null; B.s=0; NITRO.active=false; B.pitch=angWrap(B.pitch)*.3; bmxNoise('land',1); thud(.5); look.shake=Math.max(look.shake||0,.45);
+  car.air=false; B.gr=null; B.s=0; NITRO.active=false; B.pitch=angWrap(B.pitch)*.3; bmxNoise('land',1); thud(.5,'body'); look.shake=Math.max(look.shake||0,.45);
   if(B.ses) if(B.combo && B.combo.p>0) bmxLine('💥 '+(why? why[0].toUpperCase()+why.slice(1)+' – ' : '')+'kombo '+B.combo.p+' b. stratené',2.2); else bmxLine('💥 '+(why? why[0].toUpperCase()+why.slice(1) : 'Pád'),1.8);
   B.combo=null; bmxClear(); if(typeof voxSay==='function') voxSay('hero',['ow1','ow2','ow3'],{ sub:false });
 }

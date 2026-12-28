@@ -78,8 +78,7 @@ Na mobile a tablete je dotykový joystick a tlačidlá.
 - historická mapa okolia – reambulované listy III. vojenského mapovania z rokov 1920 – 1934: MO SR – TOPÚ Banská Bystrica, SvF STU, GKÚ Bratislava (ZBGIS)
 - farby striech a sídliská – ortofoto © GKÚ, NLC (CC BY 4.0)
 - hlasy postáv, chodcov a policajného amplióna sú **syntetické** – vety nenahovoril žiadny skutočný človek a nenapodobňujú nikoho konkrétneho:
-  - [Regulus by mmmhusto](https://huggingface.co/mmmhusto/Regulus) v4.0 a v5.2 (CC BY-SA 4.0), naučený na dátach [TrePal](https://huggingface.co/datasets/streams-sro/trepal) (© Národná rada SR, spracovanie Streams s.r.o., CC BY 4.0), [FLEURS](https://huggingface.co/datasets/google/fleurs) (Google, CC BY 4.0), [LibriTTS-R](https://huggingface.co/datasets/blabble-io/libritts_r), [HiFi-TTS](https://huggingface.co/datasets/MikhailT/hifi-tts) a VCTK (CC BY 4.0), [DailyTalk](https://github.com/keonlee9420/DailyTalk) (CC BY-SA 4.0), [AISHELL-3](https://huggingface.co/datasets/MatrixStudio/AISHELL-3) (Apache 2.0), [Lili](https://huggingface.co/datasets/vsisik/voice-dataset-lili) a [Mozilla Common Voice](https://commonvoice.mozilla.org) (CC0)
-  - [Piper](https://huggingface.co/rhasspy/piper-voices) – hlasy lili, jirka, imre a anna (CC0)
+  - [OmniVoice](https://huggingface.co/k2-fsa/OmniVoice) (k2-fsa; kód Apache 2.0, **váhy CC BY-NC – nahrávky `data/vox.js` len na nekomerčné použitie**), hlasy postáv sú vymyslené, navrhnuté z opisu
 - hlásenia v kabíne stíhačky – syntéza reči [eSpeak NG](https://github.com/espeak-ng/espeak-ng)
 - hudba (8-bit úryvky): Lava Ruka – Z levických ulíc, Yaku & Esko – Predohra, L.U.Z.A. – Idú po mne (feat. Drvivá Menšina)
 - zvuk BMW M5: nahrávka „BMW M5 E60 – Koza Bobkov Dyno + Custom Exhaust“

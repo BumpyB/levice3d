@@ -46,7 +46,7 @@ function actNumber(txt, y, z, v, s){
   return g;
 }
 
-/* ---------- rozopnutá bunda s nášivkami, tričko s lebkou, šiltovka nakrivo (Dodo) ---------- */
+/* ---------- rozopnutá bunda s nášivkami, tričko s lebkou, šiltovka nakrivo (Joško) ---------- */
 const actRGB=h=>{ const c=new THREE.Color(h); return [c.r,c.g,c.b]; };
 // hĺbka predku bundy v bode (x,y)
 function actFrontJ(x, y){
@@ -91,7 +91,7 @@ function actFlatCap(add, col, hair){
 function actMake(o){
   const L=prsLook(o), K=prsKit(2), by=Array.from({ length:15 },()=>[]), W=new THREE.Color(0xffffff), H=new THREE.Color(o.hair||0x2a1d14);
   const add=(i,g,c,m)=>by[i].push({ g, c:c||W, m });
-  for(const [k,i,c] of PRS_PARTS) if(K[k]) add(k==='shoe'? i+7 : k==='hand' && o.fists? i+5 : i,K[k],L[c]);      // diely 11, 12 = topánky (členok, ik.js), 13, 14 = dlane zvlášť (hráč ich v garde zovrie)
+  for(const [k,i,c] of PRS_PARTS) { const g=K[L.sub && L.sub[k] || k]; if(g) add(k==='shoe'? i+7 : k==='hand' && o.fists? i+5 : i,g,L[c]); }      // diely 11, 12 = topánky (členok, ik.js), 13, 14 = dlane zvlášť (hráč ich v garde zovrie)
   const bl= o.belly? new THREE.Matrix4().makeScale(1+.1*o.belly,1,1+.34*o.belly) : null, zc=.128*(1+.34*(o.belly||0));   // zc: predok hrude
   add(0,K[L.torso],L.vest,bl);
   if(o.bald) add(1,prsLoft([[.055,.07,.07,-.03],[.09,.088,.09,-.024],[.15,.09,.092,-.024],[.178,.08,.086,-.02]],14),H);          // vlasy len po bokoch a vzadu
@@ -105,7 +105,7 @@ function actMake(o){
   if(o.sleepy) for(const e of [-1,1]) add(1,prsBox(.031,.0068,.0125,e*.031,.1413,.0888,[.9,.83,.81],e*.3),L.skin);
   if(o.trim!==undefined){ const c=new THREE.Color(o.trim); add(0,prsLoft([[.561,.121,.0785,-.008],[.5755,.0755,.0695,-.008],[.5865,.0615,.0595,-.008]],18,2.35),c); for(const i of [6,7]) add(i,prsLoft([[-.29,.044,.046],[-.284,.0465,.0485],[-.266,.0465,.0485],[-.26,.044,.046]],12),c);
     if(o.num){ add(0,actNumber(o.num,.3,.1275,.1,1),c); add(0,actNumber(o.num,.24,.1225,.2,-1),c); } }
-  if(L.capOn) add(1,K.cap,L.cap); if(L.skirt) add(10,K.skirt,L.bottom);
+  if(L.capOn) add(1,K.cap,L.cap); if(L.skirt) add(10,K[L.skirtK],L.bottom); for(const [k,i,c] of L.ext) if(K[k]) add(i,K[k],c);      // doplnky ako v dave
   if(o.pcap!==undefined){ const c=new THREE.Color(o.pcap);                                                                       // brigadírka: dienko, obruba, šilt, znak
     add(1,prsLoft([[.17,.09,.108,-.006,.7],[.205,.092,.11,-.006,.7],[.215,.125,.14,-.004],[.243,.122,.138,-.006],[.25,.1,.115,-.006,.9]],16),c);
     add(1,prsLoft([[.17,.062,.058,.108],[.177,.066,.062,.11],[.182,.058,.05,.106]],12),new THREE.Color(0x101114)); add(1,prsBox(.026,.026,.008,0,.207,.106,[.95,.78,.25])); }
@@ -118,7 +118,7 @@ function actMake(o){
   if(o.beard) add(1,prsLoft([[-.012,.03,.032,.05],[.012,.056,.06,.033],[.04,.067,.074,.02],[.066,.0705,.0795,.0135],[.084,.069,.072,.004]],14),H);
   if(o.white) add(0,prsBox(.085,.2,.012,0,.455,zc-.008,[1,1,1]),new THREE.Color(0xf4f3ee));                                       // biela košeľa pod sakom
   if(o.tie!==undefined){ add(0,prsBox(.034,.235,.012,0,.425,zc+.003,[1,1,1]),new THREE.Color(o.tie)); add(0,prsBox(.042,.03,.016,0,.548,zc-.045,[1,1,1]),new THREE.Color(o.tie)); }
-  if(o.chain) add(0,prsLoft([[.5,.085,.075,.04],[.507,.09,.08,.04],[.514,.085,.075,.036]],14),new THREE.Color(0xe0b030));
+  if(o.chain) add(0,prsChain(L.torso,.43,.0058),new THREE.Color(0xe0b030),bl);
   if(o.epaul) for(const e of [-1,1]) add(0,prsBox(.1,.014,.055,e*.145,.547,-.006,[1,1,1]),new THREE.Color(o.epaul));
   const G=new THREE.Group(), P=[];
   for(let i=0;i<15;i++) if(by[i].length){ const m=new THREE.Mesh(prsMerge(by[i]),prsMat()); m.matrixAutoUpdate=false; m.castShadow=!IS_TOUCH; G.add(m); P[i]=m; }
@@ -134,7 +134,13 @@ function actPose(A){
   if(q.bow || A.tp) actBow(A,q); if(q.oL) actElbow(A.M,6,8,q.oL); if(q.oR) actElbow(A.M,7,9,-q.oR);
   if(q.tw) ikTorso(A.M,PRS.HIP,0,q.tw,1);
   A.M[11].copy(A.M[4]); A.M[12].copy(A.M[5]); ikApply(A); if(A.P[13]){ A.M[13].copy(A.M[8]); A.M[14].copy(A.M[9]); if(A.fist) for(const i of [13,14]) A.M[i].multiply(ACT.F); }
+  if(A.P[10]) actSkirt(A);
   for(let i=0;i<15;i++) if(A.P[i]){ A.P[i].matrix.copy(A.M[i]); A.P[i].matrixWorldNeedsUpdate=true; }
+}
+// sukňa podľa skutočnej polohy nôh (aj po inverznej kinematike): uhly stehien a lýtok z ich matíc
+function actSkirt(A){
+  const G=A.P[10].geometry, P=G.attributes.position, N=G.attributes.normal, g=i=>{ const e=A.M[i].elements; return Math.atan2(e[6],e[5]); }, a=[g(2),g(4),g(3),g(5)]; if(!A.skP){ A.skP=P.array.slice(); A.skN=N.array.slice(); A.skA=null; G.computeBoundingSphere(); G.boundingSphere.radius+=.5; }
+  if(A.skA && a.every((v,i)=>Math.abs(v-A.skA[i])<.004)) return; A.skA=a; prsSkirtBend(A.skP,A.skN,P.array,N.array,...a); P.needsUpdate=N.needsUpdate=true;
 }
 /* Ohnutý chrbát: q.bow = o koľko radiánov je hrudník predklonený viac než panva. Trup je jedna sieť, preto sa jeho vrcholy ohnú po oblúku medzi
    pásom (a) a plecami (b); plecia sa pritom posunú dopredu, ruky a hlava idú s hrudníkom a hlava sa zakláňa od spodku krku (n). */
@@ -256,3 +262,16 @@ function actFree(A){ if(A.g.parent) A.g.parent.remove(A.g); actDrop(A); for(cons
 
 // hrdina: rovnaký vzhľad ako postava pešo (onfoot.js footBuild)
 const ACT_HERO={ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, shoe:0x3a3a3e, cap:0xb5161b, torso:'torsoJ' };
+/* ---------- vzhľad hráča vo voľnej jazde (voľba v menu, buildHeroPick v menu.js) ---------- */
+// ďalšia postava = ďalší riadok; vzhľady sú z obsadenia príbehu (STO_CAST), preto funkcia – story-missions.js sa načíta neskôr
+const HERO_LOOKS=[{ key:'hero', label:'BEŤÁR', info:'predvolený', look:()=>ACT_HERO }, { key:'dodo', label:'JOŠKO', info:'bunda a šiltovka', look:()=>STO_CAST.dodo.look }];
+let heroKey='hero'; try{ const k=localStorage.getItem('levice3dPostava'); if(HERO_LOOKS.some(H=>H.key===k)) heroKey=k; }catch(e){}
+function heroLookNow(){ return HERO_LOOKS.find(H=>H.key===(startPlace==='pribeh'? 'hero' : heroKey)); }      // v príbehu je hráč vždy Beťár
+function heroMake(o){ const H=heroLookNow(), A=actMake(Object.assign({},o,H.look())); A.wear=H.key; return A; }
+// prezlečie hotovú postavu: mení len obsah sietí, takže zbrane v rukách, póza aj kópia BMX v menu ostanú
+function heroDress(A, o, fix){
+  if(!A || A.wear===heroLookNow().key) return; const B=heroMake(o); if(fix) fix(B);
+  for(let i=0;i<A.P.length;i++) if(A.P[i] && B.P[i]){ const g=A.P[i].geometry; g.dispose(); g.copy(B.P[i].geometry); }
+  A.g.scale.copy(B.g.scale); A.L=B.L; A.sc=B.sc; A.wd=B.wd; A.wear=B.wear; actFree(B);
+}
+function heroSync(){ heroDress(FOOT.A,{ fists:true }); if(BMX.K) heroDress(BMX.K.R,null,bmxGrip); }   // hráč pešo a jazdec na BMX

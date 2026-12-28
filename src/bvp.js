@@ -82,7 +82,7 @@ function bvpDrive(dt){
 // auto z premávky pod pásmi: ostane sploštený vrak, cez ktorý BVP prejde (rescueCollide ho vynechá)
 function bvpSquash(b){
   const C=b.o, W=C.g && !C.kit && rescueWreck([C.g],{ x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl||2, hw:C.hw||.85, ht:.7 },0); if(!W) return false;
-  for(const c of W.g.children) c.scale.y*=.4; W.flat=true; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); thud(1); look.shake=Math.max(look.shake||0,.35); showMsg('🚜 Auto ostalo pod pásmi',1500); return true;
+  for(const c of W.g.children) c.scale.y*=.4; W.flat=true; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); thud(1,'heavy'); look.shake=Math.max(look.shake||0,.35); showMsg('🚜 Auto ostalo pod pásmi',1500); return true;
 }
 // drvenie áut, ktorým sa dostane pred vaňu
 function bvpCrush(dt){

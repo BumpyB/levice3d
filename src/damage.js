@@ -213,11 +213,11 @@ function dmgNpc(C, wx, wz, v, pf, pl){ if(C.pkd && !C.det && v>=DMG_DV) pkdHurt(
 function dmgOwn(dx, dz){ if(DMG.px!==null){ if(car.vx===0 && car.vz===0) DMG.px=DMG.pz=0; DMG.px+=dx; DMG.pz+=dz; } }      // tvrdý šmyk bokom uberie za snímku viac ako slabší náraz – neráta sa; presná 0 = auto zastavil skript (R, presun)
 function dmgStep(dt){
   dmgShardStep(dt);
-  const off=DMG.off; DMG.off=null;
+  const off=DMG.off, wall=DMG.wall||1; DMG.off=null; DMG.wall=1;
   if(state!=='drive' || JET.on || FOOT.on || CAR.light){ DMG.px=null; car.edge=false; return; }
   if(DMG.px!==null && DMG.g===carGroup && !car.edge && (car.vx!==0 || car.vz!==0)){
-    const dx=car.vx-DMG.px, dz=car.vz-DMG.pz, v=Math.hypot(dx,dz); if(v>=DMG_DV){ const c=Math.cos(car.h), s=Math.sin(car.h), R=CAR.colR||1.35, long=off!==null && (CAR.colOffs||[0]).length>1;      // dlhé vozidlo: priehlbina patrí tam, kde narazil jeho kruh
-      dmgHit(carGroup,car.h,-dx/v,-dz/v,v,DMG.px,DMG.pz,car.y,long? off-(dx*c+dz*s)/v*R : undefined,long? -(dx*s-dz*c)/v*R : undefined); } }
+    const dx=car.vx-DMG.px, dz=car.vz-DMG.pz, u=Math.hypot(dx,dz), v=u*wall; if(v>=DMG_DV){ const c=Math.cos(car.h), s=Math.sin(car.h), R=CAR.colR||1.35, long=off!==null && (CAR.colOffs||[0]).length>1;      // dlhé vozidlo: priehlbina patrí tam, kde narazil jeho kruh
+      dmgHit(carGroup,car.h,-dx/u,-dz/u,v,DMG.px,DMG.pz,car.y,long? off-(dx*c+dz*s)/u*R : undefined,long? -(dx*s-dz*c)/u*R : undefined); } }
   DMG.px=car.vx; DMG.pz=car.vz; DMG.g=carGroup; car.edge=false;
 }
 

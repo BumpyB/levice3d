@@ -256,8 +256,7 @@ function raceRivalStep(C, dt, live){
   C.y+=(surfaceH(C.x,C.z,C.y).h-C.y)*Math.min(1,dt*10);
   if(C.b3) C.b3.emissiveIntensity=C.brake? 3 : .05;
   raceRivalCollide(C);
-  if(C.flame){ const on=C.nitOn>0; C.flame.visible=on;
-    if(on) for(const j of C.flameJets){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
+  if(C.flame) carNitroStep(C.flame,C.flameJets,C.nitOn>0,dt);
 }
 // voľná dráha pred súperom v pásiku jeho šírky posunutom o dl (m, + vpravo): { gap, v } – v = rýchlosť prekážky v smere jazdy
 function raceRivalScan(C, dl, look){
@@ -284,7 +283,7 @@ function raceRivalCollide(C){
       if(lx>C.hl-1.5){ busKnockPed(p,C,ly); C.v*=.97; }
       else { const sd=Math.sign(ly)||1, out=C.hw+.35-Math.abs(ly); p.x+=-fz*sd*out; p.z+=fx*sd*out; } }
     for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-C.x)>6 || Math.abs(c.z-C.z)>6) continue;
-      const [lx,ly]=loc(c.x,c.z); if(Math.abs(lx)<C.hl+.4 && Math.abs(ly)<C.hw+.4){ cycKnock(c, Math.max(3,C.v), { vx:fx*C.v, vz:fz*C.v, x:C.x, z:C.z }); C.v*=.97; C.nit=1; C.nitOn=0; if(near) thud(Math.min(1,C.v/16)); } }
+      const [lx,ly]=loc(c.x,c.z); if(Math.abs(lx)<C.hl+.4 && Math.abs(ly)<C.hw+.4){ cycKnock(c, Math.max(3,C.v), { vx:fx*C.v, vz:fz*C.v, x:C.x, z:C.z }); C.v*=.97; C.nit=1; C.nitOn=0; if(near) thud(Math.min(1,C.v/16),'body'); } }
   }
   const me={ x:C.x, z:C.z, h:C.h, hl:C.hl, hw:C.hw };
   for(const b of npcBoxes()){ if(b.o===C || b.o===car || Math.abs(b.x-C.x)>12 || Math.abs(b.z-C.z)>12 || !npcObbHit(me,b)) continue;

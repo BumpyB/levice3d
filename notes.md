@@ -2296,3 +2296,81 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Kolízie:** prízemie má `yT` nízko, vyššie časti sú samostatné telesá `spoSolid` (id −9600 až −9604), aby sa nad pavilónmi dalo preletieť.
 - **Odhad:** poloha vyšších hmôt (odvodená z fotiek, LLS ich zlialo do jedného tvaru; výšky s LLS sedia), poloha, hĺbka a výška vyvýšenej haly, zasklenie na streche, steny pavilónov, ktoré na fotkách nevidno. Reklamná plocha a graffiti sú zámerne bez textu. Spevnená plocha pred vchodom do sporiteľne chýba, je tam trávnik.
 - **Overené (GPU, `/tmp/levice/pv.js s1…s12`, `spk.js`):** pohľady z miest fotiek v lete, tri v zime a tri v noci, kolízie v 12 bodoch, bez chýb konzoly. Neskúšané: jazda autom do stien, historické misie, mobil, počet snímok za sekundu.
+
+### 2026-12-27 – Claude Code: výber postavy vo voľnej jazde (Beťár, Joško)
+- **Menu:** pri výbere miesta pribudol riadok „Postava“ (`#heroPick`, klávesa P). `buildHeroPick`, `setHero` a `menuPortrait` (podobizeň odfotená z plátna hry pri štarte) sú v `src/menu.js`. Voľba sa pamätá v `localStorage` (`levice3dPostava`).
+- **Vzhľad:** `HERO_LOOKS` na konci `src/actors.js`, ďalšia postava = ďalší riadok. `heroMake` stavia hráča pešo (`onfoot.js`) aj jazdca na BMX (`bmx.js`), `heroSync` ich prezlečie výmenou geometrie, takže zbrane v ruke a kópia BMX v menu ostanú.
+- **Príbeh:** hráč je vždy Beťár, bez ohľadu na voľbu; `startDrive` vzhľad zosúladí.
+- **Overené (GPU, `/tmp/levice/postava.js`):** klik aj klávesa, BMX, pešo, zbraň v ruke, uloženie po obnovení stránky, začiatok príbehu; menu v rozlíšení 1366 × 768, 1920 × 1080 a 800 × 390; bez chýb konzoly. Neskúšané: skutočný mobil.
+
+### 2026-12-27 – Claude Code: Dodo sa volá Joško
+- **Premenované:** meno vo všetkých textoch hry, v menu, `scenar.md` a `tools/screenplay.base`; značka jeho misií na mape je „J“. Staršie záznamy v tomto súbore hovoria ešte o Dodovi.
+- **Vnútorný kľúč ostal `dodo`** (`STO_CAST.dodo`, hlas, `STP_DODO`, uložená voľba postavy): vstupuje do kľúčov nahrávok, jeho zmena by znamenala nahrať všetky jeho vety znova.
+- **Hlasy:** nahratých znova 8 viet, v ktorých meno zaznie (`tools/voices.py`), skontrolované prepisom cez Whisper; veta pani Irmy má v `SEED` vybraný pokus. Hra overená po menu (`/tmp/levice/josko.js`), samotné misie nehrané.
+- **Pozor:** `scenar.md` má nezapracované úpravy používateľa v misii Mačka vo vreci; `--sync` preto nebežal.
+
+### 2026-12-27 – Claude Code: Veľké M začína pri vajci, nové plamene z výfuku
+- **Veľké M (`mekac`):** Ďuso čaká pred plastikou Zrodenie na pešej zóne (`STM_VAJCE` v `src/story-missions.js`), presunutá je aj úvodná scéna. Dialógy sa nemenili. `scenar.md` a `screenplay.base` upravené ručne rovnako, aby nezapracované úpravy používateľa ostali.
+- **Plamene (`carFlameJets`, `CAR_FLAME_VS/FS` v `src/cars.js`):** namiesto kužeľov `THREE.Points` so shaderom, jedno volanie na koncovku. Nitro (`carNitroStep`, hráč aj súperi v `race.js`) plynule nabieha a dohasína, výšľahy pri radení (`updateBackfire` v `main.js`) sú samostatné výstrely `uAge` s dymom na konci. Miešanie je prednásobené, aby ich bolo vidno aj na snehu.
+- **Overené (GPU, `/tmp/levice/mekac.js`, `plam.js`):** ponuka misie, celá úvodná scéna a prvá úloha; plamene na BMW M5 zblízka, zozadu a počas jazdy. Neskúšané: zvyšok misie, plamene súperov v pretekoch, traktora a na mobile.
+
+### 2026-12-27 – Claude Code: Cudzia vojna ako preteky, kombajny len v lete
+- **Cudzia vojna (`osada`, `src/story-missions.js`):** nová časť po scéne pred Deska barom – štartový rošt na ulici Ľ. Podjavorinskej, tri autá Valibukových chlapov (`stmOsadaCars`) a hráč v Hummeri idú 11,5 km spolu do Kozároviec (`stmOsadaL`, `stmTrack` = poradie na trase). Autá sa prispôsobujú hráčovi, zaseknuté ho dobehne mimo dohľadu. 3,5 km pred osadou zavolá Kika a misia pokračuje ako predtým (zastaviť autá); tam je aj kontrolný bod.
+- **Kombajny (`updateFarm`, `src/farm.js`):** v zime nevznikajú a po prepnutí obdobia zmiznú aj s traktormi pri nich.
+- **Scenár:** `--sync` prebehol tak, že nezapracované úpravy používateľa (Mačka vo vreci) boli dočasne odložené a vrátené.
+- **Overené (GPU, `/tmp/levice/osada.js`, `zima-farm.js`):** štart, celá trasa zrýchlenou simuláciou (hráč 97 km/h), prechod k telefonátu a zastavenie áut (zásahom zo skriptu, nie nárazmi); kombajny v zime a v lete. Neskúšané: jazda celých 11,5 km rukou.
+
+### 2026-12-27 – Claude Code: Cudzia vojna ako prejazd so streľbou, retiazky a sukne
+- **Cudzia vojna (`osada`, `src/story-missions.js`; nahrádza koniec z predošlého záznamu):** Kikin telefonát a zastavovanie áut sú preč. Preteky sa končia 450 m pred osadou (`STM_OSADA`, rad domov na 48.30345, 18.53297; `stmOsadaM` = jej poloha na trase). Potom kolóna spomalí, Valibuk (sedí s Beťárom) a jeho chlapi strieľajú z okien, hráč len šoféruje. Zámer používateľa: ukázať, že táto strana nie je dobrá, a že strelci sú neschopní.
+  - `stmOsadaShot` mieri do striech, oblohy a snehu; smer, v ktorom by guľka prešla pri človeku alebo vozidle, zahodí. Strely sú `own:'enemy'`, ľudí teda nezasiahnu ani náhodou.
+  - `stmOsadaMen` postaví 11 obyvateľov (prvý je Gejza), `stmOsadaFlee` ich pošle za domy postupne podľa toho, ako sa kolóna blíži.
+  - Potom Beťár Valibuka vysadí a sám sa vráti (`trip`). Gejzovi sľúbi, že ho nabudúce varuje – preto Gejza vo finále pomôže. V textoch misie je len „osada“, bez mena obce.
+  - Kolónu vedie biely Hummer s orlom od Deska baru (namiesto BMW e46); zaparkovaný kus sa na čas misie odloží (`STO.barH`, vráti ho `stoClean`).
+- **Retiazky (`prsChain`, `src/person.js`):** ležia na povrchu trupu (prierezy trupov v `PRS.tor`), vzadu obopínajú krk; dav aj postavy príbehu (`chain:true`). Mikina má vlastný diel `chainH`.
+- **Sukne:** látka sleduje stehná a lýtka, predok ide s prednou nohou, zadok so zadnou. Samostatné postavy počíta `prsSkirtBend`/`actSkirt`, dav shader `prsSkirtMat` (atribút `aLeg`) – vzorec treba meniť na oboch miestach.
+- **`actMake`:** pozná aj `ext`, `sub` a `skirtK`, takže postavy príbehu môžu mať vzhľad z `pedRom`/`pedHiphop`.
+- **Scenár a hlasy:** `--sync`, 17 nových nahrávok; tri nezapracované úpravy používateľa v Mačke vo vreci ostali.
+- **Overené (GPU, `/tmp/levice/os2.js`–`os5.js`, `sukne.js`):** prechod z pretekov (posledných 800 m) do prejazdu, streľba, útek, odchod áut, návrat, scéna s Gejzom, koniec misie; 0 zásahov ľudí, áut aj hráča. Auto hráča viedol skript po trase, rukou nejazdené.
+
+### 2026-12-27 – Claude Code: nákup pervitínu v Cudzej vojne, klávesa F, náraz bez odrazu, vajce
+- **Cudzia vojna:** má šesť častí – Valibuk pred barom, nákup u dílera v altánku (`stmDiler`, postava `diler`, hlas `goonA`), návrat k baru, preteky, prejazd, osada. V pretekoch súperi prvých 60 s idú 1,4× rýchlejšie a kľučkujú; hráč dostane jednu dávku a použije ju sám.
+- **Pervitín (`src/pervitin.js`):** kúpou pribudne dávka (`prvAdd`, v príbehu uložená v `STO.sv.prv`), účinok spustí až F alebo ťuknutie na štítok (`prvUse`). `prvFoot()` = 1,6× rýchlejší beh, streľba, údery a prebíjanie pešo.
+- **Názvy a ceny:** díler predáva po jednej skladačke za 20 €; v Cudzej vojne dá Valibuk hráčovi stovku a pošle ho po pumpu za 100 € (hráčovi sa z peňazí nič neodpočíta).
+- **Odomknutie pervitínu:** v príbehu ho predáva až po splnení misie Cudzia vojna (`prvFree`), dovtedy díler v altánku nestojí, nie je na mape a F nič nerobí; po misii to oznámi `tip`. Vo voľnej jazde je dostupný stále. Overené v `/tmp/levice/odomk.js`.
+- **Náraz do pevnej prekážky (`physWallK`, `src/physics.js`):** auto zastane a cukne najviac 0,5 m/s späť (predtým sa odrazilo polovicou rýchlosti). Platí pre budovy, stromy, zábradlia, fontánu, opustené autá aj okraj mapy; pri ťažkých NPC strojoch zmenšuje odraz `physBounce`. `DMG.wall` vyrovnáva poškodenie a pády BMX, ktoré boli ladené na väčší skok rýchlosti.
+- **Vajce (Zrodenie, `namBuildVajce`):** 12,8 m od stredu rotundy (`dC`, predtým 18,7), podstavec nad dlažbou, kolízia len po obryse sochy namiesto štvorca 3,7 m. `STM_VAJCE` posunuté s ním.
+- **Overené (GPU, `/tmp/levice/naraz.js`, `os7.js`, `os8.js`, `vaj2.js`, `mekac.js`):** náraz pri 8, 25 a 45 m/s kolmo aj šikmo, beh 6,2 → 9,9 m/s, samopal 10 → 14 rán za 0,9 s, celý priebeh misie po častiach so skriptom namiesto jazdy.
+
+### 2026-12-28 – Claude Code: skrčenie pešo (Ctrl)
+- **Ovládanie:** Ctrl pešo prepína skrčenie (`footCrouch`, `F.cr`, plynulo `F.crK` v `src/onfoot.js`), na dotyk tlačidlo 🧎. Zruší ho beh, skok, pád, vystúpenie a filmová scéna. Prepína sa zámerne: Ctrl + W v prehliadači zatvára kartu a hra to nevie zakázať. Preto sa pri stlačenom Ctrl prehliadač pred zatvorením opýta (`beforeunload` v `src/main.js`). V aute je Ctrl ďalej pohľad dozadu.
+- **Účinok:** chôdza 1,7 m/s, kamera o 0,55 m nižšie, postava vysoká 1,25 m namiesto 1,8 m (`footTop`, `footChest`). Podľa toho mieria, vidia a trafia nepriatelia príbehu, policajti aj vrtuľník, takže za autom hráča na druhej strane nevidia.
+- **Póza:** panvu zníži `ikStep` (`A.cr`), predklon a hlavu dá `footMesh`.
+- **Overené:** `/tmp/levice/skrc.js`, `skrc2.js` (GPU).
+
+### 2026-12-28 – Claude Code: pervitín trvá 10 minút a mení obraz
+- **Trvanie:** `PRV.DUR=600`, štítok ukazuje minúty a sekundy (`prvTime`). V Cudzej vojne sú súperi rýchlejší a kľučkujú rovnako dlho, teda celé preteky (`hi=PRV.DUR`).
+- **Obraz (`prvFxDraw`, `src/pervitin.js`, volá sa po `retroEnd` v `main.js`):** doostrenie, kontrast a sýtosť (`PRV.FX`) jedným priechodom nad hotovou snímkou skopírovanou z plátna; funguje s retrom, filmovým obrazom aj mobilným retrom. Nábeh 1,2 s, doznenie 2,5 s, v noci slabší kontrast.
+- **Overené (GPU, `/tmp/levice/fx.js`, `fxr.js`, `fxn.js`):** tri spôsoby obrazu, zmena veľkosti okna, noc, úsek pretekov so súpermi. Na skutočnom mobile neskúšané.
+
+### 2026-12-28 – Claude Code: svetelné kruhy lámp ležia na zemi
+- **Príčina:** kruh bola rovná doska 32 cm nad najvyšším z piatich bodov terénu, teda bežne 0,4 m a na svahu až 2,6 m nad vozovkou; auto cez ňu prechádzalo.
+- **Oprava:** `lampPools` (`src/daynight.js`) robí na dlaždicu jednu sieť z trojuholníkov terénu orezaných na štvorec kruhu (`groundPieces`), 2 cm pod úrovňou kolies (`POOL_Y=ROAD_Y-.02`, `polygonOffsetFactor:0`). Prvý pokus 3 cm nad vozovkou odrezával spodok pneumatík. Používajú ju aj lampy v Mochovciach. Spadnutá lampa svoj kruh skryje cez `o.hide(i,on)` (`src/knock.js`, `hide=[{ o, i }]`).
+- **Overené (GPU, `/tmp/levice/lampy.js`, `lauto.js`):** svah, rovina, obec, Mochovce, auto pod lampou v lete aj v zime, skrytie a obnova kruhu.
+- **Benzínky a trhy:** plochy benzínok a ich svetlo (`fuelDrape` v `src/fuel.js`) ležia rovnako presne na teréne a nezapisujú hĺbku, poradie určuje `renderOrder`; predtým zakrývali spodok kolies aj cez deň. Znížené je aj svetlo stánkov v `src/xmas.js`.
+
+### 2026-12-28 – Claude Code: nahraté nárazy, kroky a ruch okolia
+- **Dáta:** `data/sfx-city.js` (1,3 MB, 36 zvukov) robí `tools/city_sounds.py` z nahrávok, ktoré vybral projekt Streets of Prague (Freesound, Kenney, TinyWorlds; CC0 a CC BY, autori sú v menu). Z jeho kódu (AGPL-3.0) sa nič neprevzalo.
+- **`src/city-sound.js` (`czv*`):** `czvHit` vyberá náraz podľa sily a druhu, volá ho `thud(k,druh)` (`body`, `door`, `metal`, `heavy`, inak auto); v lietadle a bez nahrávok ostáva umelý zvuk. `czvStep` hrá kroky podľa `footGround` (tvrdý, tráva, štrk, v zime sneh; voda ostala umelá). `czvUpdate` mieša dopravu, noc, vtáky (nie v zime) a dav na Námestí hrdinov, v aute stlmené.
+- **Overené (GPU, `/tmp/levice/zvuk.js`):** rozbalenie nahrávok, druhy nárazov a krokov, ruch na štyroch miestach, namerané hlasitosti. Zvuk nikto nepočul, hlasitosti treba posúdiť uchom.
+
+### 2026-12-28 – Claude Code: dopravné značky, zraziteľné semafory, hladké cesty, misie v interiéroch
+- **Značky:** `tools/signs.py` (OSM cez Overpass) → `data/signs.js`; `src/traffic-signs.js` (`tsg*`): `tsgInit` po `initCitySigns`, `buildTrafficSignsTile` na dlaždicu jedna sieť. Asi 2 250 stĺpikov: skutočné sú stopky, dávania prednosti, rýchlosti, hmotnosti a zóny z OSM; **odhad** sú polohy stĺpikov, 280 odvodených predností, hlavné cesty, objazdy, zákazy vjazdu a výstrahy pred priecestím. Značky aj stĺpy semaforov (`SIG.posts`) sa dajú zraziť, zrazený semafor nesvieti, po odchode sa obnovia.
+- **Cesty okolia (`ruralRoadFit`, `RFIT` v `src/bridges.js`):** výšky uzlov 25 m mriežky pod všetkými cestami a traťami naraz (najmenšie štvorce), druhýkrát pri nájazdoch mostov; cesty pod mostom nájazd nedvíha (`guard`, `under`). Vyrovnáva sa os aj oba okraje vozovky – len s osou padal pri Tlmačoch pravý pruh do svahu nad Hronom o 1,3 m. Hrbole nad 30 cm na hlavných cestách 813 → rádovo desiatky, okraj nad 40 cm 151 → 53. Štart je o ~2 s dlhší (`WORLD.shelves.ms`). **Zostáva:** mostovky R1 (−9137,−15068), (−9373,−15056) a nájazd (−1755,−16256), zlomy do 1,4 m.
+- **Interiéry (`src/story-rooms.js`, `srm*`):** mestský úrad, Deska bar a karavan. Miestnosť stojí v pôdoryse budovy, ale `SRM.UP`=45 m nad ňou v tmavom plášti (inak do nej trčali skutočné steny); `SURF_PADS[0].room` má v `surfaceH` prednosť. `srmEnter`/`srmExit`, `srmSearch` (prehľadávanie miest), `srmSees` (pohľad s krytím za nábytkom), `srmCam` (kamera pred stenou). Budovy a poloha sú skutočné, vnútro a nápisy vymyslené, karavan celý vymyslený.
+- **Misie:** Veľké M – číslo 94, tri okienka s jednou úradníčkou, cez obed do archívu (prichytenie len vráti do haly); príznak `peciatka` dá Hranolekovi na začiatku jazdy 25 % strachu. Rundu pre vlastencov – scény v bare, obhliadka stien, príznak `sud7`. Hodina chémie – Chemik a hľadanie zošita v karavane na čas (42 s, so `sud7` 65 s). Príznaky sa na začiatku misie nulujú.
+- **Scenár:** zosúladený, tri nezapracované úpravy používateľa v misii Mačka vo vreci ostali. `tools/screenplay.py` pozná `stmUrad` a `srmSearch`; tabuľky z `srmSign` do scenára nezbiera.
+- **Overené (GPU, `/tmp/levice/robot.js`, `okraj.js`, `celok.js`, `cesty/pr.js`, `cesty/jazda.js`):** misie robotom (Veľké M len po sledovanie geodeta, ktoré sa nemenilo), prichytenie, zrušenie vnútri, vypršanie času a opakovanie, zima a leto, prvý kilometer cesty Tlmače – Kozárovce jazdou a celá trasa výpočtom. Misia z roku 1938 beží a moderné značky v nej nie sú; trate majú úsekov so sklonom nad 6 % menej (258 → 143). Neoverené: mobil.
+- **Zapracovaný scenár (Mačka vo vreci):** dve Frantove vety podľa úprav používateľa a na konci scény nový záber `C.shot`, v ktorom nemo pozerá (`src/story-missions.js`, misia `kurier`). Hlášky úradníčky v archíve (`mekac`) boli v ternárnom výraze, ktorý `screenplay.py` ani zoznam viet nevidí, preto nemali hlas – hovorený text písať vždy priamo ako argument. Scéna overená v hre, `scenar.md` zosúladený bez čakajúcich úprav.
+- **Hlasy (hotové):** celý `data/vox.js` (915 viet, 51 hlasov, 9,5 MB) je z modelu OmniVoice cez `tools/voices_omni.py` (`gen` → `check` → `pack`, postup v hlavičke). Váhy sú **CC BY-NC, hra s týmito nahrávkami je len nekomerčná**; pôvodný súbor z Regulusu je v gite (5f6338c), pri návrate vrátiť aj jeho autorov do menu a README. Hlasy sú vymyslené z opisu.
+  - Prvý pokus modelu občas odsekol posledné slová (asi 20 viet). Starší `check` to prepustil, teraz porovnáva aj koniec vety a čísla číslicami prevádza na slová; ďalší pokus je pomalší, šiesty ide po vetách.
+  - Overené: prepis cez Whisper, všetky nahrávky sa v hre dekódujú a žiadna nie je tichá. Tri vety uznané ručne (`1sof6g3`, `1s0y4ej`, `xfikc4`: prepis ich píše inak). **Sluchom ich nikto neposúdil** (prízvuk, výraz, či sa hlas hodí k postave).

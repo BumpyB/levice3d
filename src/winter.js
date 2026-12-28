@@ -91,7 +91,7 @@ function zimPatch(m,kind){
 // hotové pevné stavby: všetko nepriehľadné, čo neosvetľuje samo seba; postavy (prsMat) nie
 function zimPatchTree(root){
   root.traverse(o=>{ if(!o.isMesh) return; for(const m of [].concat(o.material)){
-    if(!m || m===prsMat() || m.transparent || m.userData.glow || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial)) continue;
+    if(!m || m===prsMat() || m===PRS.skMat || m.transparent || m.userData.glow || !(m.isMeshLambertMaterial || m.isMeshPhongMaterial || m.isMeshStandardMaterial)) continue;
     const side=Object.keys(STATIC_FLAT).find(k=>STATIC_FLAT[k]===m);           // spoločný materiál „farba vrcholov" majú aj postavy a vozidlá – stavby dostanú vlastnú kópiu
     if(side!==undefined){ const F=ZIM.flat||(ZIM.flat={}); if(!F[side]){ F[side]=m.clone(); F[side].name='farba vrcholov so snehom'; F[side].userData={ shared:true }; } o.material=F[side]; zimPatch(F[side],'R'); continue; }
     zimPatch(m,m.polygonOffset? 'P' : 'R'); } });

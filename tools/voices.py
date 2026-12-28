@@ -134,7 +134,7 @@ SEED={
   'gfymuv':2, 'c63pgg':4, 'yj468j':3, 'wgu8kd':4, 'm17cdx':2, '1pd9rcx':6, '15z018g':3, '2hru1c':6, 'vgw4k6':4, '1m4qwky':4, '1hfemns':4,
   'migrvw':3, '132nks4':4, '577l8v':3, 'efxx8e':4, 'zw0zxa':32, '1wzk0ux':4, 'wut5pd':(3,0.9), 'wdhzy5':3, '1t1rnun':(6,0.88), '1s756ic':2, 'dlcllp':4,
   'ygd1d7':3, 'v4t53q':(5,0.9), 'wna8dy':2, 'yzymvw':(5,0.9), '12calc6':4, '1eg6hmt':(6,0.88), 'upft7p':3, '197ovtn':2, '11gudbz':3, '43q13n':(5,0.9), '7gyail':(5,0.9),
-  'odary0':(5,0.9) }
+  'odary0':(5,0.9), '15l8qvd':(6,0.88) }
 def work(a): k,w,t,D,kb=a; s=SEED.get(k,1); return k,render(w,t,D,kb,*(s if isinstance(s,tuple) else (s,)))
 def render_all(T,D,kb=32):      # T: [(kľúč, hlas, text)] → { kľúč: súbor }
     C=cores(); X=mp.get_context('fork'); q=X.Queue(); [q.put(c) for c in C]; R={}; t0=time.time()

@@ -1,7 +1,7 @@
 'use strict';
 // Levice 3D – miesta príbehu: autoservis na Kasárenskej (dvor s rozobratými autami) a predajňa Lidl zvnútra
-/* Autoservis stojí vo dvore pri Kasárenskej ulici. V príbehu je to dielňa hrdinovho otca, ktorú kúpila Riťúlia a Dodo s Kikou si ju prenajímajú:
-   začínajú sa tu Dodove misie. Je vymyslený: skutočné sú len pôdorysy domov okolo dvora a vjazd z ulice, dielňa, nápisy ani to, čo sa v nej deje,
+/* Autoservis stojí vo dvore pri Kasárenskej ulici. V príbehu je to dielňa hrdinovho otca, ktorú kúpila Riťúlia a Joško s Kikou si ju prenajímajú:
+   začínajú sa tu Joškove misie. Je vymyslený: skutočné sú len pôdorysy domov okolo dvora a vjazd z ulice, dielňa, nápisy ani to, čo sa v nej deje,
    nemajú so skutočnou budovou nič spoločné. Pravá brána je zároveň úkryt pred políciou (safehouses.js, srv). */
 
 /* ================= AUTOSERVIS ================= */
@@ -33,7 +33,7 @@ function stpWreck(col){
 const STP_YARD={ x:691.25, z:-472.2, c:.7558, s:.6548 };
 function stpYard(F, S){ const Y=STP_YARD; return { x:Y.x+Y.c*F+Y.s*S, z:Y.z+Y.s*F-Y.c*S }; }
 const STP_YARD_H=Math.atan2(STP_YARD.s,STP_YARD.c);      // smer von na ulicu
-// kde čaká Dodo (vedľa vjazdu, aby nestál v ceste do brány) a scény pri ňom: f = k ulici, s = vpravo pri pohľade na ulicu; vľavo od Doda sú vraky a pneumatiky (s > 3,3)
+// kde čaká Joško (vedľa vjazdu, aby nestál v ceste do brány) a scény pri ňom: f = k ulici, s = vpravo pri pohľade na ulicu; vľavo od Joška sú vraky a pneumatiky (s > 3,3)
 const STP_DODO=Object.assign(stpYard(16.2,-1.3),{ h:STP_YARD_H-.5 });
 function stpScene(C){ const p=stpYard(16.2,.3); return C.at(p.x,p.z,STP_YARD_H); }
 function stpServisYard(g){
@@ -210,6 +210,6 @@ function stpLidStep(dt){
   if(state!=='drive' || S.busy || q.f>1.45 || Math.abs(q.s)>4.4 || FOOT.vx*Math.cos(L.h)+FOOT.vz*Math.sin(L.h)>-.3) return; if(S.lock){ if(S.msgT<=0){ S.msgT=5; showMsg(S.lock,2000); } return; } stpLidLeave();
 }
 // kamera pešieho hráča pod stropom interiéru
-function stpCamClamp(v){ if(STP.in) v.y=Math.min(v.y,STP.top-.25); }
+function stpCamClamp(v){ if(!STP.in) return; v.y=Math.min(v.y,STP.top-.25); if(SRM.on) srmCam(v); }
 // upratanie po misii: hráč nesmie ostať v zatvorenej predajni ani vo fabrike
 function stpClean(){ const S=STP; S.allow=S.fight=false; if(S.paint){ S.paint.m.color.setHex(S.paint.c); S.paint=null; } if(S.in) S.leave(); }

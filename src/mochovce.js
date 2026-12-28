@@ -372,7 +372,7 @@ function buildMochLamps(site, roads, roadDist){
   const poolTex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ const gr=g.createRadialGradient(64,64,0,64,64,64);
     gr.addColorStop(0,'rgba(225,238,255,.9)'); gr.addColorStop(.45,'rgba(200,222,255,.42)'); gr.addColorStop(1,'rgba(190,210,255,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); }));
   const poleM=new THREE.MeshLambertMaterial({ color:0x8c9296 }), headM=new THREE.MeshBasicMaterial({ color:0x9aa0a4 }); headM.userData.glow=true;
-  const poolM=new THREE.MeshBasicMaterial({ map:poolTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8 });
+  const poolM=new THREE.MeshBasicMaterial({ map:poolTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:-8 });
   const haloM=new THREE.PointsMaterial({ map:glowTex, size:4, sizeAttenuation:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false });
   poolM.userData.glow=haloM.userData.glow=true; poolM.visible=haloM.visible=false;
   MOCH.lampM={ poolM, haloM, headM };
@@ -380,19 +380,18 @@ function buildMochLamps(site, roads, roadDist){
   const m=new THREE.Matrix4(), qt=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1), v=new THREE.Vector3(), halo=[];
   kinds.forEach((Ls,k)=>{ if(!Ls.length) return; const flood=k===0, PH=flood? 14 : 8, n=Ls.length;
     const pole=new THREE.CylinderGeometry(flood?.1:.065,flood?.16:.1,PH,7), arm=new THREE.BoxGeometry(.07,.07,flood? .9 : 1.5);
-    const head=flood? new THREE.BoxGeometry(.9,.45,.25) : new THREE.BoxGeometry(.32,.13,.6), pool=new THREE.PlaneGeometry(flood? 34 : 18, flood? 34 : 18); pool.rotateX(-Math.PI/2);
-    const P=new THREE.InstancedMesh(pole,poleM,n), A=new THREE.InstancedMesh(arm,poleM,n), H=new THREE.InstancedMesh(head,headM,n), Q=new THREE.InstancedMesh(pool,poolM,n);
+    const head=flood? new THREE.BoxGeometry(.9,.45,.25) : new THREE.BoxGeometry(.32,.13,.6);
+    const P=new THREE.InstancedMesh(pole,poleM,n), A=new THREE.InstancedMesh(arm,poleM,n), H=new THREE.InstancedMesh(head,headM,n);
     const AL=flood? .45 : .72, HL=flood? .95 : 1.45, PO=flood? 12 : 2.6;
     Ls.forEach((l,i)=>{ const gy=groundH(l.x,l.z); qt.setFromAxisAngle(up,Math.atan2(l.ax,l.az));
       m.compose(v.set(l.x,gy+PH/2,l.z),qt,one); P.setMatrixAt(i,m);
       m.compose(v.set(l.x+l.ax*AL,gy+PH-.1,l.z+l.az*AL),qt,one); A.setMatrixAt(i,m);
       const hx=l.x+l.ax*HL, hz=l.z+l.az*HL; m.compose(v.set(hx,gy+PH-.2,hz),qt,one); H.setMatrixAt(i,m);
-      const px=l.x+l.ax*PO, pz=l.z+l.az*PO; let py=-1e9; for(const [ox,oz] of [[0,0],[6,0],[-6,0],[0,6],[0,-6]]) py=Math.max(py,groundH(px+ox,pz+oz));
-      m.compose(v.set(px,py+.32,pz),qt,one); Q.setMatrixAt(i,m);
       halo.push(hx,gy+PH-.4,hz);
       const pb={ pts:[0,1,2,3].map(j=>({ x:l.x+Math.cos(j*Math.PI/2)*.25, z:l.z+Math.sin(j*Math.PI/2)*.25 })), cx:l.x, cz:l.z, area:.2, levels:0, type:'barrier', noRender:true, id:'mlamp'+Math.round(l.x)+'_'+Math.round(l.z), rad:1.5 };
       WORLD.bldGrid.add(l.x,l.z,pb); });
-    for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; imCullOn(IM); site.add(IM); } P.castShadow=true; });   // za hmlou sa nekreslia (cullBS)
+    site.add(lampPools(Ls.map(l=>[l.x+l.ax*PO,l.z+l.az*PO]),flood? 34 : 18,poolM));      // kruhy svetla po teréne (daynight.js)
+    for(const IM of [P,A,H]){ IM.instanceMatrix.needsUpdate=true; imCullOn(IM); site.add(IM); } P.castShadow=true; });   // za hmlou sa nekreslia (cullBS)
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.Float32BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,haloM); pts.frustumCulled=false; site.add(pts);
 }

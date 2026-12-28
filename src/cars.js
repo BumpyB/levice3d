@@ -573,19 +573,75 @@ function splitCarChrome(group, refl){
     m2.position.copy(o.position); m2.quaternion.copy(o.quaternion); m2.scale.copy(o.scale); o.parent.add(m2);
   }
 }
-// modré plamene nitra pri koncovkách výfuku [x, y, z, (smer hore)]; pri 4 koncovkách užšie
-function carNitroFlame(parent, exhausts, dy, sc){
+/* ---------- plamene z výfuku ---------- */
+/* Prúd mäkkých chumáčov (THREE.Points, jedno volanie na koncovku), pohyb aj farbu počíta shader. Kužele mali ostrý okraj a zozadu, odkiaľ sa
+   hráč pozerá najčastejšie, z nich bolo vidno len krúžok. uKind 0 = nitro: stály prúd, pri ústí bielomodrý, na konci sa trhá do oranžova.
+   uKind 1 = výšľah pri radení: každý výstrel má vlastný vek uAge – ohnivá guľa vyletí, roztrhá sa a ostane po nej kúdol dymu.
+   Miešanie je prednásobené (nie čisto aditívne), aby plameň nezmizol na snehu a svetlej ceste. */
+const CAR_FLAME={ uT:{ value:0 }, uH:{ value:800 }, nitro:null, size:new THREE.Vector2(), at:0 };
+const CAR_FLAME_VS=`attribute vec4 aS; uniform float uT, uH, uKind, uAge, uSeed; varying vec4 vC; varying vec3 vN;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main(){
+  float a=aS.y*6.2832, sz, al; vec3 p, c; vec2 d=vec2(cos(a),sin(a));
+  float s=length(modelMatrix[0].xyz), z=length(modelMatrix[2].xyz)/max(s,1e-4);
+  if(uKind<.5){
+    float q=fract(aS.x+uT*(4.2+2.4*aS.z)), fl=.82+.18*sin(uT*47.+aS.w*3.)*sin(uT*31.);
+    float w=sin(uT*23.-q*7.)*.035*q*q;
+    p=vec3(d*(.012+.05*q*aS.w)+vec2(w,w*.6), -.02-q*(.78+.42*aS.z)*fl*z);
+    sz=mix(.10,.21,smoothstep(0.,.35,q))*(1.-.55*smoothstep(.5,1.,q));
+    c=mix(vec3(.80,.92,1.),vec3(.20,.46,1.),smoothstep(.04,.30,q)); c=mix(c,vec3(.42,.26,.95),smoothstep(.35,.62,q)); c=mix(c,vec3(1.,.45,.12),smoothstep(.62,.9,q));
+    al=smoothstep(0.,.05,q)*pow(1.-q,1.05)*.85; vC=vec4(c*1.25,al*.45);
+    if(aS.x<0.){ p=vec3(0.,0.,-.16); sz=.85; al=.13*fl; vC=vec4(.30,.52,1.,0.); }
+  } else {
+    float r=fract(aS.w*7.3+uSeed), g=1.-exp(-uAge*(11.+9.*aS.z)), k=uAge/.24;
+    p=vec3(d*(.015+.17*g*r), -.03-g*(.18+.78*fract(aS.x+uSeed))*z); p.y+=uAge*uAge*1.6;
+    sz=(.10+.24*g)*(.7+.6*r);
+    float h=k*(.65+.7*r)+.35*fract(aS.x+uSeed);
+    c=mix(vec3(1.,.93,.72),vec3(1.,.62,.16),smoothstep(.1,.4,h)); c=mix(c,vec3(.95,.24,.04),smoothstep(.4,.85,h));
+    float sm=smoothstep(.8,1.25,h); c=mix(c,vec3(.16,.15,.15),sm);
+    al=smoothstep(0.,.012,uAge)*mix(.75*(1.-.45*h),.20*max(0.,1.-(h-1.)/1.6),sm); vC=vec4(c*mix(1.3,1.,sm),al*mix(.55,1.,sm));
+    if(aS.x<0.){ p=vec3(0.,0.,-.3); sz=1.5; al=.30*exp(-uAge*16.); vC=vec4(1.,.55,.18,0.); }
+  }
+  vC.rgb*=al; vN=vec3(aS.zw*19.,uT*3.+aS.y*9.); if(aS.x<0.) vN.z=-1.;
+  vec4 mv=modelViewMatrix*vec4(p.xy,p.z/max(z,1e-4),1.); gl_Position=projectionMatrix*mv; gl_PointSize=min(sz*s*projectionMatrix[1][1]*uH*.5/max(-mv.z,.1),500.);
+  #include <logdepthbuf_vertex>
+}`;
+const CAR_FLAME_FS=`varying vec4 vC; varying vec3 vN;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+void main(){
+  #include <logdepthbuf_fragment>
+  vec2 u=gl_PointCoord*2.-1.; float r=dot(u,u); if(r>1.) discard; float f=(1.-r)*(1.-r);
+  if(vN.z>=0.){ vec2 q=u*2.3+vN.xy; f*=smoothstep(-.75,.55,sin(q.x*1.7+sin(q.y*2.1+vN.z))*.6+sin(q.y*2.9+sin(q.x*2.3-vN.z*1.4))*.5); }   // potrhané okraje
+  gl_FragColor=vC*f;
+}`;
+function carFlameMat(kind){
+  return new THREE.ShaderMaterial({ uniforms:{ uT:CAR_FLAME.uT, uH:CAR_FLAME.uH, uKind:{ value:kind }, uAge:{ value:9 }, uSeed:{ value:0 } }, vertexShader:CAR_FLAME_VS, fragmentShader:CAR_FLAME_FS,
+    transparent:true, depthWrite:false, blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor });
+}
+function carFlamePoints(n, mat){
+  const g=new THREE.BufferGeometry(), S=new Float32Array(n*4); for(let i=0;i<n;i++) S.set([i? (i-1)/(n-1) : -1,Math.random(),Math.random(),Math.random()],i*4);      // prvý bod = žiara okolo ústia
+  g.setAttribute('position',new THREE.BufferAttribute(new Float32Array(n*3),3)); g.setAttribute('aS',new THREE.BufferAttribute(S,4)); g.boundingSphere=new THREE.Sphere(new THREE.Vector3(0,0,-.5),1.6);
+  const o=new THREE.Points(g,mat); o.renderOrder=3; return o;
+}
+// koncovky výfuku [x, y, z, (smer hore)]; pri 4 koncovkách užšie. pop = výšľahy pri radení (každá koncovka má vlastný materiál kvôli veku výstrelu)
+function carFlameJets(parent, exhausts, dy, sc, pop){
   const flame=new THREE.Group(); flame.visible=false; parent.add(flame); flame.userData.jets=[];
   for(const e of exhausts){
     const jet=new THREE.Group(); jet.position.set(e[0], e[1]+dy, e[2]); jet.userData.s=sc||(exhausts.length>2? .7 : 1); flame.add(jet); flame.userData.jets.push(jet);
     if(e[3]) jet.rotation.x=Math.PI/2;   // zvislý výfuk (traktor)
-    for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
-      const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
-      jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
-    }
+    jet.add(carFlamePoints(pop? 30 : 46, pop? carFlameMat(1) : CAR_FLAME.nitro||(CAR_FLAME.nitro=carFlameMat(0))));
   }
   return flame;
 }
+function carNitroFlame(parent, exhausts, dy, sc){ return carFlameJets(parent,exhausts,dy,sc,false); }
+// nitro: rýchly nábeh a dohasnutie, jemné chvenie dĺžky (hráč aj súperi v pretekoch); čas shadera beží podľa hodín, volá sa raz za snímku na auto
+function carNitroStep(flame, jets, on, dt){
+  const U=flame.userData, k=U.k=Math.max(0,Math.min(1,(U.k||0)+(on? dt*9 : -dt*7))); flame.visible=k>0; if(k<=0) return; carFlameTime();
+  const t=CAR_FLAME.uT.value; jets.forEach((j,i)=>{ const s=j.userData.s||1, f=1+.10*Math.sin(t*37+i*2.1)+.06*Math.sin(t*61+i*4.3); j.scale.set(s*(.55+.45*k),s*(.55+.45*k),s*Math.max(.05,k)*f*1.15); });
+}
+function carFlameTime(){ const F=CAR_FLAME; F.uT.value=(performance.now()/1000)%600; F.uH.value=renderer.getDrawingBufferSize(F.size).y; }
 // brzdové svetlá: cez deň je zadné svetlo osvetlené slnkom a samotné emissive takmer nevidno → pri brzdení červená žiara
 // (sprity pri každom zadnom svetle, v strede zadnej plochy materiálu tail) a nezabrzdené svetlo cez deň trochu tmavšie
 let CAR_BRAKE_TEX=null;
@@ -910,7 +966,7 @@ async function loadCarKit(key, env){
   if(mats.headReflector) splitCarChrome(group, mats.headReflector);
   if(mats.headLens) mats.headLens.depthWrite=false;
   if(mats.glass) mats.glass.depthWrite=true;
-  // plamene nitra: modré kužele pri každej koncovke výfuku (+ iskry z modelu BMW)
+  // plamene nitra pri každej koncovke výfuku (+ iskry z modelu BMW)
   const modelFlame=body.getObjectByName('flames');
   if(modelFlame){
     modelFlame.visible=false;
@@ -920,14 +976,7 @@ async function loadCarKit(key, env){
   // plamene pri podraďovaní (backfire): oranžové šľahnutia z koncoviek
   let pops=null;
   if(M.backfire){
-    pops=new THREE.Group(); pops.visible=false; bodyP.add(pops); pops.userData.jets=[];
-    for(const e of M.exhausts){
-      const jet=new THREE.Group(); jet.position.set(e[0], e[1]-.55, e[2]); jet.userData.s=M.flameS||(M.exhausts.length>2? .7 : 1); pops.add(jet); pops.userData.jets.push(jet);
-      for(const [r,l,c,o] of [[.2,1.1,0xff4a0a,.5],[.13,.75,0xff9a20,.75],[.065,.42,0xfff2b0,.95]]){
-        const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);
-        jet.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
-      }
-    }
+    pops=carFlameJets(bodyP, M.exhausts, -.55, M.flameS, true);
   }
   memShrinkTex(group,1024);
   // koleso je ~9 dielov s vlastným materiálom (36 volaní na auto + tiene) → jedna sieť: farba, drsnosť a kov vo vrcholoch
@@ -1099,11 +1148,7 @@ function buildCar(){
   // výfuk
   const ex=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.18,12), chrome); ex.rotation.x=Math.PI/2; ex.position.set(.45,.27,-2.03); bodyGroup.add(ex);
   // plameň nitra (viditeľný len počas nitra)
-  nitroFlame=new THREE.Group(); nitroFlame.position.set(.45,.27,-2.12); nitroFlame.visible=false; bodyGroup.add(nitroFlame);
-  for(const [r,l,c,o] of [[.1,.6,0x3f8cff,.55],[.055,.36,0xd8f0ff,.9]]){
-    const g=new THREE.ConeGeometry(r,l,12,1,true); g.translate(0,-l/2,0); g.rotateX(Math.PI/2);   // špička smeruje dozadu
-    nitroFlame.add(new THREE.Mesh(g, new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide })));
-  }
+  nitroFlame=carNitroFlame(bodyGroup, [[.45,.27,-2.12]], 0);
   // anténa
   const ant=new THREE.Mesh(new THREE.CylinderGeometry(.006,.012,.32,6), trim);
   const ap=carPt(-1.55,1,{}); ant.position.set(0,ap.y+.13,ap.z-.06); ant.rotation.x=-.5; bodyGroup.add(ant);

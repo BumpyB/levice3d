@@ -51,7 +51,7 @@ function sigOffRoad(x, z, nx, nz, max){
 /* ---------- model: valce, kvádre a svetlá v troch inštančných sieťach ---------- */
 function sigBuild(){
   const cyl=[], box=[], lamp=[], q=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), M=(x,y,z,yaw,sx,sy,sz)=>new THREE.Matrix4().compose(new THREE.Vector3(x,y,z),q.setFromAxisAngle(up,yaw),new THREE.Vector3(sx,sy,sz));
-  const pole=(x,y,z,h,r)=>{ cyl.push(M(x,y+h/2,z,0,r,h,r)); WORLD.bldGrid.add(x,z,{ pts:[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>({ x:x+a*.09, z:z+b*.09 })), cx:x, cz:z, rad:.2, area:.03, levels:0, type:'barrier', noRender:true, id:'sig'+(cyl.length) }); };
+  const posts=[], pole=(x,y,z,h,r)=>{ const S={ x, y, z, c:cyl.length, b:box.length, l:lamp.length }; posts.push(S); cyl.push(M(x,y+h/2,z,0,r,h,r)); WORLD.bldGrid.add(x,z,{ pts:[[1,1],[-1,1],[-1,-1],[1,-1]].map(([a,b])=>({ x:x+a*.09, z:z+b*.09 })), cx:x, cz:z, rad:.2, area:.03, levels:0, type:'barrier', noRender:true, id:'sig'+(cyl.length), knock:S, knockKind:'lamp' }); };
   // hlava otočená proti jazde (dx,dz = smer jazdy); L = svetlá zhora nadol
   const head=(x,y,z,dx,dz,cols,ref,s)=>{ const yaw=Math.atan2(-dx,-dz), n=cols.length; box.push(M(x,y,z,yaw,.3*s,.3*s*n+.06,.2*s));
     cols.forEach((c,i)=>{ const ly=y+(n-1)*.15*s-i*.3*s; lamp.push({ m:M(x-dx*(.1*s+.012),ly,z-dz*(.1*s+.012),yaw,.105*s,.105*s,1), c, ...ref }); box.push(M(x-dx*(.1*s+.06),ly+.125*s,z-dz*(.1*s+.06),yaw,.25*s,.02,.13)); }); };
@@ -64,13 +64,17 @@ function sigBuild(){
   const steel=new THREE.MeshLambertMaterial({ color:0x8b9094 }), dark=new THREE.MeshLambertMaterial({ color:0x1b1d20 }), lm=new THREE.MeshBasicMaterial({ color:0xffffff }); lm.userData.glow=true;
   const G=SIG.group=new THREE.Group(); G.name='semafory';
   const im=(geo,mat,L)=>{ const m=new THREE.InstancedMesh(geo,mat,L.length); L.forEach((e,i)=>m.setMatrixAt(i,e.m||e)); m.frustumCulled=false; G.add(m); return m; };
-  im(new THREE.CylinderGeometry(1,1,1,8),steel,cyl); im(new THREE.BoxGeometry(1,1,1),dark,box); const I=im(new THREE.CircleGeometry(1,14),lm,lamp);
-  const c=new THREE.Color(SIG_COL.off); for(let i=0;i<lamp.length;i++) I.setColorAt(i,c); SIG.lamps={ I, L:lamp }; scene.add(G); sigPaint();
+  const IC=im(new THREE.CylinderGeometry(1,1,1,8),steel,cyl), IB=im(new THREE.BoxGeometry(1,1,1),dark,box); const I=im(new THREE.CircleGeometry(1,14),lm,lamp);
+  const c=new THREE.Color(SIG_COL.off); for(let i=0;i<lamp.length;i++) I.setColorAt(i,c); SIG.lamps={ I, L:lamp }; SIG.posts=posts;
+  // zraziteľný stĺp (knock.js): padá aj s hlavami a výložníkom – všetko, čo pribudlo po ňom až po ďalší stĺp; zrazený nesvieti
+  const off={ hide:(k,on)=>{ const a=posts[k], b=posts[k+1]; for(let i=a.l;i<(b? b.l : lamp.length);i++) lamp[i].down=on; if(SIG.group) sigPaint(); } };
+  posts.forEach((S,k)=>{ const e=posts[k+1]||{ b:box.length, l:lamp.length }, parts=[{ im:IC, i:S.c }]; for(let i=S.b;i<e.b;i++) parts.push({ im:IB, i }); for(let i=S.l;i<e.l;i++) parts.push({ im:I, i }); knockRegister(S,'lamp',parts,S,[{ o:off, i:k }]); });
+  scene.add(G); sigPaint();
 }
 const _sigC=new THREE.Color();
 function sigPaint(){
   const { I, L }=SIG.lamps; let ch=false;
-  L.forEach((l,i)=>{ let on; if(l.J.dead) on=false; else if(l.ped) on=(l.c==='g')===!sigRedFor(l.J,l.g); else { const s=sigState(l.J,l.g); on= s==='ry'? l.c!=='g' : s===l.c; }
+  L.forEach((l,i)=>{ let on; if(l.J.dead || l.down) on=false; else if(l.ped) on=(l.c==='g')===!sigRedFor(l.J,l.g); else { const s=sigState(l.J,l.g); on= s==='ry'? l.c!=='g' : s===l.c; }
     if(l.on===on) return; l.on=on; ch=true; I.setColorAt(i,_sigC.setHex(on? SIG_COL[l.c] : SIG_COL.off)); });
   if(ch) I.instanceColor.needsUpdate=true;
 }

@@ -145,9 +145,8 @@ function bridgeRoadsKeepDir(W){
 // výška terénu pod cestami a koľajami (volá main.js po waterPrepare, pred prepareBridges):
 //  - mesto (DMR 5.0, 8 m): DMR má pod vozovkou šum (zlomy sklonu o 10–18 % každých pár metrov – Turecký rad, SNP), auto po ňom skákalo.
 //    Pod každou cestou sa uzly buniek nastavia na výšku osi vyhladenú pozdĺž cesty (±20 m) + vyhladený priečny sklon × odstup od osi.
-//  - okolie (Terrarium, 25 m): strmý svah je rozmazaný a cesta ležala naprieč na svahu (breh Hrona pri Tlmačoch). Kde terén naprieč
-//    vozovkou klesá o viac ako 0,5 m, uzly pod vozovkou dostanú výšku osi (±15 m) – cesta leží na rovnej poličke.
-// Uzol sa nemení, ak je pod ním iná cesta v inej výške (> 1,5 m; spojka do kopca medzi dvoma ulicami), vo vode, do 45 m od mosta
+//  - okolie (Terrarium, 25 m): ruralRoadFit() nižšie.
+// V meste sa uzol nemení, ak je pod ním iná cesta v inej výške (> 1,5 m; spojka do kopca medzi dvoma ulicami), vo vode, do 45 m od mosta
 // (nájazdy rieši shapeTerrain / ruralBridgeEmbankments). Prehľad v WORLD.shelves.
 function roadTerrainShape(){
   const W=WORLD, t0=performance.now();
@@ -165,7 +164,6 @@ function roadTerrainShape(){
   const lines=[...W.roads, ...W.rails.map(q=>({ rail:q }))];                  // aj železnice – súbežná trať by inak ostala na novom svahu
   const grids=[];
   if(DEM.ok) grids.push({ name:'mesto', H:DEM.H, nx:DEM.n, nz:DEM.n, x0:DEM.x0, z0:DEM.z0, S:DEM.step, ds:2.5, win:20, all:true, own:(x,z)=>inCity(x,z,-DEM.step) });
-  if(typeof RDEM!=='undefined' && RDEM.ok) grids.push({ name:'okolie', H:RDEM.H, nx:RDEM.nx, nz:RDEM.nz, x0:RDEM.x0, z0:RDEM.z0, S:RDEM.step, ds:5, win:15, all:false, own:(x,z)=>!inCity(x,z,RDEM.step*2) });
   W.shelves={};
   for(const G of grids){
     const S=G.S, cand=new Map();   // uzol → { best: najbližšia zarovnávajúca cesta, E: [cesta, výška, …] všetkých ciest nad bunkou }
@@ -208,11 +206,64 @@ function roadTerrainShape(){
     big.sort((p,q)=>Math.abs(q[0])-Math.abs(p[0]));
     W.shelves[G.name]={ roads, nodes:n, meanDh:+(sum/Math.max(1,n)).toFixed(2), over2m:n2, over5m:n5, big:big.slice(0,8) };   // prehľad pre ladenie
   }
+  W._fit={ lines, nearWater }; ruralRoadFit(lines, nearWater);   // druhýkrát pri mostoch (ruralBridgeEmbankments)
   W.shelves.ms=Math.round(performance.now()-t0);
+}
+// okolie: výšky uzlov terénu (mriežka 25 m) pod všetkými cestami a traťami naraz – najmenšie štvorce (združené gradienty).
+// Predtým dostal uzol výšku najbližšej cesty a uzly vo vode sa nemenili: cesta mala pozdĺžne hrbole a pri Hrone (Tlmače – Kozárovce)
+// prepad 3,8 m, lebo jej uzol ležal v koryte. Teraz sa hľadajú zmeny uzlov d, pri ktorých má os vozovky čo najmenší zlom sklonu (vzorky
+// po 8 m, aj cez hranice úsekov OSM) a naprieč rovinu, a pritom ostáva blízko pôvodného terénu. Vzorka pri vode výšku nestráži (terén je
+// tam umelo vyhĺbený korytom); uzol vo vode sa mení neochotnejšie, aby cesta nezakryla viac hladiny, než treba.
+const RFIT={ ds:8, cross:{ main:.9, road:.6 }, keep:{ main:.03, road:.05, serv:.09 }, node:.012, wet:.06, it:70 };
+// br = druhý výpočet len pri mostoch: { near(x,z), under(x,z,r), T: ciele nájazdov [{ x, z, h }], name }
+function ruralRoadFit(lines, nearWater, br){
+  const R=typeof RDEM!=='undefined' && RDEM.ok? RDEM : null; if(!R) return; const S=R.step, Hh=R.H, F=RFIT, id=new Map(), nodes=[];
+  const own=(x,z)=>!inCity(x,z,S*2) && (!br || br.near(x,z)) && x>R.x0+S && z>R.z0+S && x<R.x0+(R.nx-2)*S && z<R.z0+(R.nz-2)*S;
+  const I=[], V=[], P=[0], B=[];   // riedke riadky: indexy uzlov, váhy, začiatky, pravá strana
+  const nodeOf=(i,j)=>{ const v=j*R.nx+i; let q=id.get(v); if(q===undefined){ const x=R.x0+i*S, z=R.z0+j*S; q= own(x,z)? nodes.length : -1; id.set(v,q); if(q>=0) nodes.push({ v, x, z }); } return q; };
+  // príspevok výšky v bode (x,z) s váhou w do rozpísaného riadku; rovnaké trojuholníky ako regionH
+  let rhs=0; const put=(x,z,w)=>{ const fx=(x-R.x0)/S, fz=(z-R.z0)/S, i=Math.floor(fx), j=Math.floor(fz), u=fx-i, v=fz-j;
+    const T= u+v<=1? [[i,j,1-u-v],[i+1,j,u],[i,j+1,v]] : [[i+1,j+1,u+v-1],[i,j+1,1-u],[i+1,j,1-v]];
+    for(const [a,b,c] of T){ if(a<0||b<0||a>=R.nx||b>=R.nz) continue; const q=nodeOf(a,b); rhs-=w*c*Hh[b*R.nx+a]; if(q>=0 && c>1e-6){ I.push(q); V.push(w*c); } } };
+  const end=zero=>{ B.push(zero? 0 : rhs); P.push(I.length); rhs=0; };
+  const ends=makeGrid(20); for(const r of lines){ const q=(r.rail||r).pts, n=q.length-1; if(r.hw==='track' || n<1) continue; ends.add(q[0].x,q[0].z,{ r, e:0 }); ends.add(q[n].x,q[n].z,{ r, e:n }); }
+  const at=(Q,s,rev)=>{ let k=rev? Q.length-1 : 0; const st=rev? -1 : 1; for(;;){ const a=Q[k], b=Q[k+st]; if(!b) return null; const L=Math.hypot(b.x-a.x,b.z-a.z); if(s<=L && L>0) return { x:a.x+(b.x-a.x)*s/L, z:a.z+(b.z-a.z)*s/L }; s-=L; k+=st; } };
+  let roads=0; for(const r of lines){ const rr=r.rail||r, Q=rr.pts; if(rr.bridge || r.hw==='track' || Q.length<2 || !Q.some(p=>own(p.x,p.z))) continue;
+    const main=r.rail || RANK[r.hw]<=4, w= main? 1 : r.hw==='service'? .4 : .7, cr=w*(main? F.cross.main : F.cross.road), keep= main? F.keep.main : r.hw==='service'? F.keep.serv : F.keep.road, o=(r.rail? 2.6 : roadHW(r)||3)+.5;
+    const X=[], cum=[0]; for(let i=1;i<Q.length;i++) cum.push(cum[i-1]+Math.hypot(Q[i].x-Q[i-1].x,Q[i].z-Q[i-1].z)); const len=cum[Q.length-1]; if(len<2) continue; const n=Math.max(1,Math.round(len/F.ds)), ds=len/n;
+    for(let k=0,i=1;k<=n;k++){ const s=Math.min(len,k*ds); while(i<Q.length-1 && cum[i]<s) i++; const a=Q[i-1], b=Q[i], L=cum[i]-cum[i-1]||1, t=(s-cum[i-1])/L; X.push({ x:a.x+(b.x-a.x)*t, z:a.z+(b.z-a.z)*t, nx:-(b.z-a.z)/L, nz:(b.x-a.x)/L }); }
+    // pokračovanie za koncom úseku (tá istá cesta je v OSM rozdelená na veľa kusov): dve vzorky z najrovnejšej nadväzujúcej cesty
+    const more=(p,ux,uz)=>{ let best=null; for(const { r:o2, e } of ends.query(p.x,p.z,[])){ const q=o2.rail||o2; if(q===rr || !!o2.rail!==!!r.rail) continue; const E=q.pts[e]; if(Math.hypot(E.x-p.x,E.z-p.z)>1) continue; const c=at(q.pts,ds,e>0); if(!c) continue; const d=((c.x-p.x)*ux+(c.z-p.z)*uz)/ds; if(d>.7 && (!best || d>best.d)) best={ d, c, c2:at(q.pts,2*ds,e>0), br:q.bridge }; } return best && !best.br? [best.c,best.c2].filter(Boolean) : []; };
+    const a0=X[0], a1=X[1], z0=X[n], z1=X[n-1], L=[...more(a0,(a0.x-a1.x)/ds,(a0.z-a1.z)/ds).reverse(), ...X, ...more(z0,(z0.x-z1.x)/ds,(z0.z-z1.z)/ds)];
+    for(let k=1;k<L.length-1;k++){ const a=L[k-1], b=L[k], c=L[k+1]; if(!own(b.x,b.z)) continue; const g=(F.ds/ds)*w*(br && br.under(b.x,b.z,rr)? 3 : 1); put(a.x,a.z,g); put(b.x,b.z,-2*g); put(c.x,c.z,g); end(); }      // zlom sklonu
+    for(const p of X){ if(!own(p.x,p.z)) continue;
+      for(const e of [o,-o]){ put(p.x+p.nx*e,p.z+p.nz*e,cr); put(p.x,p.z,-cr); end(); }      // naprieč rovina: každý okraj voči osi, inak by na hrane svahu pravý pruh padal do svahu
+      const un=br && br.under(p.x,p.z,rr); if(un || !nearWater(p.x,p.z)){ put(p.x,p.z,un? .5 : keep); end(true); } }                                                                                      // výška ako terén
+    roads++; }
+  if(br) for(const q of br.T) if(own(q.x,q.z)){ rhs=.5*q.h; put(q.x,q.z,.5); end(); }      // nájazd: výška násypu
+  const n=nodes.length, m=B.length, ix=Int32Array.from(I), va=Float32Array.from(V), pt=Int32Array.from(P), D=new Float32Array(n);
+  nodes.forEach((q,i)=>{ const k=nearWater(q.x,q.z)? F.wet : F.node; D[i]=k*k; });
+  // združené gradienty na (AᵀA + D) d = Aᵀb, s predpodmienením uhlopriečkou
+  const d=new Float32Array(n), r=new Float32Array(n), z=new Float32Array(n), p=new Float32Array(n), q=new Float32Array(n), M=Float32Array.from(D);
+  for(let i=0;i<m;i++) for(let k=pt[i];k<pt[i+1];k++) r[ix[k]]+=va[k]*B[i];
+  for(let i=0;i<m;i++) for(let k=pt[i];k<pt[i+1];k++) M[ix[k]]+=va[k]*va[k];
+  let rz=0; for(let i=0;i<n;i++){ z[i]=p[i]=r[i]/M[i]; rz+=r[i]*z[i]; }
+  for(let it=0;it<F.it && rz>1e-6;it++){ for(let i=0;i<n;i++) q[i]=D[i]*p[i];
+    for(let i=0;i<m;i++){ let s=0; const a=pt[i], b=pt[i+1]; for(let k=a;k<b;k++) s+=va[k]*p[ix[k]]; for(let k=a;k<b;k++) q[ix[k]]+=va[k]*s; }
+    let pq=0; for(let i=0;i<n;i++) pq+=p[i]*q[i]; const al=rz/pq; let r2=0; for(let i=0;i<n;i++){ d[i]+=al*p[i]; r[i]-=al*q[i]; z[i]=r[i]/M[i]; r2+=r[i]*z[i]; }
+    const be=r2/rz; rz=r2; for(let i=0;i<n;i++) p[i]=z[i]+be*p[i]; }
+  let n2=0, n5=0, sum=0, mx=0; for(let i=0;i<n;i++){ const h=Math.abs(d[i]); Hh[nodes[i].v]+=d[i]; sum+=h; if(h>2) n2++; if(h>5) n5++; mx=Math.max(mx,h); }
+  WORLD.shelves[br? 'mosty' : 'okolie']={ roads, nodes:n, rows:m, meanDh:+(sum/Math.max(1,n)).toFixed(2), over2m:n2, over5m:n5, max:+mx.toFixed(1), rz };
 }
 function ruralBridgeEmbankments(C){
   if(typeof RDEM==='undefined' || !RDEM.ok) return;
-  const R=RDEM, S=R.step;
+  const R=RDEM, S=R.step, W=WORLD, T=[], near=makeGrid(250), under=makeGrid(40), guard=new Set();
+  // cesty a trate popod mosty (±60 m od kríženia): ich uzly násyp nadjazdu nesmie zdvihnúť, inak by mala cesta pod mostom hrb až po mostovku
+  const cell=(x,z)=>{ const v=Math.floor((z-R.z0)/S)*R.nx+Math.floor((x-R.x0)/S); return [v,v+1,v+R.nx,v+R.nx+1]; };
+  for(const c of C) for(const q of c.req||[]){ if(inCity(q.x,q.z,60)) continue; const L=new Set(W.roadGrid.query(q.x,q.z,[]).filter(g=>g.road && !g.road.bridge && g.road.hw!=='track' && pointSegDist(q.x,q.z,g.ax,g.az,g.bx,g.bz)<g.hw).map(g=>g.road));
+    for(const r of W.rails) if(!r.bridge && r.pts.some((p,k)=>k && pointSegDist(q.x,q.z,r.pts[k-1].x,r.pts[k-1].z,p.x,p.z)<4)) L.add(r);
+    for(const r of L) for(let i=1;i<r.pts.length;i++){ const a=r.pts[i-1], b=r.pts[i]; if(pointSegDist(q.x,q.z,a.x,a.z,b.x,b.z)>60) continue; const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/6));
+      for(let k=0;k<=n;k++){ const x=a.x+(b.x-a.x)*k/n, z=a.z+(b.z-a.z)*k/n; if(Math.hypot(x-q.x,z-q.z)<60){ under.add(x,z,{ x, z, r }); for(const v of cell(x,z)) guard.add(v); } } } }
   for(const c of C){ if(!c.roadOnly || !c.path) continue;
     const P=c.path.pts, n=P.length; if(n<2) continue;
     const mid=P[n>>1]; if(inCity(mid.x,mid.z,60)) continue;
@@ -236,16 +287,12 @@ function ruralBridgeEmbankments(C){
     // nadjazd (cesta/koľaj pod mostom vyžaduje podjazdnú výšku): násypy nájazdov stúpajú k mostovke so sklonom 5 %
     for(const rq of c.req||[]){ let bi=0, bd=1e9; smp.forEach((q,i)=>{ const d=Math.hypot(q.x-rq.x,q.z-rq.z); if(d<bd){ bd=d; bi=i; } });
       const rs=smp[bi].s; for(const q of smp) if(!q.br) q.e=Math.max(q.e, rq.h-.05*Math.abs(q.s-rs)); }
-    // zdvihnutie mriežky okolia pod predĺžením (bočne plne do 10 m, do 22 m doznieva)
-    const hw=c.half||5;
-    for(const q of smp){ if(q.br || q.e<=q.g+.05) continue;
-      const i0=Math.floor((q.x-22-R.x0)/S), i1=Math.ceil((q.x+22-R.x0)/S), j0=Math.floor((q.z-22-R.z0)/S), j1=Math.ceil((q.z+22-R.z0)/S);
-      for(let j=Math.max(0,j0);j<=Math.min(R.nz-1,j1);j++) for(let i=Math.max(0,i0);i<=Math.min(R.nx-1,i1);i++){
-        const x=R.x0+i*S, z=R.z0+j*S, d=Math.hypot(x-q.x,z-q.z), w= d<=hw+5? 1 : d>=22? 0 : 1-(d-hw-5)/(22-hw-5); if(w<=0) continue;
-        const k=j*R.nx+i, tgt=q.e-.05; if(tgt>R.H[k]) R.H[k]+= (tgt-R.H[k])*w; } }
-    // nové výšky koncov mosta
-    for(const e of c.ends) e.h=groundH(e.x,e.z);
+    for(const q of smp){ near.add(q.x,q.z,q); if(!q.br && !cell(q.x,q.z).some(v=>guard.has(v))) T.push({ x:q.x, z:q.z, h:Math.max(q.g,q.e-.05) }); }
   }
+  // násypy nájazdov spolu so všetkými cestami okolo (250 m), aby na ne ostatné cesty plynulo nadviazali
+  if(T.length) ruralRoadFit(W._fit.lines, W._fit.nearWater, { T, near:(x,z)=>near.query(x,z,[]).some(q=>Math.hypot(q.x-x,q.z-z)<250), under:(x,z,r)=>under.query(x,z,[]).some(q=>q.r===r && Math.hypot(q.x-x,q.z-z)<8) });
+  W._fit=null;
+  for(const c of C) for(const e of c.ends) e.h=groundH(e.x,e.z);   // nové výšky koncov mosta
 }
 function rampChains(C){
   const W=WORLD, near=(p,q)=>Math.hypot(p.x-q.x,p.z-q.z)<1.5, used=new Set(), chains=[];
@@ -444,6 +491,7 @@ const _qbr=[];
 const SURF_PADS=[];
 function surfPadAt(x,z){ const lo=CAR.light||FOOT.on; for(const p of SURF_PADS) if((lo || !p.lo) && x>=p.x0 && x<=p.x1 && z>=p.z0 && z<=p.z1 && pointInPoly(x,z,p.pts)) return p; return null; }
 function surfaceH(x,z,refY,extra){
+  if(SURF_PADS.length && SURF_PADS[0].room && surfPadAt(x,z)===SURF_PADS[0]) return { h:SURF_PADS[0].y, seg:null, pad:SURF_PADS[0] };   // interiér misie (story-rooms.js) stojí vysoko nad terénom, výška volajúceho nerozhoduje
   let g=xcH(x,z)+(RB.length? rbIslandH(x,z) : 0);   // vyvýšené priecestia (rail-humps.js) a ostrovy kruhových objazdov (roundabouts.js)
   let inCh=false;
   if(typeof waterChannelAt==='function'){ const wc=waterChannelAt(x,z,refY!==undefined); if(wc && wc.h<g){ g=wc.h; inCh=true; } }   // koryto potoka (water.js) – mimo ciest, pod mostom pokračuje

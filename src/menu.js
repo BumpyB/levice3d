@@ -6,7 +6,7 @@
 //     Modely sú kópie (zdieľaná geometria aj materiály) v samostatnej scéne „showroom“; kreslí ich hlavný
 //     renderer priamo do plátna hry, každú do obdĺžnika svojej karty (setViewport + setScissor) – jeden
 //     WebGL kontext, žiadne ďalšie plátna. Svet sa v tomto kroku nekreslí (šetrí GPU).
-//  2. výber miesta (MENU.phase 'place'): vľavo zoznam miest a denná doba, vpravo ovládanie; v strede
+//  2. výber miesta (MENU.phase 'place'): vľavo zoznam miest, denná doba a postava hráča, vpravo ovládanie; v strede
 //     živý náhľad – kamera pomaly krúži okolo vozidla na zvolenom mieste (menuOrbitCam, volá loop v main.js).
 const MENU={ phase:'mode', mode:0, key:'', modes:[], cards:[], focus:0, hover:-1, kind:'car', t:0, orbit:0, show:null };
 
@@ -85,6 +85,7 @@ function menuInit(){
   const cur=MENU.cards.findIndex(C=>C.kind==='car' && C.car===carKey);
   menuFocus(cur>=0? cur : 0);
   try{ menuModeInit(S); }catch(e){ console.error('hlavné menu', e); MENU.modes=[]; }
+  buildHeroPick(S);
   // shadery showroomu (iné svetlá, bez hmly) vopred – prvé zobrazenie menu sa nezasekne
   for(const C of [...MENU.cards,...MENU.modes]) if(C.piv) C.piv.visible=true;
   try{ renderer.compile(S.scene,S.cam); }catch(e){ console.debug('showroom compile', e); }
@@ -94,6 +95,27 @@ function menuInit(){
   document.getElementById('modebtn').addEventListener('click', e=>{ e.stopPropagation(); menuPhase('mode'); });
   menuPhase('mode');
 }
+/* ---------- výber postavy (krok 2) ---------- */
+// podobizeň do tlačidla: postava sa raz nakreslí do plátna hry a hneď odfotí – bočný panel plátno zakrýva, živý model by v ňom nebolo vidno
+function menuPortrait(S, look){
+  const N=96, A=actMake(look), cv=renderer.domElement, k=renderer.getPixelRatio(), H=renderer.getSize(new THREE.Vector2()).y, cam=new THREE.PerspectiveCamera(24,1,.1,20);
+  const col=renderer.getClearColor(new THREE.Color()).getHex(), al=renderer.getClearAlpha(), fl=S.floor.visible, c=document.createElement('canvas'); c.width=c.height=N*2;
+  for(let i=0;i<30;i++) actStep(A,.06,false); A.g.position.set(0,0,0); A.g.rotation.set(0,.35,0); S.scene.add(A.g); S.floor.visible=false;
+  cam.position.set(0,1.56,1.45); cam.lookAt(0,1.52,0);
+  try{ renderer.setViewport(0,H-N,N,N); renderer.setScissor(0,H-N,N,N); renderer.setScissorTest(true); renderer.setClearColor(0x1d3557,1); renderer.clear(true,true,true); renderer.render(S.scene,cam);
+    c.getContext('2d').drawImage(cv,0,0,N*k,N*k,0,0,N*2,N*2); }
+  finally{ renderer.setScissorTest(false); renderer.setViewport(0,0,cv.width/k,cv.height/k); renderer.setClearColor(col,al); S.floor.visible=fl; actFree(A); }
+  return c;
+}
+function buildHeroPick(S){
+  const box=document.getElementById('heroPick'); if(!box) return; box.innerHTML='';
+  for(const P of HERO_LOOKS){ const b=document.createElement('button'); b.type='button'; b.dataset.hero=P.key; b.innerHTML='<div><b>'+P.label+'</b><span>'+P.info+'</span></div>';
+    try{ b.prepend(menuPortrait(S,P.look())); }catch(e){ console.error('podobizeň postavy', e); }
+    b.addEventListener('click', e=>{ e.stopPropagation(); setHero(P.key); }); box.appendChild(b); }
+  heroPickSync();
+}
+function heroPickSync(){ for(const b of document.querySelectorAll('#heroPick button')) b.classList.toggle('sel', b.dataset.hero===heroKey); }
+function setHero(key){ heroKey=key; try{ localStorage.setItem('levice3dPostava',key); }catch(e){} heroSync(); heroPickSync(); }
 /* ---------- krok 0: príbeh alebo voľná jazda ---------- */
 // postavy na karte príbehu: kto, x, z (k divákovi), natočenie, póza
 const MENU_POSTER=[['blaze',-1.12,-.42,.3,'cross'],['maciak',-.58,-.16,.16,'hips'],['hero',0,.42,0,'idle'],['nevolnik',.6,-.16,-.16,'cross'],['odklad',1.14,-.42,-.3,'idle']];
@@ -150,6 +172,7 @@ function menuChooseVehicle(i){
   menuFocus(i);
   MENU.kind=C.kind;
   if(C.kind==='car') useCar(C.car, true);
+  heroSync();   // po príbehu má jazdec na BMX ešte vzhľad Beťára
   const P=START_PLACES.find(p=>p.key===startPlace), kind=C.car && CAR_MODELS[C.car].wbd? 'wbd' : C.car==='mi8'? 'mi8' : C.kind;   // historické lietadlá len z letiska, Mi-8 z heliportu alebo letiska
   const key= (P && P.key!=='pribeh' && P.veh===kind && P.at())? startPlace : (START_PLACES.find(p=>p.veh===kind && p.at())||{}).key;
   buildPlacePick(kind);
@@ -192,6 +215,7 @@ function menuKey(e){
   if(e.repeat) return;
   if(c==='KeyF' && filmCan()){ filmSet(FILM.off); return; }   // vzhľad: pohľadnica / filmový (film.js)
   if(c==='KeyZ'){ zimSet(!ZIM.on); return; }   // leto / zima (winter.js)
+  if(c==='KeyP'){ setHero(HERO_LOOKS[(HERO_LOOKS.findIndex(H=>H.key===heroKey)+1)%HERO_LOOKS.length].key); return; }   // postava (actors.js)
   if(c==='KeyQ'){ qualNext(); return; }   // kvalita obrazu (quality.js)
   if(/^(ArrowDown|ArrowUp|KeyS|KeyW)$/.test(c)){
     const bs=[...document.querySelectorAll('#placePick button')], i=bs.findIndex(b=>b.dataset.place===startPlace);

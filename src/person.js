@@ -3,7 +3,7 @@
 /* Diely sú „rúrky“ z prierezov (prsLoft) s farbami vo vrcholoch: farba vrcholu × farba inštancie – tvár, podrážky a lemy
    tak nepotrebujú textúru. Kostra: bedro .86, koleno .44, rameno 1.365, lakeť 1.095 m; predok = +z, ľavá strana = +x.
    Dav (prsFlush) sa kreslí inštanciami: blízko podrobný model, ďalej jednoduchý, mimo záberu nič. */
-const PRS={ HIP:.86, HIPX:.081, THIGH:.42, SHIN:.44, SHY:1.365, UPARM:.27, HANDL:.33, HEADY:1.47, NEAR:38, kit:{}, rec:[], im:null };
+const PRS={ HIP:.86, HIPX:.081, THIGH:.42, SHIN:.44, SHY:1.365, UPARM:.27, HANDL:.33, HEADY:1.47, NEAR:38, tor:{}, kit:{}, rec:[], im:null };
 
 /* ---------- geometria ---------- */
 // rings: [y, rx, rz, z0, farba, x0] zdola nahor; pw = „hranatosť“ prierezu (2 = elipsa)
@@ -78,8 +78,9 @@ function prsKit(q){
   const tF=[[-.06,.164,.126,0,.7],[-.045,.171,.134,0,.84],[-.035,.171,.134],[.05,.158,.118],[.15,.136,.1],[.24,.142,.105,.004],[.34,.158,.124,.012],[.43,.174,.112,.004],[.515,.163,.09,-.004],[.548,.112,.074,-.008],[.565,.07,.064,-.008,.75],[.575,.055,.054,-.008,.7]];
   const tJ=PRS_TJ;
   const tt=a=>hi? a : [a[1],a[4],a[6],a[7],a[9],a[a.length-1]];
+  PRS.tor.torsoM=[tM,2.35]; PRS.tor.torsoF=[tF,2.15]; PRS.tor.torsoJ=[tJ,2.35];
   K.torsoM=prsLoft(tt(tM),sb,2.35); K.torsoF=prsLoft(tt(tF),sb,2.15); K.torsoJ= hi? M([prsLoft(tJ,sb,2.35),...zip(tJ.slice(0,11))]) : prsLoft(tt(tJ),sb,2.35);
-  K.skirt=prsLoft(hi? [[-.47,.2,.165,0,.7],[-.455,.205,.17],[-.25,.196,.155],[-.06,.18,.142],[.06,.166,.124]] : [[-.46,.205,.17],[-.06,.18,.142],[.06,.166,.124]],sb);
+  K.skirt=prsLoft(hi? [[-.47,.2,.165,0,.7],[-.455,.205,.17],[-.36,.2,.162],[-.25,.196,.155],[-.15,.187,.148],[-.06,.18,.142],[.06,.166,.124]] : [[-.46,.205,.17],[-.06,.18,.142],[.06,.166,.124]],sb);
   // hlava: krk, lebka, tvár
   const neck=prsLoft(hi? [[-.075,.06,.058,-.008,.9],[-.02,.05,.051,-.01,.88],[.06,.049,.052,-.008,.8]] : [[-.075,.06,.058,-.008,.9],[.06,.049,.052,-.008,.8]],s);
   const skull=prsLoft(hi? PRS_SKULL : [0,2,4,6,8].map(i=>PRS_SKULL[i]),hi? sb : 7);
@@ -122,6 +123,7 @@ function prsWear(K, q, s, sb, sh, rows, mix, M, thin, tt, palm){
   // tričko až pod zadok a mikina s kapucňou na chrbte, vreckom a šnúrkami
   const tT=[[-.12,.198,.16],[-.1,.199,.161],[-.09,.198,.16],[-.06,.196,.158],[.06,.188,.144],[.16,.186,.138],[.27,.192,.138,.003],[.37,.2,.14,.005],[.45,.21,.131],[.528,.198,.102,-.004],[.558,.138,.082,-.008],[.575,.074,.068,-.008,.75],[.585,.058,.056,-.008,.7]];
   const tH=[[-.15,.176,.142,0,.6],[-.135,.184,.15,0,.7],[-.09,.186,.152,0,.76],[-.075,.206,.168],[.05,.2,.154],[.16,.196,.147],[.27,.2,.147,.003],[.37,.206,.148,.005],[.45,.215,.137],[.528,.202,.109,-.004],[.56,.142,.092,-.008],[.58,.088,.082,-.008,.8],[.6,.074,.07,-.01,.6]];
+  PRS.tor.torsoT=[tT,2.35]; PRS.tor.torsoH=[tH,2.35];
   const far=a=>[a[1],a[3],a[6],a[8],a[9],a[a.length-1]];
   K.torsoT=prsLoft(hi? tT : far(tT),sb,2.35);
   K.skirtT=prsLoft(hi? [[-.225,.2,.17,0,.6],[-.21,.208,.178,0,.84],[-.195,.208,.178],[-.12,.202,.166],[-.05,.188,.12],[0,.15,.05]] : [[-.215,.206,.176,0,.85],[-.12,.202,.162],[-.03,.17,.08]],sb,2.35);      // spodok trička sa hýbe ako sukňa, inak by ním pri kroku prerazili stehná
@@ -129,7 +131,7 @@ function prsWear(K, q, s, sb, sh, rows, mix, M, thin, tt, palm){
   if(!hi) K.torsoH=M([prsLoft(far(tH),sb,2.35),back]);
   else{ const L=[prsLoft(tH,sb,2.35),back,prsBox(.2,.13,.014,0,.03,.156,[.86,.86,.86])]; for(const e of [-1,1]) L.push(prsBox(.007,.13,.007,e*.04,.47,.137,[1.7,1.7,1.7])); K.torsoH=M(L); }
   // dlhá sukňa s volánom
-  K.skirtL=prsLoft(hi? [[-.77,.235,.205,0,.6],[-.755,.245,.215,0,.8],[-.63,.222,.192,0,.72],[-.62,.214,.184],[-.4,.198,.168],[-.42+.17,.19,.16],[-.06,.18,.142],[.06,.166,.124]] : [[-.76,.24,.21,0,.8],[-.06,.18,.142],[.06,.166,.124]],sb);
+  K.skirtL=prsLoft(hi? [[-.77,.235,.205,0,.6],[-.755,.245,.215,0,.8],[-.63,.222,.192,0,.72],[-.62,.214,.184],[-.5,.205,.175],[-.4,.198,.168],[-.32,.194,.164],[-.25,.19,.16],[-.15,.185,.15],[-.06,.18,.142],[.06,.166,.124]] : [[-.76,.24,.21,0,.8],[-.42,.2,.17],[-.06,.18,.142],[.06,.166,.124]],sb);
   // na hlave: kapucňa, šiltovka dozadu, šatka, klobúk, vyholené boky s copom na temene
   const hood=prsHair(k=>k>.5? .19 : k>.2? .06 : -.02,.03,sh,hi? [.0,.03,...rows] : [.0,...rows]); K.hood=hood;
   { const c=K.cap.clone(); c.rotateY(Math.PI); c.translate(0,0,-.012); K.capB=c; }
@@ -139,8 +141,8 @@ function prsWear(K, q, s, sb, sh, rows, mix, M, thin, tt, palm){
   if(!hi) return;
   // okuliare s veľkými tmavými sklami (rám má farbu inštancie), reťaz, náušnice, čísla na drese
   const G=[]; for(const e of [-1,1]){ G.push(prsBox(.058,.041,.006,e*.034,.135,.0955,[1,1,1],e*.26), prsBox(.049,.032,.006,e*.0345,.135,.0985,[.05,.05,.06],e*.26), prsBox(.005,.013,.1,e*.08,.142,.043,[1,1,1])); } G.push(prsBox(.016,.008,.007,0,.143,.1,[1,1,1])); K.shades=M(G);
-  const chain=z=>{ const g=new THREE.TorusGeometry(.085,.0065,5,20); g.scale(1,1.35,1); g.rotateX(-.17); g.translate(0,.462,z-.012); prsTint(g,[1,1,1]); return M([g, prsBox(.045,.045,.012,0,.345,z+.006,[1.1,1.1,1.1])]); };
-  K.chain=chain(.15);
+  const chain=t=>prsChain(t,.385,.0062,true);
+  K.chain=chain('torsoT'); K.chainH=chain('torsoH');      // tričko a hrubšia mikina
   { const E=[]; for(const e of [-1,1]){ const g=new THREE.TorusGeometry(.017,.0028,4,12); g.rotateY(Math.PI/2); g.translate(e*.086,.082,-.004); E.push(prsTint(g,[1,1,1])); } K.rings=M(E); }
   for(const n of ['06','23','50']) K['num'+n]=M([actNumber(n,.19,.142,.13,1),actNumber(n,.19,.142,.19,-1)]);
 }
@@ -164,7 +166,7 @@ function prsMatrices(B, q, fem, skirt, M){
   j(M[3],B,-PRS.HIPX,H,0,q.lR,-q.sp); j(M[5],M[3],0,-PRS.THIGH,0,q.kR,0);
   j(M[6],_pU, sx,PRS.SHY-H,0,q.aL,q.sL); j(M[8],M[6],0,-PRS.UPARM,0,q.eL,0);
   j(M[7],_pU,-sx,PRS.SHY-H,0,q.aR,q.sR); j(M[9],M[7],0,-PRS.UPARM,0,q.eR,0);
-  if(skirt){ j(M[10],B,0,H,0,(q.lL+q.lR)*.5,0); M[10].scale(_pS.set(1,1,1+Math.min(1,Math.abs(q.lL-q.lR))*(skirt===true? .75 : skirt))); }   // sukňa sa rozšíri s krokom
+  if(skirt) j(M[10],B,0,H,0,0,0);      // sukňa visí z panvy, tvar podľa nôh jej dá prsSkirtBend alebo shader davu
   return M;
 }
 const PRS_M=()=>Array.from({ length:11 },()=>new THREE.Matrix4());
@@ -176,7 +178,7 @@ function prsLook(o){
   const C=v=>new THREE.Color(v), L={ shirt:C(o.shirt), pants:C(o.pants), skin:C(o.skin), hair:C(o.hair||0), shoe:C(o.shoe===undefined? 0x2a2624 : o.shoe), torso:o.torso||'torsoM', hs:o.hs===undefined? 'hairS' : o.hs,
     capOn:o.cap!==undefined, cap:C(o.cap||0), skirt:!!o.skirt, fem:!!o.fem, vest:C(o.vest===undefined? o.shirt : o.vest), gun:o.gun? C(0x1e1f22) : null };
   L.sleeve= o.short? L.skin : L.shirt; L.bottom=L.pants; L.shin= o.bare? L.skin : L.pants; if(L.skirt){ L.pants=L.shin= o.tights? C(o.tights) : L.skin; }
-  if(o.tail){ L.skirt=.68; L.bottom=L.shirt; }      // dlhé tričko: číslo = o koľko sa rozšíri s krokom
+  if(o.tail){ L.skirt=true; L.bottom=L.shirt; }      // dlhé tričko: spodok sa hýbe ako sukňa
   L.sub=o.sub||null; L.skirtK= o.tail? 'skirtT' : o.skirtK||'skirt'; L.ext=(o.ext||[]).map(([k,i,c])=>[k,i,C(c)]);
   return L;
 }
@@ -184,15 +186,52 @@ function prsLook(o){
 function prsStatic(L, q, trousers){
   const K=prsKit(1), M=prsMatrices(new THREE.Matrix4(),q,L.fem,L.skirt,PRS_M()).map(m=>m.clone()), list=[], leg=[];
   for(const [k,i,c] of PRS_PARTS){ const p={ g:K[L.sub && L.sub[k] || k], m:M[i], c:L[c] }; if(trousers && (k==='thigh' || k==='shin')) leg.push({ g:K[k], m:M[i] }); else list.push(p); }
-  list.push({ g:K[L.torso], m:M[0], c:L.vest }); if(L.hs) list.push({ g:K[L.hs], m:M[1], c:L.hair }); if(L.capOn) list.push({ g:K.cap, m:M[1], c:L.cap }); if(L.skirt) list.push({ g:K[L.skirtK], m:M[10], c:L.bottom }); for(const [k,i,c] of L.ext) list.push({ g:K[k], m:M[i], c });
+  list.push({ g:K[L.torso], m:M[0], c:L.vest }); if(L.hs) list.push({ g:K[L.hs], m:M[1], c:L.hair }); if(L.capOn) list.push({ g:K.cap, m:M[1], c:L.cap }); if(L.skirt){ const g=K[L.skirtK].clone(), a=g.attributes; prsSkirtBend(a.position.array.slice(),a.normal.array.slice(),a.position.array,a.normal.array,q.lL,q.lL+q.kL,q.lR,q.lR+q.kR); list.push({ g, m:M[10], c:L.bottom }); } for(const [k,i,c] of L.ext) list.push({ g:K[k], m:M[i], c });
   const G=new THREE.Group(); G.add(new THREE.Mesh(prsMerge(list),prsMat())); if(leg.length) G.add(new THREE.Mesh(prsMerge(leg),trousers));
   return G;
 }
 function prsMat(){ if(!PRS.mat){ PRS.mat=new THREE.MeshLambertMaterial({ vertexColors:true }); PRS.mat.userData.shared=true; } return PRS.mat; }
 
+/* ---------- sukňa ---------- */
+/* Látka sleduje nohy: predok ide s nohou, ktorá je vpredu, zadok s tou vzadu, boky medzi nimi. Bod vo vzdialenosti s pod pásom leží na stehne alebo na lýtku
+   (uhly od zvislice: a = stehno, b = lýtko). To isté počíta prsSkirtBend pre samostatné postavy a shader pre dav – meniť treba oboje. */
+function prsSkirtBend(P, N, op, on, aL, bL, aR, bR){      // P, N = pôvodné body a normály, op, on = výsledok
+  const T=PRS.THIGH, sm=(u,v,t)=>{ t=Math.max(0,Math.min(1,(t-u)/(v-u))); return t*t*(3-2*t); };
+  for(let i=0;i<P.length;i+=3){ const s=-P[i+1]; op[i]=P[i]; on[i]=N[i]; if(s<=0){ op[i+1]=P[i+1]; op[i+2]=P[i+2]; on[i+1]=N[i+1]; on[i+2]=N[i+2]; continue; }
+    const t=Math.min(s,T), r=s-t, g=sm(T-.08,T+.08,s), yL=t*Math.cos(aL)+r*Math.cos(bL), zL=-t*Math.sin(aL)-r*Math.sin(bL), yR=t*Math.cos(aR)+r*Math.cos(bR), zR=-t*Math.sin(aR)-r*Math.sin(bR);
+    const w=sm(-.8,.8,P[i+2]/(.137+.085*s)), f=sm(-.06,.06,zL-zR), k=w*f+(1-w)*(1-f), qL=aL+(bL-aL)*g, qR=aR+(bR-aR)*g, q=(qR+(qL-qR)*k)*Math.min(1,s/.12), c=Math.cos(q), n=Math.sin(q);      // k = podiel ľavej nohy
+    op[i+1]=-(yR+(yL-yR)*k)-P[i+2]*n; op[i+2]=zR+(zL-zR)*k+P[i+2]*c; on[i+1]=N[i+1]*c-N[i+2]*n; on[i+2]=N[i+1]*n+N[i+2]*c; }
+}
+const PRS_SKIRT_GLSL=`attribute vec4 aLeg;
+vec3 prsSk(vec3 p, out float q){ float s=-p.y; q=0.; if(s<=0.) return p; float t=min(s,.42), r=s-t, g=smoothstep(.34,.5,s);
+  vec2 L=vec2(t*cos(aLeg.x)+r*cos(aLeg.y),-t*sin(aLeg.x)-r*sin(aLeg.y)), R=vec2(t*cos(aLeg.z)+r*cos(aLeg.w),-t*sin(aLeg.z)-r*sin(aLeg.w));
+  float w=smoothstep(-.8,.8,p.z/(.137+.085*s)), f=smoothstep(-.06,.06,L.y-R.y), k=w*f+(1.-w)*(1.-f); q=mix(mix(aLeg.z,aLeg.w,g),mix(aLeg.x,aLeg.y,g),k)*min(1.,s/.12);
+  vec2 c=mix(R,L,k); return vec3(p.x,-c.x-p.z*sin(q),c.y+p.z*cos(q)); }
+`;
+function prsSkirtMat(){
+  if(PRS.skMat) return PRS.skMat; const fix=(m,key)=>{ m.onBeforeCompile=s=>{ s.vertexShader=PRS_SKIRT_GLSL+s.vertexShader.replace('#include <beginnormal_vertex>','#include <beginnormal_vertex>\n{ float q; prsSk(position,q); objectNormal=vec3(normal.x,normal.y*cos(q)-normal.z*sin(q),normal.y*sin(q)+normal.z*cos(q)); }')
+      .replace('#include <begin_vertex>','#include <begin_vertex>\n{ float q; transformed=prsSk(position,q); }'); }; m.customProgramCacheKey=()=>key; m.userData.shared=true; return m; };
+  PRS.skDepth=fix(new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking }),'prsSkD'); return PRS.skMat=fix(new THREE.MeshLambertMaterial({ vertexColors:true }),'prsSk');
+}
+
+/* ---------- retiazka ---------- */
+/* Leží na povrchu trupu: vpredu visí do oblúka po bod (0, y0), hore prejde popri krku a vzadu ho obopne. tor = kľúč trupu (PRS.tor), r = hrúbka, pend = s príveskom. */
+function prsChain(tor, y0, r, pend){
+  const [R,pw]=PRS.tor[tor], at=y=>{ let i=1; while(i<R.length-1 && R[i][0]<y) i++; const a=R[i-1], b=R[i], t=Math.max(0,Math.min(1,(y-a[0])/(b[0]-a[0]))); return [1,2,3].map(k=>(a[k]||0)+((b[k]||0)-(a[k]||0))*t); };
+  const xS=.084; let yS=.5; while(at(yS)[0]>xS && yS<.62) yS+=.001; const Q=[], front=(x,y)=>{ const [rx,rz,z0]=at(y); return z0+rz*Math.pow(Math.max(0,1-Math.pow(Math.min(1,Math.abs(x)/rx),pw)),1/pw); };
+  for(let i=0;i<=28;i++){ const u=Math.sin((i/28-.5)*Math.PI), x=u*xS, y=y0+(yS-y0)*Math.pow(Math.abs(u),1.7); Q.push([x,y,front(x,y),Math.abs(u)]); }
+  { const [rx,rz,z0]=at(yS); for(let i=1;i<14;i++){ const a=Math.PI*(.5+i/14), s=Math.sin(a), c=Math.cos(a), e=2/pw; Q.push([rx*Math.sign(s)*Math.pow(Math.abs(s),e),yS,z0+rz*Math.sign(c)*Math.pow(Math.abs(c),e),1]); } }
+  const n=Q.length, seg=5, P=[], C=[], U=[], I=[], t=new THREE.Vector3(), o=new THREE.Vector3(), v=new THREE.Vector3();
+  for(let i=0;i<n;i++){ const p=Q[i], a=Q[(i+n-1)%n], b=Q[(i+1)%n], k=i%2? .68 : 1, z0=at(p[1])[2]; t.set(b[0]-a[0],b[1]-a[1],b[2]-a[2]).normalize(); o.set(p[0],p[3]*p[3]*.09,p[2]-z0).normalize(); o.addScaledVector(t,-o.dot(t)).normalize(); v.crossVectors(t,o);
+    for(let j=0;j<seg;j++){ const w=j/seg*Math.PI*2, c=Math.cos(w)*r*k+r*.7, s=Math.sin(w)*r*k; P.push(p[0]+o.x*c+v.x*s,p[1]+o.y*c+v.y*s,p[2]+o.z*c+v.z*s); C.push(k,k,k); U.push(0,0); } }      // striedavá hrúbka = články
+  for(let i=0;i<n;i++) for(let j=0;j<seg;j++){ const m=(i+1)%n, a=i*seg+j, b=i*seg+(j+1)%seg, c=m*seg+(j+1)%seg, d=m*seg+j; I.push(a,b,c, a,c,d); }
+  const L=[{ g:prsGeom(P,C,U,I) }]; if(pend){ const y=y0-.024, g=prsBox(.036,.042,.008,0,0,0,[1.1,1.1,1.1]); g.rotateX(Math.atan2(front(0,y+.02)-front(0,y-.02),.04)); g.translate(0,y,front(0,y)+.007); L.push({ g }); } return prsMerge(L);
+}
+
 /* ---------- dav (inštancie) ---------- */
 function prsCrowdInit(n){
-  const G=new THREE.Group(), mk=(q,k,per)=>{ const m=new THREE.InstancedMesh(prsKit(q)[k],prsMat(),n*per); m.frustumCulled=false; m.count=0; m.visible=false;
+  const G=new THREE.Group(), mk=(q,k,per)=>{ const sk=/^skirt/.test(k), m=new THREE.InstancedMesh(prsKit(q)[k],sk? prsSkirtMat() : prsMat(),n*per); m.frustumCulled=false;
+    if(sk){ const a=new THREE.InstancedBufferAttribute(new Float32Array(n*4),4); a.setUsage(THREE.DynamicDrawUsage); m.geometry.setAttribute('aLeg',a); m.customDepthMaterial=PRS.skDepth; } m.count=0; m.visible=false;
     m.castShadow=!IS_TOUCH && (q>0 || /^(thigh|shin|short|torso|skirt)/.test(k));   // mobil: chodci bez tieňa; ďaleko vrhá tieň len trup a nohy
     m.instanceColor=new THREE.InstancedBufferAttribute(new Float32Array(n*per*3),3); m.instanceColor.setUsage(THREE.DynamicDrawUsage); m.instanceMatrix.setUsage(THREE.DynamicDrawUsage); G.add(m); return m; };
   const set=q=>{ const o={}; for(const k in prsKit(q)) o[k]=mk(q,k,/thigh|shin|short|shoe|upArm|fore|hand/.test(k)? 2 : 1); return o; };
@@ -218,8 +257,8 @@ function prsFlush(){
     if(d*zoom>60){ M=R.M||(R.M=PRS_M()); if(!((PRS_TICK+ri)%3) || !(PRS_TICK-R.mt<4) || Math.abs(e[12]-R.mx)+Math.abs(e[13]-R.my)+Math.abs(e[14]-R.mz)>.6){ prsMatrices(R.B,R.q,L.fem,L.skirt,M); R.mt=PRS_TICK; R.mx=e[12]; R.my=e[13]; R.mz=e[14]; } }
     else prsMatrices(R.B,R.q,L.fem,L.skirt,M);
     for(const [k0,i,c] of PRS_PARTS){ const k=L.sub && L.sub[k0] || k0; if(S[k]) prsPut(S[k],M[i],L[c]); }
-    prsPut(S[L.torso],M[0],L.vest); if(L.gun) prsPut(S.gun,M[9],L.gun); if(L.hs) prsPut(S[L.hs],M[1],L.hair); if(L.capOn) prsPut(S.cap,M[1],L.cap); if(L.skirt) prsPut(S[L.skirtK],M[10],L.bottom); for(const [k,i,c] of L.ext) if(S[k]) prsPut(S[k],M[i],c);
+    prsPut(S[L.torso],M[0],L.vest); if(L.gun) prsPut(S.gun,M[9],L.gun); if(L.hs) prsPut(S[L.hs],M[1],L.hair); if(L.capOn) prsPut(S.cap,M[1],L.cap); if(L.skirt){ const m=S[L.skirtK], q=R.q; m.geometry.attributes.aLeg.setXYZW(m.count,q.lL,q.lL+q.kL,q.lR,q.lR+q.kR); prsPut(m,M[10],L.bottom); } for(const [k,i,c] of L.ext) if(S[k]) prsPut(S[k],M[i],c);
   }
   for(const S of PRS.im) for(const k in S){ const m=S[k], n=m.count; m.visible=n>0; if(!n) continue;
-    m.instanceMatrix.updateRange.count=n*16; m.instanceColor.updateRange.count=n*3; m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true; }
+    m.instanceMatrix.updateRange.count=n*16; m.instanceColor.updateRange.count=n*3; m.instanceMatrix.needsUpdate=m.instanceColor.needsUpdate=true; const a=m.geometry.attributes.aLeg; if(a){ a.updateRange.count=n*4; a.needsUpdate=true; } }
 }

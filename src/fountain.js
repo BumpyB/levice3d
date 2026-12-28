@@ -71,6 +71,6 @@ function fntCollide(R){
   const nx0=car.x-FNT.x, nz0=car.z-FNT.z, d=Math.hypot(nx0,nz0), Rt=FNT_R_OUT+R;
   if(d<Rt && d>1e-6){
     const nx=nx0/d, nz=nz0/d; car.x=FNT.x+nx*Rt; car.z=FNT.z+nz*Rt;
-    const vn=car.vx*nx+car.vz*nz; if(vn<0){ car.vx-=vn*1.5*nx; car.vz-=vn*1.5*nz; }
+    const vn=car.vx*nx+car.vz*nz; if(vn<0){ const k=physWallK(vn); car.vx-=vn*k*nx; car.vz-=vn*k*nz; }
   }
 }

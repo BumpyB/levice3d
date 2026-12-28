@@ -29,7 +29,7 @@ function copsDeploy(U){
     PRS.rec[k].L=prsLook({ shirt:0x1d2742, pants:0x161c2e, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), shoe:0x15161a, torso:'torsoJ', cap:0x161d33, vest:0xc9d820, gun:!POLICE.caught });   // reflexná vesta – odhad
     COPS.push(c); U.cops.push(c); }
   if(!U.cops.length){ U.cops=null; return false; }
-  thud(.25); say(U.cops[0], COP_SAY[0]);
+  thud(.25,'door'); say(U.cops[0], COP_SAY[0]);
   showMsg(POLICE.caught? '🚨 Policajti vystúpili a bežia za tebou! Uteč im' : '🚨 Policajti vystúpili a strieľajú po tebe! Kry sa alebo uteč',2600);
   return true;
 }
@@ -65,10 +65,10 @@ function copMuzzle(c,v){ const a=c.h, s=Math.sin(a), k=Math.cos(a); return v.set
 // výstrel: rozptyl rastie so vzdialenosťou, bežiaceho hráča ťažšie trafí; zásah = strela prejde valcom postavy a nič nie je v ceste
 function copShoot(c){
   copMuzzle(c,_cpA); const d=Math.hypot(car.x-_cpA.x,car.z-_cpA.z)||1, sp=Math.hypot(FOOT.vx,FOOT.vz), sig=.02+sp*.0055, g=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.4;
-  const lie=FOOT.downT>0, yh=lie? .25 : c.ty||1.1, ty=car.y+ROAD_Y+yh, ex=g()*sig*d, ey=g()*sig*d*.8;      // odchýlka v mieste cieľa (m): bokom, zvislo
+  const lie=FOOT.downT>0, yh=lie? .25 : Math.min(c.ty||footChest(),footTop()-.2), ty=car.y+ROAD_Y+yh, ex=g()*sig*d, ey=g()*sig*d*.8;      // odchýlka v mieste cieľa (m): bokom, zvislo
   _cpB.set(car.x,ty,car.z); _cpD.copy(_cpB).sub(_cpA).normalize();
   _cpB.x+=-_cpD.z*ex; _cpB.z+=_cpD.x*ex; _cpB.y+=ey;
-  const on=Math.abs(ex)<.3 && (lie? Math.abs(ey)<.25 : yh+ey>0 && yh+ey<1.78), t=copRay(_cpA,_cpB,c.U), hit=on && t>1;
+  const on=Math.abs(ex)<.3 && (lie? Math.abs(ey)<.25 : yh+ey>0 && yh+ey<footTop()-.02), t=copRay(_cpA,_cpB,c.U), hit=on && t>1;
   if(!hit && t>1) _cpB.addScaledVector(_cpD,12); else if(t<=1) _cpB.lerpVectors(_cpA,_cpB,t);      // minul – letí ďalej / zastavila ho prekážka
   const E=COP_FX.tr[COP_FX.ti]; COP_FX.ti=(COP_FX.ti+1)%COP_FX.tr.length;
   const P=E.l.geometry.attributes.position; P.setXYZ(0,_cpA.x,_cpA.y,_cpA.z); P.setXYZ(1,_cpB.x,_cpB.y,_cpB.z); P.needsUpdate=true; E.l.visible=E.s.visible=true; E.s.position.copy(_cpA); E.t=.05;
@@ -123,7 +123,7 @@ function updateCops(dt, live){
     if(c.st==='getup'){ c.t-=dt; c.tilt*=Math.max(0,1-dt*5); if(c.t<=0){ c.tilt=0; c.st='act'; c.cd=.8; } c.armS+=(.06-c.armS)*Math.min(1,dt*6); drawPed(c); continue; }
     // hráč v aute ho zrazí
     if(!FOOT.on && csp>3.2 && d<8){ const fx=Math.cos(car.h), fz=Math.sin(car.h), lx=-dx*fx-dz*fz, ly=dx*fz-dz*fx;
-      if(Math.abs(lx)<CAR_HL+.3 && Math.abs(ly)<CAR_HW+.3 && Math.abs(car.y-c.gy)<1.5){ c.hp=0; copKnock(c,{ x:car.vx/csp, z:car.vz/csp },Math.min(3,1+csp/12)); thud(.6); addHit(); drawPed(c); continue; } }
+      if(Math.abs(lx)<CAR_HL+.3 && Math.abs(ly)<CAR_HW+.3 && Math.abs(car.y-c.gy)<1.5){ c.hp=0; copKnock(c,{ x:car.vx/csp, z:car.vz/csp },Math.min(3,1+csp/12)); thud(.6,'body'); addHit(); drawPed(c); continue; } }
     c.kick=Math.max(0,(c.kick||0)-dt*6); c.flinch=Math.max(0,(c.flinch||0)-dt);
     const far=U? Math.hypot(c.x-U.x,c.z-U.z) : 0;
     if(c.st==='out'){ c.t-=dt; c.h+=angWrap(Math.atan2(dz,dx)-c.h)*Math.min(1,dt*6); if(c.t<=0) c.st='act'; }
@@ -132,7 +132,7 @@ function updateCops(dt, live){
       else if(onFoot && POLICE.caught){ if(d<1.3){ arrestSequence(); return; } v=COP_RUN; moved=copWalk(c,car.x,car.z,v,dt); c.aimT=0; }      // chytá rukami, nestrieľa (misia s vlastným priebehom chytenia)
       else if(onFoot){
         c.losT-=dt; if(c.losT<=0){ c.losT=.25; copMuzzle(c,_cpA); c.los=false;
-          for(const y of [1.1,1.6]){ _cpB.set(car.x,car.y+ROAD_Y+y,car.z); if(copRay(_cpA,_cpB,U)>1){ c.los=true; c.ty=y; break; } } }   // trup, inak aspoň hlava (ponad auto)
+          for(const y of [footChest(),footTop()-.2]){ _cpB.set(car.x,car.y+ROAD_Y+y,car.z); if(copRay(_cpA,_cpB,U)>1){ c.los=true; c.ty=y; break; } } }   // trup, inak aspoň hlava (ponad auto)
         c.run= c.run? !(c.los && d<c.stand) : !(c.los && d<COP_RANGE);          // dobehne na svoju vzdialenosť, potom stojí, kým hráč neujde
         if(c.run){ v=COP_RUN; moved= d>2 && copWalk(c,car.x,car.z,v,dt); c.aimT=0; }
         else { aiming=true; c.aimT=(c.aimT||0)+dt; c.h+=angWrap(Math.atan2(dz,dx)-c.h)*Math.min(1,dt*9);

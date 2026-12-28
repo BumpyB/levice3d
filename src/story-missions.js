@@ -1,6 +1,6 @@
 'use strict';
 // Levice 3D – príbeh „Nitky v Leviciach“: obsadenie, kapitoly a misie (jadro je v story.js, hlasy v data/vox.js)
-/* Beťár sa po rokoch vrátil z Anglicka a chce späť otcovu dielňu – autoservis na Kasárenskej, kde je teraz v nájme Dodo s Kikou. Od autičkárov sa dostane medzi dve strany – Riťúliu (to isté, čo nákupné centrum na námestí)
+/* Beťár sa po rokoch vrátil z Anglicka a chce späť otcovu dielňu – autoservis na Kasárenskej, kde je teraz v nájme Joško s Kikou. Od autičkárov sa dostane medzi dve strany – Riťúliu (to isté, čo nákupné centrum na námestí)
    Ďusa Husorýža a Dostavbu inžiniera Odklada – a po nitkách „A. D.“ zistí, kto drží obe. Všetky postavy, firmy, noviny aj strana sú
    vymyslené; skutočné miesta slúžia len ako kulisa. Úvodná scéna a misia s garážou sú v story-intro.js.
    Misia: spot = kde čaká zadávateľ (who) a kde sa začína, pl = to isté slovami, need = predchádzajúce misie, gain = odmena: eur, car (vlastné
@@ -8,7 +8,7 @@
    preto musí byť celý v jednom reťazci v jednoduchých úvodzovkách. */
 const STO_CAST={
   hero:{ n:'Beťár', v:'hero', look:ACT_HERO },
-  dodo:{ n:'Dodo', v:'dodo', look:{ shirt:0x1b1e2a, pants:0x35486c, skin:0xe6bd9c, hair:0x73502f, hs:'hairS', shoe:0xf2f2f2, torso:'torsoJ', varsity:true, fcap:0x1d4cc0, sc:.97 } },
+  dodo:{ n:'Joško', v:'dodo', look:{ shirt:0x1b1e2a, pants:0x35486c, skin:0xe6bd9c, hair:0x73502f, hs:'hairS', shoe:0xf2f2f2, torso:'torsoJ', varsity:true, fcap:0x1d4cc0, sc:.97 } },
   kika:{ n:'Kika', v:'kika', look:{ fem:true, shirt:0x41566e, pants:0x41566e, skin:0xe6b994, hair:0x8a2f1c, hs:'hairB', shoe:0x2a2a2a, torso:'torsoF' } },
   kauco:{ n:'Kaučo', v:'kauco', look:{ shirt:0x2f8a78, pants:0x6b5f4a, short:true, skin:0xe2b08a, hair:0x6a4526, hs:'hairS', dreads:true, sleepy:true, shoe:0xf0f0f0, torso:'torsoM', wd:.94 } },
   franto:{ n:'Franto', v:'franto', look:{ shirt:0x8c1c2c, pants:0x20232b, short:true, skin:0xdba680, hair:0x8a6236, hs:'hairS', mane:true, band:0x15161a, stub:true, eyes:0x3f7fb8, trim:0xf0b21a, num:'10', shoe:0xf4f4f0, torso:'torsoM' } },
@@ -22,6 +22,7 @@ const STO_CAST={
   odklad:{ n:'Ing. Odklad', v:'odklad', look:{ shirt:0x4a4f57, pants:0x4a4f57, skin:0xe6b994, hair:0x9a9a9a, hs:'hairS', white:true, tie:0x2f6fb0, glasses:true, shoe:0x15161a, torso:'torsoJ' } },
   magda:{ n:'Magda Naviacová', v:'magda', look:{ fem:true, shirt:0x2d3038, pants:0x2d3038, skin:0xe8c0a0, hair:0xd8b878, hs:'hairB', white:true, glasses:true, shoe:0x15161a, torso:'torsoJ' } },
   vlado:{ n:'Vlado', v:'vlado', fx:'vys', look:{ shirt:0x2a3a5a, pants:0x232c40, skin:0xd9a27c, hair:0x8a8a8a, hs:'hairS', stache:true, vest:0xe86a10, cap:0x2a3a5a, belly:.4, shoe:0x1a1a1a, torso:'torsoJ' } },
+  diler:{ n:'Díler', v:'goonA', get look(){ return PRV_LOOK; } },      // ten istý, čo stojí v altánku vo voľnej jazde (pervitin.js)
   gejza:{ n:'Gejza', v:'gejza', look:{ shirt:0x2d7a46, pants:0x22262e, skin:0xa8744c, hair:0x2a221c, hs:'hairS', stache:true, belly:.4, shoe:0x2a2a2a, torso:'torsoM' } },
   zuza:{ n:'Zuza Tlačová', v:'zuza', look:{ fem:true, shirt:0xd98f2b, pants:0x2f4f7a, skin:0xe6b994, hair:0x4a2a1a, hs:'hairL', glasses:true, shoe:0xf0f0f0, torso:'torsoF' } },
   prebendar:{ n:'Cico', v:'prebendar', look:{ shirt:0x17181c, pants:0x17181c, skin:0xe6b08c, hair:0xb8b8b8, hs:null, bald:true, white:true, tie:0x7a1f8a, belly:.7, wd:1.04, shoe:0x0c0c0e, torso:'torsoJ' } },      // aj tu ostal kľúč prvého mena kvôli nahrávkam
@@ -51,7 +52,7 @@ const STO_CAST={
   geodet:{ n:'Geodet', v:'goonB', look:{ shirt:0x5a6068, pants:0x4a4436, skin:0xd9a27c, hair:0x3a2a1c, hs:'hairS', vest:0xf08a1a, cap:0xf0f0e8, glasses:true, shoe:0x4a3a2a, torso:'torsoM' } }
 };
 const STO_MIS=[];
-// začiatok Dodovej misie: hrdina stojí pred ním vo dvore autoservisu (miesta sú v story-places.js)
+// začiatok Joškovej misie: hrdina stojí pred ním vo dvore autoservisu (miesta sú v story-places.js)
 function stmYard(S, t){ const p=stpYard(18.3,-.1); S.time(t); S.foot(p.x,p.z,STP_YARD_H+Math.PI+.5,false); }
 // kým sa hráč vracia s úlohou, partia ho už čaká vo dvore
 function stmCrew(S, L){ for(const [id,f,s,mode] of L){ const O=stpYard(16.2,.3), p=stiAt({ x:O.x, z:O.z, h:STP_YARD_H },f,s), A=S.act(id); actPut(A,p.x,p.z,STP_YARD_H-.4); A.mode=mode; } }
@@ -77,7 +78,7 @@ STO_MIS.push({
         await S.scene(async C=>{
           C.at(O.x,O.z,O.h); const M=C.put('sichta',1.8,-5.4,[4,-4.4],'hips'), H=C.put('hero',18.5,-1.4,180); C.go('hero',[[4.1,-4.2]],1.75);
           C.shot([-21,.4,5.7],[8,-2.4,.4],{ p2:[-13.5,.7,4.4], t:9, fov:56 }); await C.say('zavod','Dní bez úrazu: nula. Česť práci.',{ off:true, fx:'amp' });
-          C.shot([8.6,-2.6,1.9],[1.6,-5.2,1.2],{ p2:[7.2,-2.7,1.75], t:6, fov:46 }); await C.say('hero','Dodo vravel, že v ZF berú každého. Mal pravdu.',{ vo:true });
+          C.shot([8.6,-2.6,1.9],[1.6,-5.2,1.2],{ p2:[7.2,-2.7,1.75], t:6, fov:46 }); await C.say('hero','Joško vravel, že v ZF berú každého. Mal pravdu.',{ vo:true });
           await Y.crash(C);
           await C.until(()=>!H.path); H.h=Math.atan2(M.z-H.z,M.x-H.x); C.auto(); await C.say('sichta','Vitaj v ZF! Závod Fušer, spoločnosť nielen s ručením obmedzeným.',{ to:'hero' });
           await C.say('hero','Hľadám robotu. Máte niečo?');
@@ -218,14 +219,14 @@ const STM_FRANTO={ x:599.6, z:199.6, h:1.17 };
 // bicykel pri pravej stene dvora, mimo vjazdu
 const STM_BIKE=stpYard(19,3.5);
 STO_MIS.push({
-  id:'kurier', a:1, act:'1. kapitola · Autičkári', name:'Mačka vo vreci', ic:'🚲', mk:'D', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['pasteta'], gain:{ eur:150 },
-  info:'Dodo z autoservisu na Kasárenskej platí lepšie než fabrika: tri balíčky, jedno BMX a žiadne otázky.',
+  id:'kurier', a:1, act:'1. kapitola · Autičkári', name:'Mačka vo vreci', ic:'🚲', mk:'J', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['pasteta'], gain:{ eur:150 },
+  info:'Joško z autoservisu na Kasárenskej platí lepšie než fabrika: tri balíčky, jedno BMX a žiadne otázky.',
   ph:[
     { at:async S=>{ const b=STM_BIKE; stmYard(S,'day'); S.park('bmx',b.x,b.z,STP_YARD_H); },
       run:async S=>{
         await S.scene(async C=>{
           stpScene(C); C.put('dodo',0,1.6,[2,-.6],'hips'); C.put('kika',-1.7,1.2,[2,-.6],'cross'); const H=C.put('hero',9,-1.2,180); C.go('hero',[[2,-.6]],1.5);
-          C.shot([17,-1.8,2.5],[-5,.9,2.4],{ p2:[9.6,-2.6,1.9], q2:[-3,.9,1.7], t:5.5, fov:46 }); await C.say('hero','Autoservis na Kasárenskej. Dodo tu „opravuje“ autá. Skôr či neskôr.',{ vo:true });
+          C.shot([17,-1.8,2.5],[-5,.9,2.4],{ p2:[9.6,-2.6,1.9], q2:[-3,.9,1.7], t:5.5, fov:46 }); await C.say('hero','Autoservis na Kasárenskej. Joško tu „opravuje“ autá. Skôr či neskôr.',{ vo:true });
           await C.until(()=>!H.path); C.auto();
           await C.say('dodo','Dielňu ti nevrátim. Robotu možno. Tri balíčky, tri destinácie a žiadne otázky.',{ to:'hero' });
           await C.say('hero','Čo je v nich?',{ to:'dodo', cam:'near' });
@@ -241,12 +242,13 @@ STO_MIS.push({
         await S.goto({ x:O.x+Math.cos(O.h)*2.6, z:O.z+Math.sin(O.h)*2.6 },{ txt:'Vyzdvihni balíčky na Marxovej', sub:'Franto čaká pri soche ženy s husľami<br>W šliapeš · Shift šprint · medzerník skok', veh:'bmx', r:4.5, stop:true });
         await S.scene(async C=>{
           C.K.hideCar=true; C.at(O.x,O.z,O.h); C.put('franto',0,0,[2,0],'hips'); const H=C.put('hero',2,.2,[0,0]);
-          C.shot([4.6,2.6,1.75],[.2,-.2,1.25],{ p2:[3.5,1.9,1.62], t:4.5, fov:40, fov2:34 }); await C.say('franto','Ahoj moj! Ty si od Doda, že?'); C.auto();
+          C.shot([4.6,2.6,1.75],[.2,-.2,1.25],{ p2:[3.5,1.9,1.62], t:4.5, fov:40, fov2:34 }); await C.say('franto','Ahoj moj! Ty si od Joška, že?'); C.auto();
           await C.say('hero','Jokádo.');
-          await C.say('franto','Lampa Jack Herer. Z Holandska.',{ cam:'near' });
-          F.mode='give'; actHold(F,actProp('packet'),-1); await C.say('franto','Prvý ide Kaučovi do skejtparku. Snaž sa ich nestratiť.');
+          await C.say('franto','Na. Trikrát lampa Jack Herer. Z Holandska.',{ cam:'near' });
+          F.mode='give'; actHold(F,actProp('packet'),-1); await C.say('franto','Prvý ide do skejtparku. Snaž sa to nestratiť.');
           actDrop(F); F.mode='hips'; actHold(H,actProp('packet'),-1);
           await C.say('hero','Vyzerám jak troťo snáď?');
+          C.shot([1.45,-.5,1.62],[0,0,1.56],{ p2:[1.15,-.38,1.62], t:2.8, fov:36, fov2:31 }); await C.wait(2.6);      // Franto nemo pozerá
         });
         F.mode='hips'; F.look=car; showMsg('📦 Máš tri balíčky',1600);
       } },
@@ -264,7 +266,7 @@ STO_MIS.push({
         const I=S.act('irma'); actPut(I,230,197.5,2.2);
         S.call('dodo','Druhý je pre pani Irmu pri kultúrnom dome. Neboj sa jej, ona sa bojí teba.');
         await S.goto({ x:227, z:201 },{ txt:'Druhý balíček: pani Irma pri MsKS', veh:'bmx', r:5, stop:true }); I.look=car;
-        await S.talk('irma','To je na kĺby, synak. Povedz Dodovi, že minule som spala jak zabitá.',I);
+        await S.talk('irma','To je na kĺby, synak. Povedz Joškovi, že minule som spala jak zabitá.',I);
       } },
     { at:async S=>{ S.time('day'); S.drive('bmx',227,201,2.5); const I=S.act('irma'); actPut(I,230,197.5,2.2); },
       run:async S=>{
@@ -276,19 +278,19 @@ STO_MIS.push({
         await S.scene(async C=>{
           C.K.hideCar=true; C.at(-545.5,486,.35); C.put('student',2.2,0,180,'idle'); C.put('hero',0,0,0); C.shot([-3.6,3.2,1.9],[1,0,1.3],{ p2:[-2.6,2.8,1.8], t:4 });
           await C.say('student','No ukáž to seno. Snáď to predám aspoň za stovku.');
-          C.auto(); await C.say('student','A toto daj Dodovi. On bude vedieť.');
+          C.auto(); await C.say('student','A toto daj Joškovi. On bude vedieť.');
           await C.say('hero','Príjemca: Nadácia A. D. Čo je A. D.?');
           await C.say('dodo','To nerieš. To platia všetci. Zajtra dostaneš niečo s motorom.',{ off:true });
         });
       } }
   ] });
-// kam sa vozí Dodovi: vjazd do dvora
+// kam sa vozí Joškovi: vjazd do dvora
 const STM_CIEL=stpYard(19,1.2);
-// Patrícia od Doda: vo dvore vpravo od hrdinu, predkom na ulicu
+// Patrícia od Joška: vo dvore vpravo od hrdinu, predkom na ulicu
 const STM_FEL=stpYard(17,2.3);
 STO_MIS.push({
-  id:'majoranka', a:1, act:'1. kapitola · Autičkári', name:'Bio kvalita', ic:'🌿', mk:'D', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['kurier'], gain:{ eur:120, car:'felicia' }, own:true,
-  info:'Nakúp trávu lacno, predaj ju draho. Dodo tomu hovorí podnikanie. Predavač v parku tomu hovorí bio kvalita.',
+  id:'majoranka', a:1, act:'1. kapitola · Autičkári', name:'Bio kvalita', ic:'🌿', mk:'J', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['kurier'], gain:{ eur:120, car:'felicia' }, own:true,
+  info:'Nakúp trávu lacno, predaj ju draho. Joško tomu hovorí podnikanie. Predavač v parku tomu hovorí bio kvalita.',
   ph:[
     { at:async S=>{ const b=STM_FEL; stmYard(S,'day'); S.park('felicia',b.x,b.z,STP_YARD_H); },
       run:async S=>{ await S.scene(async C=>{
@@ -331,8 +333,8 @@ STO_MIS.push({
       } }
   ] });
 STO_MIS.push({
-  id:'neplatic', a:1, act:'1. kapitola · Autičkári', name:'Splátkový kalendár', ic:'🥊', mk:'D', who:'dodo', pose:'cross', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['majoranka'], gain:{ eur:40 }, own:true,
-  info:'Jožo Dlžoba dlhuje Dodovi štyridsať eur. Treba mu to vysvetliť ručne. Problém je, že Jožo má ruky väčšie.',
+  id:'neplatic', a:1, act:'1. kapitola · Autičkári', name:'Splátkový kalendár', ic:'🥊', mk:'J', who:'dodo', pose:'cross', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['majoranka'], gain:{ eur:40 }, own:true,
+  info:'Jožo Dlžoba dlhuje Joškovi štyridsať eur. Treba mu to vysvetliť ručne. Problém je, že Jožo má ruky väčšie.',
   ph:[
     { at:async S=>stmYard(S,'dusk'),
       run:async S=>{ await S.scene(async C=>{
@@ -349,7 +351,7 @@ STO_MIS.push({
         const u=K.f>8? -1 : 1, W=stfPt(K.f,STF_LANE.m); Y.out=true; Y.D.ride=false; Y.D.over=null;
         await S.scene(async C=>{
           C.at(W.x,W.z,STF.h); C.put('jozo',.3*u,-1.6,[2.8*u,-1.9],'cross'); C.put('hero',2.8*u,-1.9,[.3*u,-1.6]);
-          C.shot([6*u,-3.6,2.1],[.2*u,-1.2,1.35],{ p2:[5*u,-3.4,1.8], t:4 }); await C.say('jozo','Dodo poslal teba? To je celé? Aj s tou čiapkou?'); C.auto();
+          C.shot([6*u,-3.6,2.1],[.2*u,-1.2,1.35],{ p2:[5*u,-3.4,1.8], t:4 }); await C.say('jozo','Joško poslal teba? To je celé? Aj s tou čiapkou?'); C.auto();
           await C.say('hero','Štyridsať eur, Jožo.');
           await C.say('jozo','Jedna ruka cintorínska, druhá nemocnica – prísne dvojky. Môžeš si vybrať.',{ cam:'near' });
         });
@@ -369,7 +371,7 @@ STO_MIS.push({
 // ukradnutá Patrícia: vlastná Patrícia hráča je ten istý model, preto sa farba po misii vracia (stpClean)
 const STM_PAT={ x:1702.6, z:96.2, h:2.257, col:0x9a2a22 };
 STO_MIS.push({
-  id:'kradez', a:1, act:'1. kapitola · Autičkári', name:'Auto s príslušenstvom', ic:'🔑', mk:'D', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['neplatic'], gain:{ eur:600 }, own:true,
+  id:'kradez', a:1, act:'1. kapitola · Autičkári', name:'Auto s príslušenstvom', ic:'🔑', mk:'J', who:'dodo', pose:'hips', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:['neplatic'], gain:{ eur:600 }, own:true,
   info:'Kupec chce Smolu Patríciu rozobranú na diely. Na Vinohradoch ich parkuje ako maku. Zadné sedadlo si nikto nepozrel.',
   ph:[
     { at:async S=>stmYard(S,'day'),
@@ -439,7 +441,7 @@ STO_MIS.push({
           C.K.hideCar=true; C.at(1950,-170,1.4); C.put('kauco',0,0,0,'idle'); C.put('hero',2.4,.5,[0,0]);
           C.shot([7,5,2.6],[0,0,1.1],{ p2:[5.2,3.6,1.9], t:5 }); await C.say('kauco','Kaaamo, vitaj na Vinohrady BMX Jam! Tretí najväčší jam na tomto sídlisku.'); C.auto();
           await C.say('kauco','Kvôli tomuto som dnes aj vstal z gauča.',{ cam:'near' });
-          await C.say('hero','Dodo vraví, že vieš, kde stojí strieborná limuzína.');
+          await C.say('hero','Joško vraví, že vieš, kde stojí strieborná limuzína.');
           await C.say('kauco','Jasné, že viem. Ale som sfajčený jak doga, kámo. Vyhraj jam a možno si spomeniem.');
           await C.say('hero','Koho mám poraziť?');
           await C.say('kauco','Sagana z Podlužian. Dal dvetisícštyristopäťdesiat. Ja som dal tri tisíce. Na plejke.');
@@ -519,11 +521,11 @@ STO_MIS.push({
   id:'pivo', a:2, c:1, act:'2. kapitola · Riťúlia', name:'Rundu pre vlastencov', ic:'🍺', mk:'V', who:'valibuk', pose:'hips', pl:'Deska bar', spot:{ x:-342.9, z:-279.6, h:.5 }, need:['limo'], gain:{ eur:400, c:1 }, own:true,
   info:'Vlastenci z Deska baru sú smädní. Privez im kamión s pivom od Kalnej. Sud číslo sedem neotváraj.<br><br>⚖️ Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.',
   ph:[
-    { at:async S=>{ S.time('day'); S.foot(-335.5,-284,2.6,false); },
+    { at:async S=>{ S.time('day'); S.foot(-335.5,-284,2.6,false); S.flag('sud7',0); stmBar(); },
       run:async S=>{
         await S.scene(async C=>{
-          C.at(-339.5,-281.5,-.49); C.put('valibuk',0,0,[2.2,.4],'hips'); C.put('elena',.3,1.9,[2.2,.4],'cross'); C.put('hero',2.3,.6,[0,.4]);
-          C.shot([6.5,5.5,2.3],[-6,-1,2.4],{ p2:[5.2,4.2,2], t:5, fov:46 }); await C.say('valibuk','Vitaj v Deska bare! Tu sa pije slovenské, spieva slovenské a platí, ako kto.');
+          const R=SRM.on; C.at(R.x,R.z,R.h); C.put('valibuk',2.5,-.5,[0,.2],'hips'); C.put('elena',2.3,1.4,[0,.2],'cross'); C.put('hero',.2,.2,[2.5,-.2]);
+          C.shot([-5.6,-2.2,2.4],[3,.5,1.2],{ p2:[-3.6,-1.4,2], t:6, fov:52 }); await C.say('valibuk','Vitaj v Deska bare! Tu sa pije slovenské, spieva slovenské a platí, ako kto.');
           C.auto(); await C.say('elena','Platí môj strýko, Ďuso Husorýž. Preto som tu.');
           await C.say('hero','Počkať. Moslim platí náckov?');
           await C.say('valibuk','Ďuso je iné. Ďuso je náš.',{ to:'hero' });
@@ -531,32 +533,44 @@ STO_MIS.push({
           await C.say('valibuk','A sud číslo sedem neotváraj!',{ to:'hero', cam:'near' });
           await C.say('hero','Čo je v ňom?',{ to:'valibuk' });
           await C.say('valibuk','Vínko. Šumivé. Na stráž!',{ cam:'near' });
-        });
+        }); await srmExit(S);
       } },
     { trip:S=>{ const B=stmAlong(S.path({ x:-5985, z:2050 },{ x:-322, z:-279 }),-3450); return { x:B.x, z:B.z, txt:'Choď po kamión s pivom', sub:'stojí pri ceste od Kalnej' }; }, at:async S=>{ S.time('day'); const B=stmAlong(S.path({ x:-5985, z:2050 },{ x:-322, z:-279 }),-3450); S.drive('truck',B.x,B.z,B.h); },
       run:async S=>{
         S.care('Sudy piva',100,'Pivo je na ceste, nie v sudoch',.5); S.timer(330,'Vlastenci odišli smädní'); let c=0;
         const off=S.step(()=>{ const k=STO.care? STO.care.v/STO.care.max : 1; if(c===0 && k<.75){ c=1; S.call('elena','Počujem to až sem. Tie sudy nie sú na bowling.'); } else if(c===1 && k<.4){ c=2; S.call('valibuk','Ty bijak! To je národné pivo!'); } });
-        await S.goto({ x:-322, z:-279 },{ txt:'Dovez pivo do Deska baru', sub:'jazdi hladko – každý náraz stojí sudy', veh:'truck', r:11, stop:true }); off(); S.timer(0); S.care(0);
+        await S.goto({ x:-322, z:-279 },{ txt:'Dovez pivo do Deska baru', sub:'jazdi hladko – každý náraz stojí sudy', veh:'truck', r:11, stop:true }); off(); S.timer(0); S.care(0); S.flag('sud7',0);
+        await S.goto({ x:SRM.R.bar.out.x, z:SRM.R.bar.out.z },{ txt:'Vystúp a vojdi do baru', foot:true, r:2.6 }); await S.fade(true); const R=stmBar(); S.fade(false);
         await S.scene(async C=>{
-          C.at(-339.5,-281.5,-.49); C.put('valibuk',0,0,[2.2,.4],'hips'); C.put('elena',.3,1.9,[2.2,.4],'idle'); C.put('hero',2.3,.6,[0,.4]);
+          C.at(R.x,R.z,R.h); C.put('valibuk',2.5,-.5,[0,.2],'hips'); C.put('elena',2.3,1.4,[0,.2],'idle'); C.put('hero',.2,.2,[2.5,-.2]);
           C.auto(); await C.say('valibuk','Dvadsaťštyri sudov! Národ je zachránený!',{ cam:'near' });
           await C.say('hero','Sedmička celú cestu syčala.');
           await C.say('elena','Sedmička ide k Chemikovi. A ty si nič nepočul.',{ to:'hero' });
-          C.shot([1.5,1.5,1.65],[-6,-1,2.4],{ t:5, fov:36 }); await C.say('hero','Na stene visí nájomná zmluva. Prenajíma Riťúlia. Dotáciu na vlastenectvo dáva Nadácia A. D.',{ vo:true });
-          C.auto(); await C.say('valibuk','Na vlasť!',{ to:'elena', cam:'near' });
+          await C.say('valibuk','Obzri si náš chrám. Kým vypijeme prvý, nič nechytaj.',{ to:'hero' });
         });
+        const W=S.act('valibuk'), E=S.act('elena'); for(const [A,s] of [[W,-.5],[E,1.4]]){ const p=srmPt(R,2.5,s); actPut(A,p.x,p.z,R.h+Math.PI); A.look=car; } W.mode='hips'; E.mode='phone';
+        await srmSearch(S,R,[
+          [-1.4,-3.3,()=>{ S.call('hero','Na stene visí nájomná zmluva. Prenajíma Riťúlia. Dotáciu na vlastenectvo dáva Nadácia A. D.',{ fx:null }); }],
+          [-1.7,3.3,()=>{ S.call('hero','Na tej vlajke chýba znak. Takto je to ruská.',{ fx:null }); S.talk('valibuk','To je letná verzia!',W); }],
+          [.6,3.3,()=>{ S.call('hero','Antalya, dvetisícdevätnásť. Valibuk v tureckom kúpeli.',{ fx:null }); S.talk('valibuk','To bol prieskum nepriateľa!',W); }],
+          [2.9,2.5,()=>{ S.call('hero','Sedmička. Syčí aj postojačky.',{ fx:null }); }] ],'Poobzeraj sa po bare','čo visí na stenách a čo syčí v kúte',1.1);
+        if(await S.ask('Sud číslo sedem ticho syčí. Nikto sa nepozerá.','Nazrieť pod vrchnák','Nechať tak')){ S.flag('sud7'); await S.call('hero','Hadica, kohútik a nápis: neotáčať doľava. Toto nie je vínko.',{ fx:null }); await S.talk('elena','Povedala som, že si nič nepočul. Platí to aj na oči.',E); }
+        await S.scene(async C=>{ C.at(R.x,R.z,R.h); C.put('valibuk',2.5,-.5,[2.3,1.4],'hips'); C.put('elena',2.3,1.4,[2.5,-.5],'cross'); C.put('hero',.4,1.6,[2.5,.4]); C.auto(); await C.say('valibuk','Na vlasť!',{ to:'elena', cam:'near' }); });
+        await srmExit(S);
       } }
   ] });
+// Deska bar zvnútra s troma štamgastmi
+function stmBar(){ const R=srmOn('bar'); for(const [i,f,s,a] of [[2,-4.35,-2.6,0],[4,-2.45,-2.6,Math.PI],[6,-4.35,2.6,0]]) srmMan(R,i,f,s,a,'sit'); return R; }
+const STM_VAJCE={ x:449.8, z:-233.4, h:1.7 };      // pred plastikou Zrodenie („vajce“, namestie.js), chrbtom k nej
 STO_MIS.push({
-  id:'mekac', a:2, c:1, act:'2. kapitola · Riťúlia', name:'Veľké M', ic:'🍟', mk:'H', who:'blaze', pose:'idle', pl:'Námestie hrdinov', spot:{ x:497, z:-422, h:-.4 }, need:['pivo'], gain:{ eur:900, c:1 }, own:true,
+  id:'mekac', a:2, c:1, act:'2. kapitola · Riťúlia', name:'Veľké M', ic:'🍟', mk:'H', who:'blaze', pose:'idle', pl:'pešia zóna pri vajci', spot:STM_VAJCE, need:['pivo'], gain:{ eur:900, c:1 }, own:true,
   info:'Niekto chce postaviť mekáč priamo na Ďusovom námestí. Zisti, kto to je, a potom mu to choď vyhovoriť.',
   ph:[
-    { at:async S=>{ S.time('day'); S.foot(494,-420,-.4,false); },
+    { at:async S=>{ S.time('day'); S.foot(443.2,-232,-1.4,false); S.flag('peciatka',0); },
       run:async S=>{
         await S.scene(async C=>{
-          C.at(497,-422,-.5); const B=C.put('blaze',0,0,[2.4,.3],'idle'); if(!B.held.length) actHold(B,actProp('cup'),-1); C.put('elena',-.3,-1.8,[2.4,.3],'cross'); C.put('hero',2.4,.4,[0,0]);
-          C.shot([-8,5,3.2],[6,-2,1.6],{ p2:[-6.5,3.4,2.4], q2:[10,-3,1.6], t:6, fov:46 }); await C.say('blaze','Pozri sa na toto námestie. Moja cukráreň. Moja vinotéka. Moje holuby.');
+          C.at(STM_VAJCE.x,STM_VAJCE.z,STM_VAJCE.h); const B=C.put('blaze',0,0,[2.4,.3],'idle'); if(!B.held.length) actHold(B,actProp('cup'),-1); C.put('elena',-.3,-1.8,[2.4,.3],'cross'); C.put('hero',2.4,.4,[0,0]);
+          C.shot([6.5,6,2.6],[-3,-1.4,1.5],{ p2:[5.2,4.6,2.1], q2:[-6,-2,1.7], t:6, fov:46 }); await C.say('blaze','Pozri sa na toto námestie. Moja cukráreň. Moja vinotéka. Moje holuby.');
           C.auto(); await C.say('blaze','A na úrade leží žiadosť. Niekto mi sem chce postaviť mekáč.',{ to:'hero' });
           await C.say('hero','Jeden už stojí pri Tescu.');
           await C.say('blaze','Pri Tescu ho trpím. Na mojom námestí nie. Kto potom kúpi môj burek?',{ to:'hero', cam:'near' });
@@ -564,15 +578,15 @@ STO_MIS.push({
           await C.say('hero','Slušne?',{ to:'blaze' });
           await C.say('blaze','Slušne. Tak, aby sa mu z toho triasli hranolky.',{ cam:'near' });
         });
-        const U=S.act('uradnicka'); actPut(U,481.5,-349,-.68); U.mode='idle';
-        await S.goto({ x:483.4, z:-350.4 },{ txt:'Spýtaj sa na mestskom úrade', sub:'úradníčka stojí pred vchodom', foot:true, r:2.6 }); U.look=car;
+        await S.goto({ x:SRM.R.urad.out.x, z:SRM.R.urad.out.z },{ txt:'Vojdi na mestský úrad', sub:'vchod je z námestia', foot:true, r:2.6 }); await stmUrad(S); const R=SRM.on;
         await S.scene(async C=>{
-          C.at(481.5,-349,-.68); C.put('uradnicka',0,0,[2,0],'idle'); C.put('hero',2.1,.2,[0,0]); C.auto();
-          await C.say('hero','Dobrý deň. Kto chce stavať na námestí hamburgráreň?');
-          await C.say('uradnicka','To vám nemôžem povedať. Ochrana osobných údajov.');
+          C.at(R.x,R.z,R.h); C.put('uradnicka',2,4,[-.2,3.8],'cross'); C.put('hero',-.2,3.8,[2,4]); C.auto();
+          await C.say('uradnicka','Z archívu sa nevychádza. Do archívu sa ani nevchádza.');
           await C.say('hero','A keby som bol od Ďusa?');
           await C.say('uradnicka','Tak by som vám povedala, že geodet práve odchádza za investorom. Biela Patrícia. Ale ja nič neviem.',{ cam:'near' });
         });
+        const I=STO.acts.get('irma'), U=S.act('uradnicka'), p=srmPt(R,4.6,.9); actPut(U,p.x,p.z,R.h+Math.PI); U.mode='idle'; srmNum(R,'013'); stpDing([[880,0,.3,.05],[660,.25,.4,.05]]); S.talk('irma','Trinásť! To som ja!',I); S.talk('uradnicka','Obedná prestávka.',U);
+        await S.goto(srmPt(R,-8.6,0),{ txt:'Odíď z úradu', foot:true, r:1.5 }); await srmExit(S);
       } },
     { trip:S=>{ const B=stmAlong(S.path({ x:563, z:-425 },{ x:-146, z:-697 }),4); return { x:B.x, z:B.z, txt:'Choď k Eleninmu autu', sub:'stojí pri ceste za námestím' }; }, at:async S=>{ S.time('day'); const L=STO.d.L=S.path({ x:563, z:-425 },{ x:-146, z:-697 }), B=stmAlong(L,4); S.drive('m5',B.x,B.z,B.h); },
       run:async S=>{
@@ -596,7 +610,7 @@ STO_MIS.push({
       } },
     { at:async S=>{ S.time('day'); const B=stmAlong(S.path({ x:-146, z:-697 },{ x:563, z:-425 }),70); S.drive('m5',B.x,B.z,B.h); },
       run:async S=>{
-        for(const C of STO.cars.slice()) stoCarFree(C); if(!stoInVeh('m5')) await S.goto(()=>stoVehWhere('m5')||{ x:car.x, z:car.z },{ veh:'m5', r:9e3 }); let f=0, k=0, cd=0; const T=[[8,'hranolek','Ja mám všetky povolenia! Aj na šmýkalku!'],[30,'hranolek','Tu je päťdesiatka! Tu je päťdesiatka!'],[55,'hranolek','Mám ženu a deti! Mám franšízu!'],[80,'hranolek','Dobre, dobre! Bez drivu! Len malé m!']];
+        for(const C of STO.cars.slice()) stoCarFree(C); if(!stoInVeh('m5')) await S.goto(()=>stoVehWhere('m5')||{ x:car.x, z:car.z },{ veh:'m5', r:9e3 }); let f=STO.sv.flag.peciatka? 25 : 0, k=0, cd=0; if(f) S.call('hranolek','Volali mi z úradu. Že ma zamietli. Ešte pred zasadnutím!',{ fx:null }); const T=[[8,'hranolek','Ja mám všetky povolenia! Aj na šmýkalku!'],[30,'hranolek','Tu je päťdesiatka! Tu je päťdesiatka!'],[55,'hranolek','Mám ženu a deti! Mám franšízu!'],[80,'hranolek','Dobre, dobre! Bez drivu! Len malé m!']];
         S.obj('Povoz investora tak, aby si to rozmyslel','rýchlosť, šmyky, skoky a tesné obiehanie zvyšujú strach'); S.care('Auto',100,'Auto je na šrot a investor v nemocnici',.45); S.timer(170,'Hranolek si zvykol. Už sa ti len smeje'); S.mark(null);
         const off=S.step(dt=>{ const v=Math.hypot(car.vx,car.vz), sl=Math.abs(-car.vx*Math.sin(car.h)+car.vz*Math.cos(car.h)); let a=v>16? (v-16)*.2 : v<9? -2.4 : 0; if(sl>3.2 && v>7) a+=3.6; if(car.air) a+=13; cd-=dt;
           if(cd<=0 && v>14) for(const o of TRAFFIC.cars) if(o.active && !o.sto){ const d=Math.hypot(o.x-car.x,o.z-car.z); if(d<3.6 && !o.kn){ f+=7; cd=1.6; showMsg('Tesne! Strach +7',900); break; } }
@@ -613,45 +627,133 @@ STO_MIS.push({
         });
       } }
   ] });
+// Cudzia vojna: trasa od Deska baru popri osade (osada je na 12. kilometri) a tri autá Valibukových chlapov; nac = poradie auta, tough = počas pretekov im nárazy neuberajú
+function stmOsadaL(S){ return STO.d.osL||(STO.d.osL=S.path({ x:-335.8, z:-270 },{ x:-6100, z:-11235 })); }
+// vpredu ide biely Hummer s orlom, ktorý inak parkuje pred Deska barom – ten zaparkovaný sa na čas misie odloží (vráti ho stoClean)
+function stmDiler(S){ const A=S.act('diler'); pkdClear(PRV.x,PRV.z,4); actPut(A,PRV.x,PRV.z,PRV.h,PRV.y); A.mode='idle'; A.look=car; return A; }
+function stmOsadaCars(S, P, L, o){ const H=TRAFFIC.cars.find(C=>C.park && C.hummer); if(H && !STO.barH){ STO.barH={ C:H, x:H.x, z:H.z }; H.x=H.z=-9e4; H.kn=null; H.g.position.set(-9e4,0,-9e4); H.g.visible=false; }
+  ['felicia','p307','hummer'].forEach((k,i)=>S.car(k,P[i][0],P[i][1],P[i][2],Object.assign({ mode:'path', pts:L, v:27+i*1.5, near:45, hp:8, soft:true, tough:true, near2:true, nac:i, color:[0x2f3b24,0x17181a,0xffffff][i] },o))); }
+// koľko metrov trasy ostáva vozidlu C (C.pi = úsek, na ktorom je; hľadá sa len dopredu, mimo trasy odznova)
+function stmTrack(L){
+  const R=[0]; for(let i=L.length-1;i>0;i--) R.unshift(R[0]+Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z)); const find=(C,a,b)=>{ let q=null; for(let k=a;k<Math.min(b,L.length-1);k++){ const c=segClosest(C.x,C.z,L[k].x,L[k].z,L[k+1].x,L[k+1].z); if(!q || c.d<q.d) q={ d:c.d, k, t:c.t }; } return q; };
+  return { len:R[0], left:C=>{ let q=find(C,Math.max(0,(C.tk||0)-3),(C.tk||0)+14); if(!q || q.d>45) q=find(C,0,1e9); C.tk=q.k; return R[q.k]+(R[q.k+1]-R[q.k])*q.t; } };
+}
+// osada: rad domov vľavo od hlavnej cesty; stmOsadaM = na ktorom metri trasy je jej stred
+const STM_OSADA={ x:-4978.5, z:-9698.8 };
+function stmOsadaM(L){ if(STO.d.osM) return STO.d.osM; let m=0, b=null; for(let i=1;i<L.length;i++){ const d=Math.hypot(L[i].x-L[i-1].x,L[i].z-L[i-1].z), q=segClosest(STM_OSADA.x,STM_OSADA.z,L[i-1].x,L[i-1].z,L[i].x,L[i].z); if(!b || q.d<b.d) b={ d:q.d, m:m+d*q.t }; m+=d; } return STO.d.osM=b.m; }
+function stmOsadaLook(i){ const o=pedRom(i%2===1,false); o.skin=[0xa8744c,0xb07c52,0x9a6844,0xc08a60][i%4]; o.hair=ROM_HAIR[i%ROM_HAIR.length]; return o; }
+// obyvatelia pred domami: [metre od stredu osady, metre vľavo od osi cesty, póza]; prvý je Gejza
+function stmOsadaMen(S, L, M){
+  return [[3,10,'hips'],[6,11,'idle'],[-62,10,'idle'],[-59.6,11.2,'cross'],[-26,10,'smoke'],[-23.6,11.4,'hips'],[-21.5,9.8,'idle'],[31,10,'cross'],[33.4,11.2,'idle'],[60,10.5,'phone'],[63,11.5,'hips']].map(([m,k,mode],i)=>{
+    const B=stmAlong(L,M+m), q=stmFree(B.x+Math.sin(B.h)*k,B.z-Math.cos(B.h)*k), A= i? S.man(stmOsadaLook(i),q.x,q.z,B.h+(i%2? 1.4 : -1.7),mode) : S.act('gejza'); if(!i) actPut(A,q.x,q.z,B.h+1.2); A.mode=mode; A.hB=B.h; A.tF=.15+(m+62)/30+Math.random()*.5; return A; });
+}
+// útek od cesty za domy: zo smerov, v ktorých nestojí stena, ten najviac od cesty
+function stmOsadaFlee(A){
+  let b=null; for(let k=0;k<=12;k++) for(const e of [1,-1]){ const a=A.hB-Math.PI/2+e*k*.1, c=Math.cos(a), n=Math.sin(a); let d=0; while(d<46 && ![-.8,0,.8].some(w=>inBuilding(A.x+c*(d+1.5)-n*w,A.z+n*(d+1.5)+c*w))) d++; const v=d*Math.cos(k*.1); if(!b || v>b.v+.5) b={ v, x:A.x+c*(d-1), z:A.z+n*(d-1) }; }
+  A.over=null; A.tel=null; actGo(A,[{ x:b.x, z:b.z }],5.2+Math.random()*1.3,A=>{ A.h+=Math.PI; }); A.path.end='kneel';
+}
+/* Jeden výstrel z okna vozidla V doľava: do striech, komínov, stromov a snehu. Strelci sú neschopní – smer, v ktorom by guľka prešla pri človeku alebo vozidle, sa zahodí. */
+function stmOsadaShot(V, men){
+  const lx=Math.sin(V.h), lz=-Math.cos(V.h), x=V.x+lx*1.4, z=V.z+lz*1.4, y=V.y+1.4, all=men.concat({ x:car.x, z:car.z, y:car.y },STO.cars).filter(o=>Math.hypot(o.x-V.x,o.z-V.z)>.5);
+  for(let n=0;n<8;n++){ const a=Math.atan2(lz,lx)+(Math.random()-.5)*1.5, c=Math.cos(a), s=Math.sin(a), high=Math.random()<.6, D= high? 24 : 6+Math.random()*9, gy=groundH(x+c*D,z+s*D), k=(high? gy+6+Math.random()*7-y : gy-y)/D;
+    if(all.some(o=>{ const t=(o.x-x)*c+(o.z-z)*s, w=Math.abs((o.z-z)*c-(o.x-x)*s); return t>-1 && w<2.4 && t<(high? 90 : D+3) && y+k*t<o.y+3; })) continue;
+    armsFire({ x, y, z, d:new THREE.Vector3(c,k,s), v:200, dmg:1, own:'enemy', life:1, col:0xfff0b0, len:14, safe:.004, who:'Valibukovi chlapi' }).car=0; armsSound('rifle',x,z,.8); armsFlash(x,y,z,.7,.05); return true; }
+  return false;
+}
 STO_MIS.push({
   id:'osada', a:2, c:1, act:'2. kapitola · Riťúlia', name:'Cudzia vojna', ic:'✊', mk:'V', who:'valibuk', pose:'cross', pl:'Deska bar', spot:{ x:-342.9, z:-279.6, h:.5 }, need:['pivo'], gain:{ eur:300, c:1 }, own:true,
-  info:'Valibukovi chlapi idú robiť výtržnosti do osady v Kozárovciach. Beťár má ísť s nimi. Niečo na tom nesedí.',
+  tip:'💊 Díler v altánku v parku ti odteraz predá pervitín · ďalšie misie sú na mape',
+  info:'Valibukovi chlapi idú do osady a Beťár má len šoférovať. Niečo na tom nesedí.',
   ph:[
     { at:async S=>{ S.time('day'); S.foot(-335.5,-284,2.6,false); },
       run:async S=>{
         await S.scene(async C=>{
-          C.at(-339.5,-281.5,-.49); C.put('valibuk',0,0,[2.2,.4],'hips'); C.put('hero',2.3,.6,[0,.2]); C.put(stoMan(STO_LOOKS.nac(1),0,0,0),-1.6,1.5,[2,.6],'cross'); C.put(stoMan(STO_LOOKS.nac(2),0,0,0),-1.7,-1.1,[2,.6],'smoke');
-          C.auto(); await C.say('valibuk','Ideme do osady v Kozárovciach. Tri autá a jedna výchovná lekcia.');
+          C.at(-339.5,-281.5,-.49); C.put('valibuk',0,0,[2.2,.4],'hips'); C.put('hero',2.3,.6,[0,.2]); C.put(stoMan(STO_LOOKS.nac(1),0,0,0),-1.6,1.5,[2,.6],'cross'); C.put(stoMan(STO_LOOKS.nac(2),0,0,0),-.9,2.9,[2,.6],'smoke');
+          C.auto(); await C.say('valibuk','Ideme do osady. Tri autá a jedna výchovná lekcia.');
           await C.say('hero','Koho ideš vychovávať? Poznáš tam vôbec niekoho?');
           await C.say('valibuk','Nie. Preto tam ideme!',{ cam:'near' });
-          await C.say('valibuk','Ty pôjdeš posledný a dáš pozor, aby nás nikto nepredbehol.',{ to:'hero' });
+          await C.say('valibuk','Najprv nám ale zbehni po pipás. Díler stojí v parku v altánku. Tu máš stovku, vezmi pumpu.',{ to:'hero' });
+          await C.say('hero','Pervitín? Veď ste za tradičné hodnoty.');
+          await C.say('valibuk','To je tradičné. Už od vojny!',{ cam:'near' });
+        }); stmDiler(S);
+      } },
+    { trip:{ x:270.1, z:42.1, r:6, txt:'Kúp v parku pumpu pervitínu za 100 €', sub:'díler stojí v altánku' }, at:async S=>{ S.time('day'); S.foot(PRV.x+Math.cos(PRV.h)*3,PRV.z+Math.sin(PRV.h)*3,PRV.h+Math.PI,false); },
+      run:async S=>{
+        const A=stmDiler(S);
+        await S.scene(async C=>{
+          C.at(PRV.x,PRV.z,PRV.h); C.put('diler',0,0,[2,0]); actPut(A,PRV.x,PRV.z,PRV.h,PRV.y); C.put('hero',1.7,.2,[0,0]);
+          C.auto(); await C.say('hero','Pumpu za stovku. Pre vlastencov.');
+          await C.say('diler','Zase oni? Minulý týždeň kričali, že ma vyženú z mesta.');
+          await C.say('hero','A potom?');
+          await C.say('diler','Potom si nakúpili do zásoby.',{ cam:'near' });
+        }); showMsg('💊 Máš pumpu za 100 €',2200);
+      } },
+    { trip:{ x:-335.5, z:-284, txt:'Vráť sa k Deska baru', sub:'Valibuk a chlapi čakajú' }, at:async S=>{ S.time('day'); S.foot(-335.5,-284,2.6,false); },
+      run:async S=>{
+        for(const A of STO.men.slice()) if(!A.id) stoManFree(A);      // tí spred cesty do parku tu ešte stoja
+        await S.scene(async C=>{
+          C.at(-339.5,-281.5,-.49); C.put('valibuk',0,0,[2.2,.4],'hips'); C.put('hero',2.3,.6,[0,.2]); C.put(stoMan(STO_LOOKS.nac(1),0,0,0),-1.6,1.5,[2,.6],'cross'); C.put(stoMan(STO_LOOKS.nac(2),0,0,0),-.9,2.9,[2,.6],'smoke');
+          C.auto(); await C.say('hero','Pumpa za stovku. Vyjde na štyroch šoférov.');
+          await C.say('valibuk','Tak šup. Aj ty!',{ to:'hero' });
+          await C.say('hero','Ja šoférujem.');
+          await C.say('valibuk','Práve preto!',{ cam:'near' });
+          await C.say('valibuk','Ja idem s tebou. Ty len šoféruj.',{ to:'hero' });
+          await C.say('valibuk','Dáme si preteky. Posledný je homoš!',{ to:'hero' });
           await C.say('hero','To smrdí prúserom.',{ vo:true });
         });
       } },
-    { trip:S=>{ const B=stmAlong(S.path({ x:-5153, z:-8182 },{ x:-6100, z:-11235 }),6); return { x:B.x, z:B.z, txt:'Choď za výtržníkmi ku Kozárovciam', sub:'Hummer ťa čaká pri ceste' }; }, at:async S=>{ S.time('day'); const L=S.path({ x:-5153, z:-8182 },{ x:-6100, z:-11235 }), B=stmAlong(L,6); S.drive('hummer',B.x,B.z,B.h); },
-      run:async S=>{
-        const L=S.path({ x:-5153, z:-8182 },{ x:-6100, z:-11235 }); let n=0; ['felicia','p307','e46'].forEach((k,i)=>{ const B=stmAlong(L,44+i*26); S.car(k,B.x,B.z,B.h,{ mode:'path', pts:L.slice(B.i-1), v:16+i*1.5, v0:4, near:55, hp:8, soft:true, color:[0x2f3b24,0x17181a,0x5a1a1a][i], mk:'#ff3b30', onEnd:()=>stoFail('Výtržníci prišli do osady'),
-          onDead:C=>{ n++; C.sto.mk=null; const a=C.h+Math.PI/2, A=S.man(STO_LOOKS.nac(i),C.x+Math.cos(a)*2,C.z+Math.sin(a)*2,a,'handsup'); A.look=car; showMsg(['Prvé auto stojí!','Druhé auto stojí!','Posledné auto stojí!'][n-1],1800); if(n===1) S.call('valibuk','Beťár! Ty nám búraš autá! To je vlastizrada!'); } }); });
-        S.obj('Drž sa za autami'); S.mark(()=>stmNearCar(),{ arrow:true, top:3 }); await S.wait(3);
-        S.call('kika','Beťár, celé je to divadlo. Kým budú všetky hliadky pri osade, prejde cez Hron dodávka s pervitínom.'); S.call('hero','A ľudia v osade?',{ fx:null }); await S.call('kika','Tých má každý na saláme. Zastav tie autá!');
-        await S.until(()=>{ STO.obj='Zastav tri autá skôr, než prídu do Kozároviec'; STO.sub='narážaj do nich Hummerom · zostáva '+(3-n); return n>=3; }); S.mark(null); await S.wait(2.2);
+    { cut:true, at:async S=>{ S.time('day'); const L=stmOsadaL(S), q=(m,k)=>{ const B=stmAlong(L,m); return [B.x+Math.sin(B.h)*k,B.z-Math.cos(B.h)*k,B.h]; }; stmOsadaCars(S,[q(48,0),q(48,3.3),q(38,0)],L,{ stop:true }); S.drive('hummer',...q(38,3.3)); },
+      run:async S=>{      // preteky od Deska baru; končia sa 450 m pred osadou
+        const L=stmOsadaL(S), T=stmTrack(L), M=stmOsadaM(L)-450, F=T.len-M, me={ x:car.x, z:car.z, pi:0 }, cars=STO.cars.filter(C=>C.sto && C.sto.nac!==undefined), x0=car.x, z0=car.z, h0=car.h; let go=false, end=false, hi=0, my=T.len; if(!prvHave()) prvAdd(1);
+        S.obj('Preteky do osady','priprav sa · F = pervitín'); S.mark(()=>stmAlong(L,M),{ r:10, veh:'hummer' });
+        const off=S.step(dt=>{
+          if(!go){ if(stoInVeh('hummer')){ car.x=x0; car.z=z0; car.h=h0; car.vx=car.vz=0; } return; }
+          me.x=car.x; me.z=car.z; my=T.left(me); hi-=dt; let pos=1;
+          for(const C of cars){ const s=C.sto, r=T.left(C), lag=r-my; if(r<my) pos++;
+            s.v=(27+s.nac*1.5)*(lag>60? 1.3 : 1)*(hi>0? 1.4 : 1); if(C.v>8 && !C.kn) C.h+=Math.sin(STO.t*2.6+s.nac*2.1)*.3*dt;      // nafetovaní: rýchlejší a kľučkujú
+            s.stop=r<F-40 && my>F+300;                                   // kto príde k osade prvý, počká na hráča
+            if(lag>420 && Math.hypot(C.x-car.x,C.z-car.z)>300){ const B=stmAlong(L,T.len-my-260); Object.assign(C,{ x:B.x, z:B.z, h:B.h, y:stoSpotY(B.x,B.z), v:24, kn:null, pi:0, revT:0, stuckT:0 }); s.near2=true; } }      // zaseknuté auto dobehne mimo dohľadu
+          STO.sub='si '+pos+'. zo 4 · '+stoKm(Math.max(0,my-F)); end=my<F;
+        });
+        for(const t of ['3','2','1']){ showMsg(t,800); raceBeep(520,.12); await S.wait(1); } showMsg('ŠTART!',900); raceBeep(1040,.35); go=true; hi=PRV.DUR; for(const C of cars) C.sto.stop=false;      // súperi sú nafetovaní hneď, hráč si dávku zoberie sám (F)
+        S.until(()=>PRV.t>0).then(()=>S.wait(2)).then(()=>{ S.call('hero','Prečo má tá cesta štyri kraje?',{ fx:null }); S.call('valibuk','Drž sa toho prostredného!',{ fx:null }); }).catch(()=>{});
+        await S.until(()=>end); off(); S.mark(null);
       } },
-    { trip:{ x:-6000, z:-11338, txt:'Choď do osady v Kozárovciach', sub:'Gejza ťa čaká' }, at:async S=>{ S.time('day'); S.foot(-6000,-11338,2.8,false); },
+    { at:async S=>{ S.time('day'); const L=stmOsadaL(S), M=stmOsadaM(L)-450, q=m=>{ const B=stmAlong(L,M+m); return [B.x,B.z,B.h]; }; stmOsadaCars(S,[26,50,74].map(q),L,{ v0:4 }); S.drive('hummer',...q(0)); },
+      run:async S=>{      // prejazd popri domoch: strieľajú národniari z okien, hráč len šoféruje; nikoho netrafia
+        const L=stmOsadaL(S), T=stmTrack(L), M=stmOsadaM(L), me={ x:car.x, z:car.z }, cars=STO.cars.filter(C=>C.sto && C.sto.nac!==undefined), men=stmOsadaMen(S,L,M), at=C=>T.len-T.left(C), gun=new Map(); let hot=0, my=0;
+        for(const C of cars){ const i=C.sto.nac; Object.assign(C.sto,{ v:13, near:30, polite:true, stop:false, near2:true, pts:[...L.slice(0,stmAlong(L,M+335+i*13).i),stmAlong(L,M+335+i*13)] }); }
+        S.obj('Drž sa v kolóne','ty len šoféruješ'); S.mark(()=>stmAlong(L,M+300),{ r:12, veh:'hummer' });
+        const off=S.step(dt=>{ me.x=car.x; me.z=car.z; my=at(me); if(hot) hot+=dt;
+          for(const V of [...cars,car]){ const p= V===car? my : at(V), s=V.sto; if(s){ s.v= p>M-130 && p<M+130? 7.5 : 13; s.stop=p>M-70 && p<M && my<M-130; }      // kolóna spomalí a pred osadou počká na hráča
+            if((!hot && my<M-88) || p<M-105 || p>M+105 || Math.abs(my-M)>260 || (V===car && !stoInVeh('hummer'))) continue;
+            const G=gun.get(V)||{ t:Math.random()*.5, n:4 }; gun.set(V,G); G.t-=dt; if(G.t>0) continue; if(stmOsadaShot(V,men) && !hot) hot=.01; G.n--; G.t= G.n>0? .13 : .7+Math.random()*.9; if(G.n<=0) G.n=3+(Math.random()*4|0); } });
+        await S.wait(1.5); S.call('valibuk','Spomaľ. A okná dole!',{ fx:null }); S.call('hero','Načo okná dole? Máš tu klímu.',{ fx:null });
+        await S.until(()=>hot>0 || my>M+110); men.forEach(A=>stoUntil(()=>hot>A.tF || my>M+110).then(()=>stmOsadaFlee(A)).catch(()=>{}));
+        STO.cq.length=0; S.talk('gejza','Utekajte! Všetci za domy!',men[0]); S.call('hero','Čo robíte?! Veď tam sú ľudia!',{ fx:null }); S.call('valibuk','Ty len šoféruj!',{ fx:null });
+        await S.until(()=>{ const d=Math.hypot(car.x-STM_OSADA.x,car.z-STM_OSADA.z); STO.obj= my>M+110? 'Zastav za osadou' : 'Drž sa v kolóne'; STO.sub= d>900? 'vráť sa ku kolóne' : 'ty len šoféruješ'; return my>M+280 && d<420 && stoInVeh('hummer') && Math.hypot(car.vx,car.vz)<1.5; });
+        off(); S.mark(null); S.obj('Čo to malo byť?','');
+        S.call('valibuk','Trafili sme niečo?',{ fx:null }); S.call('hero','Komín. A dva razy oblohu.',{ fx:null }); S.call('valibuk','To bolo varovanie.',{ fx:null }); await S.call('hero','Vystúp si. Domov ideš s nimi.',{ fx:null });
+        const V=S.act('valibuk'), rx=-Math.sin(car.h), rz=Math.cos(car.h), N=stmNearCar(); actPut(V,car.x+rx*2.1,car.z+rz*2.1,car.h); actGo(V,[{ x:N.x+rx*2, z:N.z+rz*2 }],4.6,()=>{ stoManFree(V); for(const C of cars) if(C.sto) Object.assign(C.sto,{ mode:'path', pts:L, v:24, near:0, polite:false, stop:false, near2:true, onEnd:null }); });
+        S.step(()=>{ for(const C of cars) if(C.sto && Math.hypot(C.x-car.x,C.z-car.z)>320) stoCarFree(C); });
+      } },
+    { trip:{ x:-4955, z:-9702, txt:'Vráť sa do osady', sub:'zisti, či je niekto ranený' }, at:async S=>{ S.time('day'); S.foot(-4955,-9702,2.8,false); },
       run:async S=>{
+        for(const A of STO.men.slice()) if(A.hB!==undefined || A===S.act('gejza')) stoManFree(A);
         await S.scene(async C=>{
-          C.at(-6003,-11336.5,3.25); C.put('gejza',0,0,[2.2,.3],'idle'); C.put('hero',2.3,.4,[0,0]);
+          C.at(-4957.5,-9702.6,-2.79); C.put('gejza',0,0,[2.2,.3],'cross'); C.put('hero',2.3,.4,[0,0]); [[-1.7,1.6,'hips'],[-2,-1.2,'cross'],[-2.9,.3,'idle']].forEach(([f,k,m],i)=>C.put(stoMan(stmOsadaLook(i+1),0,0,0),f,k,[2,.4],m));
           C.shot([-7,5,3],[6,0,1.4],{ p2:[-5,3.6,2.2], t:6, fov:46 }); await C.say('gejza','Teba poznám. Stál si na stanici a smial si sa na našom gauči.');
           C.auto(); await C.say('hero','Dorazil?');
           await C.say('gejza','Dorazil. Aj s autobusom.',{ cam:'near' });
-          await C.say('gejza','Ty si ten, čo zastavil tie autá?');
-          await C.say('hero','Náhodou som šiel okolo. Trikrát.');
-          await C.say('gejza','Chlapci mali dnes zápas s Tlmačmi. Keby tí ľudia prišli, zajtra by noviny písali o nás. Nie o nich.');
-          await C.say('hero','A kto vyhral?');
-          await C.say('gejza','My. Tri nula.',{ cam:'near' });
+          await C.say('gejza','A dnes si šoféroval ten Hummer.');
+          await C.say('hero','Šoféroval. O zbraniach mi nikto nepovedal. Je niekto ranený?');
+          await C.say('gejza','Nikto. Štyri autá, dvesto nábojov a trafili komín.',{ cam:'near' });
+          await C.say('hero','Volá sa Valibuk. Keď sa sem bude chystať znova, dám ti vedieť skôr, než naštartuje.');
+          await C.say('gejza','Ty jediný si sa vrátil. To si budeme pamätať.');
           await C.say('gejza','Ráno tu bol pán v obleku a dával šoférom obálky. Mám ho na fotke.');
           await C.say('hero','To nie je Ďusov človek. Na saku má odznak. Dve písmená.');
           await C.say('gejza','A, D.',{ cam:'near' });
-          stmRing(); await C.wait(1); await C.say('elena','Strýko zúri. Ja nie. Ľudí z osady do toho ťahať nebudeme. Máš to u mňa.',{ off:true });
+          stmRing(); await C.wait(1); await C.say('elena','Strýko o tom vedel. Ja nie. Ľudí z osady do toho ťahať nebudeme. Máš to u mňa.',{ off:true });
         });
       } }
   ] });
@@ -836,7 +938,7 @@ const STM_OC_LOOK={ c:i=>STO_LOOKS.sec(i), d:i=>Object.assign(STO_LOOKS.goon(i),
 function stmOcCars(S){ for(const [k,x,z,h,c] of [['hummer',455,-239,.5,0x15161a],['e46',473,-260,-1.9,0x24364f],['p307',470,-267,-.4,0x5a1a1a],['hummer',486,-279,.6,0x2b2f36]]) S.car(k,x,z,h,{ mode:'park', hp:40, color:c }); }      // autá slúžia ako krytie, strely nepustia
 function stmOcFoes(S, side, L, n, o){ L.forEach(([x,z],i)=>{ const q=stmFree(x,z), E=S.foe(q.x,q.z,Math.atan2(car.z-q.z,car.x-q.x),Object.assign({ look:STM_OC_LOOK[side](i+n), w:(i+n)%3===1? 'smg' : 'gun', hp:3, call:18 },side==='c'? { who:'ochranka Riťúlie' } : { who:'chlap Dostavby' },o)); if(o.see>80) stoFoeAlert(E,i===0? undefined : false); }); }
 STO_MIS.push({
-  id:'volba', a:2, act:'2. kapitola · Dve strany', name:'Totálny výpredaj', ic:'🛍️', mk:'D', who:'dodo', pose:'cross', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:sv=>!!sv.side, gain:{ eur:0, car:sv=>sv.side==='d'? 'm5camo' : 'm5' }, own:true,
+  id:'volba', a:2, act:'2. kapitola · Dve strany', name:'Totálny výpredaj', ic:'🛍️', mk:'J', who:'dodo', pose:'cross', pl:'autoservis na Kasárenskej', spot:STP_DODO, need:sv=>!!sv.side, gain:{ eur:0, car:sv=>sv.side==='d'? 'm5camo' : 'm5' }, own:true,
   info:'Riťúlia a Dostavba sa prestali dohadovať. Dnes večer sa bude strieľať pri nákupnom centre. Ideš za toho, u koho si odrobil všetku prácu. Cesta späť už nebude.',
   ph:[
     { at:async S=>{ stmYard(S,'day'); },
@@ -919,6 +1021,36 @@ STO_MIS.push({
         });
       } }
   ] });
+/* Veľké M, mestský úrad zvnútra: tri okienka a jedna úradníčka, potom cez obednú prestávku do archívu. Úradníčka chodí od kávy k regálom; koho zbadá, toho vráti do haly
+   (nie je to neúspech) a po každom prichytení si dá dlhšiu kávu. Končí sa, keď má hráč meno investora a vyjde z archívu. */
+function srmNum(R, t){ const m=R.num.material.map, c=m.image, g=c.getContext('2d'); g.fillStyle='#101418'; g.fillRect(0,0,c.width,c.height); g.fillStyle='#ff3b20'; g.fillText(t,c.width/2,c.height*.54,c.width*.9); m.needsUpdate=true; }
+async function stmUrad(S){
+  const R=await srmEnter(S,'urad'), P=(f,s)=>srmPt(R,f,s), U=S.act('uradnicka'), I=S.act('irma'), at=(A,f,s,a,m)=>{ const p=P(f,s); actPut(A,p.x,p.z,R.h+a); A.mode=m; }; at(U,4.6,-4.5,Math.PI,'idle'); at(I,-3.26,-4.8,Math.PI/2,'sit'); srmMan(R,3,-5.74,-4.8,Math.PI/2,'sit'); srmNum(R,'012');
+  const ding=()=>stpDing([[880,0,.3,.05],[660,.25,.4,.05]]), win=s=>actGo(U,[P(4.6,s)],2.4,A=>{ A.h=R.h+Math.PI; });
+  await S.goto(P(-4.95,2.6),{ txt:'Zober si číslo', sub:'červený automat pri stene', foot:true, r:1.1 }); ding(); showMsg('🎫 Máš číslo 94. Práve vybavujú číslo 12.',4200); I.look=car; await S.talk('irma','Ja mám číslo trinásť. Od pondelka.',I);
+  await S.goto(P(2.1,-4.5),{ txt:'Spýtaj sa pri okienku 1', foot:true, r:1.3 });
+  await S.scene(async C=>{
+    C.at(R.x,R.z,R.h); C.put('uradnicka',4.6,-4.5,[2.1,-4.5],'idle'); C.put('hero',2.1,-4.5,[4.6,-4.5]); C.shot([-1.2,-6,2],[4.4,-4.3,1.3],{ p2:[-.5,-5.7,1.85], t:6, fov:38 });
+    await C.say('hero','Dobrý deň. Kto chce stavať na námestí hamburgráreň?');
+    C.shot([2.5,-3.75,1.62],[4.6,-4.5,1.42],{ p2:[2.7,-3.85,1.6], t:6, fov:34 }); await C.say('uradnicka','To vám nemôžem povedať. Ochrana osobných údajov.');
+    await C.say('uradnicka','Podajte si žiadosť. Tlačivo dostanete pri okienku dva.');
+  });
+  win(-1.8); await S.goto(P(2.1,-1.8),{ txt:'Vypýtaj si tlačivo pri okienku 2', foot:true, r:1.2 }); await S.until(()=>!U.path); U.look=car; await S.talk('uradnicka','Dobrý deň, prosím?',U); await S.call('hero','Veď ste to zase vy.',{ fx:null }); await S.talk('uradnicka','Kolegyňa má dovolenku. Tlačivo vydávam len s kolkom. Kolky sú pri trojke.',U);
+  win(.9); await S.goto(P(2.1,.9),{ txt:'Kúp kolok pri okienku 3', foot:true, r:1.2 }); await S.until(()=>!U.path); U.look=car; await S.talk('uradnicka','Kolky sa minuli. O nové treba požiadať. Tlačivom.',U); await S.call('hero','To je predsa kruh.',{ fx:null }); await S.talk('uradnicka','To je postup. A teraz mám obed.',U); ding(); srmNum(R,'OBED');
+  // obed: káva ↔ regál „v riešení“; K = dĺžka kávy
+  let K=7, on=true, see=0, n=0, leg=0, w=0; U.look=null; const go=(L,a,then)=>actGo(U,L.map(q=>P(q[0],q[1])),1.35,A=>{ A.h=R.h+a; w=then; }); w=-1; go([[4.9,1.5],[8.7,1.2],[8.7,-1.5],[9.3,-2.9]],-Math.PI/2,K);
+  const off=S.step(dt=>{ if(!on || SRM.on!==R) return; if(!U.path && w>0 && (w-=dt)<=0){ w=-1; leg^=1; if(leg) go([[8.7,-1],[8.7,3.2],[6.2,3.2]],Math.PI/2,4); else go([[8.7,3.2],[8.7,-1],[9.3,-2.9]],-Math.PI/2,K); }
+    const q=srmQ(R,car.x,car.z), v=q.f>3.1 && srmSees(R,U,9); see=Math.max(0,Math.min(1,see+(v? dt*(FOOT.cr? 1 : 1.7) : -dt))); S.bar(see>.02? 'Úradníčka sa obzerá' : '',1-see); if(see<1) return;
+    on=false; n++; K+=4; see=0; S.bar(0); U.look=car; if(n%2) S.talk('uradnicka','Sem verejnosť nemá prístup!',U); else S.talk('uradnicka','Vy zase? Číslo máte?',U); (async()=>{ await S.wait(1); await S.fade(true); srmStand(R,.6,4,0); U.look=null; U.path=null; leg=0; { const p=P(9.3,-2.9); actPut(U,p.x,p.z,R.h-Math.PI/2); U.mode='idle'; } w=K; await S.wait(.2); S.fade(false); on=true; })().catch(()=>{}); });
+  S.talk('irma','Ja by som to skúsila cez archív. Mám zlé kolená, inak tam som.',I);
+  await srmSearch(S,R,[
+    [6.8,5.8,()=>{ S.call('hero','Vybavené. Jeden spis. A aj ten je omylom.',{ fx:null }); }],
+    [6.2,3.5,()=>{ S.call('hero','V riešení. Výtlk na Mlynskej. Nahlásený pred dvadsiatimi rokmi.',{ fx:null }); }],
+    [8.8,5,()=>{ S.call('hero','Neotvárať. Tak to otvorím. Veľké M na námestí, žiadateľ Roman Hranolek.',{ fx:null }); return true; }] ],'Nájdi v archíve spis Veľké M','úradníčka chodí od kávy k regálom – nech ťa nevidí');
+  on=false; off(); S.bar(0);
+  if(await S.ask('Na spise leží pečiatka <b>ZAMIETNUTÉ</b>. Atrament je ešte vlhký.','Opečiatkovať','Nechať tak')){ S.flag('peciatka'); thud(.5,'body'); await S.call('hero','Buch. Úradne vybavené.',{ fx:null }); }
+  U.path=null; { const p=P(4.6,-1.8); actPut(U,p.x,p.z,R.h+Math.PI); U.mode='idle'; } await S.goto(P(1.4,4),{ txt:'Vráť sa do haly', foot:true, r:1.3 });
+}
 // karavan s laboratóriom: nič konkrétne v ňom nevidno, len komín a zahmlené okná
 function stmCaravan(){
   const g=new THREE.Group(), B=stoBoxMesh, w=0xe4e0d2, d=0x2b2d30; g.add(B(2.3,1.9,5.2,w,0,1.55,0)); g.add(B(2.34,.32,5.24,0x8a5a34,0,1.05,0)); g.add(B(2.1,.12,4.9,0xcfcabb,0,2.56,0)); for(const z of [-1.5,.2]) g.add(B(2.36,.62,.95,0x5c6a52,0,1.95,z)); g.add(B(2.36,1.6,.72,0xb8b2a0,0,1.45,1.7)); g.add(B(.18,1.1,.18,d,.7,3,-1.6)); g.add(B(.4,.12,.4,d,.7,3.55,-1.6));
@@ -943,22 +1075,30 @@ STO_MIS.push({
         S.weapon('smg'); const K={ x:-2166, z:-2206, h:.4 }, g=stmCaravan(), bx=S.prop(g,K.x,K.z,K.h,{ hl:2.7, hw:1.25, ht:2.6 }); let sm=0; S.step(dt=>{ sm-=dt; if(sm<=0 && !bx.off){ sm=.32; const c=Math.cos(K.h), n=Math.sin(K.h); armsPuff(K.x-1.6*c+.7*-n,groundH(K.x,K.z)+3.8,K.z-1.6*n+.7*c,0xb8bcae,.4,2.2,1.7,1.1,.5); } });
         [[-2126,-2188,.9],[-2140,-2192,.6],[-2160,-2199,.4],[-2171,-2214,.9],[-2152,-2216,.3],[-2181,-2200,.2],[-2128,-2212,1.1],[-2168,-2238,1.3]].forEach(([x,z,h],i)=>{ const p=stmFree(x,z); S.foe(p.x,p.z,h,{ w:i%2? 'smg' : 'gun', guard:i%3===0, see:28, call:17, hp:3, who:'strážca karavanu' }); });
         for(const [x,z] of [[-2134,-2189],[-2150,-2203],[-2163,-2190]]) S.prop(stmDrum(.8),x,z,Math.random()*3,{ hl:.8, hw:.6, ht:1.6 });
-        await S.clear('Dostaň sa ku karavanu'); const T=S.act('kuchar'); actPut(T,-2162.4,-2202.4,.8); T.mode='handsup'; await S.goto({ x:-2160.6, z:-2200.6 },{ txt:'Pozri sa, kto je v karavane', foot:true, r:2.4 });
+        await S.clear('Dostaň sa ku karavanu'); await S.goto({ x:-2160.6, z:-2200.6 },{ txt:'Vojdi do karavanu', sub:'niekto v ňom je', foot:true, r:2.4 });
+        const T=S.act('kuchar'); await S.fade(true); g.visible=false; bx.off=true; const R=srmOn('karavan'); S.fade(false);
         await S.scene(async C=>{
-          C.at(-2162.4,-2202.4,.8); C.put('kuchar',0,0,[2.2,0],'handsup'); C.put('hero',2.2,.3,[0,0]); C.auto();
+          C.at(R.x,R.z,R.h); C.put('kuchar',1.1,.1,[-1,.4],'handsup'); C.put('hero',-1.1,.5,[1.1,.1]); C.auto();
           await C.say('kuchar','Nestrieľajte! Dvadsaťpäť rokov som učil chémiu!');
           await C.say('hero','A teraz varíte toto?');
           await C.say('kuchar','Najprv kvôli hypotéke. Potom som to ochutnal. Od septembra som nespal.',{ cam:'near' });
           await C.say('kuchar','Kto s tým začne, prestane spať, potom jesť, potom mať zuby. A nakoniec ľudí okolo seba.',{ cam:'near' });
           await C.say('hero','Čo to syčí?');
           await C.say('kuchar','Plyn. Kohútik som minulý týždeň vymenil za kávu.');
+          await C.say('kuchar','Zošit! Bez zošita vám nikto neuverí. Ja som ho… niekam… schoval.',{ cam:'near' });
         });
+        actPut(T,-2156,-2197,.4); T.mode='idle'; const known=STO.sv.flag.sud7; if(known) S.call('hero','Hadicu poznám zo suda číslo sedem. Kohútik doprava. Tak, mám viac času.',{ fx:null }); S.timer(known? 65 : 42,'Karavan vybuchol aj s tebou');
+        await srmSearch(S,R,[
+          [-2.6,-.3,()=>{ S.call('hero','V chladničke je jogurt z marca. Už má vlastný názor.',{ fx:null }); }],
+          [.2,-.5,()=>{ S.call('hero','V rúre je pizza. Jediná vec, ktorá tu nevybuchne.',{ fx:null }); }],
+          [1.65,.3,()=>{ S.call('hero','Pod matracom! Zošit a jedna ponožka. Beriem zošit.',{ fx:null }); return true; }] ],'Nájdi zošit','plyn syčí – prezri skrýše v karavane',.85);
+        await S.goto(srmPt(R,-1.1,1.1),{ txt:'Von z karavanu!', foot:true, r:.9 }); S.timer(0); await srmExit(S); g.visible=true; bx.off=false;
         T.mode='walk'; actGo(T,[{ x:-2140, z:-2189 },{ x:-2110, z:-2174 }],5.6); S.timer(13,'Karavan vybuchol aj s tebou'); S.obj('Utekaj!','aspoň štyridsať metrov od karavanu'); S.mark({ x:-2118, z:-2179 },{ r:4 }); await S.until(()=>Math.hypot(car.x-K.x,car.z-K.z)>41); S.timer(0); S.mark(null); await S.wait(1);
         const y=groundH(K.x,K.z); for(const [a,b,k] of [[0,1.2,2.2],[1.6,2,1.4],[-1.4,1.6,1.4]]) footBoomFx(new THREE.Vector3(K.x+a,y+b,K.z+a*.5),k); look.shake=1; bx.off=true; g.visible=false; const w=new THREE.Group(); w.add(stoBoxMesh(2.3,.5,5.2,0x1a1816,0,.3,0)); w.add(stoBoxMesh(2.2,1.3,.12,0x26221e,0,.9,-2.5)); S.prop(w,K.x,K.z,K.h); await S.wait(2.6);
         await S.scene(async C=>{
           const p=stmFree(-2112,-2163); C.at(p.x,p.z,2.5); C.put('kuchar',0,0,[2.1,.2]); C.put('hero',2.2,.3,[0,0]); C.shot([-6,2.6,2],[6,-.6,1.5],{ p2:[-4.6,2.2,1.8], t:5, fov:46 });
           await C.say('kuchar','Končím. Idem sa liečiť a potom naspäť učiť. Tam ma vydierali len rodičia.');
-          C.auto(); await C.say('kuchar','Tu je zošit. Kto bral, kto platil a kam išiel zisk.');
+          C.auto(); await C.say('kuchar','V tom zošite je všetko. Kto bral, kto platil a kam išiel zisk.');
           await C.say('hero','Stráže platila Dostavba. Nájom chcela Riťúlia. A zisk išiel… A. D.');
           await C.say('kuchar','Zaujímavá reakcia, však?',{ cam:'near' });
           stmRing(); await C.wait(1); await C.say('blaze','Karavan zhorel? Dobre. Aspoň niečo v tomto meste horí načas.',{ off:true });

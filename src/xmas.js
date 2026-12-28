@@ -74,10 +74,10 @@ function xmsLightMesh(L){
 }
 // svetlo na dlažbe: [x, z, polomer, farba]
 function xmsPools(L){
-  const P=[], U=[], C=[], n=8; for(const [x,z,r,c] of L) for(let i=0;i<n;i++) for(let j=0;j<n;j++) for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){ const u=(i+a)/n, v=(j+b)/n, X=x+(u*2-1)*r, Z=z+(v*2-1)*r; P.push(X,groundH(X,Z)+.13,Z); U.push(u,v); C.push(c[0],c[1],c[2]); }
+  const P=[], U=[], C=[], n=8; for(const [x,z,r,c] of L) for(let i=0;i<n;i++) for(let j=0;j<n;j++) for(const [a,b] of [[0,0],[0,1],[1,1],[0,0],[1,1],[1,0]]){ const u=(i+a)/n, v=(j+b)/n, X=x+(u*2-1)*r, Z=z+(v*2-1)*r; P.push(X,groundH(X,Z)+POOL_Y,Z); U.push(u,v); C.push(c[0],c[1],c[2]); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.setAttribute('color',new THREE.Float32BufferAttribute(C,3));
   const t=new THREE.CanvasTexture(texCanvas(128,128,(q,W)=>{ const d=q.createRadialGradient(W/2,W/2,0,W/2,W/2,W/2); d.addColorStop(0,'#c4c4c4'); d.addColorStop(.35,'#6a6a6a'); d.addColorStop(.7,'#1c1c1c'); d.addColorStop(1,'#000'); q.fillStyle=d; q.fillRect(0,0,W,W); }));
-  const m=XMS.pool=new THREE.MeshBasicMaterial({ map:t, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, polygonOffset:true, polygonOffsetFactor:-6, polygonOffsetUnits:-8 }); m.userData.glow=true; const o=new THREE.Mesh(g,m); o.renderOrder=3; return o;
+  const m=XMS.pool=new THREE.MeshBasicMaterial({ map:t, vertexColors:true, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false, polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:-8 }); m.userData.glow=true; const o=new THREE.Mesh(g,m); o.renderOrder=3; return o;
 }
 
 /* ---------- stánok: predok +z, štít do kruhu ---------- */

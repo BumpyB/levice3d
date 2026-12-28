@@ -1344,7 +1344,7 @@ function updateProtesters(dt, live){
           if(sp>3.2){ const ux=car.vx/sp, uz=car.vz/sp, side=Math.sign(ly)||1;
             let vx=car.vx*.55-uz*side*(2.5+sp*.3), vz=car.vz*.55+ux*side*(2.5+sp*.3); const hv=Math.hypot(vx,vz); if(hv>17){ vx*=17/hv; vz*=17/hv; }
             Object.assign(p,{ st:'fly', vx, vz, vy:2.6+sp*.16, y:.05, spin:(Math.random()-.5)*10*Math.min(1,sp/18) });
-            car.vx*=.86; car.vz*=.86; thud(Math.min(1,sp/20)); say(p, pick(Math.random()<.5? (p.sayList||PROTEST_SAY) : SAY.sk.hit)); addHit(); }
+            car.vx*=.86; car.vz*=.86; thud(Math.min(1,sp/20),'body'); say(p, pick(Math.random()<.5? (p.sayList||PROTEST_SAY) : SAY.sk.hit)); addHit(); }
           else if(ex<ey){ const s2=Math.sign(lx)||1; p.x+=fx*s2*ex; p.z+=fz*s2*ex; }    // pomaly – len odstrčí
           else { const s2=Math.sign(ly)||1; p.x+=-fz*s2*ey; p.z+=fx*s2*ey; } } } }
     if(p.st==='gone'){ p.t-=dt; if(p.t<=0 && Math.hypot(p.x0-car.x,p.z0-car.z)>60){ Object.assign(p,{ st:'stand', x:p.x0, z:p.z0, y:0, tilt:0 }); p.g.rotation.y=p.h0; p.g.visible=true; } continue; }

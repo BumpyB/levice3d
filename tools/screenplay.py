@@ -4,7 +4,7 @@
 #           python3 tools/screenplay.py --sync     zosúladí riadky s číslom s hrou a prečísluje ich (po zmene textov v src/ aj po zapracovaní úprav)
 # Keď používateľ povie „zapracuj scenár“: 1. spustiť bez volieb a v zmenených vetách doplniť v scenar.md diakritiku, 2. --apply,
 #   3. ručné body z výpisu (nové, zmazané a presunuté vety, iný hovoriaci, opisy scén, poznámky) spraviť v misiách, 4. --sync --force,
-#   5. nahrať nové znenia (tools/voices.py), 6. overiť zmenené misie v hre.
+#   5. nahrať nové znenia (tools/voices_omni.py), 6. overiť zmenené misie v hre.
 # Texty sa čítajú priamo zo zdrojových súborov. Opisy scén, medzititulky, poznámky _(…)_ a zátvorky pri menách žijú len v scenar.md, --sync ich nechá.
 # tools/screenplay.base = scenar.md po poslednom --sync (zlib a base64): podľa neho sa pozná, ktorá veta v kóde patrí ku ktorému číslu.
 import os, re, sys, base64, difflib, subprocess, zlib
@@ -15,7 +15,7 @@ MISSIONS=('story-intro.js','story-missions.js','hist-missions.js')
 # texty mimo objektu misie: funkcia → misia, v ktorej ich vidno
 HELPERS={ 'story-intro.js':{ 'stiGate':'garaz' }, 'story-factory.js':{ 'stfSignTex':'zf','stfBuild':'zf' }, 'story-places.js':{ 'stpLidBuild':'pasteta','stpBoardTex':'kurier' },
   'story.js':dict.fromkeys(('stoDown','stoBusted','stoWreck','stoHomeTales','STO_NOCAR'),'@gen'),
-  'story-missions.js':{ 'stmSlaps':'pasteta','stmCatch':'majoranka','stmRally':'zatva','stmGuards':'stol','stmStage':'finale','stmOcFoes':'volba' }, 'hist-missions.js':{ 'hsm38Fight':'rok38','hsm45Bridge':'rok45' } }
+  'story-missions.js':{ 'stmSlaps':'pasteta','stmUrad':'mekac','stmCatch':'majoranka','stmRally':'zatva','stmGuards':'stol','stmStage':'finale','stmOcFoes':'volba' }, 'hist-missions.js':{ 'hsm38Fight':'rok38','hsm45Bridge':'rok45' } }
 # príloha: názvy oddielov; potom oddiel, súbor, premenná (pole alebo objekt), kto to hovorí
 EXT={ '@rank':'Hodnosti','@gen':'Všeobecné nápisy','@enemy':'Protivníci v prestrelkách','@hero':'Beťár pri hraní','@amp':'Policajný amplión','@cops':'Policajti pešo','@rescue':'Záchranári a hasiči','@protest':'Protestujúci','@market':'Návštevníci vianočných trhov',
   '@pedssk':'Chodci a cyklisti po slovensky','@pedsrom':'Chodci po rómsky','@pedshu':'Chodci po maďarsky' }
@@ -24,7 +24,7 @@ EXTRA=[('rank','story.js','STO_RANK','HODNOSŤ'),('enemy','story.js','STO_BARK',
 SAYS=[('cops','police-cops.js',r'\bsay\(c,','Policajt'),('rescue','rescue.js',r'\bsay\(A,','Záchranár'),('rescue','rescue.js',r'\bsay\(U\.crew\[0\],','Hasič')]
 META={ 'act':'KAPITOLA','name':'NÁZOV','info':'POPIS','pl':'MIESTO','tip':'PO MISII' }
 KEYS={ 'txt':'ÚLOHA','sub':'POD ÚLOHOU','bust':'NEÚSPECH','end':'NEÚSPECH','fair':'NEÚSPECH','who':'NEPRIATEĽ' }
-ARGS={ 'S.obj':'ÚLOHA|POD ÚLOHOU','S.sub':'POD ÚLOHOU','S.clear':'ÚLOHA','S.goto':'|ÚLOHA','stmCatch':'|||ÚLOHA','hsm38Fight':'||ÚLOHA','hsm45Bridge':'||||ÚLOHA',
+ARGS={ 'S.obj':'ÚLOHA|POD ÚLOHOU','S.sub':'POD ÚLOHOU','S.clear':'ÚLOHA','srmSearch':'|||ÚLOHA|POD ÚLOHOU','S.goto':'|ÚLOHA','stmCatch':'|||ÚLOHA','hsm38Fight':'||ÚLOHA','hsm45Bridge':'||||ÚLOHA',
   'showMsg':'NÁPIS','voxSub':'|NÁPIS','S.police':'|NÁPIS','stoFail':'NEÚSPECH','S.fail':'NEÚSPECH','S.failIf':'|NEÚSPECH','S.timer':'|NEÚSPECH','stmGuards':'||NEÚSPECH','S0':'NEÚSPECH',
   'S.bar':'UKAZOVATEĽ','S.care':'UKAZOVATEĽ||NEÚSPECH','S.ask':'OTÁZKA|PRVÁ VOĽBA|DRUHÁ VOĽBA','gameAsk':'OTÁZKA||||VOĽBA','stoCard':'TITULOK','stoEndCard':'TITULOK|TITULOK','hsmCard':'|TITULOK','c.fillText':'TABUĽA','g.fillText':'TABUĽA' }
 ASSIGN=[(r'STO\.obj=','ÚLOHA'),(r'STO\.sub=','POD ÚLOHOU'),(r'STP\.lock=','NÁPIS'),(r'\bRV=','SÚPER')]
@@ -143,7 +143,7 @@ def texts():
 HEAD=re.compile(r'(#{1,6})\s+(?:\d+\s*·\s*)?(.*?)\s*(?:<!--\s*(@?\w+)\s*-->)?$'); SAY=re.compile(r'\s*([-*+]\s+)?(?:(\d+)\s*[·•.)]\s*)?([^:]{2,60}):\s*(.*)$'); NOTE=re.compile(r'\s*_\(([^_]*)\)_\s*$')
 SMALL=('NEÚSPECH','UKAZOVATEĽ','NEPRIATEĽ','SÚPER','TABUĽA'); TOP=('MIESTO','POPIS','PO MISII')      # texty na konci misie a pod jej názvom
 def norm(t): return t.strip().replace('...','…').replace(' - ',' – ')
-class Row:      # riadok súboru: n = číslo, mis = misia, who + mark = „Dodo“ + „telefón“, note = poznámka v kurzíve, t = text z hry
+class Row:      # riadok súboru: n = číslo, mis = misia, who + mark = „Joško“ + „telefón“, note = poznámka v kurzíve, t = text z hry
     def __init__(r,raw,mis,act): r.raw,r.mis,r.act,r.mark,r.note=raw,mis,act,'',''; r.n=r.head=r.who=r.text=r.t=None
     def key(r): return r.mis,r.who,r.text
     def free(r): return bool(r.raw.strip()) and r.who is None and not (r.head and r.head[0]<4)      # opis scény alebo medzititulok
@@ -275,7 +275,7 @@ def main():
     R,(C,M,G,N)=look()
     if '--apply' in sys.argv and C:
         bad=apply(C); V=[x for t,x,at in C if t.voice]; L=texts(); R,(C,M,G,N)=look(); assert len(C)==bad, 'niektoré texty sa nezapísali'
-        print('prepísaných viet, ktoré treba nahrať (tools/voices.py): %d'%len(V))
+        print('prepísaných viet, ktoré treba nahrať (tools/voices_omni.py): %d'%len(V))
     for t,x,at in C: print('~ %s · %s\n    bolo: %s\n    bude: %s'%(at,t.who,t.text,x))
     for x in M: print('! '+x)
     for x in G: print('- v hre už nie je: '+x)

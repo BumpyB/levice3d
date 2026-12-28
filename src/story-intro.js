@@ -1,7 +1,7 @@
 'use strict';
 // Levice 3D – začiatok príbehu (sti*): rýchlik z Bratislavy, gauč z káričky do autobusu, domov hrdinu na Vinohradoch, cudzí zámok na otcovej dielni
 /* Skutočná je železničná stanica s predstaničným priestorom a panelák na Južnej ulici s nápisom „dosa“. Lavička pri vchode je vymyslená a otcova
-   dielňa tiež: je to autoservis na Kasárenskej (story-places.js), kde má potom základňu Dodo s Kikou.
+   dielňa tiež: je to autoservis na Kasárenskej (story-places.js), kde má potom základňu Joško s Kikou.
    Misie „uvod“ a „garaz“ idú v zozname pred ostatné (unshift): uvod spustí stoBegin() pri prvom vstupe do príbehu, garaz sa začne sama, keď
    hráč príde ku garáži. Súradnice scén: f = dopredu, s = doprava od počiatku C.at (story.js). */
 
@@ -28,7 +28,7 @@ function stiHomeProps(on){
     g.position.set(p.x,y+ROAD_Y,p.z); g.rotation.y=Math.PI/2-p.h; scene.add(g); H=STO.homeG={ g, seat:{ x:p.x, z:p.z, h:p.h, y, hl:.28, hw:.85, ht:.9 } }; }
   H.g.visible=on; return on? H.seat : null;
 }
-// Otcova dielňa: kým Dodo hrdinovi nezavolá s robotou (koniec misie pasteta), je brána zamknutá a visí na nej tabuľa Riťúlie. Potom ju otvára Dodo, tabuľa
+// Otcova dielňa: kým Joško hrdinovi nezavolá s robotou (koniec misie pasteta), je brána zamknutá a visí na nej tabuľa Riťúlie. Potom ju otvára Joško, tabuľa
 // visí na stene vedľa a po skončení príbehu zmizne. Mimo príbehu je to obyčajná garáž – úkryt. Volá stpUpdate každú snímku.
 function stiGate(){
   const w=WORLD.stpServis; if(!w || !STO.sv) return; const lk=STO.mode? !stoDone('pasteta') && !stoDone('kurier') : !!(STO.on && STO.M && STO.M.id==='garaz'), on=lk || STO.mode && !STO.sv.end && !STO.d.mine; let H=STO.gateG; w.lock=lk;
@@ -151,7 +151,7 @@ STO_MIS.unshift({
           H.over={ aR:-1.05, eR:-.5, hx:.25 }; C.shot([1.75,1.25,1.5],[.05,-.05,1.22],{ p2:[1.55,1.05,1.45], t:4, fov:38 }); for(let i=0;i<3;i++){ await C.wait(.42); footClick(); } await C.say('hero','Kľúč nesedí.'); H.over=null;
           C.put('dodo',10.4,2.5,180); C.put('kika',11.4,.7,180); C.go('dodo',[[3.4,2.1]],2,'hips'); C.go('kika',[[3.8,-.7]],1.8,'cross'); C.shot([.9,-2.2,1.75],[5,1.2,1.3],{ t:5, fov:50 }); await C.wait(2.2); H.h=O.h+.5; C.auto();
           await C.say('dodo','Beťár! Človeče, čo tu robíš?',{ to:'hero' }); await C.until(()=>!S.act('dodo').path && !S.act('kika').path); for(const id of ['dodo','kika']){ const A=S.act(id); A.h=Math.atan2(H.z-A.z,H.x-A.x); }
-          await C.say('hero','Čau, Dodo. Prečo mi nesedí kľúč?',{ to:'dodo' });
+          await C.say('hero','Čau, Joško. Prečo mi nesedí kľúč?',{ to:'dodo' });
           await C.say('dodo','Dielňu kúpila Riťúlia. Ďuso Husorýž má celé mesto, aj s holubmi.',{ to:'hero' });
           await C.say('kika','My dvaja sme tu len v nájme.',{ to:'hero' });
           await C.say('hero','Otec by mu ju nikdy nepredal.',{ to:'dodo' });

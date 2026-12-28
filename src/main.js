@@ -90,7 +90,9 @@ window.addEventListener('keydown', e=>{
     else gameResume();
   }
   if(e.code==='KeyE' && !e.repeat && state==='drive' && !JET.on && !(!IS_TOUCH && wbdOn() && !WBD.gnd)) footToggle();   // vystúpiť z auta / nastúpiť (src/onfoot.js); v lietajúcom dobovom lietadle je E smerovka
+  if(e.code==='KeyF' && !e.repeat && state==='drive' && !JET.on) prvUse();   // dávka pervitínu (pervitin.js); v lietadle je F klapky a svetlice
   if(e.code==='KeyR' && state==='drive' && FOOT.on){ if(!e.repeat) footReload(); }   // pešo: prebiť pištoľ
+  if((e.code==='ControlLeft' || e.code==='ControlRight') && !e.repeat && state==='drive' && FOOT.on) footCrouch();   // pešo: skrčiť sa / vstať (prepína sa, lebo podržané Ctrl + W v prehliadači zatvára kartu)
   if(state==='drive' && FOOT.on && !e.repeat){ if(e.code==='KeyQ') footWeapon(1); else if(/^Digit[1234]$/.test(e.code)) footWeapon(FOOT_WPN_ORDER[+e.code[5]-1]); }   // pešo: Q / 1–4 = zbraň
   else if(e.code==='KeyR' && state==='drive'){ if(JET.on){ if(JET.type!=='l39') jetFire(); } else if(!e.repeat) resetCar(); }   // stíhačka: raketa (podržanie = paľba); L-39 rakety nemá (R = vyvažovanie)
   if(e.code==='KeyV' && !e.repeat && state==='drive' && !JET.on && !wbdOn() && !arrestBusy) showMsg(STO.mode? 'Tvoje vozidlá stoja pred panelákom na Vinohradoch' : 'Vozidlo si zmeníš v menu (Esc)',1700);   // V v lietadle = kanón (l39.js)
@@ -154,6 +156,8 @@ function gameToMenu(){
   document.body.classList.add('inMenu');
   menuPhase(MENU.key==='pribeh'? 'mode' : 'veh');   // z príbehu do hlavného menu, z voľnej jazdy rovno na výber vozidla
 }
+// Ctrl + W sa v prehliadači nedá zakázať: kým je Ctrl v hre stlačený, prehliadač sa pred zatvorením karty aspoň opýta
+window.addEventListener('beforeunload', e=>{ if(state!=='drive' || !(keys['ControlLeft']||keys['ControlRight'])) return; for(const k in keys) keys[k]=false; e.preventDefault(); e.returnValue=''; });
 window.addEventListener('blur', ()=>{ for(const k in keys) keys[k]=false; hornOff(); });
 initTouch();
 document.getElementById('mini').addEventListener('click', ()=>{ if(state==='drive'||state==='paused') BIGMAP.touchOn=!BIGMAP.touchOn; });   // dotyk: veľká mapa
@@ -277,6 +281,7 @@ function setStartTime(key){
   for(const bt of document.querySelectorAll('#timePick button')) bt.classList.toggle('sel', bt.dataset.time===key);
 }
 function startDrive(){
+  heroSync();   // vzhľad hráča: vo voľnej jazde podľa voľby, v príbehu Beťár (actors.js)
   initAudio();
   if(audio.ctx&&audio.ctx.state==='suspended') audio.ctx.resume();
   menuMusicStop();
@@ -387,11 +392,14 @@ function updateBackfire(dt, sp){
   }
   BACKFIRE.gear=g;
   BACKFIRE.t=Math.max(0,BACKFIRE.t-dt);
-  P.visible=BACKFIRE.t>0;
-  if(P.visible) for(const j of P.userData.jets){
-    const on=Math.random()<.7, k=(.7+Math.random()*.6)*(j.userData.s||1);
-    j.visible=on; j.scale.set(k,k,.6+Math.random()*.9);
+  // výstrely idú po sebe, kým trvá dávka; každá koncovka strieľa sama a posledný výstrel dohorí do dymu
+  let vis=false; carFlameTime();
+  for(const j of P.userData.jets){
+    const U=j.children[0].material.uniforms, J=j.userData; U.uAge.value+=dt; J.next=(J.next||0)-dt;
+    if(BACKFIRE.t>0 && J.next<=0){ J.next=.07+Math.random()*.11; if(Math.random()<.8){ U.uAge.value=0; U.uSeed.value=Math.random(); const k=(.75+Math.random()*.5)*(J.s||1); j.scale.set(k,k,k*(.7+Math.random()*.7)); } }
+    j.visible=U.uAge.value<.5; vis=vis||j.visible;
   }
+  P.visible=vis;
 }
 // obrubníky pod kolesami (streets.js): každé koleso má vlastnú výšku KERBW.y. Do car.y sa nepripočítava – skoky, mosty a kamera ostávajú podľa terénu.
 const KERBW={ y:[0,0,0,0], px:[0,0,0,0], pz:[0,0,0,0], on:[false,false,false,false], snd:0 };
@@ -419,7 +427,7 @@ function updateCarMesh(dt){
   if(CAR.modelFlame) CAR.modelFlame.visible=NITRO.active;
   if(CAR.smoke) CAR.smoke(dt);   // čierny dym Zetora pod plynom
   if(CAR.tick) CAR.tick(dt);     // náves kamióna, prihrabovač kombajnu (cars.js)
-  if(nitroFlame){ nitroFlame.visible=NITRO.active; if(NITRO.active) for(const j of nitroFlame.userData.jets||[nitroFlame]){ const b=j.userData.s||1, k=(.8+Math.random()*.45)*b; j.scale.set(k,k,.85+Math.random()*.5); } }
+  if(nitroFlame) carNitroStep(nitroFlame,nitroFlame.userData.jets,NITRO.active,dt);
   // výška a náklon podľa terénu pod štyrmi kolesami
   const ch=Math.cos(car.h), sh=Math.sin(car.h);
   carSurfH.hit=false;
@@ -505,7 +513,7 @@ function updateHUD(){
   hudText(elOdo,(odo/1000).toFixed(2).replace('.',',')+' km');
   const t=Math.floor(driveT);
   hudText(elDrvT,Math.floor(t/60)+':'+String(t%60).padStart(2,'0'));
-  if(DEM.ok) hudText(elAlt,'≈ '+Math.round(car.y+DEM.base-GEOID_N)+' m');   // aj na moste
+  if(DEM.ok) hudText(elAlt,'≈ '+Math.round(car.y-(SRM.on? SRM.UP : 0)+DEM.base-GEOID_N)+' m');   // aj na moste
   const nw=(NITRO.tank*100).toFixed(1)+'%'; if(elNitro._w!==nw) elNitro.style.width=elNitro._w=nw;
   elNitro.classList.toggle('charging',NITRO.locked); elNitro.classList.toggle('active',NITRO.active);
   hudText(elNitroTxt, NITRO.active? 'NITRO!' : NITRO.locked? 'nabíja '+Math.ceil((1-NITRO.tank)*NITRO.recharge)+' s' : NITRO.tank<1? (IS_TOUCH?'':'L-Shift') : 'pripravené');
@@ -597,6 +605,7 @@ function loopStep(tms){
   if(!HIST.on){
   updateCyclists(dt, state!=='paused');
   updateSafeHouses(dt);
+  czvUpdate(dt);           // ruch okolia: doprava, vtáky, dav (city-sound.js)
   prvUpdate(dt);           // díler a účinok pervitínu (pervitin.js)
   updateMochovce(dt);
   updateJumps(dt); }   // skokové výzvy (jumps.js)
@@ -631,7 +640,7 @@ function loopStep(tms){
   if(!HIST.on){ updateAirliners(dt, state!=='paused'); alnHit(); }   // dopravné lietadlá vo výške (airliners.js)
   updateSkids();
   if(menuVeh){ renderer.shadowMap.autoUpdate=true; retroBegin(false); menuShowRender(dt); }   // výber vozidla: retro cez CSS (viac výrezov)
-  else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); ckpHide(); if(!satRender()) renderer.render(scene,camera); ckpRender(); retroEnd(); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
+  else { hbxTick(); tilesFogCull(); shadowStep(); cycFlush(); prsFlush(); retroBegin(true); ckpHide(); if(!satRender()) renderer.render(scene,camera); ckpRender(); retroEnd(); prvFxDraw(dt); }   // mobil: retro jedným priechodom WebGL (retro.js); stíhačka nad 1 km: satelit (satellite.js)
   if(TILES.frame%60===0) memKeepPrograms();
   texMemUpdate();   // mobil: textúry blízko hráča rozbaliť, ďaleké uvoľniť (texmem.js)
   renderMiniStep();
@@ -863,6 +872,7 @@ async function boot(){
     dnInitLamps();             // pouličné lampy (stavajú ich dlaždice)
     await bootYield();
     initCitySigns();           // tabule začiatku a konca obce (stavajú ich dlaždice)
+    tsgInit();                 // dopravné značky (traffic-signs.js); po lampách a semaforoch, nech do nich nevrazia
     await bootYield();
     initPower();               // elektrické vedenia (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');

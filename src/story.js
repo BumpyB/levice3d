@@ -43,7 +43,7 @@ function stoBest(){ const L=stoMine(); return L[L.length-1]||'p307'; }
 function stoLocked(k){ return STO.mode && !STO.on && !STO.sv.end && !(k==='bvp' && stoDone('konvoj')) && !(k==='mi8' && stoDone('balik')); }
 // kým hráč v príbehu nedostane prvé vlastné auto, jazdí len na BMX: vozidlá z premávky (autá, autobusy, hliadky, vlak…) sa vziať nedajú, tie pripravené misiou áno
 function stoNoCars(){ return STO.mode && stoMine().length<2; }
-const STO_NOCAR='Zatiaľ jazdíš len na BMX – prvé auto dostaneš od Doda';
+const STO_NOCAR='Zatiaľ jazdíš len na BMX – prvé auto dostaneš od Joška';
 function stoArmed(k){ return STO_MIS.some(M=>M.gain && M.gain.arm===k && stoDone(M.id)); }
 // vozidlo, ktoré hráč po misii dostane späť: v príbehu to, na ktorom prišiel, ak je jeho; ukradnuté mu neostane
 function stoOwnKey(){ if(STO.mode){ const L=stoMine(); return L.find(k=>k===carKey) || (FOOT.left && L.find(k=>k===FOOT.left.key)) || stoBest(); } return carKey==='jack'? (FOOT.ownKey||'p307') : CAR_MODELS[carKey].npc? 'p307' : carKey; }
@@ -109,6 +109,7 @@ function stoStop(){ if(!STO.on && !STO.cine) return; STO.run++; stoCineOff(); st
 function stoCarry(o){ const F=FOOT; if(F.carry && F.carry.parent) F.carry.parent.remove(F.carry); F.carry=o||null; F.carryT=0; if(o){ o.position.set(0,1.02,.42); o.rotation.set(0,0,0); F.g.add(o); if(F.P) F.P.gun.visible=F.P.smg.visible=F.P.torch.visible=false; } else footWeaponModel(); }
 function stoClean(){
   if(FOOT.carry) stoCarry(null); STO.lend={}; footWpnFit(); stpClean();
+  if(STO.barH){ const { C,x,z }=STO.barH; C.x=x; C.z=z; C.y=stoSpotY(x,z); C.kn=null; C.g.position.set(x,C.y+ROAD_Y,z); STO.barH=null; }      // Hummer späť pred Deska bar (stmOsadaCars)
   STO.on=false; STO.failed=null; if(ARMS.noAlarm){ if(POLICE.on) stopPolice(); armsClear(); } ARMS.noAlarm=false; ARMS.onWreck=null; BMX.onBank=null; BVP.alarm=0;
   for(const A of STO.men) actFree(A); STO.men.length=0; STO.acts.clear(); STO.foes.length=0; for(const C of STO.cars.slice()) stoCarFree(C); for(const P of STO.park.slice()) stoParkFree(P);
   for(const o of STO.props){ if(o.parent) o.parent.remove(o); o.traverse(q=>{ if(q.geometry && !q.geometry.userData.shared) q.geometry.dispose(); }); } STO.props.length=0; for(const b of STO.boxes) if(b.B) b.B.ghost=true; STO.boxes.length=0;
@@ -307,20 +308,20 @@ function stoFoeHit(E, dmg, at, dir, R){
 // päsťou: tretí úder zloží; slabší nepriateľ (surr) sa radšej vzdá
 function stoFoeStep(E, dt){
   const A=E.A, T=E.T; if(E.dead){ if(E.slide>0){ E.slide-=dt; const nx=A.x+E.vx*dt, nz=A.z+E.vz*dt; if(!inBuilding(nx,nz)){ A.x=nx; A.z=nz; } } return; }
-  T.x=A.x; T.y=A.y; T.z=A.z; T.h=A.h; const dx=car.x-A.x, dz=car.z-A.z, d=Math.hypot(dx,dz)||1, aP=Math.atan2(dz,dx); E.cd-=dt; if(E.hurt>0) E.hurt-=dt; E.losT-=dt; if(E.losT<=0){ E.losT=.22+Math.random()*.15; _stA.set(A.x,A.y+1.5,A.z); _stB.set(car.x,car.y+ROAD_Y+1.15,car.z); E.los=d<70 && copRay(_stA,_stB,FOOT.on? null : car)>.97; }
+  T.x=A.x; T.y=A.y; T.z=A.z; T.h=A.h; const dx=car.x-A.x, dz=car.z-A.z, d=Math.hypot(dx,dz)||1, aP=Math.atan2(dz,dx); E.cd-=dt; if(E.hurt>0) E.hurt-=dt; E.losT-=dt; if(E.losT<=0){ E.losT=.22+Math.random()*.15; _stA.set(A.x,A.y+1.5,A.z); _stB.set(car.x,car.y+ROAD_Y+(FOOT.on? footChest()+.05 : 1.15),car.z); E.los=d<70 && copRay(_stA,_stB,FOOT.on? null : car)>.97; }
   if(E.st==='idle'){ const f=Math.cos(aP-A.h); if(E.los && (d<E.see && f>.25 || d<6) && !E.o.blind) stoFoeAlert(E); else if(ARMS.R.length && d<45){ for(const R of ARMS.R) if(R.own==='player' && Math.hypot(R.p.x-A.x,R.p.z-A.z)<9){ stoFoeAlert(E); break; } } if(FOOT.on && FOOT.trT>0 && d<42) stoFoeAlert(E); return; }
   if(E.st==='give') return; const melee=E.w==='fist';
   // presun: priblížiť sa, ustúpiť, úkrok do strany; strážca ostáva do 7 m od svojho miesta
   E.mvT-=dt; if(E.mvT<=0){ E.mvT=1.1+Math.random()*1.6; let bx=A.x, bz=A.z, bs=-1e9; for(let k=0;k<9;k++){ const a=Math.random()*6.28, r=k? 2.5+Math.random()*(E.los? 5 : 9) : 0, x=A.x+Math.cos(a)*r, z=A.z+Math.sin(a)*r, q=Math.hypot(car.x-x,car.z-z); if(k && (inBuilding(x,z) || losBlocked(A.x,A.z,x,z) || waterPedBlocked(x,z))) continue; if(E.o.guard && Math.hypot(x-E.x0,z-E.z0)>7) continue; let s=-Math.abs(q-(melee? 1 : E.o.keep||15))*(E.los? .5 : 1.2)+Math.random()*4; if(s>bs){ bs=s; bx=x; bz=z; } } E.mx=bx; E.mz=bz; }
   if(melee && d<28){ E.mx=car.x; E.mz=car.z; } const mx=E.mx-A.x, mz=E.mz-A.z, md=Math.hypot(mx,mz), sp=melee? 4.6 : E.los? 2.1 : 3.6, go=md>(melee? 1.15 : .4) && !(E.burst>0) && !(E.aimT>0) && !(E.hurt>0);
   if(go){ const st=Math.min(md,sp*dt), nx=A.x+mx/md*st, nz=A.z+mz/md*st; if(!inBuilding(nx,nz)){ A.x=nx; A.z=nz; A.y=actGround(nx,nz,A.y); } else E.mvT=0; A.mode='walk'; A.sp=sp; const w=E.los && !melee? aP : Math.atan2(mz,mx); A.h+=angWrap(w-A.h)*Math.min(1,dt*8); }
-  else { A.mode= melee? 'idle' : 'aim'; A.pitch=-Math.atan2(car.y+1.1-(A.y+1.45),d); A.h+=angWrap(aP-A.h)*Math.min(1,dt*11); }
-  if(melee){ if(d<1.7 && E.cd<=0 && FOOT.on && !FOOT.dead){ E.cd=.9+Math.random()*.5; A.over={ aR:-1.55, eR:-.1 }; setTimeout(()=>{ A.over=null; },180); thud(.4); footHurt(E.o.dmg||7,'chlap päsťou'); } return; }
+  else { A.mode= melee? 'idle' : 'aim'; A.pitch=-Math.atan2(car.y+(FOOT.on? footChest() : 1.1)-(A.y+1.45),d); A.h+=angWrap(aP-A.h)*Math.min(1,dt*11); }
+  if(melee){ if(d<1.7 && E.cd<=0 && FOOT.on && !FOOT.dead){ E.cd=.9+Math.random()*.5; A.over={ aR:-1.55, eR:-.1 }; setTimeout(()=>{ A.over=null; },180); thud(.4,'body'); footHurt(E.o.dmg||7,'chlap päsťou'); } return; }
   if(E.los && d<58 && E.cd<=0){ if(!(E.aimT>0) && !(E.burst>0)){ E.aimT=.32+Math.random()*.3; E.burst= E.w==='smg'? 4+(Math.random()*3|0) : 1+(Math.random()*2|0); } }
   if(E.aimT>0){ E.aimT-=dt; if(E.aimT<=0) E.sh=0; } else if(E.burst>0){ E.sh-=dt; if(E.sh<=0){ E.sh= E.w==='smg'? .11 : .26; E.burst--; stoFoeShoot(E,d); if(E.burst<=0) E.cd=(E.w==='smg'? 1.3 : 1)+Math.random()*1.2; } }
 }
 function stoFoeShoot(E, d){
-  const A=E.A, a=A.h, sp=FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz)*.4; _stA.set(A.x+Math.cos(a)*.75-Math.sin(a)*.17,A.y+1.42*A.sc,A.z+Math.sin(a)*.75+Math.cos(a)*.17); _stB.set(car.x,car.y+ROAD_Y+(FOOT.on? 1.1 : .9),car.z); _stD.subVectors(_stB,_stA).normalize();
+  const A=E.A, a=A.h, sp=FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz)*.4; _stA.set(A.x+Math.cos(a)*.75-Math.sin(a)*.17,A.y+1.42*A.sc,A.z+Math.sin(a)*.75+Math.cos(a)*.17); _stB.set(car.x,car.y+ROAD_Y+(FOOT.on? footChest() : .9),car.z); _stD.subVectors(_stB,_stA).normalize();
   const R=armsFire({ x:_stA.x, y:_stA.y, z:_stA.z, d:_stD, v:280, dmg:1, own:'enemy', spr:(E.w==='smg'? .062 : .044)+sp*.007, life:.7, col:0xffd890, len:5, who:E.o.who||'strelec' }); R.foot=(E.w==='smg'? 5 : 8)*(E.o.dk||1); R.car=1.6; armsSound(E.w==='smg'? 'mg' : 'rifle',A.x,A.z,.8); armsFlash(_stA.x,_stA.y,_stA.z,.55,.05);
 }
 function stoFoesLeft(){ let n=0; for(const E of STO.foes) if(!E.dead && E.st!=='give') n++; return n; }
@@ -411,7 +412,7 @@ function stoJingle(ok){
 /* C.at(x,z,h) = počiatok scény, ďalšie polohy sú [dopredu, doprava] v jeho smere. C.say vyberá kameru samo (pohľad cez rameno a späť),
    C.shot([f,s,y],[f,s,y]) nastaví záber ručne. Esc preskočí celú scénu, Enter jednu vetu. */
 function stoCineOn(){
-  if(STO.cine) return STO.cine; if(!STO.el) stoCss(); for(const c of STO.cq) c.done=true; STO.cq.length=0; if(STO.call){ STO.call.done=true; STO.call=null; } voxStop(); voxSubOff(); state='cine'; car.vx=car.vz=0; if(FOOT.on) FOOT.vx=FOOT.vz=0; for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; NITRO.active=false; hornOff(); FOOT.fire=FOOT.aimHeld=false; AIM.fire=AIM.zoom=false; if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
+  if(STO.cine) return STO.cine; if(!STO.el) stoCss(); for(const c of STO.cq) c.done=true; STO.cq.length=0; if(STO.call){ STO.call.done=true; STO.call=null; } voxStop(); voxSubOff(); state='cine'; car.vx=car.vz=0; if(FOOT.on){ FOOT.vx=FOOT.vz=0; FOOT.cr=false; } for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; NITRO.active=false; hornOff(); FOOT.fire=FOOT.aimHeld=false; AIM.fire=AIM.zoom=false; if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock();
   STO.cine={ cam:null, next:false, skip:false, O:{ x:car.x, z:car.z, h:car.h, y:car.y }, last:null, n:0, hideCar:false, fov:camera.fov }; for(const l of LABELS) l.material.opacity=0; document.body.classList.add('stoCine'); return STO.cine;
 }
 function stoCineOff(){

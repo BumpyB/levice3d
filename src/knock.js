@@ -9,12 +9,11 @@ const KNOCK={ anim:[], fallen:[], fr:new THREE.Frustum(), pm:new THREE.Matrix4()
 const _knM=new THREE.Matrix4(), _knR=new THREE.Matrix4(), _knT=new THREE.Matrix4(), _knA=new THREE.Vector3(), _knS=new THREE.Vector3();
 
 // o = objekt hry (lampa, strom, tabuľa); parts = [{ im, i }] inštancie alebo [{ obj }]; pivot = päta v súradniciach siete;
-// hide = [{ im, i }] časti, ktoré po páde zmiznú (svetelný kruh); halo = { pts, i } žiara lampy
+// hide = [{ o, i }] časti, ktoré po páde zmiznú cez o.hide(i,on) (svetelný kruh, lampPools); halo = { pts, i } žiara lampy
 function knockRegister(o, kind, parts, pivot, hide, halo){
   const R={ kind, parts, pivot:pivot.clone? pivot.clone() : new THREE.Vector3(pivot.x,pivot.y,pivot.z), hide:hide||[], halo:halo||null, m0:[] };
   for(const p of parts){ if(p.im){ const m=new THREE.Matrix4(); p.im.getMatrixAt(p.i,m); R.m0.push(m); } else R.m0.push(p.obj.quaternion.clone()); }
   if(halo){ const a=halo.pts.geometry.attributes.position; R.h0=[a.getX(halo.i),a.getY(halo.i),a.getZ(halo.i)]; }
-  for(const h of R.hide){ h.m0=new THREE.Matrix4(); h.im.getMatrixAt(h.i,h.m0); }
   o._kn=R;
   if(o.fallen) knockPose(o, 1);   // dlaždica postavená znova, kým objekt ležal – ostane ležať (obnoví ho až pravidlo návratu)
 }
@@ -27,13 +26,13 @@ function knockPose(o, k){
   _knR.makeRotationAxis(_knA,ang); _knT.makeTranslation(R.pivot.x,R.pivot.y,R.pivot.z); _knR.premultiply(_knT); _knT.makeTranslation(-R.pivot.x,-R.pivot.y,-R.pivot.z); _knR.multiply(_knT);
   R.parts.forEach((p,j)=>{ if(p.im){ _knM.multiplyMatrices(_knR,R.m0[j]); p.im.setMatrixAt(p.i,_knM); p.im.instanceMatrix.needsUpdate=true; }
     else { p.obj.quaternion.setFromAxisAngle(_knA,ang).multiply(R.m0[j]); } });
-  if(k>0){ _knM.makeScale(0,0,0); for(const h of R.hide){ h.im.setMatrixAt(h.i,_knM); h.im.instanceMatrix.needsUpdate=true; }
+  if(k>0){ for(const h of R.hide) if(!h.off){ h.off=true; h.o.hide(h.i,true); }
     if(R.halo){ const a=R.halo.pts.geometry.attributes.position; a.setXYZ(R.halo.i,0,-1e4,0); a.needsUpdate=true; } }
 }
 function knockRestore(o){
   const R=o._kn; o.fallen=null; o._fallDir=null; if(!R) return;
   R.parts.forEach((p,j)=>{ if(p.im){ p.im.setMatrixAt(p.i,R.m0[j]); p.im.instanceMatrix.needsUpdate=true; } else p.obj.quaternion.copy(R.m0[j]); });
-  for(const h of R.hide){ if(h.m0){ h.im.setMatrixAt(h.i,h.m0); h.im.instanceMatrix.needsUpdate=true; } }
+  for(const h of R.hide) if(h.off){ h.off=false; h.o.hide(h.i,false); }
   if(R.halo){ const a=R.halo.pts.geometry.attributes.position; a.setXYZ(R.halo.i,...R.h0); a.needsUpdate=true; }
 }
 // náraz auta: objekt spadne v smere jazdy, auto stratí časť rýchlosti (vráti true = prejde cez neho)
@@ -72,7 +71,7 @@ function knockSound(kind, vol){
   for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*Math.exp(-i/(c.sampleRate*(kind==='tree'? .06 : .03)));
   const s=c.createBufferSource(); s.buffer=b; const f=c.createBiquadFilter(); f.type= kind==='tree'? 'lowpass' : 'bandpass'; f.frequency.value= kind==='tree'? 700 : 2400; f.Q.value=1;
   const g=c.createGain(); g.gain.value=.55*vol; s.connect(f); f.connect(g); g.connect(audio.master); s.start(t);
-  if(kind!=='tree'){ const o=c.createOscillator(), og=c.createGain(); o.frequency.value= kind==='lamp'? 520 : 880; og.gain.setValueAtTime(.18*vol,t); og.gain.exponentialRampToValueAtTime(.001,t+.9);
+  if(kind!=='tree'){ czvHit(.6*vol,'metal'); const o=c.createOscillator(), og=c.createGain(); o.frequency.value= kind==='lamp'? 520 : 880; og.gain.setValueAtTime(.18*vol,t); og.gain.exponentialRampToValueAtTime(.001,t+.9);
     o.connect(og); og.connect(audio.master); o.start(t); o.stop(t+.95); }
   else if(typeof thud==='function') thud(Math.min(1,vol*1.2));
 }

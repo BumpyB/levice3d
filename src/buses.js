@@ -614,7 +614,7 @@ function busHits(B){
       if(lx>hx-2) busKnockPed(p,B,ly);                                                        // predkom autobusu
       else { const s=Math.sign(ly)||1, out=hy+.35-Math.abs(ly); p.x+=-fz*s*out; p.z+=fx*s*out; } }   // bokom: len odsunie
     for(const c of CYCLISTS){ if(c.fall || !c.r || Math.abs(c.x-B.cx)>9 || Math.abs(c.z-B.cz)>9) continue;
-      const [lx,ly]=loc(c.x,c.z); if(Math.abs(lx)<hx+.4 && Math.abs(ly)<hy+.4){ cycKnock(c, Math.max(3,B.v), { vx:fx*B.v, vz:fz*B.v, x:B.cx, z:B.cz }); if(Math.hypot(c.x-car.x,c.z-car.z)<60) thud(Math.min(1,B.v/16)); } }
+      const [lx,ly]=loc(c.x,c.z); if(Math.abs(lx)<hx+.4 && Math.abs(ly)<hy+.4){ cycKnock(c, Math.max(3,B.v), { vx:fx*B.v, vz:fz*B.v, x:B.cx, z:B.cz }); if(Math.hypot(c.x-car.x,c.z-car.z)<60) thud(Math.min(1,B.v/16),'body'); } }
   }
   if(POLICE.on) for(const U of POLICE.units){ if(Math.abs(U.x-B.cx)>14 || Math.abs(U.z-B.cz)>14) continue;   // auto ako kruh 1,4 m proti obdĺžniku autobusu
     const [lx,ly]=loc(U.x,U.z), R=1.4, cxl=Math.max(-hx,Math.min(hx,lx)), cyl=Math.max(-hy,Math.min(hy,ly)); let nx=lx-cxl, ny=ly-cyl, d=Math.hypot(nx,ny);
@@ -627,7 +627,7 @@ function busKnockPed(p, B, ly){
   const fx=Math.cos(B.h), fz=Math.sin(B.h), sp=Math.max(3,B.v), side=Math.sign(ly)||1;
   let vx=fx*sp*.8-fz*side*(2+sp*.3), vz=fz*sp*.8+fx*side*(2+sp*.3); const hv=Math.hypot(vx,vz); if(hv>14){ vx*=14/hv; vz*=14/hv; }
   Object.assign(p,{ st:'fly', vx, vz, vy:2.2+sp*.15, y:Math.max(p.y,.05), spin:rnd(-4,4)*Math.min(1,sp/14), h:Math.atan2(-fz,-fx) });
-  if(Math.hypot(p.x-car.x,p.z-car.z)<60) thud(Math.min(1,sp/16));
+  if(Math.hypot(p.x-car.x,p.z-car.z)<60) thud(Math.min(1,sp/16),'body');
   say(p, pick(SAY[p.lang].hit));
 }
 // klaksón autobusu (hlbší dvojtón)

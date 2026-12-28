@@ -254,8 +254,8 @@ function beep(f,dur,vol){
   o.connect(g); g.connect(audio.master); o.start(); o.stop(audio.ctx.currentTime+dur);
 }
 // tupý úder (zrazený chodec)
-function thud(k){
-  if(!audio.ctx||audio.muted) return;
+function thud(k, kind){   // kind: druh nárazu pre nahrávku (czvHit v city-sound.js); bez nej umelý úder
+  if(!audio.ctx||audio.muted||czvHit(k,kind)) return;
   const c=audio.ctx, t=c.currentTime;
   const n=c.createBufferSource(), b=c.createBuffer(1,c.sampleRate*.18,c.sampleRate), d=b.getChannelData(0);
   for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1)*Math.pow(1-i/d.length,3);

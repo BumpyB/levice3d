@@ -194,7 +194,7 @@ function pedHiphop(fem, ride, gold){
     torso: tight? 'torsoF' : ride? (hood? 'torsoJ' : 'torsoM') : hood? 'torsoH' : 'torsoT', hs: fem? (r()<.6? 'hairL' : 'hairB') : r()<.2? null : r()<.08? 'hairT' : 'hairS' };
   if(shorts){ x.push(['shortB',4,o.pants],['shortB',5,o.pants]); }
   if(o.torso==='torsoT' && r()<.4) x.push(['num'+pick(['06','23','50']),0,top===0xf4f4f2 || top===0xe9c21f? 0xb3171f : 0xf4f4f2]);      // dres s číslom
-  else if(r()<(gold? .75 : .35) && (o.torso==='torsoT' || o.torso==='torsoH')) x.push(['chain',0,r()<.6 || gold? GOLD : 0xd4d8de]);
+  else if(r()<(gold? .75 : .35) && (o.torso==='torsoT' || o.torso==='torsoH')) x.push([o.torso==='torsoH'? 'chainH' : 'chain',0,r()<.6 || gold? GOLD : 0xd4d8de]);
   const h=r(); if(hood && !ride && h<.35){ x.push(['hood',1,top]); if(!fem) o.hs=null; } else if(h<(fem? .2 : .62)){ if(r()<.45) x.push(['capB',1,pick(HH_TOP)]); else o.cap=pick(HH_TOP); if(o.hs==='hairT') o.hs='hairS'; }
   if(r()<.22) x.push(['shades',1,pick([0x101114,0x101114,0xf0d018,0xf4f4f2])]);
   if(fem && r()<.6) x.push(['rings',1,GOLD]);
@@ -306,7 +306,7 @@ function knock(p, sp, ly){
   Object.assign(p,{ st:'fly', vx, vz, vy:2.6+sp*.16, y:Math.max(p.y,.05), spin:rnd(-5,5)*Math.min(1,sp/18),
     h:Math.atan2(-uz,-ux) });
   car.vx*=.99; car.vz*=.99;   // náraz do chodca uberie len 1 % rýchlosti (na želanie používateľa)
-  thud(Math.min(1,sp/20));
+  thud(Math.min(1,sp/20),'body');
   say(p, pick(SAY[p.lang].hit));
   rescueHurt(p, sp);   // ťažko zranený počká na sanitku (rescue.js)
   addHit();

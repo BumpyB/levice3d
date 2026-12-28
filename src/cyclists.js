@@ -257,11 +257,11 @@ function updateCyclists(dt0, live){
       NITRO.tank=1; NITRO.locked=false; showMsg('🚴 Cyklista v kombajne! 🔥 Nitro naplno', 2000); continue; }
     if(cIn && csp>2){
       NITRO.tank=1; NITRO.locked=false;                                   // zrazený cyklista = nitro naplno (počet zrazených sa nemení)
-      thud(Math.min(1,csp/20)); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
+      thud(Math.min(1,csp/20),'body'); showMsg('🚴 Zrazil si cyklistu! 🔥 Nitro naplno', 2000);
       cycKnock(c,csp); }
     else if(cIn){   // stojace (alebo veľmi pomalé) auto: cyklista neprejde cez neho – narazí, odrazí sa a spadne
       const hx=Math.cos(c.h), hz=Math.sin(c.h), v=Math.max(3,c.v);
-      thud(.25); cycKnock(c, v, { vx:-hx*v, vz:-hz*v, x:c.x+hx, z:c.z+hz }); c.back=1;   // po nasadnutí sa otočí, aby nenarazil znova
+      thud(.25,'body'); cycKnock(c, v, { vx:-hx*v, vz:-hz*v, x:c.x+hx, z:c.z+hz }); c.back=1;   // po nasadnutí sa otočí, aby nenarazil znova
     }
   }
 }

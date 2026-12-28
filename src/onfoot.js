@@ -5,6 +5,11 @@
 const FOOT={ on:false, g:null, P:null, y:0, vy:0, vx:0, vz:0, air:false, aim:0, pitch:0, body:0, ph:0, sw:0, tilt:0, downT:0,
   park:null, wpn:'pistol', am:{ pistol:15, smg:30 }, punchT:0, wheelAcc:0, wheelT:0, mag:15, ammo:15, reloadT:0, cd:0, aimT:0, aimHeld:false, fire:false, zoomK:0, recoil:0, jumpHeld:false,
   hp:100, hurtT:0, dead:false, hits:new Map(), fx:[], fi:0, booms:[], tr:null, trT:0, flash:null, flashT:0, hitT:0, snd:null, hintCar:null };
+// skrčenie (Ctrl prepína): F.cr = chce byť skrčený, F.crK = plynulý prechod 0–1; footTop / footChest = výška temena a hrude nad zemou pre strely a výhľad nepriateľov
+const FOOT_CR=1.7;
+function footTop(){ return 1.8-.55*(FOOT.crK||0); }
+function footChest(){ return 1.1-.4*(FOOT.crK||0); }
+function footCrouch(){ const F=FOOT; if(!F.on || F.air || F.downT>0 || F.dead) return; F.cr=!F.cr; }
 const FOOT_WALK=3.0, FOOT_RUN=6.2, FOOT_R=.35;          // m/s; polomer postavy pre zrážky
 // zbrane pešo (koliesko myši / Q / 1–4): päste, baterka, pištoľ, samopal – kadencia, zásobník, rozptyl a prebitie sú herné odhady
 const FOOT_WPN={
@@ -21,7 +26,7 @@ function footBuild(){
   const mGun=L(0x1e1f22);
   const box=(w,h,d,m,x,y,z)=>{ const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m); o.position.set(x,y,z); o.castShadow=!IS_TOUCH; return o; };
   // telo je postava z actors.js (rovnaká ako hrdina vo filmových scénach), kroky a dlane rieši ik.js; dlane má zvlášť – v garde sa zovrú v päsť
-  const A=F.A=actMake(Object.assign({ fists:true },ACT_HERO)), g=A.g, P={ elbR:A.P[9] }; A.self=true;
+  const A=F.A=heroMake({ fists:true }), g=A.g, P={ elbR:A.P[9] }; A.self=true;
 
   // pištoľ v pravej ruke: hlaveň v smere ruky (−y kĺbu), rukoväť „dole“ (−z kĺbu, pri vystretej ruke je to dole)
   P.gun=new THREE.Group(); P.gun.position.set(0,-PRS.HANDL,0); P.elbR.add(P.gun);
@@ -90,7 +95,7 @@ function footExit(){
   if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.08);   // motor zhasne
   CAR_HL=CAR_HW=FOOT_R;                                                        // chodci a NPC autá vidia malú postavu, nie auto
   car.x=px; car.z=pz; car.y=surfaceH(px,pz,car.y).h;
-  Object.assign(F,{ on:true, vx:0, vz:0, vy:0, air:false, aim:car.h, body:car.h, pitch:-.08, downT:0, tilt:0, fire:false, aimHeld:false, zoomK:0 });
+  Object.assign(F,{ on:true, vx:0, vz:0, vy:0, air:false, aim:car.h, body:car.h, pitch:-.08, downT:0, tilt:0, fire:false, aimHeld:false, zoomK:0, cr:false, crK:0 });
   F.g.visible=true; document.body.classList.add('foot'); if(CAR.leave) CAR.leave();   // jazdec na BMX zosadne
   footHint(true); footAmmoHud();
   look.yaw=look.pitch=0; look.drag=false;
@@ -122,7 +127,7 @@ function footEnter(force, restore){
 function footHint(on){
   const hint=document.getElementById('hint'); if(!hint) return;
   if(on){ if(FOOT.hintCar===null) FOOT.hintCar=hint.innerHTML;
-    hint.innerHTML='<b>WASD</b> – chôdza · <b>L-Shift</b> – beh · <b>Medzerník</b> – skok · <b>← / →</b> – otáčanie<br>'+
+    hint.innerHTML='<b>WASD</b> – chôdza · <b>L-Shift</b> – beh · <b>Medzerník</b> – skok · <b>Ctrl</b> – skrčiť sa / vstať · <b>← / →</b> – otáčanie<br>'+
       '<b>Myš</b> – '+(footArmed()? 'mierenie (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – streľba · <b>pravé</b> – priblížiť<br>' : 'rozhliadanie (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – úder päsťou<br>')+
       '<b>Koliesko</b> / <b>Q</b> / <b>1–4</b> – v ruke: '+FOOT_WPN_ORDER.filter(footHas).map(k=>FOOT_WPN[k].name.toLowerCase()).join(', ')+'<br>'+(footArmed()? '<b>R</b> – prebiť · ' : '')+
       '<b>E</b> – '+(stoNoCars()? 'nasadnúť na BMX' : 'nastúpiť do hocijakého vozidla (auto, autobus, traktor, BMX, vrtuľník, vlak, BVP – stojí / ide pomaly)')+' · <b>Tab</b> – mapa · <b>Esc</b> – menu'; }
@@ -139,7 +144,7 @@ function footAmmoHud(){
 }
 function footReload(){
   const F=FOOT, W=FOOT_WPN[F.wpn]; if(!W.mag || F.reloadT>0 || F.ammo===F.mag) return;
-  F.reloadT=W.reload; footAmmoHud(); footClick();
+  F.reloadT=W.reload/prvFoot(); footAmmoHud(); footClick();
 }
 
 /* ---------- pohyb ---------- */
@@ -157,14 +162,15 @@ function footUpdate(dt){
   const st=(keys['KeyD']?1:0)-(keys['KeyA']?1:0), run=!!(keys['ShiftLeft']||keys['ShiftRight']);
   const fx=Math.cos(F.aim), fz=Math.sin(F.aim);
   let wx=fx*fw-fz*st, wz=fz*fw+fx*st; const wl=Math.hypot(wx,wz);
-  let spd= run? FOOT_RUN : FOOT_WALK; if(fw<0 && !run) spd*=.8; if(F.aimHeld) spd=Math.min(spd,2.2); if(F.stair) spd*=.6;                          // po schodoch pomalšie, inak by nohy preskakovali stupne
+  let spd= run? FOOT_RUN : FOOT_WALK; if(fw<0 && !run) spd*=.8; if(F.aimHeld) spd=Math.min(spd,2.2); if(run && wl>0 || F.downT>0 || F.air) F.cr=false; F.crK=(F.crK||0)+((F.cr?1:0)-(F.crK||0))*(1-Math.exp(-dt*11)); if(F.crK<.004) F.crK=0; if(F.cr) spd=Math.min(spd,FOOT_CR); if(F.stair) spd*=.6;                          // po schodoch pomalšie, inak by nohy preskakovali stupne
+  spd*=prvFoot();
   if(wl>0){ wx*=spd/wl; wz*=spd/wl; }
   if(F.downT>0){ F.downT-=dt; const fr=Math.max(0,1-4*dt); F.vx*=fr; F.vz*=fr;   // ležíš po zrazení
     F.tilt+=(-Math.PI/2-F.tilt)*Math.min(1,dt*8); }
   else { const k=Math.min(1,dt*(F.air? 1.5 : 11)); F.vx+=(wx-F.vx)*k; F.vz+=(wz-F.vz)*k; F.tilt*=Math.max(0,1-dt*6); }
   // skok
   const jump=!!(keys['Space']||keys['KeyB']);
-  if(jump && !F.jumpHeld && !F.air && F.downT<=0){ F.air=true; F.vy=4.4; }
+  if(jump && !F.jumpHeld && !F.air && F.downT<=0){ F.air=true; F.vy=4.4; F.cr=false; }
   F.jumpHeld=jump;
   // posun a zrážky
   let nx=car.x+F.vx*dt, nz=car.z+F.vz*dt;
@@ -214,8 +220,13 @@ function footHard(x, z){
   if(Math.hypot(x-SQR.c.x,z-SQR.c.z)<46) return true; const R=nearestRoad(x,z), s=R && R.seg;
   return !!s && R.d<(s.hw||3)+2.4 && !(s.road && s.road.hw==='track') || stKerbAt(x,z,.3).h>0 || STP.in || !!surfaceH(x,z,car.y).seg;
 }
-function footStepSound(run){
-  FOOT_STEP.n++; if(!audio.ctx || audio.muted) return; const c=audio.ctx, t=c.currentTime, S=FOOT_STEP;
+// povrch pod nohami pre nahrávky krokov (city-sound.js): voda, tvrdý, poľná cesta, v zime sneh, inak tráva
+function footGround(x, z){
+  const wl=typeof waterLevelAt==='function'? waterLevelAt(x,z) : null; if(wl!==null && wl>car.y+.08) return 'voda'; if(footHard(x,z)) return 'tvrd';
+  const R=nearestRoad(x,z), s=R && R.seg; return ZIM.on? 'sneh' : s && R.d<(s.hw||2)+.3? 'strk' : 'trava';
+}
+function footStepSound(run, land){
+  FOOT_STEP.n++; if(!audio.ctx || audio.muted || czvStep(footGround(car.x,car.z),run,land)) return; const c=audio.ctx, t=c.currentTime, S=FOOT_STEP;
   if(!S.buf || S.ctx!==c){ const n=c.sampleRate*.2|0, b=c.createBuffer(1,n,c.sampleRate), d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=Math.random()*2-1; S.buf=b; S.ctx=c; }
   const wl=typeof waterLevelAt==='function'? waterLevelAt(car.x,car.z) : null, wet=wl!==null && wl>car.y+.08, hard=!wet && footHard(car.x,car.z), k=(run? 1 : .6)*(.85+Math.random()*.3), T=wet? .17 : hard? .06 : .11;
   const s=c.createBufferSource(), f=c.createBiquadFilter(), g=c.createGain(); s.buffer=S.buf; s.loop=true; s.playbackRate.value=.85+Math.random()*.3;
@@ -229,11 +240,12 @@ function footStepSound(run){
 /* ---------- animácia postavy ---------- */
 function footMesh(dt){
   const F=FOOT, A=F.A; if(!A) return; const sp=Math.hypot(F.vx,F.vz), up=F.downT<=0, aiming=F.aimHeld || F.aimT>0, fist=!FOOT_WPN[F.wpn].mag, torch=F.wpn==='torch' && !F.carry, d=angWrap(F.aim-F.body);
-  A.x=car.x; A.z=car.z; A.h=F.body; A.y=car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt)); A.tl=F.tilt; A.mode=sp>.28 && up && !F.air? 'walk' : 'idle'; A.sp=sp; A.rate= F.air? 13 : 10;
+  A.x=car.x; A.z=car.z; A.h=F.body; A.y=car.y+ROAD_Y+.13*Math.abs(Math.sin(F.tilt)); A.tl=F.tilt; A.mode=sp>.28 && up && !F.air? 'walk' : 'idle'; A.sp=sp; A.cr=up && !F.air? F.crK : 0; A.rate= F.air? 13 : 10;
   const gunAim=!fist && aiming && up && !F.carry, guard=fist && aiming && up && !F.carry, pk=fist && up && F.punchT>0? Math.sin((1-F.punchT/.3)*Math.PI) : 0, O=A.over={};
   // pohľad: hlava sa díva tam, kam kamera (keď je kamera vzadu, pozerá pred seba)
   if(up){ const k=Math.abs(d)<1.9? 1 : 0; O.hy=-Math.max(-1.1,Math.min(1.1,d))*(aiming? 1 : .7)*k; O.hx=-F.pitch*(aiming? .6 : .3)*k; }
   if(F.air && up){ O.lL=.45; O.lR=-.75; O.kL=.85; O.kR=1.15; O.aL=-.5; O.aR=-.35; O.sL=.4; O.sR=-.4; O.eL=O.eR=-.6; O.lean=.12; }                                  // v skoku nohy pokrčené, ruky od tela
+  else if(up && F.crK){ const k=F.crK; O.lean=.05+(F.carry? .12 : .36)*k; O.hx=(O.hx||0)-.28*k; }                                                                  // skrčený: panvu zníži ikStep, tu predklon a hlava hore
   else if(!up){ O.lL=.15; O.lR=-.1; O.kL=.1; O.kR=.5; O.aL=-.4; O.aR=.3; O.sL=.5; O.sR=-.6; }
   if(torch && up){ O.aR=-.42; O.sR=.02; O.eR=-1.05-Math.max(-.6,Math.min(.6,F.pitch)); } if(torch) F.P.lens.material.color.setHex(DN.N>.25? 0xfff3cf : 0x9aa0a4);      // predlaktie vodorovne, lúč ide tam, kam ruka
   if(guard){ O.aL=O.aR=-.65; O.sL=-.3; O.sR=.25; O.eL=O.eR=-1.75; A.rate=20; } A.fist=guard;
@@ -246,7 +258,7 @@ function footMesh(dt){
   // škatuľa: dlane po bokoch, pri zdvihnutí si ju pritiahne k telu
   if(F.carry){ F.carryT=Math.min(1,(F.carryT||0)+dt/.45); const e=F.carryT, u=e*e*(3-2*e); F.carry.position.set(0,.9+.12*u+(A.ik? A.ik.p : 0),.8-.38*u); } const cp=F.carry && F.carry.position;
   for(const i of [0,1]) if(!(H[i] && H[i].hit)) ikHold(A,i,cp? [i? -.185 : .185,cp.y-.05,cp.z] : null,dt,cp? 22 : 10,[i? -.8 : .8,-1,-.2]);
-  if(F.air) F.vyL=F.vy; else if(F.vyL<0){ if(A.ik) A.ik.land=Math.min(.27,-F.vyL*.045); F.vyL=0; footStepSound(true); }                                              // dopad: nohy ostanú na zemi, telo sa zloží do kolien
+  if(F.air) F.vyL=F.vy; else if(F.vyL<0){ if(A.ik) A.ik.land=Math.min(.27,-F.vyL*.045); F.vyL=0; footStepSound(true,true); }                                              // dopad: nohy ostanú na zemi, telo sa zloží do kolien
   actStep(A,dt); const I=A.ik; if(I && I.td!==F.stepN){ F.stepN=I.td; if(sp>.9 && !F.air && up) footStepSound(sp>4.2); }                                            // zvuk presne pri dostúpení
   F.flashT-=dt; F.flash.visible=F.flashT>0;
 }
@@ -259,7 +271,7 @@ function footCamera(dt){
   const rx=-Math.sin(a), rz=Math.cos(a);                                       // vpravo od smeru mierenia
   // bez mierenia (z = 0) kamera za hráčom nad hlavou, s pravým tlačidlom (z → 1) cez pravé rameno
   const z=F.zoomK, dist=(3.8-1.55*z)*look.zoom, side=.8*z;
-  const hx=car.x+rx*side, hy=car.y+ROAD_Y+1.62+(STP.in? .38 : .75)*(1-z)-(F.downT>0? 1 : 0), hz=car.z+rz*side;   // otočný bod: nad hlavou → pri hlave
+  const hx=car.x+rx*side, hy=car.y+ROAD_Y+1.62+(STP.in? .38 : .75)*(1-z)-(F.downT>0? 1 : 0)-.55*(F.crK||0), hz=car.z+rz*side;   // otočný bod: nad hlavou → pri hlave
   // kamera sa nezaborí do steny: skráti sa po prvú prekážku
   let L=dist;
   for(let i=1;i<=8;i++){ const t=dist*i/8; if(l39GunHitAt(hx-_fcF.x*t, hy-_fcF.y*t, hz-_fcF.z*t)){ L=Math.max(.4,t-.35); break; } }
@@ -291,7 +303,7 @@ function footShoot(){
   if(F.reloadT>0) return;
   if(F.ammo<=0){ footReload(); return; }
   const W=FOOT_WPN[F.wpn];
-  F.ammo--; F.cd=W.cd; F.aimT=1.6; F.recoil=1; F.flashT=.05; footAmmoHud();
+  F.ammo--; F.cd=W.cd/prvFoot(); F.aimT=1.6; F.recoil=1; F.flashT=.05; footAmmoHud();
   const fs=.7+Math.random()*.5; F.flash.scale.set(fs,fs,1);
   footShotSound(W);
   // pri mierení presnejšie, v behu horšie
@@ -493,7 +505,7 @@ function footBoxPush(B,R,bounce){
   if(d<1e-6){ const px=B.hl-Math.abs(lx), py=B.hw-Math.abs(ly); if(px<py){ ex=Math.sign(lx)||1; ey=0; d=-px; } else { ex=0; ey=Math.sign(ly)||1; d=-py; } }
   else { ex/=d; ey/=d; }
   const push=R-d, wx=ex*fx-ey*fz, wz=ex*fz+ey*fx; car.x+=wx*push; car.z+=wz*push;
-  const vn=car.vx*wx+car.vz*wz; if(vn<0){ car.vx-=vn*(1+bounce*.3)*wx; car.vz-=vn*(1+bounce*.3)*wz; if(-vn>4 && !FOOT.on) thud(Math.min(1,-vn/15));
+  const vn=car.vx*wx+car.vz*wz; if(vn<0){ const k=FOOT.on? 1+bounce*.3 : physWallK(vn); car.vx-=vn*k*wx; car.vz-=vn*k*wz; if(-vn>4 && !FOOT.on) thud(Math.min(1,-vn/15));
     if(!FOOT.on && !B.M){ const K=!B.g && B.key && CAR_MODELS[B.key] && CAR_MODELS[B.key].kit; dmgBody(B,B.g||(K && K.group),cx,cy,wx,wz,-vn*.6,B.y); } }      // opustené auto, záchranári, vozidlo misie; vrak (B.M) už nie
 }
 // za jazdy: opustené auto je prekážka (volá main.js cez physStaticCollide – kruhy vozidla)
@@ -634,7 +646,7 @@ function footWheel(dy){
 // úder päsťou (striedavo pravá / ľavá): najbližší človek do 1,9 m v smere pohľadu (±70°); hráč sa k nemu natočí,
 // zásah príde v polovici úderu (footPunchStep)
 function footPunch(){
-  const F=FOOT; F.cd=FOOT_WPN.fist.cd; F.punchT=.3; F.aimT=1.2; F.punchSide=-(F.punchSide||-1);
+  const F=FOOT; F.cd=FOOT_WPN.fist.cd/prvFoot(); F.punchT=.3; F.aimT=1.2; F.punchSide=-(F.punchSide||-1);
   const a=F.aimHeld? F.aim : F.body, fx=Math.cos(a), fz=Math.sin(a);
   let best=null, bd=1.9;
   for(const H of footHumans()){ const dx=H.x-car.x, dz=H.z-car.z, d=Math.hypot(dx,dz);
@@ -649,7 +661,7 @@ function footPunchStep(dt){
   F.punchHitT-=dt; if(F.punchHitT>0) return;
   const H=F.punchH; F.punchH=null;
   const dx=H.x-car.x, dz=H.z-car.z, d=Math.hypot(dx,dz)||1;
-  thud(.45); look.shake=Math.max(look.shake||0,.15);
+  thud(.45,'body'); look.shake=Math.max(look.shake||0,.15);
   _fsM.set(dx/d,0,dz/d); if(H.T){ H.T.hit(1,new THREE.Vector3(H.x,H.T.y+1.4,H.z),_fsM.clone(),{ own:'player' }); return; } footHitHuman(H,_fsM,.9);
 }
 // zvuk švihnutia päsťou (krátky šum cez pásmový filter)

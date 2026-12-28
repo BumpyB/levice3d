@@ -287,7 +287,7 @@ function rescueMedStep(U,dt){
   else if(U.ph==='carry'){ const T=U.S, ok=resWalk(T,R.x,R.z,1.7,dt,box,.9); U.sx=T.x; U.sz=T.z; U.sh=T.h;
     for(const [q,d] of [[A,1.45],[B,-1.45]]){ q.x=T.x+Math.cos(T.h)*d; q.z=T.z+Math.sin(T.h)*d; q.h=T.h; q.mv=!ok; q.mvV=1.7; q.rear=d>0; q.pose='carry'; }
     p.x=T.x+Math.cos(T.h)*.88; p.z=T.z+Math.sin(T.h)*.88; p.h=T.h; p.y=.66; p.vy=0;
-    if(ok){ U.ph='load'; U.t=0; p.inj=false; p.shot=false; p.active=false; hidePed(p.k); U.done++; RESCUE.inc.splice(RESCUE.inc.indexOf(I),1); U.I=null; thud(.15); } }
+    if(ok){ U.ph='load'; U.t=0; p.inj=false; p.shot=false; p.active=false; hidePed(p.k); U.done++; RESCUE.inc.splice(RESCUE.inc.indexOf(I),1); U.I=null; thud(.15,'door'); } }
   else if(U.ph==='load'){ U.t+=dt; if(U.t>1.2) U.ph='next'; }
   if(U.ph==='next'){ A.rear=B.rear=false; A.pose=B.pose=null; if(U.I && !rescueLive(U.I)) rescueDrop(U.I);
     // ďalší zranený nablízku (do 45 m), najviac traja v sanitke
@@ -326,14 +326,14 @@ function rescueUnitStep(U,dt){
   if(dP>650 || (dP>260 && U.st!=='go' && !rescueSeen(U.x,U.z))){ const I=U.I; rescueOff(U); if(I) rescueDrop(I); return; }
   if(U.st==='go'){
     if(!rescueLive(U.I)){ const I=U.I; U.I=null; rescueDrop(I); if(!rescueLeave(U)) rescueOff(U); return; }   // zranený medzitým zmizol, oheň dohorel
-    if(rescueDrive(U,U.end,dt,RES_VMAX)){ U.v=0; U.st='work'; U.ph='walk'; U.t=0; rescueDeploy(U); thud(.2); }
+    if(rescueDrive(U,U.end,dt,RES_VMAX)){ U.v=0; U.st='work'; U.ph='walk'; U.t=0; rescueDeploy(U); thud(.2,'door'); }
   }else if(U.st==='work'){
     if(U.abort){ U.st='back'; U.away=0; if(U.kind==='med'){ if(U.ph==='carry' || U.ph==='lift'){ const p=U.I && U.I.o; if(p) p.vy=0; } RESCUE.str.visible=false; } rescueWaterOff(); }
     else if((U.kind==='med'? rescueMedStep : rescueFireStep)(U,dt)){ U.st='back'; U.away=0; if(U.kind==='med') RESCUE.str.visible=false; else rescueWaterOff(); for(const c of U.crew){ c.t=0; c.pose=null; c.rear=false; } }
   }else if(U.st==='back'){ let left=0, ok=0;
     for(const c of U.crew){ if(!c.active) { ok++; continue; } if(c.st==='fly' || c.st==='down') continue; left++; c.pose=null; const T=resDoor(U,c.i);
       if(resWalk(c,T.x,T.z,2.2,dt,[U,...RESCUE.wrecks],.3)){ c.active=false; hidePed(c.k); } }
-    if(!left && ok){ const I=U.I; U.I=null; if(I) rescueDrop(I); thud(.2); if(!rescueLeave(U)) U.st='stay'; }
+    if(!left && ok){ const I=U.I; U.I=null; if(I) rescueDrop(I); thud(.2,'door'); if(!rescueLeave(U)) U.st='stay'; }
     else if(!left) U.st='stay';                                                             // nikto neprežil – vozidlo ostane stáť
   }else if(U.st==='leave'){ if(rescueDrive(U,U.P[U.P.length-1].c,dt,14)){ if(!rescueSeen(U.x,U.z)) return rescueOff(U); if(!rescueLeave(U)) U.st='stay'; } if(dP>180 && !rescueSeen(U.x,U.z)) return rescueOff(U); }
   // posádka
@@ -342,7 +342,7 @@ function rescueUnitStep(U,dt){
     if(c.st==='fly' || c.st==='down'){ footRagStep(c,dt); drawPed(c); continue; }
     const dx=c.x-car.x, dz=c.z-car.z;                                                      // hráč ho zrazí autom
     if(!FOOT.on && sp>3.2 && c.gy!==undefined && Math.abs(car.y-c.gy)<1.5){ const lx=dx*Math.cos(car.h)+dz*Math.sin(car.h), ly=-dx*Math.sin(car.h)+dz*Math.cos(car.h);
-      if(Math.abs(lx)<CAR_HL+.3 && Math.abs(ly)<CAR_HW+.3){ resKnock(c,{ x:car.vx/sp, z:car.vz/sp },Math.min(3,1+sp/12)); thud(.6); addHit(); } }
+      if(Math.abs(lx)<CAR_HL+.3 && Math.abs(ly)<CAR_HW+.3){ resKnock(c,{ x:car.vx/sp, z:car.vz/sp },Math.min(3,1+sp/12)); thud(.6,'body'); addHit(); } }
     resAnim(c,dt); }
   rescuePose(U,dt); rescueSirenStep(U);
 }

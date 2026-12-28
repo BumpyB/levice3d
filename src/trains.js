@@ -490,6 +490,6 @@ function trainCollide(){
     if(pv<pu){ const s=Math.sign(v)||1; nx=-uz*s; nz=ux*s; push=pv; } else { const s=Math.sign(u)||1; nx=ux*s; nz=uz*s; push=pu; }
     car.x+=nx*push; car.z+=nz*push;
     const tv=T.parked? 0 : T.v*(c.flip? -1 : 1), rvx=car.vx-ux*tv, rvz=car.vz-uz*tv, vn=rvx*nx+rvz*nz;
-    if(vn<0){ car.vx-=vn*1.3*nx; car.vz-=vn*1.3*nz; if(-vn>3) thud(Math.min(1,-vn/15)); }
+    if(vn<0){ car.vx-=vn*1.3*nx; car.vz-=vn*1.3*nz; if(-vn>3) thud(Math.min(1,-vn/15),'heavy'); }
   }
 }

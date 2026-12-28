@@ -24,7 +24,7 @@ function armsFire(o){
 function armsKill(R){ if(R.mesh){ scene.remove(R.mesh); R.mesh=null; } R.dead=true; }
 function armsClear(){ for(const R of ARMS.R) armsKill(R); ARMS.R.length=0; ARMS.targets.clear(); if(ARMS.tr) ARMS.tr.geometry.setDrawRange(0,0); }
 // zásah kvádrom hráča (vozidlo alebo postava)
-function armsPlayerBox(){ return FOOT.on? { x:car.x, z:car.z, y:car.y, h:car.h, hl:.35, hw:.35, ht:1.8 } : JET.on? { x:JET.pos.x, z:JET.pos.z, y:JET.pos.y-1.4, h:car.h, hl:6, hw:4, ht:2.8 } : { x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW, ht:CAR.phys&&CAR.phys.ht||1.6 }; }
+function armsPlayerBox(){ return FOOT.on? { x:car.x, z:car.z, y:car.y, h:car.h, hl:.35, hw:.35, ht:footTop() } : JET.on? { x:JET.pos.x, z:JET.pos.z, y:JET.pos.y-1.4, h:car.h, hl:6, hw:4, ht:2.8 } : { x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW, ht:CAR.phys&&CAR.phys.ht||1.6 }; }
 let ARMS_VB=null, ARMS_VBT=-1, ARMS_HU=null;
 function armsVeh(){ if(ARMS_VBT!==TILES.frame){ ARMS_VBT=TILES.frame; ARMS_VB=jetVehBoxes(); if(FARM.ok) for(const b of farmBodies()) ARMS_VB.push({ kind:'farm', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:b.V.isCombine? 4.2 : 3 });
   for(const U of POLICE.units.concat(POLICE.left)) ARMS_VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:2.1, hw:.85, ht:1.5 }); ARMS_HU=footHumans(); } return ARMS_VB; }

@@ -1356,6 +1356,26 @@
       padding: 6px 8px;
     }
 
+    #heroPick {
+      margin-top: 6px;
+    }
+
+    #heroPick button {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      min-width: 0;
+      padding: 5px 8px 5px 5px;
+      text-align: left;
+    }
+
+    #heroPick canvas {
+      flex: none;
+      width: 48px;
+      height: 48px;
+      border-radius: 8px;
+    }
+
     #qualPick,
     #zimPick,
     #filmPick {
@@ -1474,7 +1494,8 @@
 
     /* nízka obrazovka: miesta bez popisu (ten je aj pod náhľadom), aby ostalo vidno dennú dobu a tlačidlo štartu */
     @media (max-height: 860px) and (min-width: 1001px) {
-      #placePick button span {
+      #placePick button span,
+      #heroPick button span {
         display: none;
       }
 
@@ -3438,7 +3459,7 @@
       <b>Medzerník / B</b> – ručná brzda (drift) · <b>K</b> – klaksón<br>
       <b>L-Shift</b> – nitro · <b>R</b> späť na cestu · <b>P</b> pauza · <b>M</b> hudba<br>
       Iné vozidlo si vyberieš v menu (<b>Esc</b>) alebo pešo (<b>E</b>) · <b>Ctrl</b> – pohľad dozadu · <b>Tab</b> – mapa · <b>Esc</b> – menu<br>
-      <b>E</b> – vystúpiť a ísť pešo · <b>U</b> – v príbehu ďalšia misia, počas misie jej ponuka · <b>J</b> – skokové výzvy<br>
+      <b>E</b> – vystúpiť a ísť pešo · <b>U</b> – v príbehu ďalšia misia, počas misie jej ponuka · <b>J</b> – skokové výzvy · <b>F</b> – použiť pervitín<br>
       <b>Myš</b> (drž a ťahaj) – rozhliadanie · <b>koliesko</b> – priblíženie
     </div>
   </div>
@@ -3468,6 +3489,7 @@
       <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
       <div class="tbtn carOnly" data-key="KeyJ" title="skokové výzvy">🚀</div>
       <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
+      <div class="tbtn footWpn" data-key="ControlLeft" title="skrčiť sa / vstať">🧎</div>
       <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / baterka / pištoľ / samopal">🔁</div>
       <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
       <div class="tbtn misBtn" data-key="KeyJ" title="misie">🎯</div>
@@ -3529,6 +3551,8 @@
       <div class="pick" id="placePick"></div>
       <div class="pickHint">Denná doba<span class="kbOnly"> · ← →</span></div>
       <div class="pick" id="timePick"></div>
+      <div class="pickHint">Postava<span class="kbOnly"> · P</span></div>
+      <div class="pick" id="heroPick"></div>
       <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
       </div>
       <div id="placeCap"></div>
@@ -3564,8 +3588,9 @@
       <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta ©
         OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 ·
         ortofoto © GKÚ, NLC · mapa z rokov 1920 – 1934: MO SR – TOPÚ, SvF STU, GKÚ · prelety lietadiel: adsb.lol, ODbL 1.0.<br>
-        Všetky hlasy sú syntetické: Regulus by mmmhusto, CC BY-SA 4.0 (dáta: TrePal © NR SR / Streams, FLEURS, LibriTTS-R, HiFi-TTS,
-        VCTK, DailyTalk, AISHELL-3, Common Voice, Lili) · Piper, CC0 · hlásenia v kabíne eSpeak NG.
+        Všetky hlasy sú syntetické: OmniVoice (k2-fsa), váhy modelu CC BY-NC – len na nekomerčné použitie · hlásenia v kabíne eSpeak NG.<br>
+        Zvuky mesta a nárazov z Freesoundu (upravené): dav vonfleisch, CC BY 3.0 · doprava aUREa, náraz Halleck, karoséria j_soundeffects, CC BY 4.0 ·
+        ostatné CC0; kroky Kenney a TinyWorlds, CC0. Výber a strih podľa projektu Streets of Prague.
       </div>
       </div>
     </div>
@@ -5518,6 +5543,7 @@
   <script src="data/engine-fel.js"></script>
   <script src="data/engine-zetor.js"></script>
   <script src="data/sfx-combine.js"></script>
+  <script src="data/sfx-city.js"></script>
   <script src="data/heli-mi8.js"></script>
   <script src="data/l39-model.js"></script>
   <!-- horizont okolia: profil kopcov z terénu (Terrarium z10, ±60 km), uhly v stotinách stupňa v 3 pásmach, veže Mochoviec -->
@@ -5527,6 +5553,7 @@
   <script src="data/city-limits.js"></script>
   <script src="data/places.js"></script>
   <script src="data/oneway.js"></script>
+  <script src="data/signs.js"></script>
   <script src="data/lanes.js"></script>
   <script src="data/pedestrian.js"></script>
   <!-- pešie chodníky z OSM (tools/footways.py) -->
@@ -5628,6 +5655,7 @@
   <script src="src/hummer.js"></script>
   <script src="src/phantom.js"></script>
   <script src="src/signals.js"></script>
+  <script src="src/traffic-signs.js"></script>
   <script src="src/traffic.js"></script>
   <script src="src/parked.js"></script>
   <script src="src/farm.js"></script>
@@ -5646,6 +5674,7 @@
   <script src="src/hud.js"></script>
   <script src="src/carol.js"></script>
   <script src="src/audio.js"></script>
+  <script src="src/city-sound.js"></script>
   <script src="src/batch.js"></script>
   <script src="src/texmem.js"></script>
   <script src="src/retro.js"></script>
@@ -5666,6 +5695,7 @@
   <script src="src/story.js"></script>
   <script src="src/story-places.js"></script>
   <script src="src/story-factory.js"></script>
+  <script src="src/story-rooms.js"></script>
   <script src="src/story-missions.js"></script>
   <script src="src/hist-missions.js"></script>
   <script src="src/story-intro.js"></script>

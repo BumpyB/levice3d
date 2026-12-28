@@ -278,36 +278,52 @@ function dnInitLamps(){
     gr.addColorStop(0,'rgba(255,236,190,1)'); gr.addColorStop(.25,'rgba(255,205,130,.6)'); gr.addColorStop(1,'rgba(255,180,90,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); }));
   const poolTex=new THREE.CanvasTexture(texCanvas(128,128,g=>{ const gr=g.createRadialGradient(64,64,0,64,64,64);
     gr.addColorStop(0,'rgba(255,214,150,.95)'); gr.addColorStop(.45,'rgba(255,190,110,.45)'); gr.addColorStop(1,'rgba(255,170,80,0)'); g.fillStyle=gr; g.fillRect(0,0,128,128); }));
-  const pole=sh(new THREE.CylinderGeometry(.065,.1,7.6,7)), arm=sh(new THREE.BoxGeometry(.07,.07,1.5)), head=sh(new THREE.BoxGeometry(.32,.13,.6)),
-    pool=sh(new THREE.PlaneGeometry(17,17)); pool.rotateX(-Math.PI/2);
+  const pole=sh(new THREE.CylinderGeometry(.065,.1,7.6,7)), arm=sh(new THREE.BoxGeometry(.07,.07,1.5)), head=sh(new THREE.BoxGeometry(.32,.13,.6));
   const poleM=sh(new THREE.MeshLambertMaterial({ color:0x8c9296 })), headM=sh(new THREE.MeshBasicMaterial({ color:0x9aa0a4 }));
   headM.userData.glow=true;
-  const poolM=sh(new THREE.MeshBasicMaterial({ map:poolTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-8 }));
+  const poolM=sh(new THREE.MeshBasicMaterial({ map:poolTex, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false, polygonOffset:true, polygonOffsetFactor:0, polygonOffsetUnits:-8 }));
   const haloM=sh(new THREE.PointsMaterial({ map:glowTex, size:3.4, sizeAttenuation:true, transparent:true, opacity:0, blending:THREE.AdditiveBlending, depthWrite:false }));
   poolM.visible=haloM.visible=false;
-  DN.lampKit={ pole, arm, head, pool, poleM, headM, poolM, haloM };
+  DN.lampKit={ pole, arm, head, poleM, headM, poolM, haloM };
   xmsLampInit(out);                                                 // vianočné ozdoby v okolí námestia (xmas.js)
   console.log('Pouličné lampy: '+n);
+}
+// svetelné kruhy pod lampami v jednej sieti: trojuholníky terénu orezané na štvorec kruhu, takže svetlo leží presne na zemi 2 cm pod úrovňou, na ktorej stoja kolesá a nohy
+// (keby bolo vyššie, kreslilo by sa cez spodok pneumatík). Vozovky nezapisujú hĺbku, preto ho vidno aj na nich. pts = [x, z], S = strana (m); hide(i,on) kruh skryje (spadnutá lampa)
+const POOL_Y=ROAD_Y-.02;
+// konvexný mnohouholník [[x,z],…] rozrezaný po trojuholníkoch terénu: fn(časť) pre každý kus, ktorý leží v jednej rovine
+function groundPieces(C, fn){
+  let ar=0; for(let i=0;i<C.length;i++){ const a=C[i], b=C[(i+1)%C.length]; ar+=a[0]*b[1]-b[0]*a[1]; } const sg=ar<0? -1 : 1, X=C.map(p=>p[0]), Z=C.map(p=>p[1]), x0=Math.min(...X), x1=Math.max(...X), z0=Math.min(...Z), z1=Math.max(...Z), cx=(x0+x1)/2, cz=(z0+z1)/2;
+  const city=DEM.ok && Math.abs(cx)<=WORLD_HALF && Math.abs(cz)<=WORLD_HALF, G=city? DEM : RDEM; if(!G.ok){ fn(sg>0? C.slice().reverse() : C); return; } const s=G.step;
+  const cut=(L,a,b)=>{ const o=[], d=p=>((b[0]-a[0])*(p[1]-a[1])-(b[1]-a[1])*(p[0]-a[0]))*sg; for(let i=0;i<L.length;i++){ const p=L[i], q=L[(i+1)%L.length], u=d(p), v=d(q); if(u>=0) o.push(p); if(u*v<0){ const t=u/(u-v); o.push([p[0]+(q[0]-p[0])*t,p[1]+(q[1]-p[1])*t]); } } return o; };
+  for(let j=Math.floor((z0-G.z0)/s);j*s+G.z0<z1;j++) for(let i=Math.floor((x0-G.x0)/s);i*s+G.x0<x1;i++){ const x=G.x0+i*s, z=G.z0+j*s;
+    for(let L of [[[x,z],[x,z+s],[x+s,z]],[[x+s,z],[x,z+s],[x+s,z+s]]]){ for(let k=0;k<C.length && L.length>2;k++) L=cut(L,C[k],C[(k+1)%C.length]); if(L.length>2) fn(L); } }
+}
+function lampPools(pts, S, mat){
+  const P=[], U=[], I=[], R=[], h=S/2;
+  for(const [x,z] of pts){ const i0=I.length; groundPieces([[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]],L=>{ const b=P.length/3;
+      for(const q of L){ P.push(q[0],groundH(q[0],q[1])+POOL_Y,q[1]); U.push((q[0]-x)/S+.5,(q[1]-z)/S+.5); } for(let k=1;k<L.length-1;k++) I.push(b,b+k,b+k+1); });
+    R.push([i0,I.length]); }
+  const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.setIndex(P.length/3>65535? new THREE.Uint32BufferAttribute(I,1) : new THREE.Uint16BufferAttribute(I,1)); g.computeBoundingSphere();
+  const o=new THREE.Mesh(g,mat), ix=g.index; o.hide=(k,on)=>{ for(let q=R[k][0];q<R[k][1];q++) ix.array[q]=on? 0 : I[q]; ix.needsUpdate=true; }; return o;
 }
 function buildLampsTile(t){
   const Ls=t.lamps, K=DN.lampKit; if(!Ls || !Ls.length || !K) return;
   const n=Ls.length, mk=(g,m)=>{ const IM=new THREE.InstancedMesh(g,m,n); IM.frustumCulled=true; return IM; };
-  const P=mk(K.pole,K.poleM), A=mk(K.arm,K.poleM), H=mk(K.head,K.headM), Q=mk(K.pool,K.poolM);
+  const P=mk(K.pole,K.poleM), A=mk(K.arm,K.poleM), H=mk(K.head,K.headM), Q=lampPools(Ls.map(l=>[l.x+l.ax*2.6,l.z+l.az*2.6]),17,K.poolM);
   P.castShadow=true; const halo=new Float32Array(n*3);
   const m=new THREE.Matrix4(), qt=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1), v=new THREE.Vector3();
   Ls.forEach((l,i)=>{ const gy=groundH(l.x,l.z), rot=Math.atan2(l.ax,l.az); qt.setFromAxisAngle(up,rot);
     m.compose(v.set(l.x,gy+3.8,l.z),qt,one); P.setMatrixAt(i,m);
     m.compose(v.set(l.x+l.ax*.72,gy+7.5,l.z+l.az*.72),qt,one); A.setMatrixAt(i,m);
     const hx=l.x+l.ax*1.45, hz=l.z+l.az*1.45; m.compose(v.set(hx,gy+7.42,hz),qt,one); H.setMatrixAt(i,m);
-    // svetelný kruh na ceste: nad najvyšším bodom terénu pod ním (cesty ležia nad terénom, na svahu by sa zarezal)
-    const px=l.x+l.ax*2.6, pz=l.z+l.az*2.6; let py=-1e9; for(const [ox,oz] of [[0,0],[5,0],[-5,0],[0,5],[0,-5]]) py=Math.max(py,groundH(px+ox,pz+oz));
-    m.compose(v.set(px,py+.32,pz),qt,one); Q.setMatrixAt(i,m);
     halo[i*3]=hx; halo[i*3+1]=gy+7.25; halo[i*3+2]=hz; });
   // InstancedMesh v r128 nemá vlastnú obálku – guľa všetkých lámp dlaždice (imCullOn), za kamerou sa nekreslia
-  for(const IM of [P,A,H,Q]){ IM.instanceMatrix.needsUpdate=true; imCullOn(IM); sceneAdd(IM); (t.lod||(t.lod=[])).push(IM); }
+  for(const IM of [P,A,H]){ IM.instanceMatrix.needsUpdate=true; imCullOn(IM); }
+  for(const o of [P,A,H,Q]){ sceneAdd(o); (t.lod||(t.lod=[])).push(o); }
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts); (t.lod||(t.lod=[])).push(pts);
-  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i },...xmsLampParts(l)],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ im:Q, i }],{ pts, i }));   // zraziteľná lampa
+  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i },...xmsLampParts(l)],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ o:Q, i }],{ pts, i }));   // zraziteľná lampa
 }
 
 /* ---------- autobusy: svetlá vpredu a vzadu (sprity), okná cez emisnú masku textúry ---------- */

@@ -51,6 +51,7 @@ function* tileJobs(t){
   if(t.lite){ yield* buildBuildingsTile(t); if(t.woods.length){ yield; yield* buildForestTile(t); } return; }   // ďaleko: bez lámp, tabúľ a stromov
   buildLampsTile(t);
   buildCitySignsTile(t);
+  buildTrafficSignsTile(t);
   yield* buildBuildingsTile(t); yield;
   buildTreesTile(t);
   if(t.woods.length){ yield; yield* buildForestTile(t); }

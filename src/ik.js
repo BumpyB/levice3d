@@ -79,7 +79,7 @@ function ikStep(A, dt){
   }
   // panva: stred výšok stojacich chodidiel (schody, obrubník), najviac tak vysoko, aby stojaca noha dočiahla
   let h=0, k=0, top=9; for(const f of I.f) if(f.st){ h+=(f.y-A.y)/s; k++; if(f.th<.12){ const d=Math.hypot(f.x-A.x,f.z-A.z)/s, L=PRS.THIGH+IK.ANK-.004, q=Math.max(0,d-.05); top=Math.min(top,(f.y-A.y)/s+IK.SOLE+Math.sqrt(Math.max(.2,L*L-q*q))-PRS.HIP); } }
-  I.land*=Math.max(0,1-dt*7); P+=(k? Math.max(-.34,Math.min(.34,h/k)) : I.hy||0)-I.land; if(k) I.hy=h/k; if(top<9) P=Math.min(P,top); P=Math.max(-.42,P);
+  I.land*=Math.max(0,1-dt*7); P+=(k? Math.max(-.34,Math.min(.34,h/k)) : I.hy||0)-I.land; if(k) I.hy=h/k; if(top<9) P=Math.min(P,top); const cr=A.cr||0; if(cr) P=Math.min(P,P-.34*cr); P=Math.max(-.42-.1*cr,P);      // skrčenie hráča (onfoot.js)
   I.p+=(P-I.p)*(1-Math.exp(-dt*rate)); I.sx+=(sx-I.sx)*(1-Math.exp(-dt*10));
 }
 const _ikR={ x:0, z:0, yaw:0 };
@@ -133,8 +133,7 @@ function ikApply(A){
       let th=f.th; if(f.st && at(th).distanceTo(H)>Lm){ let a=Math.max(0,th), b=1.15; for(let k=0;k<9;k++){ const m=(a+b)/2; if(at(m).distanceTo(H)>Lm) a=m; else b=m; } th=b; }      // noha nedočiahne: odlepí sa päta
       at(th); const T=_ikT; if(w<1) T.lerpVectors(_ikD,T,w); _ikPole.set(Math.sin(yl*.5)+e*.05,0,Math.cos(yl*.5)); ikLimb(U,L,H,T,PRS.THIGH,IK.ANK,_ikPole);
       const F=M[11+i]; F.makeRotationFromEuler(_pE.set((th+f.sl)*w+(q['l'+fk]+q['k'+fk])*(1-w),yl*w,f.ro*w)); F.setPosition(T.x,T.y,T.z); F.multiply(_ikB.makeTranslation(0,IK.ANK,0)); }
-    if(A.L.skirt){ const a=_ikH.setFromMatrixPosition(M[4]).sub(_ikD.setFromMatrixPosition(M[2])), z0=Math.atan2(-a.z,-a.y), b=_ikH.setFromMatrixPosition(M[5]).sub(_ikD.setFromMatrixPosition(M[3])), z1=Math.atan2(-b.z,-b.y);
-      M[10].makeRotationX((z0+z1)*.5); M[10].setPosition(I.sx*w,y,0); M[10].scale(_ikD.set(1,1,1+Math.min(1,Math.abs(z0-z1))*.75)); } }
+    if(A.L.skirt) M[10].makeTranslation(I.sx*w,y,0); }      // tvar podľa nôh jej dá actPose
 }
 // plynulá váha cieľa dlane: i 0 = ľavá, 1 = pravá; T = [x,y,z] v sústave postavy alebo null (pustiť)
 function ikHold(A, i, T, dt, rate, pole){
