@@ -3,7 +3,7 @@
 /* Vlak zostáva v TRAINS.moving s príznakom drv (závory, zvuk, minimapa a premávka ho vidia ako každý iný), polohu na trase mení hráč.
    A/D prepína smer na najbližšom rozvetvení: trasy, ktoré sa s terajšou kryjú pod celým vlakom. */
 const TRD={ T:null, dir:1, alt:[], ai:0, ck:0, info:'', stopN:'', cam:0 };
-CAR_MODELS.vlak={ name:'Vlak', label:'Vlak', npc:true, train:true, kitFn:()=>trdKit(), maxSpeed:33, power:1, nitro:0, mass:60, armor:9, ht:4, rpmMax:1000, engine:'none', info:'W pridať, S brzda' };
+CAR_MODELS.vlak={ name:'Vlak', label:'VLAK', npc:true, train:true, kitFn:()=>trdKit(), maxSpeed:33, power:1, nitro:0, mass:60, armor:9, ht:4, rpmMax:1000, engine:'none', info:'W pridať, S brzda' };
 function trdOn(){ return !!TRD.T && carKey==='vlak' && !FOOT.on && !JET.on; }
 function trdKit(){
   const g=new THREE.Group(), b=new THREE.Group(); g.add(b); g.visible=false; scene.add(g);
@@ -16,7 +16,7 @@ function trdNear(){
 function trdTake(N){
   const T=N.T; if(T.parked && !trdRoute(T)){ showMsg('Táto koľaj sa na trať nenapája',1800); return null; }
   T.drv=true; T.parked=false; T.state='run'; T.wait=0; TRD.T=T; TRD.ck=0; TRD.alt=[]; const i=TRAINS.parked.indexOf(T); if(i>=0) TRAINS.parked.splice(i,1); if(!TRAINS.moving.includes(T)) TRAINS.moving.push(T);
-  const f=T.cars[0]; Object.assign(N,{ x:f.cx, z:f.cz, h:trdHead(T).h }); CAR_MODELS.vlak.kit.hl=f.L/2; showMsg('Riadiš vlak – W pridať, S brzda, K húkačka',3000); return 'vlak';
+  const f=T.cars[0]; Object.assign(N,{ x:f.cx, z:f.cz, h:trdHead(T).h }); CAR_MODELS.vlak.kit.hl=f.L/2; showMsg('🚆 Riadiš vlak – W pridať, S brzda, K húkačka',3000); return 'vlak';
 }
 function trdHead(T){ const a=curveAt(T.R.C,T.s-1), b=curveAt(T.R.C,T.s-9); return { x:a.x, z:a.z, y:a.y, h:Math.atan2(a.z-b.z,a.x-b.x) }; }
 // odstavený vlak: trasa z jeho bočnej koľaje na najdlhšiu trať (A* po koľajovom grafe)
@@ -42,13 +42,13 @@ function trdAlts(T){
   return L;
 }
 function trdSwitch(d){
-  const T=TRD.T; if(!T) return; const L=trdAlts(T); if(L.length<2){ showMsg('Pred vlakom teraz nie je iná trať',1300); return; } TRD.ai=(TRD.ai+d+L.length)%L.length; const N=L[TRD.ai===0? (d>0? 1 : L.length-1) : TRD.ai]; TRD.ai=0; T.R=N.R; T.s=N.s; T.ns=0; showMsg('Smer: '+trdEndName(N.R),1800); raceBeep(520,.08);
+  const T=TRD.T; if(!T) return; const L=trdAlts(T); if(L.length<2){ showMsg('Pred vlakom teraz nie je iná trať',1300); return; } TRD.ai=(TRD.ai+d+L.length)%L.length; const N=L[TRD.ai===0? (d>0? 1 : L.length-1) : TRD.ai]; TRD.ai=0; T.R=N.R; T.s=N.s; T.ns=0; showMsg('🔀 Smer: '+trdEndName(N.R),1800); raceBeep(520,.08);
 }
 window.addEventListener('keydown',e=>{ if(e.repeat || !trdOn() || state!=='drive' || ASK.on) return; if(e.code==='KeyA' || e.code==='ArrowLeft') trdSwitch(-1); else if(e.code==='KeyD' || e.code==='ArrowRight') trdSwitch(1); });
 function trdDrive(dt){
   const T=TRD.T; if(!T) return; const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, dn=keys['ArrowDown']||keys['KeyS']||TOUCH.down||keys['Space'], heavy=T.kind==='freight'||T.kind==='shunt'? .6 : 1;
   if(up) T.v+=(T.v<-.1? 2.4 : 1.15*heavy*(1-Math.max(0,T.v)/33))*dt; else if(dn){ if(T.v>.15) T.v=Math.max(0,T.v-2.1*dt); else if(!keys['Space']) T.v=Math.max(-9,T.v-.8*heavy*dt); else T.v=0; } else T.v-=Math.sign(T.v)*Math.min(Math.abs(T.v),(.035+.0004*T.v*T.v)*dt);
-  T.s+=T.v*dt; const hi=T.R.len-4, lo=T.len+3; if(T.s>hi){ T.s=hi; if(T.v>1) showMsg('Koniec trate na mape',1600); T.v=0; } if(T.s<lo){ T.s=lo; T.v=Math.max(0,T.v); }
+  T.s+=T.v*dt; const hi=T.R.len-4, lo=T.len+3; if(T.s>hi){ T.s=hi; if(T.v>1) showMsg('🚧 Koniec trate na mape',1600); T.v=0; } if(T.s<lo){ T.s=lo; T.v=Math.max(0,T.v); }
   const H=trdHead(T), f=curveAt(T.R.C,T.s-T.cars[0].L/2); car.x=f.x; car.z=f.z; car.y=f.y-ROAD_Y; car.h=H.h; car.vx=Math.cos(H.h)*T.v; car.vz=Math.sin(H.h)*T.v; car.fwd=T.v; car.steer=0; car.yaw=0; car.air=false; car.flat=[0,0,0,0]; NITRO.active=false; NITRO.tank=1; curRoad=null; offRoad=false; car.braking=!!dn;
   TRD.ck-=dt; if(TRD.ck<=0){ TRD.ck=.5; const st=(T.R.stops||[]).find(s=>s+T.len/2>T.s-6); TRD.info= st===undefined? 'do konca trate '+trdKm(hi-T.s) : trdStopName(T.R,st)+' '+trdKm(Math.max(0,st+T.len/2-T.s)); TRD.at= st!==undefined && Math.abs(st+T.len/2-T.s)<18 && Math.abs(T.v)<.2? trdStopName(T.R,st) : ''; }
 }
