@@ -94,7 +94,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Začiatok príbehu. Po misii má Beťár 4 € a BMX.
 
 - 1 · **POPIS:** Návrat do Levíc.
-- 2 · **PO MISII:** 🚲 E = nasadnúť na BMX · otcova garáž je na mape
+- 2 · **PO MISII:** E = nasadnúť na BMX · otcova garáž je na mape
 
 #### Stanica Levice, deň
 
@@ -178,7 +178,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 - 34 · **MIESTO:** zastávka Stredná škola
 - 35 · **POPIS:** Majster Šichta zbiera na zastávke ľudí do Závodu Fušer. Berú každého a platia dve eurá.
-- 36 · **PO MISII:** 🛒 Vyhladol si. Lidl je na mape
+- 36 · **PO MISII:** Vyhladol si. Lidl je na mape
 
 #### Hala Závodu Fušer
 
@@ -285,7 +285,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 91 · **ÚLOHA:** Vezmi poslednú paštétu
 - 92 · **POD ÚLOHOU:** je v uličke s konzervami
 - 93 · **Beťár:** Paštéta za päťdesiatdeväť centov. Posledný kus.
-- 94 · **NÁPIS:** 🥫 Posledná paštéta!
+- 94 · **NÁPIS:** Posledná paštéta!
 - 95 · **NÁPIS:** S prázdnym žalúdkom odtiaľto neodídeš _(keď chce odísť bez paštéty)_
 
 #### Rad pri pokladni
@@ -344,7 +344,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 > Prvá facka, od hliadky.
 
-- 121 · **NÁPIS:** 👋 PLESK!
+- 121 · **NÁPIS:** PLESK!
 - 122 · **Hliadka:** Sa uvedom, zlatý mój.
 - 123 · **Podporučíčka:** Vieš, koľko zožerie taký vrtuľník?
 - 124 · **Beťár:** Viac ako ja.
@@ -438,7 +438,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 > Záber na Franta ako nemo pozerá.
 
-- 168 · **NÁPIS:** 📦 Máš tri balíčky
+- 168 · **NÁPIS:** Máš tri balíčky
 
 #### Skejtpark: Kaučo
 
@@ -511,7 +511,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 197 · **Strýko Majo:** Čistá, domáca, z vlastnej záhradky. Babka ju polieva svätenou vodou.
 - 198 · **Beťár:** To smrdí jak hovno.
 - 199 · **Strýko Majo:** To je tá kvalita. Sto eur a nikdy si ma nevidel.
-- 200 · **NÁPIS:** 🌿 Kúpil si „trávu“ za 100 €
+- 200 · **NÁPIS:** Kúpil si „trávu“ za 100 €
 
 #### Traja zákazníci
 
@@ -716,7 +716,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 301 · **ÚLOHA:** Poraz troch súperov: deväťdesiat sekúnd na triky
 - 302 · **POD ÚLOHOU:** medzerník skok · vo vzduchu ↑/↓ salto, A/D otočka · medzerník + smer = trik
 - 303 · **NÁPIS:** {} je za tebou!
-- 304 · **NÁPIS:** 🏆 Vyhral si Vinohrady BMX Jam!
+- 304 · **NÁPIS:** Vyhral si Vinohrady BMX Jam!
 
 #### Po súťaži
 
@@ -797,7 +797,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Zadáva Valibuk pred Deska barom · otvorí sa po misii Diera v streche · odmena 400 €.
 
 - 340 · **MIESTO:** Deska bar
-- 341 · **POPIS:** Vlastenci z Deska baru sú smädní. Privez im kamión s pivom od Kalnej. Sud číslo sedem neotváraj.<br><br>⚖️ Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
+- 341 · **POPIS:** Vlastenci z Deska baru sú smädní. Privez im kamión s pivom od Kalnej. Sud číslo sedem neotváraj.<br><br>Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
 
 #### Pred Deska barom, deň
 
@@ -934,7 +934,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 - 421 · **ÚLOHA:** Zober si číslo
 - 422 · **POD ÚLOHOU:** červený automat pri stene
-- 423 · **NÁPIS:** 🎫 Máš číslo 94. Práve vybavujú číslo 12.
+- 423 · **NÁPIS:** Máš číslo 94. Práve vybavujú číslo 12.
 - 424 · **Pani Irma:** Ja mám číslo trinásť. Od pondelka.
 - 425 · **ÚLOHA:** Spýtaj sa pri okienku 1
 - 426 · **Beťár:** Dobrý deň. Kto chce stavať na námestí hamburgráreň?
@@ -981,7 +981,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Zadáva Valibuk pred Deska barom · otvorí sa po misii Rundu pre vlastencov · odmena 300 €.
 
 - 460 · **MIESTO:** Deska bar
-- 461 · **PO MISII:** 💊 Díler v altánku v parku ti odteraz predá pervitín · ďalšie misie sú na mape
+- 461 · **PO MISII:** Díler v altánku v parku ti odteraz predá pervitín · ďalšie misie sú na mape
 - 462 · **POPIS:** Valibukovi chlapi idú do osady a Beťár má len šoférovať. Niečo na tom nesedí.
 
 #### Pred Deska barom, deň
@@ -1003,7 +1003,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 472 · **Díler:** Zase oni? Minulý týždeň kričali, že ma vyženú z mesta.
 - 473 · **Beťár:** A potom?
 - 474 · **Díler:** Potom si nakúpili do zásoby.
-- 475 · **NÁPIS:** 💊 Máš pumpu za 100 €
+- 475 · **NÁPIS:** Máš pumpu za 100 €
 - 476 · **ÚLOHA:** Vráť sa k Deska baru
 - 477 · **POD ÚLOHOU:** Valibuk a chlapi čakajú
 
@@ -1124,7 +1124,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 > Zadáva Magda Naviacová na parkovisku pri stanici · otvorí sa po misii Diera v streche · odmena 800 € a samopal.
 
 - 545 · **MIESTO:** parkovisko pri stanici
-- 546 · **POPIS:** Majiteľ limuzíny je manažér dostavby v Mochovciach. Namiesto trestného oznámenia ponúka prácu: niekto mu ukradol medený kábel.<br><br>⚖️ Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
+- 546 · **POPIS:** Majiteľ limuzíny je manažér dostavby v Mochovciach. Namiesto trestného oznámenia ponúka prácu: niekto mu ukradol medený kábel.<br><br>Pridáš sa k tomu, u koho prvého spravíš všetky misie: k Riťúlii alebo k Dostavbe.
 
 #### Parkovisko pri stanici, deň
 
@@ -1549,7 +1549,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 
 - 759 · **ÚLOHA:** Dovez ventil do Mochoviec
 - 760 · **POD ÚLOHOU:** medzerník hore · Shift dole · W vpred · najviac 60 m nad zemou
-- 761 · **NÁPIS:** ⚠️ Priveľmi vysoko – klesni pod 60 m
+- 761 · **NÁPIS:** Priveľmi vysoko – klesni pod 60 m
 - 762 · **Vlado (vysielačka):** Tu Vlado. Vidím ťa z okna. Radar vraj nie. Drž sa pri zemi. _(po ceste)_
 - 763 · **Vlado (vysielačka):** Pristaň na ploche pred bránou. A nezhoď mi čiapku. _(tesne pred cieľom)_
 - 764 · **ÚLOHA:** Pristaň v kruhu
@@ -1661,9 +1661,9 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 815 · **POD ÚLOHOU:** myš mieri · ľavé tlačidlo kanón · Q zbraň · drž sa pri nich
 - 816 · **POD ÚLOHOU:** kamióny sú bez ochrany, vráť sa k nim!
 - 817 · **POD ÚLOHOU:** stojíš kamiónom v ceste, pusti ich
-- 818 · **NÁPIS:** ⚠️ Útok Riťúlie – vlna {}/{}
+- 818 · **NÁPIS:** Útok Riťúlie – vlna {}/{}
 - 819 · **Valibuk (vysielačka):** Beťár! My sme mali byť kamaráti! Zapáľ to a ideme na pivo! _(pri druhej vlne)_
-- 820 · **NÁPIS:** ⚠️ Zátaras! Obíď kamióny a rozstrieľaj ho
+- 820 · **NÁPIS:** Zátaras! Obíď kamióny a rozstrieľaj ho
 - 821 · **Magda Naviacová (vysielačka):** Cesta je zablokovaná. Uvoľnite ju, prosím. Kanónom. _(pri zátarase)_
 
 #### Pred vrátnicou Mochoviec
@@ -1798,7 +1798,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 894 · **Náčelník Nevoľník (vysielačka):** Vypnite im prúd! Aké batérie? Tak vypnite batérie!
 - 895 · **Kika:** Polovica je vonku! Ešte chvíľu!
 - 896 · **Gejza (vysielačka):** Beťár, tu Gejza. Most sme im zavreli autami. Kto pomohol nám, tomu pomôžeme my. _(ak je hotová misia Cudzia vojna)_
-- 897 · **NÁPIS:** 📺 Ste v priamom prenose!
+- 897 · **NÁPIS:** Ste v priamom prenose!
 - 898 · **ÚLOHA:** Zbav sa posledných chlapov Nadácie
 
 #### Premietanie na námestí
@@ -2059,7 +2059,7 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 1033 · **NEÚSPECH:** Zatkla ťa polícia
 - 1034 · **NEÚSPECH:** Lietadlo je zničené
 - 1035 · **NEÚSPECH:** Vozidlo je na šrot
-- 1036 · **OTÁZKA:** 👴 <b>Dedo spomína</b><br>„Ktorú chceš počuť ešte raz?“
+- 1036 · **OTÁZKA:** <b>Dedo spomína</b><br>„Ktorú chceš počuť ešte raz?“
 - 1037 · **VOĽBA:** November 1938
 - 1038 · **VOĽBA:** Nič
 - 1039 · **VOĽBA:** Marec 1945

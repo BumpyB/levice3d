@@ -9,7 +9,7 @@ const SHD_ZU={ n:6, range:1600, v:970, rate:6.5, disp:.04, life:2.1, tr:260 };  
 const SHD_KAL={ V:200, D:15000, agl:85, wait:[70,150,205,213] };                         // Kalibr: m/s, m od cieľa, výška letu, s od začiatku misie
 const SHD_TGT=['Železničná stanica Levice','Kaufland','Mestské kultúrne stredisko','Športová Hala','Mestský úrad Levice','Bytový dom Atóm','Zimný Štadión','Pokrok','Tesco','LEMAR'];
 const _sdA=new THREE.Vector3(), _sdB=new THREE.Vector3(), _sdC=new THREE.Vector3(), _sdE=new THREE.Euler();
-JET_WRECK_MSG.drone='🎯 Dron zostrelený!';
+JET_WRECK_MSG.drone='Dron zostrelený!';
 
 /* ---------- modely ---------- */
 function shdDroneGeo(){   // delta s kýlikmi na koncoch a tlačnou vrtuľou, predok +z, rozpätie 2,5 m
@@ -99,7 +99,7 @@ function shdSpawn(){
 }
 function shdKill(S,by){
   if(!S.alive) return; S.alive=S.on=false; S.by=by; misBlast(S.pos,.8);
-  if(misIs('shahed')){ if(by==='me'){ if(S.kal) MIS.meK++; else MIS.me++; } else if(by==='zu'){ MIS.zu++; showMsg('💥 '+(S.kal? 'Kalibr' : 'Dron')+' zostrelila obsluha ZU-23',1400); } }
+  if(misIs('shahed')){ if(by==='me'){ if(S.kal) MIS.meK++; else MIS.me++; } else if(by==='zu'){ MIS.zu++; showMsg(''+(S.kal? 'Kalibr' : 'Dron')+' zostrelila obsluha ZU-23',1400); } }
 }
 function shdStep(dt){   // volá updateMissions aj po skončení misie, kým sa neuprace
   if(!SHD.on) return; shdNight(true);
@@ -107,7 +107,7 @@ function shdStep(dt){   // volá updateMissions aj po skončení misie, kým sa 
     samFxEmit(SAM_FX.fire,x,F.y,z,.6,3+Math.random()*3,.3,9,3,.9+Math.random()*.5,.8,1,.42,.1,0,2);
     if(Math.random()<.45) samFxEmit(SAM_FX.smoke,x,F.y+5,z,2.2,6,.9,6,24,9,.6,1.15,.85,.66,0,.2); }
   for(const S of SHD.list){
-    if(S.wait>0 && MIS.phase==='run' && (S.wait-=dt)<=0){ S.wait=0; S.alive=S.on=S.g.visible=true; misSay('🚀 Letí Kalibr! Nízko a rýchlo, cieľ: '+S.tn,3200); }
+    if(S.wait>0 && MIS.phase==='run' && (S.wait-=dt)<=0){ S.wait=0; S.alive=S.on=S.g.visible=true; misSay('Letí Kalibr! Nízko a rýchlo, cieľ: '+S.tn,3200); }
     if(!S.g.visible) continue; const P=S.pos;
     if(S.alive){
       const dx=S.tx-P.x, dz=S.tz-P.z, d=Math.hypot(dx,dz), gy=groundH(P.x,P.z);
@@ -117,13 +117,13 @@ function shdStep(dt){   // volá updateMissions aj po skončení misie, kým sa 
       S.vy=S.dive? (S.ty-P.y)/Math.max(.2,d/S.V) : S.vy+(Math.max(S.kal? -30 : -8,Math.min(S.kal? 40 : 8,(wy-P.y)*.3))-S.vy)*Math.min(1,dt*(S.kal? 2 : 1)); S.vy=Math.max(-80,S.vy);
       S.vel.set(Math.cos(S.h)*S.V,S.vy,Math.sin(S.h)*S.V); P.addScaledVector(S.vel,dt);
       const hb=S.dive && jetObstacleAt(P.x,P.y,P.z);
-      if(P.y<groundH(P.x,P.z)+1.5 || (S.dive && d<S.V*dt*1.5) || (hb && hb.kind==='bld')){ S.alive=S.on=false; S.g.visible=false; misBlast(P,S.kal? 3 : 2.2); SHD.fires.push({ x:P.x, y:P.y+1, z:P.z, e:0 }); if(misIs('shahed')){ MIS.city++; showMsg('🔥 '+(S.kal? 'Kalibr' : 'Dron')+' zasiahol cieľ: '+S.tn+' ('+MIS.city+' / '+SHD_MAXHIT+')',3000); } continue; }
-      if(JET.crashT<=0 && !JET.ground && P.distanceTo(JET.pos)<6.5){ shdKill(S,'ram'); jetCrash(S.kal? '💥 Zrážka so strelou' : '💥 Zrážka s dronom'); }
+      if(P.y<groundH(P.x,P.z)+1.5 || (S.dive && d<S.V*dt*1.5) || (hb && hb.kind==='bld')){ S.alive=S.on=false; S.g.visible=false; misBlast(P,S.kal? 3 : 2.2); SHD.fires.push({ x:P.x, y:P.y+1, z:P.z, e:0 }); if(misIs('shahed')){ MIS.city++; showMsg(''+(S.kal? 'Kalibr' : 'Dron')+' zasiahol cieľ: '+S.tn+' ('+MIS.city+' / '+SHD_MAXHIT+')',3000); } continue; }
+      if(JET.crashT<=0 && !JET.ground && P.distanceTo(JET.pos)<6.5){ shdKill(S,'ram'); jetCrash(S.kal? 'Zrážka so strelou' : 'Zrážka s dronom'); }
       if(S.g.userData.pr) S.g.userData.pr.rotation.z+=dt*60; }
     else { // horiace trosky
       S.vel.y-=9.81*dt; S.vel.x*=1-.25*dt; S.vel.z*=1-.25*dt; P.addScaledVector(S.vel,dt); S.bank+=dt*5; S.vy=S.vel.y;
       if((S.emit-=dt)<=0){ S.emit=.04; jetMisPuff(P); }
-      if(P.y<groundH(P.x,P.z)+1){ S.g.visible=false; misBlast(P,.9); if(misIs('shahed') && S.by==='me' && Math.hypot(P.x-SHD.city.x,P.z-SHD.city.z)<1500){ MIS.deb++; showMsg('⚠️ Trosky dopadli na mesto, zostreľuj ich skôr',2000); } continue; } }
+      if(P.y<groundH(P.x,P.z)+1){ S.g.visible=false; misBlast(P,.9); if(misIs('shahed') && S.by==='me' && Math.hypot(P.x-SHD.city.x,P.z-SHD.city.z)<1500){ MIS.deb++; showMsg('Trosky dopadli na mesto, zostreľuj ich skôr',2000); } continue; } }
     S.g.position.copy(P); S.g.quaternion.setFromEuler(_sdE.set(-Math.atan2(S.vy,S.V),Math.PI/2-S.h,S.bank,'YXZ')); }
   shdGuns(dt); shdTracers(dt); shdSound();
 }
@@ -171,7 +171,7 @@ function shdTracers(dt){
 }
 function shdHurt(){   // zásah vlastnou PVO
   if(!misIs('shahed')) return; SHD.hurt++; if(typeof jetSfx==='function') jetSfx('boom',.35);
-  if(SHD.hurt>=SHD_HP) jetCrash('💥 Zostrelila ťa vlastná PVO'); else showMsg('⚠️ Zásah od vlastnej PVO ('+SHD.hurt+' / '+SHD_HP+')! Uhni z palebnej čiary',1800);
+  if(SHD.hurt>=SHD_HP) jetCrash('Zostrelila ťa vlastná PVO'); else showMsg('Zásah od vlastnej PVO ('+SHD.hurt+' / '+SHD_HP+')! Uhni z palebnej čiary',1800);
 }
 // zvuk: bzučanie najbližšieho drona a štekot najbližšieho strieľajúceho kanóna (dva stále uzly, mení sa len hlasitosť)
 function shdSound(){
@@ -186,7 +186,7 @@ function shdSound(){
 /* ---------- misia ---------- */
 MIS_RUN.shahed={
   start(){ shdBuild(); shdClear(); samFxInit(); shdSpawn(); Object.assign(MIS,{ step:'air', me:0, meK:0, zu:0, city:0, deb:0, warnT:0 });
-    misSiren(); misSay('🚨 Nočný nálet na Levice! Zostreľ drony a strely skôr, než doletia nad mesto',5000); },
+    misSiren(); misSay('Nočný nálet na Levice! Zostreľ drony a strely skôr, než doletia nad mesto',5000); },
   step(dt){
     if(MIS.city>=SHD_MAXHIT) return misFail('Mesto zasiahnuté '+MIS.city+'-krát');
     if(MIS.step==='air'){
@@ -197,7 +197,7 @@ MIS_RUN.shahed={
   },
   hud(){ if(MIS.step==='home') return ['Pristaň na letisku a zastav','k letisku '+misKm(misHomeD())];
     let n=null, d=1e9; for(const S of SHD.list) if(S.alive){ const q=Math.hypot(S.tx-S.pos.x,S.tz-S.pos.z)/S.V; if(q<d){ d=q; n=S; } }   // ktorý dopadne prvý
-    return [SHD.warn? '⚠️ Uhni! Si v paľbe vlastnej PVO' : 'Zostreľ drony a strely pred mestom','zostáva '+shdLeft()+' / '+SHD.list.length+' · zásahy mesta '+MIS.city+' / '+SHD_MAXHIT,(n? (n.kal? 'Kalibr' : 'Shahed')+' o '+Math.ceil(d)+' s: '+n.tn : 'ďalšia vlna je na ceste')+(SHD.hurt? ' · poškodenie '+SHD.hurt+' / '+SHD_HP : '')]; },
+    return [SHD.warn? 'Uhni! Si v paľbe vlastnej PVO' : 'Zostreľ drony a strely pred mestom','zostáva '+shdLeft()+' / '+SHD.list.length+' · zásahy mesta '+MIS.city+' / '+SHD_MAXHIT,(n? (n.kal? 'Kalibr' : 'Shahed')+' o '+Math.ceil(d)+' s: '+n.tn : 'ďalšia vlna je na ceste')+(SHD.hurt? ' · poškodenie '+SHD.hurt+' / '+SHD_HP : '')]; },
   marks(){ if(MIS.step==='home') return [misHomeMark()]; const L=SHD.list.filter(S=>S.alive).sort((a,b)=>a.pos.distanceToSquared(JET.pos)-b.pos.distanceToSquared(JET.pos)).slice(0,4).map((S,i)=>({ p:S.pos, t:S.kal? 'KALIBR' : i? '' : 'SHAHED', c:S.kal? '#ffb02e' : '#ff4a3a' }));
     for(const G of SHD.guns) if(G.fire && Math.hypot(G.x-JET.pos.x,G.z-JET.pos.z)<3500) L.push({ p:new THREE.Vector3(G.x,G.y+3,G.z), t:'ZU-23', c:'#7fd4ff' }); return L; }
 };

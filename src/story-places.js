@@ -191,9 +191,9 @@ function stpMuzak(){
 }
 function stpUpdate(dt){
   const S=STP; stiGate(); if(S.msgT>0) S.msgT-=dt; if(HIST.on) return; if(S.in){ S.step(dt); return; }
-  if(!FOOT.on || state!=='drive' || S.busy || Math.abs(car.x-STP_LID.x)>14 || Math.abs(car.z-STP_LID.z)>14) return; const q=stpLidQ(car.x,car.z), open=!STO.on && !POLICE.on && DN.N<=.35; if(open && !S.hint && Math.abs(q.s)<11){ S.hint=true; showMsg('🛒 Do predajne sa dá vojsť – prejdi dverami',2600); }
+  if(!FOOT.on || state!=='drive' || S.busy || Math.abs(car.x-STP_LID.x)>14 || Math.abs(car.z-STP_LID.z)>14) return; const q=stpLidQ(car.x,car.z), open=!STO.on && !POLICE.on && DN.N<=.35; if(open && !S.hint && Math.abs(q.s)<11){ S.hint=true; showMsg('Do predajne sa dá vojsť – prejdi dverami',2600); }
   if(q.f<-1.3 || q.f>.6 || Math.abs(q.s)>4.4 || FOOT.vx*Math.cos(STP_LID.h)+FOOT.vz*Math.sin(STP_LID.h)<.3) return;
-  const why= STO.on? (S.allow? '' : ' ') : POLICE.on? 'S políciou v pätách ťa dnu nepustia' : DN.N>.35? 'Zatvorené – príď cez deň' : ''; if(why){ if(why!==' ' && S.msgT<=0){ S.msgT=4; showMsg('🛒 '+why,1900); } return; }
+  const why= STO.on? (S.allow? '' : ' ') : POLICE.on? 'S políciou v pätách ťa dnu nepustia' : DN.N>.35? 'Zatvorené – príď cez deň' : ''; if(why){ if(why!==' ' && S.msgT<=0){ S.msgT=4; showMsg(''+why,1900); } return; }
   stpLidEnter().then(()=>{ if(STO.on || !S.in) return; stpQueue(5); stpShoppers(); const A=actMake(STP_CASH); stpCashier(A); S.men.push(A); });
 }
 const STP_CASH={ fem:true, shirt:0x1f4f9e, pants:0x23262c, skin:0xe6b994, hair:0x5a3a20, hs:'hairB', torso:'torsoF' };

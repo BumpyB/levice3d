@@ -30,7 +30,7 @@ function copsDeploy(U){
     COPS.push(c); U.cops.push(c); }
   if(!U.cops.length){ U.cops=null; return false; }
   thud(.25,'door'); say(U.cops[0], COP_SAY[0]);
-  showMsg(POLICE.caught? '🚨 Policajti vystúpili a bežia za tebou! Uteč im' : '🚨 Policajti vystúpili a strieľajú po tebe! Kry sa alebo uteč',2600);
+  showMsg(POLICE.caught? 'Policajti vystúpili a bežia za tebou. Uteč im' : 'Policajti vystúpili a strieľajú po tebe. Kry sa alebo uteč',2600);
   return true;
 }
 function copRemove(c){ hidePed(c.k); c.active=false; const i=COPS.indexOf(c); if(i>=0) COPS.splice(i,1); if(c.U && c.U.cops){ const j=c.U.cops.indexOf(c); if(j>=0) c.U.cops.splice(j,1); } }

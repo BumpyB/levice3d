@@ -83,7 +83,7 @@ function stiTrainDoor(T, bx, bz){
 /* ================= ÚVOD ================= */
 const STI_BUS={ x:-488.5, z:549.9, h:-.414 };
 STO_MIS.unshift({
-  id:'uvod', a:1, hid:true, quiet:true, act:'PRÍBEH', name:'Nitky v Leviciach', info:'Návrat do Levíc.', need:[], gain:{ eur:4 }, tip:'🚲 E = nasadnúť na BMX · otcova garáž je na mape',
+  id:'uvod', a:1, hid:true, quiet:true, act:'PRÍBEH', name:'Nitky v Leviciach', info:'Návrat do Levíc.', need:[], gain:{ eur:4 }, tip:'E = nasadnúť na BMX · otcova garáž je na mape',
   ph:[
     { at:async S=>{ S.time('day'); S.foot(-507,566,-.4,false); },
       run:async S=>{

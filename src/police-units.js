@@ -82,7 +82,7 @@ function startPolice(opt){
   spawnPoliceUnit();
   if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
-  showMsg(ph? '„Ty vieš kto je môj otec???“' : opt&&opt.txt? '🚨 '+opt.txt : hits? '🚨 Zrazil si '+hits+' chodcov – polícia ťa naháňa! Ujdi jej!' : '🚨 Polícia ťa naháňa! Ujdi jej!', 3600);
+  showMsg(ph? '„Ty vieš kto je môj otec???“' : opt&&opt.txt? ''+opt.txt : hits? 'Zrazil si '+hits+' chodcov – polícia ťa naháňa. Ujdi jej' : 'Polícia ťa naháňa. Ujdi jej', 3600);
 }
 function stopPolice(){
   const P=POLICE; P.on=false; P.hide=0; P.vk=1; P.yard=false; P.noGun=false; P.lines=null; P.caught=null; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
@@ -103,7 +103,7 @@ function updatePolice(dt, live){
   const psp=Math.hypot(car.vx,car.vz);
   // každých 20 s ďalšie auto (najviac 3)
   if(live && P.units.length<P.MAX){ P.addT+=dt;
-    if(P.addT>=P.EVERY){ P.addT=0; if(spawnPoliceUnit()) showMsg('🚨 Ďalšia policajná hliadka!', 2200); } }
+    if(P.addT>=P.EVERY){ P.addT=0; if(spawnPoliceUnit()) showMsg('Ďalšia policajná hliadka', 2200); } }
   updateCops(dt, live);                                   // policajti pešo (police-cops.js)
   // bicykel mimo ciest (dvory, park): autá ostanú na najbližšej ulici; mimo misií prídu, len keď jazdec zastane
   P.yardT=(P.yardT||0)-dt; if(P.yardT<=0){ P.yardT=.25; let y=false; if(CAR.light && !FOOT.on && (P.hide || psp>2.2)){ const R=nearestRoad(car.x,car.z); y=!R || R.d>(R.seg.hw||3)+6; } if(y!==P.yard) for(const U of P.units) U.replanT=0; P.yard=y; }
@@ -117,7 +117,7 @@ function updatePolice(dt, live){
     const spin=U.v/(K.wr||.32)*dt; for(const w of K.wheels) w.rotation.x+=spin; for(const s of K.steer) s.rotation.y=-U.steer;
     policeBeacons(K);
   }
-  if(!near){ if(P.siren) P.siren.g.gain.setTargetAtTime(0,audio.ctx.currentTime,.1); document.getElementById('chase').textContent='🚨 POLÍCIA – ďalšia hliadka je na ceste'; return; }   // všetky vyradené
+  if(!near){ if(P.siren) P.siren.g.gain.setTargetAtTime(0,audio.ctx.currentTime,.1); document.getElementById('chase').textContent='Polícia – ďalšia hliadka je na ceste'; return; }   // všetky vyradené
   if(live){
     // autá sa navzájom odtláčajú (nezlepia sa do jedného)
     for(let a=0;a<P.units.length;a++) for(let b=a+1;b<P.units.length;b++){ const A=P.units[a], B=P.units[b], d=Math.hypot(B.x-A.x,B.z-A.z);
@@ -132,11 +132,11 @@ function updatePolice(dt, live){
     const heliSees=HELI.on && (HELI.dist===undefined || HELI.dist<=1000);
     // prvá hliadka sa objaví aj 300 m ďaleko: kým hráča nedobehne na 130 m, útek sa prvých 25 s neráta (inak sa naháňačka skončila skôr, než začala)
     if(P.met<25) P.met= dist<130? 99 : P.met+dt; if(dist>350 && !heliSees && P.met>=25) P.lostT+=dt; else P.lostT=0;
-    if(P.lostT>5 || (dist>1000 && !heliSees && P.met>=25) || (P.hide && policeSight(dt))){ P.next=hits+5; stopPolice(); showMsg('😎 Ušiel si polícii!'+(STO.on? '' : ' Ďalšia naháňačka po '+P.next+' zrazených.'), 3500); return; }
+    if(P.lostT>5 || (dist>1000 && !heliSees && P.met>=25) || (P.hide && policeSight(dt))){ P.next=hits+5; stopPolice(); showMsg('Ušiel si polícii'+(STO.on? '' : ' Ďalšia naháňačka po '+P.next+' zrazených.'), 3500); return; }
   }
   const el=document.getElementById('chase'), n=P.units.length; el.classList.add('on');
-  el.textContent= P.caughtT>.3? '🚨 STOJ! Polícia ťa má – '+Math.max(0,3-P.caughtT).toFixed(1)+' s'
-    : '🚨 POLÍCIA'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(5-P.lostT)+' s' : P.hide && P.hidT>.6? ' · nevidia ťa, vydrž '+Math.ceil(P.hide-P.hidT)+' s' : '')+(HELI.on? ' · 🚁 '+Math.round(HELI.dist)+' m' : '');
+  el.textContent= P.caughtT>.3? 'Stoj, polícia ťa má – '+Math.max(0,3-P.caughtT).toFixed(1)+' s'
+    : 'Polícia'+(n>1? ' ×'+n : '')+' – '+Math.round(dist)+' m'+(P.lostT>0? ' · strácaš ju '+Math.ceil(5-P.lostT)+' s' : P.hide && P.hidT>.6? ' · nevidia ťa, vydrž '+Math.ceil(P.hide-P.hidT)+' s' : '')+(HELI.on? ' · vrtuľník '+Math.round(HELI.dist)+' m' : '');
   // siréna (podľa najbližšieho auta)
   const S=P.siren; if(S){ const t=audio.ctx.currentTime, dx=car.x-near.x, dz=car.z-near.z; S.t-=dt;
     if(S.t<=0){ S.t=.55; S.hi=!S.hi; S.o.frequency.setTargetAtTime(S.hi?587:440,t,.01); }

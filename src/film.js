@@ -13,7 +13,7 @@ const FILM={ get on(){ return !FILM.off && filmCan(); }, off:true, uOn:{ value:0
 try{ FILM.off=localStorage.getItem('levice3dVzhlad')!=='film'; }catch(e){}
 { const m=/[?&]film(=0)?(?=&|$)/.exec(location.search); if(m) FILM.off=!!m[1]; }
 function filmCan(){ const F=FILM; if(F.can===undefined) F.can=!IS_TOUCH && renderer.capabilities.isWebGL2 && !!THREE.WebGLMultisampleRenderTarget && !!renderer.getContext().getExtension('EXT_color_buffer_float'); return F.can; }
-const FILM_NAMES=[['karta','POHĽADNICA','retro farby a detská obloha'],['film','FILMOVÝ','skutočná obloha, žiara svetiel, opar a rozmazanie pohybom – náročnejší']];
+const FILM_NAMES=[['karta','Pohľadnica','retro farby a detská obloha'],['film','Filmový','skutočná obloha, žiara svetiel, opar a rozmazanie pohybom – náročnejší']];
 function filmSet(on){
   FILM.off=!on; try{ localStorage.setItem('levice3dVzhlad',on? 'film' : 'karta'); }catch(e){}
   FILM.prev=null; filmPickSync();
@@ -21,7 +21,7 @@ function filmSet(on){
 function filmPickSync(){ for(const b of document.querySelectorAll('.filmPick button')) b.classList.toggle('sel',(b.dataset.f==='film')===FILM.on); }
 function buildFilmPick(){
   for(const box of document.querySelectorAll('.filmPick')){
-    box.innerHTML=''; const lab=box.previousElementSibling; if(!filmCan()){ box.style.display='none'; if(lab && lab.classList.contains('filmLab')) lab.style.display='none'; continue; }
+    box.innerHTML=''; const lab=box.closest('.filmLab'); if(!filmCan()){ box.style.display='none'; if(lab) lab.style.display='none'; continue; }
     for(const [k,label,info] of FILM_NAMES){ const b=document.createElement('button'); b.type='button'; b.dataset.f=k; b.title=info; b.innerHTML='<b>'+label+'</b>';
       b.addEventListener('click',e=>{ e.stopPropagation(); filmSet(k==='film'); }); box.appendChild(b); } }
   filmPickSync();

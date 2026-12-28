@@ -3,8 +3,8 @@
 /* Zjednodušený model: ťah drží výšku sám, medzerník stúpa, ľavý Shift klesá, W/S skloní nos a rozbehne, A/D otáča.
    Myš mieri zbraňou (spoločný zameriavač AIM z bvp.js). Rakety S-8 a guľomet sú herná úprava policajného stroja. */
 const HFL={ K:null, vy:0, p:0, r:0, yr:0, rw:0, w:0, cd:0, am:[400,20], max:[400,20], relT:[6,9], rel:0, ox:NaN, oz:NaN, agl:0, side:1, snd:null, view:0 };
-const HFL_W=[{ n:'Guľomet 12,7', i:'🔫', rate:11, v:820, dmg:3.2, blast:0, spr:.007 },{ n:'Rakety S-8', i:'🚀', rate:3.2, v:260, dmg:18, blast:6, spr:.012 }];
-CAR_MODELS.mi8={ name:'Mi-8', label:'MI-8', tag:'VRTUĽNÍK', kitFn:()=>hflKit(), maxSpeed:62, power:3, nitro:0, mass:12, armor:4, ht:5, heli:true, armed:'mi8', rpmMax:1000, engine:'none', info:'medzerník hore, Shift dole, W/S vpred a vzad, A/D otáčanie · myš mieri, ľavé tlačidlo strieľa' };
+const HFL_W=[{ n:'Guľomet 12,7', rate:11, v:820, dmg:3.2, blast:0, spr:.007 },{ n:'Rakety S-8', rate:3.2, v:260, dmg:18, blast:6, spr:.012 }];
+CAR_MODELS.mi8={ name:'Mi-8', label:'Mi-8', tag:'Vrtuľník', kitFn:()=>hflKit(), maxSpeed:62, power:3, nitro:0, mass:12, armor:4, ht:5, heli:true, armed:'mi8', rpmMax:1000, engine:'none', info:'medzerník hore, Shift dole, W/S vpred a vzad, A/D otáčanie · myš mieri, ľavé tlačidlo strieľa' };
 // hráč letí: autá, chodci a hliadky na zemi ho nevidia ako prekážku a zatknúť sa nedá
 function carAloft(){ return !!(CAR.phys && CAR.phys.heli) && !FOOT.on && !JET.on && (CAR.phys.wbd? WBD.agl : HFL.agl)>2.5; }   // aj dobové lietadlá (warbirds.js)
 function hflOn(){ return carKey==='mi8' && !FOOT.on && !JET.on; }
@@ -34,7 +34,7 @@ function hflView(alt, dt){
 function hflBase(key){ return key==='heliport'? HELIPAD.ok? { x:HELIPAD.x, z:HELIPAD.z, h:HELIPAD.h } : null : letiskoSpawn(); }
 function hflSpawn(){
   if(!HIST_ON() && !STO.M){ const k= startPlace==='heliport' || startPlace==='letiskoMi8'? startPlace : null, d=b=>b? Math.hypot(b.x-car.x,b.z-car.z) : 1e9, A=hflBase('heliport'), L=hflBase('letisko'), s= k? hflBase(k) : d(A)<=d(L)? A : L;
-    if(s){ placeCar(s.x,s.z,s.h); hflPadClear(); hflReset(); car.y=hflFloor(s.x,s.z,1e4); HFL.rw=0; AIM.y=car.h; AIM.p=-.12; showMsg(IS_TOUCH? '🚁 Podrž STÚPAŤ – rotor sa roztočí a vzlietneš' : '🚁 Podrž medzerník – rotor sa roztočí a vzlietneš, ľavý Shift klesá',4500); return; } }
+    if(s){ placeCar(s.x,s.z,s.h); hflPadClear(); hflReset(); car.y=hflFloor(s.x,s.z,1e4); HFL.rw=0; AIM.y=car.h; AIM.p=-.12; showMsg(IS_TOUCH? 'Podrž STÚPAŤ – rotor sa roztočí a vzlietneš' : 'Podrž medzerník – rotor sa roztočí a vzlietneš, ľavý Shift klesá',4500); return; } }
   hflReset(); car.vx=car.vz=0; car.y=hflFloor(car.x,car.z,1e4)+40; HFL.agl=40; HFL.rw=20; AIM.y=car.h; }
 // hráč stojí na heliporte vo vlastnom stroji – zaparkovaný policajný Mi-8 tam nesmie stáť tiež
 function hflOnPad(){ return carKey==='mi8' && !JET.on && Math.hypot(car.x-HELIPAD.x,car.z-HELIPAD.z)<25; }
@@ -64,7 +64,7 @@ function hflBodyHit(){
   const ux=Math.cos(car.h), uz=Math.sin(car.h); for(const [a,b,y] of [[6.4,0,1.6],[0,1.9,1.4],[0,-1.9,1.4],[-6,0,2.6],[-13,0,3.4],[2,0,4.6]]){ const h=l39GunHitAt(car.x+ux*a-uz*b,car.y+y,car.z+uz*a+ux*b); if(h && h.kind!=='ground') return h; } return null;
 }
 function hflCrash(){
-  const p=new THREE.Vector3(car.x,car.y+2,car.z); footBoomFx(p,1.6); look.shake=1; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')) return; hflSpawn(); showMsg('💥 Vrtuľník si rozbil – máš nový',2600); HFL.ox=car.x; HFL.oz=car.z;
+  const p=new THREE.Vector3(car.x,car.y+2,car.z); footBoomFx(p,1.6); look.shake=1; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')) return; hflSpawn(); showMsg('Vrtuľník si rozbil – máš nový',2600); HFL.ox=car.x; HFL.oz=car.z;
 }
 function hflMesh(dt){
   const F=HFL, K=F.K, live=state==='drive'; if(state==='menu') F.rw=Math.max(F.rw,6); const sh=live? Math.sin(performance.now()/37)*.004*Math.min(1,F.rw/15) : 0;
@@ -77,7 +77,7 @@ function hflGun(dt){
     if(F.w){ const m=jetMissileMesh(false); m.scale.setScalar(.3); armsFire({ x:_hfP.x, y:_hfP.y, z:_hfP.z, d:_hfD, v:W.v, g:2, dmg:W.dmg, blast:W.blast, spr:W.spr, life:6, col:0xffb070, len:7, kind:'rocket', mesh:m, safe:.05 }); jetSfx('launch',.4); for(let i=0;i<2;i++) armsPuff(_hfP.x,_hfP.y,_hfP.z,0xd8d4cc,.5,2.2,.9,.5,.5); }
     else{ armsFire({ x:_hfP.x, y:_hfP.y, z:_hfP.z, d:_hfD, v:W.v, dmg:W.dmg, blast:0, spr:W.spr, life:2.6, col:0xff7a48, len:14 }); armsSound('bmg',car.x,car.z,1); } armsFlash(_hfP.x,_hfP.y,_hfP.z,F.w? 1.8 : 1.1,.05); armsAlarm(F.w? 1 : .15); }
   if(F.am[F.w]<=0 && F.rel<=0) F.rel=F.relT[F.w];
-  armsHud(W.i+' '+W.n+(F.rel>0? ' · nabíjam '+Math.ceil(F.rel)+' s' : ' · '+F.am[F.w])+' · ⬍ '+Math.max(0,Math.round(F.agl))+' m');
+  armsHud(W.n+(F.rel>0? ' · nabíjam '+Math.ceil(F.rel)+' s' : ' · '+F.am[F.w])+' · výška '+Math.max(0,Math.round(F.agl))+' m');
 }
 function hflWeapon(d){ const F=HFL; F.w= typeof d==='string'? Math.max(0,Math.min(1,+d)) : 1-F.w; F.rel=F.am[F.w]>0? 0 : F.relT[F.w]; showMsg(HFL_W[F.w].i+' '+HFL_W[F.w].n,900); }
 window.addEventListener('keydown',e=>{ if(e.repeat || !hflOn() || state!=='drive' || ASK.on) return; if(e.code==='KeyQ') hflWeapon(1); else if(/^Digit[12]$/.test(e.code)) hflWeapon(String(+e.code[5]-1)); });

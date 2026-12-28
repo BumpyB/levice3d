@@ -200,7 +200,7 @@ function bmxCrash(sp, why){
   const B=BMX; if(B.crash>0) return; const v=Math.min(9,Math.hypot(car.vx,car.vz)*.7);
   B.crash=.001; B.cv={ vx:car.air? B.vx*.7 : car.vx*.8, vz:car.air? B.vz*.7 : car.vz*.8, h:1.0, vh:1.6+sp*.12, roll:0, fwd:0, v, spin:(Math.random()<.5? -1 : 1)*(2+Math.random()*3), a:0, tilt:0 };
   car.air=false; B.gr=null; B.s=0; NITRO.active=false; B.pitch=angWrap(B.pitch)*.3; bmxNoise('land',1); thud(.5,'body'); look.shake=Math.max(look.shake||0,.45);
-  if(B.ses) if(B.combo && B.combo.p>0) bmxLine('💥 '+(why? why[0].toUpperCase()+why.slice(1)+' – ' : '')+'kombo '+B.combo.p+' b. stratené',2.2); else bmxLine('💥 '+(why? why[0].toUpperCase()+why.slice(1) : 'Pád'),1.8);
+  if(B.ses) if(B.combo && B.combo.p>0) bmxLine(''+(why? why[0].toUpperCase()+why.slice(1)+' – ' : '')+'kombo '+B.combo.p+' b. stratené',2.2); else bmxLine(''+(why? why[0].toUpperCase()+why.slice(1) : 'Pád'),1.8);
   B.combo=null; bmxClear(); if(typeof voxSay==='function') voxSay('hero',['ow1','ow2','ow3'],{ sub:false });
 }
 function bmxCrashStep(dt){
@@ -231,10 +231,10 @@ function bmxAdd(L){
 function bmxBank(){
   const B=BMX, C=B.combo; B.combo=null; if(!C || !C.p || !B.ses) return; B.total+=C.p; if(B.ses) B.ses.p+=C.p; if(B.onBank) B.onBank(C);
   const rec=C.p>B.best; if(rec){ B.best=C.p; try{ localStorage.setItem('levice-bmx-best',B.best); }catch(e){} }
-  bmxLine('+'+C.p+' b.'+(rec && C.p>=500? ' ★ najlepšie kombo' : ''),1.8); raceBeep(880,.12);
+  bmxLine('+'+C.p+' b.'+(rec && C.p>=500? ' najlepšie kombo' : ''),1.8); raceBeep(880,.12);
 }
 function bmxHudInit(){
-  const B=BMX, st=document.createElement('style'); st.textContent='#bmxHud{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);text-align:center;font:600 17px/1.35 system-ui,sans-serif;color:#fff;text-shadow:0 1px 5px #000,0 0 2px #000;pointer-events:none;opacity:0;transition:opacity .25s;max-width:80vw}#bmxHud.on{opacity:1}#bmxHud b{display:block;font-size:25px;color:#ffd84a}#bmxSes{position:absolute;left:50%;top:72px;transform:translateX(-50%);padding:5px 14px;border-radius:9px;background:rgba(10,16,24,.62);color:#fff;font:700 17px system-ui,sans-serif;display:none;pointer-events:none}#bmxSes.on{display:block}#bmxSes i{font-style:normal;color:#ffd84a}@media (max-height:480px){#bmxHud{font-size:13px;bottom:30%}#bmxHud b{font-size:18px}#bmxSes{font-size:14px;top:52px}}';
+  const B=BMX, st=document.createElement('style'); st.textContent='#bmxHud{position:absolute;left:50%;bottom:19%;transform:translateX(-50%);text-align:center;font:500 18px/24px Barlow,system-ui,sans-serif;color:#fff;text-shadow:0 1px 5px #000,0 0 2px #000;pointer-events:none;opacity:0;transition:opacity .25s;max-width:80vw}#bmxHud.on{opacity:1}#bmxHud b{display:block;font-size:28px;line-height:36px;font-weight:600;color:#ffd23f}#bmxSes{position:absolute;left:50%;top:72px;transform:translateX(-50%);padding:8px 16px;border-radius:12px;background:var(--panel);color:var(--tx);font:500 16px/24px Barlow,system-ui,sans-serif;font-variant-numeric:tabular-nums;display:none;pointer-events:none}#bmxSes.on{display:block}#bmxSes i{font-style:normal;color:#ffd23f}@media (max-height:480px){#bmxHud{font-size:13px;bottom:30%}#bmxHud b{font-size:18px}#bmxSes{font-size:14px;top:52px}}';
   document.head.appendChild(st); B.el=document.createElement('div'); B.el.id='bmxHud'; B.sel=document.createElement('div'); B.sel.id='bmxSes'; const h=document.getElementById('hud'); h.appendChild(B.el); h.appendChild(B.sel);
 }
 function bmxLine(html, t){ const B=BMX; if(!B.el) bmxHudInit(); B.el.innerHTML=html; B.el.classList.add('on'); B.lineT=t; }
@@ -259,13 +259,13 @@ const BMX_MEDAL=[2500,7000,15000];
 function bmxKeyJ(){
   if(BMX.ses){ showMsg('Jazda na body už beží',1200); return true; }
   if(!bmxInPark(car.x,car.z)) return false;
-  BMX.ses={ t:90, p:0 }; BMX.combo=null; showMsg('🛹 90 sekúnd na body! Medzerník = skok, vo vzduchu A/D točenie, šípky hore/dole salto, medzerník + smer = trik',5000); raceBeep(880,.35); return true;
+  BMX.ses={ t:90, p:0 }; BMX.combo=null; showMsg('90 sekúnd na body. Medzerník = skok, vo vzduchu A/D točenie, šípky hore/dole salto, medzerník + smer = trik',5000); raceBeep(880,.35); return true;
 }
 function bmxSessionStep(dt){
   const S=BMX.ses; if(!S) return; const o=Math.ceil(S.t); S.t-=dt; if(S.t<5.5 && Math.ceil(S.t)<o && S.t>0) raceBeep(660,.08);
-  if(!BMX.sel) bmxHudInit(); BMX.sel.classList.add('on'); hudHtml(BMX.sel,'⏱ '+Math.max(0,Math.ceil(S.t))+' s &nbsp; <i>'+S.p+'</i> b.');
+  if(!BMX.sel) bmxHudInit(); BMX.sel.classList.add('on'); hudHtml(BMX.sel,''+Math.max(0,Math.ceil(S.t))+' s &nbsp; <i>'+S.p+'</i> b.');
   if(S.t<=0 && !(BMX.combo && car.air)){ bmxBank(); BMX.ses=null; BMX.sel.classList.remove('on'); let old=0; try{ old=+localStorage.getItem('levice-bmx-ses')||0; if(S.p>old) localStorage.setItem('levice-bmx-ses',S.p); }catch(e){}
-    const m=S.p>=BMX_MEDAL[2]? '🥇' : S.p>=BMX_MEDAL[1]? '🥈' : S.p>=BMX_MEDAL[0]? '🥉' : ''; bmxLine('Koniec jazdy '+m+'<b>'+S.p+' bodov</b>'+(S.p>old? '★ Nový rekord' : 'rekord '+old)+(S.p<BMX_MEDAL[2]? ' · ďalšia medaila '+BMX_MEDAL.find(v=>S.p<v) : ''),6); raceBeep(1175,.4); }
+    const m=uiMedal(S.p>=BMX_MEDAL[2]? 3 : S.p>=BMX_MEDAL[1]? 2 : S.p>=BMX_MEDAL[0]? 1 : 0); bmxLine('Koniec jazdy '+m+'<b>'+S.p+' bodov</b>'+(S.p>old? 'Nový rekord' : 'rekord '+old)+(S.p<BMX_MEDAL[2]? ' · ďalšia medaila '+BMX_MEDAL.find(v=>S.p<v) : ''),6); raceBeep(1175,.4); }
 }
 function hudHtml(el, s){ if(el._h!==s) el.innerHTML=el._h=s; }
 
@@ -345,7 +345,7 @@ function bmxMesh(dt){
 }
 /* ---------- streľba z bicykla: pravé tlačidlo mieri, ľavé (alebo J) strieľa ---------- */
 function bmxAimOn(on){
-  const B=BMX; if(!!B.aim===on) return; if(on && !FOOT_WPN[FOOT.wpn].mag){ const k=['pistol','smg'].find(footHas); if(!k){ showMsg('🔫 Zbraň zatiaľ nemáš',1000); return; } if(!FOOT.g) footBuild(); footWpnSet(k); } B.aim=on; AIM.fire=false; document.body.classList.toggle('armedVeh',on);
+  const B=BMX; if(!!B.aim===on) return; if(on && !FOOT_WPN[FOOT.wpn].mag){ const k=['pistol','smg'].find(footHas); if(!k){ showMsg('Zbraň zatiaľ nemáš',1000); return; } if(!FOOT.g) footBuild(); footWpnSet(k); } B.aim=on; AIM.fire=false; document.body.classList.toggle('armedVeh',on);
   if(on){ if(!FOOT.g) footBuild(); AIM.y=B.ch+look.yaw; AIM.p=-.05; look.yaw=look.pitch=0; look.drag=false; footAmmoHud(); AIM.msg=''; }
   else { FOOT.muzO=null; if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); B.ch=AIM.y; }
 }

@@ -33,7 +33,7 @@ function menuVisibleBox(root){
 function menuFloorTex(){
   const c=document.createElement('canvas'); c.width=c.height=256; const g=c.getContext('2d');
   const gr=g.createRadialGradient(128,128,8,128,128,128);
-  gr.addColorStop(0,'rgba(150,175,205,.55)'); gr.addColorStop(.55,'rgba(70,95,130,.28)'); gr.addColorStop(.93,'rgba(255,210,63,.10)'); gr.addColorStop(1,'rgba(0,0,0,0)');
+  gr.addColorStop(0,'rgba(190,188,180,.42)'); gr.addColorStop(.6,'rgba(120,119,114,.2)'); gr.addColorStop(1,'rgba(0,0,0,0)');
   g.fillStyle=gr; g.fillRect(0,0,256,256);
   return new THREE.CanvasTexture(c);
 }
@@ -63,17 +63,17 @@ function menuInit(){
   const S=MENU.show=menuShowBuild();
   const list=[];
   for(const k of Object.keys(CAR_MODELS)){ const M=CAR_MODELS[k]; if(!M.kit || M.npc) continue;
-    list.push({ kind:'car', car:k, tag:M.tag||'AUTO', label:M.label, info:M.info, src:M.kit.showObj? M.kit.showObj() : M.kit.group }); }   // kamión: ťahač aj náves
+    list.push({ kind:'car', car:k, tag:M.tag||'Auto', label:M.label, info:M.info, src:M.kit.showObj? M.kit.showObj() : M.kit.group }); }   // kamión: ťahač aj náves
   if(JET.built && START_PLACES.find(p=>p.key==='letisko').at())
-    list.push({ kind:'mig', tag:'STÍHAČKA', label:'MiG-29', info:'2× RD-33 s forsážou · rakety a kanón GŠ-30', src:JET.group });
+    list.push({ kind:'mig', tag:'Stíhačka', label:'MiG-29', info:'2× RD-33 s forsážou · rakety a kanón GŠ-30', src:JET.group });
   if(L39.built && START_PLACES.find(p=>p.key==='l39').at())
-    list.push({ kind:'l39', tag:'LIETADLO', label:'AERO L-39 ALBATROS', info:'cvičný prúdový · motor AI-25TL · kanón GŠ-23', src:L39.group });
+    list.push({ kind:'l39', tag:'Lietadlo', label:'Aero L-39 Albatros', info:'cvičný prúdový · motor AI-25TL · kanón GŠ-23', src:L39.group });
   grid.innerHTML='';
   MENU.cards=[];
   for(const V of list){
     const m=menuShowAdd(S, V.src); if(!m) continue;
     const bt=document.createElement('button'); bt.className='vcard'; bt.type='button';
-    bt.innerHTML='<i class="tag">'+V.tag+'</i><div class="win"></div><div class="txt"><b>'+V.label+'</b><span>'+V.info+'</span></div>';
+    bt.innerHTML='<div class="win"></div><div class="txt"><b>'+V.label+'</b><i class="tag">'+V.tag+'</i><span>'+V.info.replace(/(max\.|\d) (?=\d|k[mW])/g,'$1\u00a0')+'</span></div>';
     const C={ ...V, ...m, el:bt, win:bt.querySelector('.win'), ang:.6, spin:0 };   // všetky stoja natočené spredu zboku
     const i=MENU.cards.length;
     bt.addEventListener('click', e=>{ e.stopPropagation(); menuChooseVehicle(i); });
@@ -102,7 +102,7 @@ function menuPortrait(S, look){
   const col=renderer.getClearColor(new THREE.Color()).getHex(), al=renderer.getClearAlpha(), fl=S.floor.visible, c=document.createElement('canvas'); c.width=c.height=N*2;
   for(let i=0;i<30;i++) actStep(A,.06,false); A.g.position.set(0,0,0); A.g.rotation.set(0,.35,0); S.scene.add(A.g); S.floor.visible=false;
   cam.position.set(0,1.56,1.45); cam.lookAt(0,1.52,0);
-  try{ renderer.setViewport(0,H-N,N,N); renderer.setScissor(0,H-N,N,N); renderer.setScissorTest(true); renderer.setClearColor(0x1d3557,1); renderer.clear(true,true,true); renderer.render(S.scene,cam);
+  try{ renderer.setViewport(0,H-N,N,N); renderer.setScissor(0,H-N,N,N); renderer.setScissorTest(true); renderer.setClearColor(0x3a3c40,1); renderer.clear(true,true,true); renderer.render(S.scene,cam);
     c.getContext('2d').drawImage(cv,0,0,N*k,N*k,0,0,N*2,N*2); }
   finally{ renderer.setScissorTest(false); renderer.setViewport(0,0,cv.width/k,cv.height/k); renderer.setClearColor(col,al); S.floor.visible=fl; actFree(A); }
   return c;
@@ -140,7 +140,7 @@ function menuChooseMode(i){
   if(C.key!=='pribeh'){ if(startPlace==='pribeh') startPlace='levice'; menuPhase('veh'); return; }
   const go=()=>{ MENU.kind='car'; if(JET.on) setStartPlace('levice'); useCar(stoBest(),true); setStartPlace('pribeh'); startDrive(); };      // v príbehu má hráč len vozidlá, ktoré v ňom získal
   if(!stoDone('uvod')){ go(); return; } const V=STO.sv, N=stoOffer()[0];
-  gameAsk('📖 <b>Nitky v Leviciach</b><br>'+stoRank()+' · '+stoEur()+' · splnené '+stoCount()+' z '+STO_MIS.filter(stoMain).length+(V.side? '<br>Strana: '+(V.side==='c'? 'Riťúlia' : 'Dostavba') : '')+(N? '<br><br>Ďalej: <b>'+N.name+'</b><br>'+stoWho(N) : ''),go,null,false,['Pokračovať','Späť','Nová hra'],
+  gameAsk('<b>Nitky v Leviciach</b><br>'+stoRank()+' · '+stoEur()+' · splnené '+stoCount()+' z '+STO_MIS.filter(stoMain).length+(V.side? '<br>Strana: '+(V.side==='c'? 'Riťúlia' : 'Dostavba') : '')+(N? '<br><br>Ďalej: <b>'+N.name+'</b><br>'+stoWho(N) : ''),go,null,false,['Pokračovať','Späť','Nová hra'],
     ()=>gameAsk('Začať príbeh odznova?<br>Doterajší postup sa vymaže.',()=>{ stoReset(); go(); },null,false,['Vymazať a začať','Späť']));
 }
 // karta voľnej jazdy: každé 3 s iné vozidlo
@@ -183,7 +183,7 @@ function menuChooseVehicle(i){
 // popis pod náhľadom miesta
 function menuPlaceCaption(){
   const cap=document.getElementById('placeCap'), P=START_PLACES.find(p=>p.key===startPlace);
-  if(cap) cap.innerHTML= P? '📍 '+P.label+' <span>'+P.info+'</span>' : '';
+  if(cap) cap.innerHTML= P? '<b'+(/^race$|Mis$/.test(P.key)? '' : ' class="sign"')+'>'+P.label+'</b><span>'+P.info+'</span>' : '';   // obec na bielej tabuli ako pri ceste (city-limits.js)
 }
 // klávesy v menu (main.js keydown): krok 1 šípky + Enter / medzerník, krok 2 šípky hore/dole miesto,
 // vľavo/vpravo deň/noc, Enter / medzerník štart, Esc / Backspace späť na výber vozidla
@@ -225,7 +225,7 @@ function menuKey(e){
     setStartTime(START_TIMES[(i+(/Right|KeyD/.test(c)? 1 : -1)+START_TIMES.length)%START_TIMES.length].key); }
 }
 // krok 0 a 1: celé plátno tmavé, v obdĺžniku každej karty jej vozidlo na točni (volá loop namiesto renderer.render)
-const _menuCol=new THREE.Color(), _menuC1=new THREE.Color(0x0b1118), _menuC2=new THREE.Color(0x152131), _menuC3=new THREE.Color(0x1d3557);
+const _menuCol=new THREE.Color(), _menuC1=new THREE.Color(0x141516), _menuC2=new THREE.Color(0x1f2123), _menuC3=new THREE.Color(0x303236);
 function menuShowRender(dt){
   const S=MENU.show, cv=renderer.domElement, cr=cv.getBoundingClientRect(), W=cr.width, H=cr.height, top= MENU.phase==='mode', foc= top? MENU.mode : MENU.focus;
   const grid=document.getElementById(top? 'modeGrid' : 'vehGrid'), gr=grid? grid.getBoundingClientRect() : cr;

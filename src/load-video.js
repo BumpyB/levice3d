@@ -57,10 +57,10 @@ function loadVideoShow(){
   bar.style.cssText='position:absolute;left:0;right:0;bottom:0;display:flex;flex-wrap:wrap;gap:5px;justify-content:center;padding:10px;background:rgba(14,18,24,.8)';
   const add=(t,fn)=>{ const b=document.createElement('button'); b.type='button'; b.textContent=t; b.style.cssText=css; b.addEventListener('click',()=>{ fn(); b.blur(); }); bar.appendChild(b); return b; };
   LVS.btn=LV_NAMES.map((n,k)=>add((k+1)+'. '+n,()=>{ v.currentTime=k*LV.slot+.02; v.play().catch(()=>{}); }));
-  const pb=add('⏸ Pauza',()=>{ if(v.paused) v.play().catch(()=>{}); else v.pause(); });
-  add('✕ Zavrieť (Esc)',loadVideoShowStop);
+  const pb=add('Pauza',()=>{ if(v.paused) v.play().catch(()=>{}); else v.pause(); });
+  add('Zavrieť (Esc)',loadVideoShowStop);
   v.addEventListener('timeupdate',()=>{ const k=Math.floor(v.currentTime/LV.slot)%LV_NAMES.length; LVS.btn.forEach((b,i)=>b.style.background= i===k? '#2f6f4e' : '#2b3138'); });
-  v.addEventListener('playing',()=>{ pb.textContent='⏸ Pauza'; loadVideoShowSound(); });
+  v.addEventListener('playing',()=>{ pb.textContent='Pauza'; loadVideoShowSound(); });
   v.addEventListener('pause',()=>{ pb.textContent='▶ Prehrať'; loadVideoShowMute(); });
   v.addEventListener('seeking',loadVideoShowMute);
   v.addEventListener('error',()=>{ if(LVS.el===el){ const m=document.createElement('div'); m.textContent='Video '+LV.src+' sa nepodarilo prehrať.'; m.style.cssText='position:absolute;top:45%;left:0;right:0;text-align:center;color:#ff9d9d;font:18px sans-serif'; el.appendChild(m); } });

@@ -7,7 +7,7 @@ let odo=0, driveT=0, hits=0;
 function addHit(){
   hits++;
   const t=String(hits); document.getElementById('hits').textContent=t; document.getElementById('hitsT').textContent=t;
-  showMsg('💥 Zrazený chodec – spolu '+hits, 1300);
+  showMsg('Zrazený chodec – spolu '+hits, 1300);
   if(hits>=POLICE.next && !POLICE.on && !STO.on) startPolice();
 }
 const keys={};
@@ -17,7 +17,7 @@ const TOUCH={ steer:0, up:false, down:false };
 function initTouch(){
   if(!IS_TOUCH) return;
   document.body.classList.add('touch');
-  document.getElementById('startbtn').textContent='ŤUKNI A JAZDI';
+  document.getElementById('startbtn').textContent='Jazdiť';
   const key=(code,down)=>window.dispatchEvent(new KeyboardEvent(down?'keydown':'keyup',{ code }));
   // dlhé podržanie: bez výberu textu, lupy a kontextového menu
   for(const el of [document.getElementById('touch'), document.getElementById('joy')])
@@ -77,16 +77,16 @@ window.addEventListener('keydown', e=>{
     audio.musicOff=!audio.musicOff;
     menuMusicMute(audio.musicOff);                              // hudba úvodu (načítanie, menu)
     bgMusic();                                                  // hlavná / naháňačka / zatknutie podľa situácie
-    showMsg(audio.musicOff?'Hudba vypnutá 🔇':'Hudba zapnutá 🎵',1200);
+    showMsg(audio.musicOff?'Hudba vypnutá ':'Hudba zapnutá ',1200);
   }
   if(e.code==='KeyP' && (state==='drive'||state==='paused')){
-    if(state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',1500); }
+    if(state==='drive'){ state='paused'; hornOff(); }
     else gameResume();
   }
   // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H, P alebo Esc pokračuje
   if(e.code==='Escape' && !e.repeat && state==='paused' && HELP_OPEN){ gameResume(); return; }   // return: ten istý Esc by v stave drive hneď otvoril otázku „Späť do menu“
   if(e.code==='KeyH' && !e.repeat && (state==='drive'||state==='paused')){
-    if(state==='drive'){ state='paused'; HELP_OPEN=true; hornOff(); }
+    if(state==='drive'){ state='paused'; HELP_OPEN=true; uiHelpShow(); hornOff(); }
     else gameResume();
   }
   if(e.code==='KeyE' && !e.repeat && state==='drive' && !JET.on && !(!IS_TOUCH && wbdOn() && !WBD.gnd)) footToggle();   // vystúpiť z auta / nastúpiť (src/onfoot.js); v lietajúcom dobovom lietadle je E smerovka
@@ -98,7 +98,7 @@ window.addEventListener('keydown', e=>{
   if(e.code==='KeyV' && !e.repeat && state==='drive' && !JET.on && !wbdOn() && !arrestBusy) showMsg(STO.mode? 'Tvoje vozidlá stoja pred panelákom na Vinohradoch' : 'Vozidlo si zmeníš v menu (Esc)',1700);   // V v lietadle = kanón (l39.js)
   if(e.code==='KeyN' && !e.repeat && state==='drive'){                     // L-39 / MiG-29: nastúpiť z auta pri stojane / vystúpiť na zemi (src/l39.js, src/jet.js)
     if(JET.on){ if(JET.type==='l39') l39Exit(); else jetExit(); }
-    else if((l39Near() || jetNear()) && stoLocked('jet')) showMsg('🔒 Lietadlá sú strážené – v príbehu sa k nim dostaneš až po poslednej misii',2600);
+    else if((l39Near() || jetNear()) && stoLocked('jet')) showMsg('Lietadlá sú strážené – v príbehu sa k nim dostaneš až po poslednej misii',2600);
     else if(FOOT.on && (l39Near() || jetNear())){ footEnter(true,false); if(l39Near()) l39Enter(); else jetEnter(); }   // pešo k lietadlu: auto sa presunie k stroju pri vystúpení
     else if(l39Near()) l39Enter();
     else if(jetNear()) jetEnter();
@@ -109,19 +109,19 @@ window.addEventListener('keydown', e=>{
 });
 window.addEventListener('keyup', e=>{ keys[e.code]=false; if(e.code==='KeyK') hornOff(); });
 let HELP_OPEN=false;   // pauza vyvolaná klávesom H – zobrazí nápovedu kláves (#hint)
-function gameResume(){ HELP_OPEN=false; state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej!',1200); }
+function gameResume(){ HELP_OPEN=false; state='drive'; if(audio.ctx&&audio.ctx.state==='suspended')audio.ctx.resume(); showMsg('Jazdíme ďalej',1200); }
 // otázka áno/nie uprostred obrazovky (brána pretekov, návrat do menu): Enter / A = áno, Esc / N / Backspace = nie;
 // hold = auto počas otázky stojí na mieste
 const ASK={ on:false, yes:null, no:null, alt:null, hold:null };
 function gameAsk(html, yes, no, stop, lab, alt){   // lab = vlastné popisky tlačidiel [áno, nie, tretie]; alt = čo spraví tretie (klávesa N)
   let el=document.getElementById('askBox');
   if(!el){ el=document.createElement('div'); el.id='askBox';
-    el.innerHTML='<div class="q"></div><div class="b"><button type="button" class="y">ÁNO <kbd>Enter</kbd></button><button type="button" class="a"></button><button type="button" class="n">NIE <kbd>Esc</kbd></button></div>';
+    el.innerHTML='<div class="q"></div><div class="b"><button type="button" class="y">Áno <kbd>Enter</kbd></button><button type="button" class="a"></button><button type="button" class="n">Nie <kbd>Esc</kbd></button></div>';
     el.querySelector('.a').addEventListener('click', e=>{ e.stopPropagation(); askClose('alt'); });
     el.querySelector('.y').addEventListener('click', e=>{ e.stopPropagation(); askClose(true); });
     el.querySelector('.n').addEventListener('click', e=>{ e.stopPropagation(); askClose(false); });
     document.body.appendChild(el); }
-  el.querySelector('.q').innerHTML=html; el.querySelector('.y').innerHTML=(lab? lab[0] : 'ÁNO')+' <kbd>Enter</kbd>'; el.querySelector('.n').innerHTML=(lab? lab[1] : 'NIE')+' <kbd>Esc</kbd>'; const a3=el.querySelector('.a'); a3.style.display=alt? '' : 'none'; if(alt) a3.innerHTML=lab[2]+' <kbd>N</kbd>'; el.classList.add('on');
+  el.querySelector('.q').innerHTML=html; el.querySelector('.y').innerHTML=(lab? lab[0] : 'Áno')+' <kbd>Enter</kbd>'; el.querySelector('.n').innerHTML=(lab? lab[1] : 'Nie')+' <kbd>Esc</kbd>'; const a3=el.querySelector('.a'); a3.style.display=alt? '' : 'none'; if(alt) a3.innerHTML=lab[2]+' <kbd>N</kbd>'; el.classList.add('on');
   const dark=STO.el && STO.el.stoFade.classList.contains('on');   // v čiernom prechode príbeh hráča práve prenáša inam – na mieste ho nedržať
   Object.assign(ASK,{ on:true, yes, no, alt:alt||null, hold: stop!==false && !dark? { x:car.x, z:car.z, h:car.h } : null });
   hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
@@ -165,27 +165,27 @@ document.getElementById('menuBtn').addEventListener('click', e=>{ e.stopPropagat
 document.getElementById('storyBtn').addEventListener('click', e=>{ e.stopPropagation(); stoMenu(); });   // dotyk: klávesa U nie je
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.getElementById('devbtn').addEventListener('click', e=>{ e.stopPropagation(); if(state==='menu') devStart(); });   // režim vývojára (dev.js)
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('PAUZA – P pre pokračovanie',3000);} });
+document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('Pauza – P pokračuje',3000);} });
 
 // miesto štartu v menu podľa druhu vozidla (veh: 'car' | 'mig' | 'l39' | 'wbd' | 'mi8', menu.js): autom Levice (pri hrade), Hronské Kľačany
 // (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), letisko pri lietadlách; lietadlá na prahu
 // dráhy v Tekovskom Hrádku. Vozidlo sa presunie hneď – menu ukazuje náhľad okolia.
 const START_PLACES=[
-  { key:'levice', veh:'car', label:'LEVICE', info:'pri Levickom hrade', at:()=>WORLD.spawn },
-  { key:'pribeh', veh:'car', label:'📖 PRÍBEH', info:'misie, postavy a voľby', at:()=>stiSpawn() },   // stanica pri prvom štarte, inak dom hrdinu (story-intro.js)
-  { key:'klacany', veh:'car', label:'HRONSKÉ KĽAČANY', info:'pred kostolom', at:()=>klacanySpawn() },
-  { key:'starytekov', veh:'car', label:'STARÝ TEKOV', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
-  { key:'tlmace', veh:'car', label:'TLMAČE', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
-  { key:'race', veh:'car', label:'🏁 PRETEKY', info:'Tesco – vojdi do brány', at:()=>raceLobbySpawn() },   // race.js: brána na parkovisku pri Tescu
-  { key:'mochovce', veh:'car', label:'MOCHOVCE', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
-  { key:'letiskoCar', veh:'car', label:'TEKOVSKÝ HRÁDOK', info:'pri lietadlách – N nastúpiš', at:()=>L39.built? l39CarSpawn() : null },
-  { key:'letisko', veh:'mig', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },
-  { key:'migMis', veh:'mig', label:'🎯 MISIE', info:'ostrý štart, PVO, letecký deň', at:()=>letiskoSpawn() },   // missions.js: po štarte sa otvorí zoznam
-  { key:'wbd', veh:'wbd', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>letiskoSpawn() },   // B-534 a Bf 109 štartujú len z letiska (warbirds.js)
-  { key:'heliport', veh:'mi8', label:'LEVICE', info:'heliport nemocnice', at:()=>hflBase('heliport') },   // Mi-8 štartuje len z heliportu alebo z letiska (heli-fly.js)
-  { key:'letiskoMi8', veh:'mi8', label:'TEKOVSKÝ HRÁDOK', info:'na letisku', at:()=>hflBase('letisko') },
-  { key:'l39', veh:'l39', label:'TEKOVSKÝ HRÁDOK', info:'na prahu dráhy', at:()=>l39Spawn() },
-  { key:'l39Mis', veh:'l39', label:'🎯 MISIE', info:'slalom, strelnica, letecký deň', at:()=>l39Spawn() } ];
+  { key:'levice', veh:'car', label:'Levice', info:'pri Levickom hrade', at:()=>WORLD.spawn },
+  { key:'pribeh', veh:'car', label:'Príbeh', info:'misie, postavy a voľby', at:()=>stiSpawn() },   // stanica pri prvom štarte, inak dom hrdinu (story-intro.js)
+  { key:'klacany', veh:'car', label:'Hronské Kľačany', info:'pred kostolom', at:()=>klacanySpawn() },
+  { key:'starytekov', veh:'car', label:'Starý Tekov', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
+  { key:'tlmace', veh:'car', label:'Tlmače', info:'pri MsKS', at:()=>roadSpawnAt(48.2898205,18.5306156) },
+  { key:'race', veh:'car', label:'Preteky', info:'Tesco – vojdi do brány', at:()=>raceLobbySpawn() },   // race.js: brána na parkovisku pri Tescu
+  { key:'mochovce', veh:'car', label:'Mochovce', info:'pri jadrovej elektrárni', at:()=>mochSpawn() },
+  { key:'letiskoCar', veh:'car', label:'Tekovský Hrádok', info:'pri lietadlách – N nastúpiš', at:()=>L39.built? l39CarSpawn() : null },
+  { key:'letisko', veh:'mig', label:'Tekovský Hrádok', info:'na prahu dráhy', at:()=>letiskoSpawn() },
+  { key:'migMis', veh:'mig', label:'Misie', info:'ostrý štart, PVO, letecký deň', at:()=>letiskoSpawn() },   // missions.js: po štarte sa otvorí zoznam
+  { key:'wbd', veh:'wbd', label:'Tekovský Hrádok', info:'na prahu dráhy', at:()=>letiskoSpawn() },   // B-534 a Bf 109 štartujú len z letiska (warbirds.js)
+  { key:'heliport', veh:'mi8', label:'Levice', info:'heliport nemocnice', at:()=>hflBase('heliport') },   // Mi-8 štartuje len z heliportu alebo z letiska (heli-fly.js)
+  { key:'letiskoMi8', veh:'mi8', label:'Tekovský Hrádok', info:'na letisku', at:()=>hflBase('letisko') },
+  { key:'l39', veh:'l39', label:'Tekovský Hrádok', info:'na prahu dráhy', at:()=>l39Spawn() },
+  { key:'l39Mis', veh:'l39', label:'Misie', info:'slalom, strelnica, letecký deň', at:()=>l39Spawn() } ];
 // štart na najbližšej ceste (nie poľnej) pri bode lat, lon – v smere úseku cesty
 function roadSpawnAt(lat, lon){
   const P=project(lat,lon); let best=null;
@@ -228,24 +228,43 @@ function setStartPlace(key){
 // a skryme výber auta; popis auta a text o autách si poznamenáme pri prvom prepnutí, aby sa vrátili späť
 const START_OVL={
   letisko:{ machine:'MiG-29',
-    keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Forsáž</b> <kbd>ľavý Shift</kbd></div>'+
-      '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> alebo <kbd>↑</kbd><kbd>↓</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
-      '<div><b>Brzdy</b> <kbd>Ctrl</kbd> / <kbd>B</kbd> · <b>Podvozok</b> <kbd>G</kbd> · <b>Raketa</b> <kbd>R</kbd> (podrž = paľba) · <b>Klamné ciele</b> <kbd>F</kbd></div>'+
-      '<div><b>Zámok rakety</b> drž <kbd>medzerník</kbd> pri cieli · <b>Arkáda / simulácia</b> <kbd>X</kbd></div>'+
-      '<div><b>Kabína / zvonku</b> <kbd>I</kbd> &nbsp; <b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
-    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>🔥</b> forsáž<br><b>🎯</b> zameraj (drž pri cieli) · <b>🚀</b> raketa (drž = paľba) · <b>🛬</b> podvozok<br><b>👁️</b> kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
+    keys:'<div><b>Plyn</b><span><kbd>PgUp</kbd><kbd>PgDn</kbd></span></div>'+
+      '<div><b>Forsáž</b><span><kbd>ľavý Shift</kbd></span></div>'+
+      '<div><b>Nos dole / hore</b><span><kbd>W</kbd><kbd>S</kbd> alebo <kbd>↑</kbd><kbd>↓</kbd></span></div>'+
+      '<div><b>Náklon</b><span><kbd>A</kbd><kbd>D</kbd></span></div>'+
+      '<div><b>Smerovka</b><span><kbd>Q</kbd><kbd>E</kbd></span></div>'+
+      '<div><b>Brzdy</b><span><kbd>Ctrl</kbd> alebo <kbd>B</kbd></span></div>'+
+      '<div><b>Podvozok</b><span><kbd>G</kbd></span></div>'+
+      '<div><b>Raketa</b><span><kbd>R</kbd> podrž = paľba</span></div>'+
+      '<div><b>Klamné ciele</b><span><kbd>F</kbd></span></div>'+
+      '<div><b>Zámok rakety</b><span><kbd>Medzerník</kbd> drž pri cieli</span></div>'+
+      '<div><b>Arkáda / simulácia</b><span><kbd>X</kbd></span></div>'+
+      '<div><b>Kabína / zvonku</b><span><kbd>I</kbd></span></div>'+
+      '<div><b>Pohľad dozadu</b><span><kbd>C</kbd></span></div>'+
+      '<div><b>Mapa</b><span><kbd>Tab</kbd></span></div>'+
+      '<div><b>Hudba</b><span><kbd>M</kbd></span></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>Forsáž</b><br><b>Zamerať</b> (drž pri cieli) · <b>Raketa</b> (drž = paľba) · <b>Podvozok</b><br><b>Oko</b> hore = kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
     spots:'Stroj čaká na <b>prahu dráhy</b> (juhovýchodný koniec), smeruje na severozápad. <b>Plyn</b> na 100 % (podrž <kbd>PgUp</kbd>), po pár stovkách metrov <b>G</b> – podvozok hore, a stúpaj. Pri rýchlosti okolo <b>1 200 km/h</b> (M 1) sa ozve <b>sonický tresk</b>.<br>Nad Mochovcami je <b>zakázaný priestor</b> s batériami PVO – namieria si ťa rakety LZP-1. Proti nim máš klamné ciele (<kbd>F</kbd>) a let nízko za terénom.' },
-  l39:{ machine:'AERO L-39 ALBATROS',
-    keys:'<div><b>Plyn</b> <kbd>PgUp</kbd><kbd>PgDn</kbd> &nbsp; <b>Vyvažovanie</b> <kbd>T</kbd><kbd>R</kbd></div>'+
-      '<div><b>Nos dole / hore</b> <kbd>W</kbd><kbd>S</kbd> · <b>Náklon</b> <kbd>A</kbd><kbd>D</kbd> · <b>Smerovka</b> <kbd>Q</kbd><kbd>E</kbd></div>'+
-      '<div><b>Klapky</b> <kbd>F</kbd> 0/25/45° · <b>Podvozok</b> <kbd>G</kbd> · <b>Brzdy</b> <kbd>X</kbd> (vo vzduchu vzdušná brzda)</div>'+
-      '<div><b>Autopilot</b> <kbd>Z</kbd> · panel nad prístrojmi: HDG / NAV / APR (ILS na dráhu) / ALT / VS / A/THR – koliesko alebo − + mení hodnotu, klik na číslo prevezme aktuálnu · tlačidlo <b>TUTORIÁL</b> na doske vpravo ukáže postup</div>'+
-      '<div><b>Vystúpiť / nastúpiť</b> <kbd>N</kbd> (na zemi, do 9 km/h) · <b>Pauza</b> <kbd>P</kbd></div>'+
-      '<div><b>Kabína / zvonku</b> <kbd>I</kbd> &nbsp; <b>Pohľad dozadu</b> <kbd>C</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>',
-    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>🛩️</b> vystúpiť / nastúpiť<br><b>👁️</b> kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
+  l39:{ machine:'Aero L-39 Albatros',
+    keys:'<div><b>Plyn</b><span><kbd>PgUp</kbd><kbd>PgDn</kbd></span></div>'+
+      '<div><b>Vyvažovanie</b><span><kbd>T</kbd><kbd>R</kbd></span></div>'+
+      '<div><b>Nos dole / hore</b><span><kbd>W</kbd><kbd>S</kbd></span></div>'+
+      '<div><b>Náklon</b><span><kbd>A</kbd><kbd>D</kbd></span></div>'+
+      '<div><b>Smerovka</b><span><kbd>Q</kbd><kbd>E</kbd></span></div>'+
+      '<div><b>Klapky</b><span><kbd>F</kbd> 0/25/45°</span></div>'+
+      '<div><b>Podvozok</b><span><kbd>G</kbd></span></div>'+
+      '<div><b>Brzdy</b><span><kbd>X</kbd> vo vzduchu vzdušná brzda</span></div>'+
+      '<div><b>Autopilot</b><span><kbd>Z</kbd> panel nad prístrojmi: HDG / NAV / APR (ILS na dráhu) / ALT / VS / A/THR – koliesko alebo − + mení hodnotu, klik na číslo prevezme aktuálnu; tlačidlo TUTORIÁL na doske vpravo ukáže postup</span></div>'+
+      '<div><b>Vystúpiť / nastúpiť</b><span><kbd>N</kbd> na zemi, do 9 km/h</span></div>'+
+      '<div><b>Kabína / zvonku</b><span><kbd>I</kbd></span></div>'+
+      '<div><b>Pohľad dozadu</b><span><kbd>C</kbd></span></div>'+
+      '<div><b>Mapa</b><span><kbd>Tab</kbd></span></div>'+
+      '<div><b>Pauza</b><span><kbd>P</kbd></span></div>'+
+      '<div><b>Hudba</b><span><kbd>M</kbd></span></div>',
+    touch:'<b>Plyn</b> posuvník vpravo · <b>joystick</b> = knipel · <b>BRZDY</b><br><b>KLAPKY</b> 0/25/45° · <b>PODVOZOK</b> · <b>lietadlo</b> hore = vystúpiť / nastúpiť<br><b>oko</b> hore = kabína / zvonku · ťahaj prstom po obrazovke – rozhliadanie',
     spots:'Stojí na prahu dráhy (juhovýchodný koniec), smerom na severozápad – 472 m betónu. <b>Plyn</b> na maximum (podrž <kbd>PgUp</kbd>) a pri <b>185 km/h</b> potiahni nos hore, hneď nato <b>G</b> – podvozok hore.<br>Na pristátie daj <b>F</b> dvakrát (45°), vysuň podvozok a drž <b>180 – 190 km/h</b>; pod 10 m povytiahni nos a nechaj ho dosadnúť. Pod 175 km/h začne strácať krídlo. Pri Mochovciach si to nedávaj – zakázaný priestor s batériami PVO.' } };
 // preteky: len iný popis (ovládanie a vozidlo ostávajú ako pri aute)
-START_OVL.race={ spots:'Stojíš na parkovisku pri <b>Tescu</b>. Vojdi do žltej <b>brány PRETEKY</b> – hra sa spýta, či chceš začať, a presunie ťa na rošt v Tlmačoch.<br><b>Preteky Tlmače → Kalná</b> (~17 km): z Tlmáč po Tlmačskej ceste do Levíc, cez mesto na Kalnickú cestu, po nadjazde a ďalej až do Kalnej nad Hronom. Proti tebe idú traja súperi.<br>Trasa je <b>žltá čiara</b> na minimape aj na veľkej mape (<kbd>Tab</kbd>), každý kilometer je modrá brána. Skratky sa nerátajú. <kbd>Backspace</kbd> vzdá preteky, po dojazde <kbd>Enter</kbd> = znova. Najlepší čas sa pamätá.' };
+START_OVL.race={ spots:'Stojíš na parkovisku pri <b>Tescu</b>. Vojdi do žltej <b>brány Preteky</b> – hra sa spýta, či chceš začať, a presunie ťa na rošt v Tlmačoch.<br><b>Preteky Tlmače → Kalná</b> (~17 km): z Tlmáč po Tlmačskej ceste do Levíc, cez mesto na Kalnickú cestu, po nadjazde a ďalej až do Kalnej nad Hronom. Proti tebe idú traja súperi.<br>Trasa je <b>žltá čiara</b> na minimape aj na veľkej mape (<kbd>Tab</kbd>), každý kilometer je modrá brána. Skratky sa nerátajú. <kbd>Backspace</kbd> vzdá preteky, po dojazde <kbd>Enter</kbd> = znova. Najlepší čas sa pamätá.' };
 START_OVL.migMis={ ...START_OVL.letisko, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Ostrý štart</b>: dobehni neznáme lietadlo skôr, než vletí nad Mochovce. <b>Umlčanie PVO</b>: znič batérie okolo elektrárne. <b>Wild Weasel</b>: vyprovokuj skryté radary a kry prieskumnú dvojicu. <b>Obrana Levíc</b>: v noci zostreľ Shahedy a Kalibry skôr, než doletia na mesto, a nevleť do paľby vlastných ZU-23. <b>Letecký deň</b>: päť figúr nad letiskom.' };
 START_OVL.l39Mis={ ...START_OVL.l39, spots:'Po štarte sa otvorí <b>zoznam misií</b>, neskôr ho vyvoláš klávesom <kbd>J</kbd>.<br><b>Slalom nad Hronom</b>: prstence na čas, začínaš vo vzduchu. <b>Strelnica</b>: šesť terčov kanónom (<kbd>medzerník</kbd>). <b>Obrana Levíc</b>: v noci zostreľ Shahedy a Kalibry skôr, než doletia na mesto. <b>Letecký deň</b>: päť figúr nad letiskom.' };
 const START_OVL_SAH={};   // pôvodné texty úvodnej obrazovky (auto), odložené pri prvom prepnutí
@@ -255,17 +274,17 @@ function startOvlApply(){
         s=card.querySelector('.spots'), b=document.getElementById('startbtn');
   if(START_OVL_SAH.keys===undefined){ START_OVL_SAH.keys=k? k.innerHTML : ''; START_OVL_SAH.tkeys=t? t.innerHTML : '';
     START_OVL_SAH.spots=s? s.innerHTML : '';
-    START_OVL_SAH.car=c? c.textContent : ''; START_OVL_SAH.btn=b? b.textContent : ''; }
+    START_OVL_SAH.car=c? c.textContent : ''; START_OVL_SAH.btn=b? b.innerHTML : ''; }
   const O=START_OVL[startPlace];
   if(k) k.innerHTML= O&&O.keys? O.keys : START_OVL_SAH.keys;
   if(t) t.innerHTML= O&&O.touch? O.touch : START_OVL_SAH.tkeys;
   if(s) s.innerHTML= (O&&O.spots)? O.spots : START_OVL_SAH.spots;
   // názov zvoleného vozidla nad výberom miesta: stroj, alebo auto
   if(c) c.textContent= O&&O.machine? O.machine : (CAR_MODELS[carKey]? CAR_MODELS[carKey].label : START_OVL_SAH.car);
-  if(b) b.textContent= O&&O.machine? 'STLAČ MEDZERNÍK A LIETAJ' : START_OVL_SAH.btn;
+  if(b) b.innerHTML= O&&O.machine? START_OVL_SAH.btn.replace('Jazdiť','Lietať') : START_OVL_SAH.btn;
 }
 // deň / noc na štarte (potom cyklus beží ďalej; v menu sa hneď prejaví na scéne)
-const START_TIMES=[{ key:'day', label:'☀️ DEŇ', info:'dopoludnie', t:()=>60 }, { key:'night', label:'🌙 NOC', info:'reflektory, lampy, svietiace okná', t:()=>DN.T*.7 }];
+const START_TIMES=[{ key:'day', label:'Deň', info:'dopoludnie', t:()=>60 }, { key:'night', label:'Noc', info:'reflektory, lampy, svietiace okná', t:()=>DN.T*.7 }];
 let startTime='day';
 function buildTimePick(){
   const box=document.getElementById('timePick'); if(!box || typeof DN==='undefined') return;
@@ -297,10 +316,10 @@ function startDrive(){
   state='drive'; if(!JET.on && CAR.spawn) CAR.spawn();   // vrtuľník a historické lietadlá: na zemi na svojom mieste štartu
   if(!JET.on && startPlace==='pribeh'){ stoBegin(); return; }
   if(JET.on && /Mis$/.test(startPlace)){ misPanel(true); return; }   // miesto MISIE: rovno zoznam (missions.js)
-  if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? '✈️ L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, 🛩️ vystúpiť' : '✈️ L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
-  else if(JET.on) showMsg(IS_TOUCH? '✈️ MiG-29: posuvník vpravo = plyn, 🔥 forsáž, joystick = knipel, 🎯 zameraj (podrž pri cieli), 🚀 raketa (podrž = paľba), 🔫 kanón, 🛬 podvozok' : '✈️ MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, V kanón, X arkáda/simulácia',6000);
-  else if(startPlace==='race') showMsg('🏁 Vojdi do žltej brány PRETEKY pred sebou',3500);
-  else if(!(CAR.phys && CAR.phys.heli)) showMsg('🚗 Voľná jazda – Levice sú tvoje!',2600);
+  if(JET.on && JET.type==='l39') showMsg(IS_TOUCH? 'L-39: posuvník vpravo = plyn, joystick = knipel, KLAPKY, PODVOZOK, BRZDY, lietadlo hore = vystúpiť' : 'L-39 Albatros: PgUp/PgDn plyn, W/S nos dole/hore, A/D náklon, Q/E smerovka, T/R vyvažovanie, F klapky, G podvozok, X brzdy (vo vzduchu vzdušná brzda), N vystúpiť',8000);
+  else if(JET.on) showMsg(IS_TOUCH? 'MiG-29: posuvník vpravo = plyn, forsáž, joystick = knipel, zameraj (podrž pri cieli), raketa (podrž = paľba), kanón, podvozok' : 'MiG-29: PgUp/PgDn plyn, Shift forsáž, W/S nos dole/hore, A/D náklon, Q/E smerovka, Ctrl brzdy, G podvozok, medzerník zámok, R raketa, V kanón, X arkáda/simulácia',6000);
+  else if(startPlace==='race') showMsg('Vojdi do žltej brány PRETEKY pred sebou',3500);
+  else if(!(CAR.phys && CAR.phys.heli)) showMsg('Voľná jazda – Levice sú tvoje',2600);
 }
 function placeCar(x,z,h){
   footEnter(true,false); footLeftClear();          // presun (štart, prepustenie…) ukončí chôdzu pešo, opustené auto zmizne

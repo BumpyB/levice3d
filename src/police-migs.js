@@ -33,7 +33,7 @@ function pmgSpawn(){
   for(const T of PMG.list){ T.pos.copy(JET.pos).addScaledVector(_pmA,-5200); T.pos.x+=_pmA.z*T.side*260; T.pos.z-=_pmA.x*T.side*260; T.pos.y=Math.max(JET.pos.y+150,groundH(T.pos.x,T.pos.z)+500);
     T.dir.copy(_pmA); T.V=300; T.h=Math.atan2(_pmA.x,_pmA.z); T.bank=0; T.turn=0; T.hp=6; T.alive=T.on=true; T.em=0; T.g.visible=true; }
   Object.assign(PMG,{ on:true, t:0, cd:0, lost:0, caught:0, warned:0, near:5200 });
-  if(audio.ctx) chaseMusic(true); showMsg('🚨 Zostrelil si civilné lietadlo! Idú po tebe dva policajné MiGy',3600);
+  if(audio.ctx) chaseMusic(true); showMsg('Zostrelil si civilné lietadlo. Idú po tebe dva policajné MiGy',3600);
 }
 function pmgEnd(msg){
   PMG.wait=0; if(!PMG.on) return; PMG.on=false;
@@ -43,30 +43,30 @@ function pmgEnd(msg){
 }
 function pmgKill(T){
   if(!T.alive) return; T.alive=T.on=false; T.vel.copy(T.dir).multiplyScalar(T.V); misBlast(T.pos,1.4);
-  if(!PMG.list.some(q=>q.alive)) pmgEnd('😎 Oba policajné MiGy sú dole'); else showMsg('💥 Policajný MiG zostrelený, ešte jeden',2000);
+  if(!PMG.list.some(q=>q.alive)) pmgEnd('Oba policajné MiGy sú dole'); else showMsg('Policajný MiG zostrelený, ešte jeden',2000);
 }
 function pmgStep(dt){
   if(PMG.reset>0 && (PMG.reset-=dt)<=0 && JET.on && state==='drive') jetReset();   // po zatknutí nový štart z dráhy
   if(!PMG.on && !(PMG.wait>0) && !PMG.list.some(T=>T.g.visible)) return;
   const gone=!JET.on || state==='menu';
-  if(gone || JET.crashT>0 || MIS.phase==='run' || typeof BOOM!=='undefined' && BOOM.on) pmgEnd(!gone && PMG.on && JET.crashT>0? '🚔 Policajné MiGy ťa dostali' : '');
+  if(gone || JET.crashT>0 || MIS.phase==='run' || typeof BOOM!=='undefined' && BOOM.on) pmgEnd(!gone && PMG.on && JET.crashT>0? 'Policajné MiGy ťa dostali' : '');
   if(dt<=0) return;
   if(PMG.wait>0 && (PMG.wait-=dt)<=0) pmgSpawn();
   let near=1e9; for(const T of PMG.list){ if(T.alive){ pmgFly(T,dt); near=Math.min(near,T.d); } else if(T.g.visible) pmgFall(T,dt); if(T.g.visible) pmgPose(T); }
   if(!PMG.on) return; PMG.near=near; PMG.t+=dt; PMG.cd-=dt;
   // výzva: prvá, keď sa priblížia, druhá tesne pred paľbou
-  if(near<3500 && PMG.warned===0){ PMG.warned=1; PMG.t=0; showMsg('📻 Tu polícia! Okamžite pristaň a zastav!',3000); jetSay('Tu polícia. Okamžite pristaň.',true); }
-  if(PMG.warned===1 && PMG.t>PMG_WARN){ PMG.warned=2; PMG.cd=2; showMsg('📻 Posledná výzva! Začíname paľbu'+(JET.type==='mig'? (IS_TOUCH? ' (✨ svetlice)' : ' (F = svetlice)') : ' – uhýbaj zákrutami'),3000); }
+  if(near<3500 && PMG.warned===0){ PMG.warned=1; PMG.t=0; showMsg('Tu polícia. Okamžite pristaň a zastav',3000); jetSay('Tu polícia. Okamžite pristaň.',true); }
+  if(PMG.warned===1 && PMG.t>PMG_WARN){ PMG.warned=2; PMG.cd=2; showMsg('Posledná výzva. Začíname paľbu'+(JET.type==='mig'? (IS_TOUCH? ' ( svetlice)' : ' (F = svetlice)') : ' – uhýbaj zákrutami'),3000); }
   const agl=JET.pos.y-groundH(JET.pos.x,JET.pos.z);
   // odpálenie: cieľ pred nosom, naraz jedna raketa
   if(PMG.warned===2 && PMG.cd<=0 && !JET.ground && agl>40 && !SAM.mis.some(M=>M.on && M.pmg)) for(const T of PMG.list){
     if(!T.alive || T.d<700 || T.d>3200 || _pmA.copy(JET.pos).sub(T.pos).normalize().dot(T.dir)<.9) continue; pmgFire(T); PMG.cd=15+Math.random()*7; break; }
-  if(JET.ground && JET.V<3 && near<4000){ if((PMG.caught+=dt)>3){ PMG.reset=2.8; pmgEnd('🚔 Pristál si a polícia ťa zatkla'); return; } } else PMG.caught=0;
+  if(JET.ground && JET.V<3 && near<4000){ if((PMG.caught+=dt)>3){ PMG.reset=2.8; pmgEnd('Pristál si a polícia ťa zatkla'); return; } } else PMG.caught=0;
   // útek: ďaleko od oboch, alebo nízko nad terénom a aspoň 2,5 km – radar ho stratí v odrazoch od zeme
   if((PMG.warned || PMG.t>15) && (near>PMG_FAR || near>2500 && agl<150 && !JET.ground)) PMG.lost+=dt; else PMG.lost=Math.max(0,PMG.lost-dt*2);
-  if(PMG.lost>12){ pmgEnd('😎 Policajné MiGy ťa stratili'); return; }
+  if(PMG.lost>12){ pmgEnd('Policajné MiGy ťa stratili'); return; }
   const el=document.getElementById('chase'); if(el && !POLICE.on){ el.classList.add('on'); const n=PMG.list.filter(T=>T.alive).length;
-    const s=PMG.caught>.3? '🚔 Zatýkajú ťa – '+Math.max(0,3-PMG.caught).toFixed(1).replace('.',',')+' s' : '🚨 POLICAJNÝ MiG'+(n>1? ' ×2' : '')+' – '+(near/1000).toFixed(1).replace('.',',')+' km'+(PMG.lost>0? ' · strácajú ťa '+Math.ceil(12-PMG.lost)+' s' : ''); if(el.textContent!==s) el.textContent=s; }
+    const s=PMG.caught>.3? 'Zatýkajú ťa – '+Math.max(0,3-PMG.caught).toFixed(1).replace('.',',')+' s' : 'Policajný MiG'+(n>1? ' ×2' : '')+' – '+(near/1000).toFixed(1).replace('.',',')+' km'+(PMG.lost>0? ' · strácajú ťa '+Math.ceil(12-PMG.lost)+' s' : ''); if(el.textContent!==s) el.textContent=s; }
 }
 function pmgFly(T,dt){
   const J=JET.pos, jv=SAM.jv, V=jv.length(), d=T.d=T.pos.distanceTo(J);
@@ -107,7 +107,7 @@ function pmgFire(T){
   M.pos.copy(T.pos).addScaledVector(T.dir,9); M.pos.y-=1.5; M.dir.copy(T.dir);
   Object.assign(M,{ on:true, t:0, V:T.V+30, lit:true, trailAcc:0, tgt:'jet', emit:0, other:false, site:T, K, tries:0, lostT:0 });
   M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.setFromUnitVectors(_pmC.set(0,0,1),M.dir); samIgnite(M);
-  jetSfx('launch',Math.max(.2,1-T.d/5000)); showMsg('🚀 Policajný MiG odpálil raketu!',1400);
+  jetSfx('launch',Math.max(.2,1-T.d/5000)); showMsg('Policajný MiG odpálil raketu',1400);
 }
 
 /* ---------- zásahy hráča, HUD a mapa (volá airliners.js) ---------- */

@@ -295,7 +295,7 @@ function buildWheel(side, front){
    Jazdné parametre podľa testovacej plochy: výkon (m/s² pri štarte) a maximálka (m/s).
    Ak sa model nedá načítať (starý prehliadač bez DecompressionStream), použije sa procedurálne auto. */
 const CAR_MODELS={
-  p307:{ name:'Levica 307', label:'LEVICA 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
+  p307:{ name:'Levica 307', label:'Levica 307', b64:()=>window.LEVICE_CAR_GLB, maxSpeed:52, power:4.0, nitro:4.5,
          rpmMax:4600, engine:'diesel', paintEnv:.85, plate:'LV543BO', exhausts:[[.52,.33,-2.0]], info:'1.6 HDi diesel · 80 kW · max. 187 km/h',
          // znaky Peugeot (chróm): lev vpredu, lev a nápis vzadu [x0,x1,y0,y1,z0,z1, náhrada]; levy na stredoch kolies (polomer)
          debadge:{ body:[[-.2,.2,0,9,1.6,9,'emblem'],[-.2,.2,.8,9,-9,-1.6,'emblem'],[.25,.65,.8,9,-9,-1.6,'text']], capR:.042 } },
@@ -306,7 +306,7 @@ const CAR_MODELS={
          exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'V10 5.0 · 373 kW · max. 306 km/h',
          debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },   // logo na stredoch kolies → kríž (carDebadge)
   // to isté BMW s maskáčovou fóliou (podľa fotky: khaki, piesková, tmavoolivová), ŠPZ z fotky
-  m5camo:{ name:'EBND M5 Camo', label:'EBND M5 CAMO', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
+  m5camo:{ name:'EBND M5 Camo', label:'EBND M5 Camo', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
          rpmMax:8250, engine:'v10', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
          gears:[19.5,29.4,43,56,67,80,115],
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],
@@ -319,24 +319,24 @@ const CAR_MODELS={
          plates:[[0,-.15,2.142, 0,0,1],[0,.22,-2.253, 0,.18,-.98]],   // ŠPZ: stred a normála v pivote karosérie (y − 0,55); zadná na veku kufra medzi svetlami
          exhausts:[[.2825,.30,-2.30],[-.2825,.30,-2.30]], flameS:1.35, info:'R6 3.2 · 252 kW · max. 250 km/h' },   // plamene: len 2 veľké (jeden na dvojicu koncoviek), podľa želania používateľa
   // 4nuly A3 (procedurálny model podľa fotiek od používateľa, car-nula.js), čierne, ŠPZ z fotky; motor 1.8 turbo je odhad, zvuk zo 4-valca Felicie
-  nula:{ name:'4nuly A3', label:'4NULY A3', kitFn:()=>nulaCarKit(), maxSpeed:60, power:5.2, nitro:5,
+  nula:{ name:'4nuly A3', label:'4nuly A3', kitFn:()=>nulaCarKit(), maxSpeed:60, power:5.2, nitro:5,
          rpmMax:6500, engine:'felicia', info:'1.8 20V turbo · 110 kW · max. 216 km/h',
          gears:[15.3,26.4,38.9,51.4,70] },   // 5 st. (m/s pri 6500 ot.); 5. predĺžený ako pri BMW
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
-  police:{ name:'Smola Patrícia – polícia', label:'POLÍCIA', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
+  police:{ name:'Smola Patrícia – polícia', label:'Polícia', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
          rpmMax:5800, engine:'diesel', paintEnv:.55, plate:'LV112PZ', plates:[[0,-.09,1.906, 0,-.3,.95],[0,.125,-1.936, 0,0,-1]],
          exhausts:[[-.45,.3,-1.95]], info:'' },
   // civilná Felicia (kópia modelu policajnej bez majáka a polepu) a traktor Zetor 7245 (model z farm.js)
-  felicia:{ name:'Smola Patrícia', label:'SMOLA PATRÍCIA', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
+  felicia:{ name:'Smola Patrícia', label:'Smola Patrícia', kitFn:()=>feliciaCarKit(), maxSpeed:43, power:3.4, nitro:4,
          rpmMax:4500, engine:'felicia', paintEnv:.55, info:'1.3 MPI · 50 kW · max. 155 km/h' },
-  zetor:{ name:'Traktor 7245', label:'TRAKTOR 7245', tag:'TRAKTOR', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
+  zetor:{ name:'Traktor 7245', label:'Traktor 7245', tag:'Traktor', kitFn:()=>zetorCarKit(), maxSpeed:11.5, power:2.3, nitro:2.5,
          rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' },
   // veľké stroje z NPC premávky (farm.js, trucks.js, buses.js) – rýchlosti a výkony sú herné odhady, nie údaje výrobcu
-  combine:{ name:'Kombajn Klas Medion 310', label:'KOMBAJN KLAS', tag:'KOMBAJN', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
+  combine:{ name:'Kombajn Klas Medion 310', label:'Kombajn Klas', tag:'Kombajn', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
          rpmMax:2300, engine:'zetor', info:'Medion 310 · lišta C 390 · max. 25 km/h' },
-  truck:{ name:'Kamión s návesom', label:'KAMIÓN', tag:'KAMIÓN', kitFn:()=>truckCarKit(), maxSpeed:25, power:2.3, mass:10, nitro:2.5,
+  truck:{ name:'Kamión s návesom', label:'Kamión', tag:'Kamión', kitFn:()=>truckCarKit(), maxSpeed:25, power:2.3, mass:10, nitro:2.5,
          rpmMax:2200, engine:'truck', info:'ťahač s plachtovým návesom · max. 90 km/h' },
-  bus:{ name:'Autobus Arriva', label:'AUTOBUS ARRIVA', tag:'AUTOBUS', kitFn:()=>busCarKit(), maxSpeed:23, power:2.4, mass:8, nitro:2.5,
+  bus:{ name:'Autobus Arriva', label:'Autobus Arriva', tag:'Autobus', kitFn:()=>busCarKit(), maxSpeed:23, power:2.4, mass:8, nitro:2.5,
          rpmMax:2300, engine:'truck', info:'prímestský autobus · 12,1 m · max. 80 km/h' }
 };
 let carKey='p307';
@@ -1082,7 +1082,7 @@ function useCar(key, quiet){
   const cl=document.querySelector('.card .car'); if(cl) cl.textContent=M.label;
   if(typeof armsAimOn==='function' && !M.armed) armsAimOn(false);   // zameriavač len vo vozidle so zbraňou (bvp.js)
   if(typeof vehHint==='function' && state!=='loading') vehHint();
-  if(!quiet) showMsg('🚗 '+M.name+' – '+M.info, 2200);
+  if(!quiet) showMsg(''+M.name+' – '+M.info, 2200);
   return true;
 }
 // náhradné procedurálne auto (keď sa model nedá načítať)

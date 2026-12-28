@@ -239,11 +239,11 @@ function samLaunch(S){
   S.piv.localToWorld(M.pos.copy(rd.at));
   if(S.kind==='rad') M.dir.set(0,1,0).applyQuaternion(wq).normalize();   // zvislý štart z kontajnera
   else M.dir.set(0,0,1).applyQuaternion(wq).normalize();                 // šikmo z rúry, striedavo vľavo/vpravo
-  if(S.ammo<=0) showMsg(S.kind==='rad'? '📡 Radarová batéria PVO vystrieľala všetky rakety' : '🎯 Batéria PVO krátkeho dosahu vystrieľala všetky rakety',1800);
+  if(S.ammo<=0) showMsg(S.kind==='rad'? 'Radarová batéria PVO vystrieľala všetky rakety' : 'Batéria PVO krátkeho dosahu vystrieľala všetky rakety',1800);
   M.on=true; M.t=0; M.V=K.ign? 32 : 45; M.lit=!K.ign; M.trailAcc=0; M.tgt='jet'; M.emit=0; M.other=false; M.site=S; M.K=K; M.tries=0; M.lostT=0; M.g.visible=true; M.g.position.copy(M.pos); M.g.quaternion.setFromUnitVectors(_sA.set(0,0,1),M.dir);
   const d=M.pos.distanceTo(JET.pos); jetSfx('launch', Math.max(.2,1-d/5000));
   samLaunchCloud(M,S); if(M.lit) samIgnite(M);
-  if(SAM.launchMsgT<=0){ showMsg('🚀 Odpálenie rakety PVO!',1300); SAM.launchMsgT=3; }
+  if(SAM.launchMsgT<=0){ showMsg('Odpálenie rakety PVO',1300); SAM.launchMsgT=3; }
 }
 function samBoom(pos,k){
   let B=SAM.booms.find(b=>!b.g.visible); if(!B){ B=jetMakeBoom(); SAM.booms.push(B); }
@@ -268,7 +268,7 @@ function samMissileStep(M,dt){
   // radarová raketa letí na odraz radaru batérie: bez kontaktu (batéria zničená, terén, notch) navádzanie stráca, po 1,2 s nadobro
   if(T && M.kind==='rad' && M.tgt==='jet'){ const S=M.site;
     if(S.alive && S.see) M.lostT=0;
-    else if((M.lostT+=dt)>1.2){ M.tgt=null; T=null; showMsg('📡 Radarová raketa stratila navádzanie',1100); }
+    else if((M.lostT+=dt)>1.2){ M.tgt=null; T=null; showMsg('Radarová raketa stratila navádzanie',1100); }
     else T=null; }   // krátky výpadok: letí rovno
   if(T && M.lit && M.t-(K.ign||0)>.25){
     _sA.copy(T.p).sub(M.pos); const d=_sA.length(), close=Math.max(250, M.V-T.v.dot(_sA)/Math.max(d,1)), tgo=Math.min(8,d/close);
@@ -288,7 +288,7 @@ function samMissileStep(M,dt){
   if(burning) samTrail(M,M.prev.x,M.prev.y,M.prev.z);
   if(boom){ M.on=false; M.g.visible=false; samBoom(M.pos, M.t>K.life? .8 : 1.3);
     if(JET.on && JET.crashT<=0 && JET.group.visible && M.pos.distanceTo(JET.pos)<SAM_KILL){
-      jetCrash(M.tgt==='jet'? '💥 Zostrelený protilietadlovou raketou!' : '💥 Zostrelený – raketa vybuchla pri klamnom cieli príliš blízko!'); } }
+      jetCrash(M.tgt==='jet'? 'Zostrelený protilietadlovou raketou' : 'Zostrelený – raketa vybuchla pri klamnom cieli príliš blízko'); } }
 }
 
 /* ---------- klamné ciele: dávka = 2 svetlice + 2 chaff z chvosta. Svetlice horia ~4 s a padajú, chaff je oblak kovových pásikov,
@@ -328,7 +328,7 @@ function samFlareSalvo(){
   const none=!ir && !rad, f=(ir || none) && JET.flares>0, c=(rad || none) && JET.chaff>0;
   SAM.flareCD=SAM_SALVO_CD; SAM.flareReload=0;
   if(!f && !c){ if(!SAM.flareMsg){ SAM.flareMsg=true;
-      showMsg(ir && !JET.flares? 'Svetlice minuté!' : rad && !JET.chaff? 'Chaff minutý!' : JET.arcade? 'Klamné ciele minuté – nové o chvíľu' : 'Klamné ciele minuté – doplnia sa na letisku',1600); } return; }
+      showMsg(ir && !JET.flares? 'Svetlice minuté' : rad && !JET.chaff? 'Chaff minutý' : JET.arcade? 'Klamné ciele minuté – nové o chvíľu' : 'Klamné ciele minuté – doplnia sa na letisku',1600); } return; }
   SAM.cmQ=[{ t:0, f, c }, { t:.15, f, c }]; SAM.cmT=0;
 }
 // jeden pár z výmetníc hore na trupe medzi kýlmi (BVP-30-26M): náboje letia nahor a mierne do strán, potom padajú za stíhačkou
@@ -349,8 +349,8 @@ function samCmPair(wantF, wantC){
   }
   for(const M of SAM.mis){ if(!M.on || M.tgt!=='jet' || M.t<.3) continue;
     const p=samDecoyChance(M,hasF,hasC); M.tries++;
-    if(Math.random()<p){ if(M.kind==='ir'){ M.tgt=decF[Math.random()*decF.length|0]; showMsg('✨ Tepelná raketa odlákaná svetlicou',1200); }
-      else { M.tgt=decC[Math.random()*decC.length|0]; showMsg('📡 Radarová raketa odlákaná chaffom',1200); } } }
+    if(Math.random()<p){ if(M.kind==='ir'){ M.tgt=decF[Math.random()*decF.length|0]; showMsg('Tepelná raketa odlákaná svetlicou',1200); }
+      else { M.tgt=decC[Math.random()*decC.length|0]; showMsg('Radarová raketa odlákaná chaffom',1200); } } }
   samFlarePop();
 }
 // chaff: oblak drobných kovových pásikov (body), trblieta sa, rozplýva sa
@@ -404,7 +404,7 @@ function samUpdate(dt){
   const alive=JET.crashT<=0 && JET.group.visible && !(typeof BOOM!=='undefined' && BOOM.on);
   // vstup do LZP1: upozornenie, po SAM_GRACE s paľba; po opustení ešte SAM_HOSTILE s
   const inside=alive && !misCleared() && samInLzp(JET.pos.x,JET.pos.y-(JET.gearH||2),JET.pos.z);
-  if(inside){ if(!SAM.inside){ SAM.inside=true; if(!SAM.hostile){ SAM.grace=SAM_GRACE; showMsg('⚠️ Vletel si do zakázaného priestoru LZP1 Mochovce – opusti ho!',2600); } }
+  if(inside){ if(!SAM.inside){ SAM.inside=true; if(!SAM.hostile){ SAM.grace=SAM_GRACE; showMsg('Vletel si do zakázaného priestoru LZP1 Mochovce – opusti ho',2600); } }
     if(!SAM.hostile && (SAM.grace-=dt)<=0) SAM.hostile=true; SAM.hostT=SAM_HOSTILE; }
   else { SAM.inside=false; if(SAM.hostile && (SAM.hostT-=dt)<=0){ SAM.hostile=false; showMsg('PVO Mochovce prestala paľbu',1400); } }
   if(!alive){ SAM.inside=false; }
@@ -413,7 +413,7 @@ function samUpdate(dt){
   if(keys['KeyF'] && state==='drive' && JET.on && JET.type==='mig' && SAM.flareCD<=0) samFlareSalvo();
   if(SAM.cmQ && SAM.cmQ.length){ SAM.cmT+=dt; while(SAM.cmQ.length && SAM.cmQ[0].t<=SAM.cmT){ const q=SAM.cmQ.shift(); if(JET.crashT<=0) samCmPair(q.f,q.c); } }   // séria párov
   if(JET.arcade && JET.type==='mig' && JET.flares!==undefined && JET.flares<=0 && JET.chaff<=0 && JET.crashT<=0 && (SAM.flareReload=(SAM.flareReload||0)+dt)>5){
-    JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false; showMsg('✨ Svetlice a chaff doplnené',1100); }
+    JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false; showMsg('Svetlice a chaff doplnené',1100); }
   // batérie: radar sleduje, po 1,5 s sledovania odpálenie (najviac SAM_MAXAIR rakiet vo vzduchu)
   let inAir=0; for(const M of SAM.mis) if(M.on && M.tgt==='jet') inAir++;
   SAM.tracking=false;
@@ -447,7 +447,7 @@ function samUpdate(dt){
     if(engage && S.track>(S.trackNeed||(S.trackNeed=1.5+Math.random()*2)) && S.cd<=0 && SAM.gap<=0 && inAir<SAM_MAXAIR && S.ammo>0){ samLaunch(S); inAir++; S.cd=S.K.reload+Math.random()*4; S.trackNeed=0; SAM.gap=2+Math.random()*3; }
   }
   // hláška pri strate radarového kontaktu (len keď ho predtým mal aspoň jeden radar)
-  if(SAM.hostile && alive){ if(SAM.tracking) SAM.wasTracked=true; else if(SAM.wasTracked){ SAM.wasTracked=false; if(!SAM.sites.some(S=>S.quiet>0)) showMsg('📡 Radary PVO ťa stratili – drž sa nízko za terénom',1600); } }
+  if(SAM.hostile && alive){ if(SAM.tracking) SAM.wasTracked=true; else if(SAM.wasTracked){ SAM.wasTracked=false; if(!SAM.sites.some(S=>S.quiet>0)) showMsg('Radary PVO ťa stratili – drž sa nízko za terénom',1600); } }
   else SAM.wasTracked=false;
   for(const M of SAM.mis) if(M.on) samMissileStep(M,dt);
   for(const F of SAM.flares) if(F.on) samFlareStep(F,dt);

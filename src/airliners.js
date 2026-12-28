@@ -218,7 +218,7 @@ function alnTrail(F,k,c,fade,P,C,L){
 function alnHit(){
   pmgStep(state==='drive'? Math.min(.05,ALN.dt||0) : 0);
   if(!JET.on || JET.ground || JET.crashT>0) return;
-  const F=alnAt(JET.pos,3); if(F){ alnKill(F); jetCrash('💥 Zrážka s dopravným lietadlom '+F.call); }
+  const F=alnAt(JET.pos,3); if(F){ alnKill(F); jetCrash('Zrážka s dopravným lietadlom '+F.call); }
 }
 const _alQ=new THREE.Quaternion(), _alR=new THREE.Quaternion();
 // letiace lietadlo, ktorého trup alebo krídla (+ m metrov) obsahujú bod p
@@ -292,7 +292,7 @@ function alnMapDraw(g,s,rot,R,big){
   for(const F of ALN.act){ if(!F.vis) continue; const x=(F.pos.x-car.x)*s, z=(F.pos.z-car.z)*s; if(Math.hypot(x,z)>R) continue;
     g.save(); g.translate(x,z); g.save(); g.rotate(Math.PI-F.h); const k=big? 1.5 : 1; g.scale(k,k);   // F.h: 0 = juh (+z)
     g.beginPath(); for(const [a,b] of [[0,-7],[1.2,-3],[7,1.5],[7,3],[1.2,1.2],[1,5],[3,6.8],[-3,6.8],[-1,5],[-1.2,1.2],[-7,3],[-7,1.5],[-1.2,-3]]) g.lineTo(a,b); g.closePath(); g.stroke(); g.fill(); g.restore();
-    if(big){ g.rotate(-rot); g.font='600 11px Segoe UI, sans-serif'; g.textAlign='left'; g.textBaseline='middle'; g.lineWidth=3; const t=[alnName(F),F.leg? F.leg.join(' → ') : ALN_TYPE[F.type][0]]; t.forEach((q,i)=>{ g.strokeText(q,14,i*13-6); g.fillText(q,14,i*13-6); }); g.lineWidth=1.4; }
+    if(big){ g.rotate(-rot); g.font='600 11px Barlow, Segoe UI, sans-serif'; g.textAlign='left'; g.textBaseline='middle'; g.lineWidth=3; const t=[alnName(F),F.leg? F.leg.join(' → ') : ALN_TYPE[F.type][0]]; t.forEach((q,i)=>{ g.strokeText(q,14,i*13-6); g.fillText(q,14,i*13-6); }); g.lineWidth=1.4; }
     g.restore(); }
   g.restore();
 }

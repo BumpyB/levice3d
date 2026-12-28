@@ -31,7 +31,7 @@ function retroInit(){
 }
 function retroSet(on, quiet){
   RETRO.on=!!on; RETRO.css=null; retroCssSync(false);
-  if(!quiet && typeof showMsg==='function') showMsg(RETRO.on? '🎞️ Retro filter – pohľadnica zo socializmu' : 'Retro filter vypnutý',1400);
+  if(!quiet && typeof showMsg==='function') showMsg(RETRO.on? 'Retro filter – pohľadnica zo socializmu' : 'Retro filter vypnutý',1400);
 }
 // CSS retro zapnúť/vypnúť len pri zmene (na mobile je vypnuté, kým kreslí WebGL; výber vozidla a načítavanie ostávajú na CSS)
 function retroCssSync(gl){

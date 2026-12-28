@@ -14,7 +14,7 @@ function qualLevels(){ return QUAL_LV||(QUAL_LV= IS_TOUCH? {
   low :{ load:800,  fog:700, jet:2000, far:6000, peds:110, cars:6,  cyc:12, px:1,   shadow:0, map:1024, tree:160 },
   mid :{ load:1100, fog:850, jet:3000, far:9000, land:6000, ext:1500, peds:200, cars:10, cyc:22, px:1.5, shadow:2, map:1024, tree:240 },
   high:{ load:1300, fog:950, jet:4000, far:14000, land:9000, ext:2100, peds:280, cars:14, cyc:30, px:2,   shadow:2, map:2048, tree:320 } }); }
-const QUAL_NAMES=[['low','NÍZKA','plynulejšie, bez tieňov'],['mid','STREDNÁ','vyvážená'],['high','VYSOKÁ','najkrajšia']];
+const QUAL_NAMES=[['low','Nízka','plynulejšie, bez tieňov'],['mid','Stredná','vyvážená'],['high','Vysoká','najkrajšia']];
 const QUAL={ key:null };
 function qual(){
   if(!QUAL.key){ let k=null; try{ k=localStorage.getItem('levice3dKvalita'); }catch(e){} QUAL.key= k && qualLevels()[k]? k : IS_TOUCH? (navigator.deviceMemory<=4? 'low' : 'mid') : 'high'; }   // telefón s najviac 4 GB pamäte začína na nízkej

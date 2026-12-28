@@ -4,7 +4,7 @@
    Riadenie: A/D otáča pásmi aj na mieste. Myš (klik zamkne kurzor) mieri vežou, ľavé tlačidlo / J strieľa, pravé priblíži,
    Q alebo 1–3 mení zbraň. Vozidlo pláva, pneumatiky nemá a bežné autá odtlačí alebo rozdrví. */
 const BVP={ K:null, park:[], ty:0, gp:0, w:0, cd:0, rel:0, am:[120,600,4], max:[120,600,4], relT:[5,6,9], track:[0,0], v:[0,0], rec:0, alarm:0, crushT:0, spd:0, loop:null };
-const BVP_W=[{ n:'Kanón 30 mm', i:'💥', rate:5, v:960, dmg:7, blast:2.6, spr:.003 },{ n:'Guľomet 7,62', i:'🔫', rate:12, v:855, dmg:1.5, blast:0, spr:.006 },{ n:'Riadená strela', i:'🚀', rate:.4, v:95, dmg:70, blast:8, spr:0 }];
+const BVP_W=[{ n:'Kanón 30 mm', rate:5, v:960, dmg:7, blast:2.6, spr:.003 },{ n:'Guľomet 7,62', rate:12, v:855, dmg:1.5, blast:0, spr:.006 },{ n:'Riadená strela', rate:.4, v:95, dmg:70, blast:8, spr:0 }];
 CAR_MODELS.bvp={ name:'BVP-2', label:'BVP-2', tag:'BVP', kitFn:()=>bvpCarKit(), maxSpeed:18, power:3.4, nitro:3, grassK:.05, mass:13, armor:7, ht:2.2, amph:true, armed:'bvp', rpmMax:2400, engine:'truck', info:'pásové vozidlo s kanónom 30 mm · myš mieri, ľavé tlačidlo strieľa, Q mení zbraň · pláva' };
 
 /* ---------- model ---------- */
@@ -82,7 +82,7 @@ function bvpDrive(dt){
 // auto z premávky pod pásmi: ostane sploštený vrak, cez ktorý BVP prejde (rescueCollide ho vynechá)
 function bvpSquash(b){
   const C=b.o, W=C.g && !C.kit && rescueWreck([C.g],{ x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl||2, hw:C.hw||.85, ht:.7 },0); if(!W) return false;
-  for(const c of W.g.children) c.scale.y*=.4; W.flat=true; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); thud(1,'heavy'); look.shake=Math.max(look.shake||0,.35); showMsg('🚜 Auto ostalo pod pásmi',1500); return true;
+  for(const c of W.g.children) c.scale.y*=.4; W.flat=true; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); thud(1,'heavy'); look.shake=Math.max(look.shake||0,.35); showMsg('Auto ostalo pod pásmi',1500); return true;
 }
 // drvenie áut, ktorým sa dostane pred vaňu
 function bvpCrush(dt){
@@ -100,7 +100,7 @@ function bvpTick(dt){
   armsAimPoint(_bvA,900,9,B.w===2? 0 : BVP_W[B.w].v); M.tur.getWorldPosition(_bvB); const dx=_bvA.x-_bvB.x, dz=_bvA.z-_bvB.z, dy=_bvA.y-_bvB.y-.2, wantY=angWrap(car.h-Math.atan2(dz,dx)), wantP=Math.max(-.12,Math.min(1.1,Math.atan2(dy,Math.hypot(dx,dz))+carTilt.p*-Math.cos(wantY))), dY=angWrap(wantY-B.ty), mx=dt*2.1;
   B.ty+=Math.max(-mx,Math.min(mx,dY)); B.gp+=Math.max(-mx,Math.min(mx,wantP-B.gp)); B.rec=Math.max(0,B.rec-dt*6); M.tur.rotation.y=B.ty; M.gun.rotation.x=-B.gp; M.gun.position.z=.82-.09*B.rec;
   const W=BVP_W[B.w]; if(AIM.fire && B.cd<=0 && B.rel<=0 && B.am[B.w]>0) bvpFire(W,Math.abs(dY)<.06); if(B.am[B.w]<=0 && B.rel<=0) B.rel=B.relT[B.w];
-  armsHud(W.i+' '+W.n+(B.rel>0? ' · nabíjam '+Math.ceil(B.rel)+' s' : ' · '+B.am[B.w])+(ARMS.lock? ' · 🎯 vrtuľník' : ''));
+  armsHud(W.n+(B.rel>0? ' · nabíjam '+Math.ceil(B.rel)+' s' : ' · '+B.am[B.w])+(ARMS.lock? ' · vrtuľník' : ''));
 }
 function bvpFire(W, onAim){
   const B=BVP, M=B.K, mz=M.muz[B.w]; B.cd=1/W.rate; B.am[B.w]--; mz.getWorldPosition(_bvB); if(onAim) _bvC.subVectors(_bvA,_bvB).normalize(); else{ mz.getWorldDirection(_bvC); }
@@ -115,7 +115,7 @@ function bvpWeapon(d){ const B=BVP; B.w= typeof d==='string'? Math.max(0,Math.mi
 
 /* ---------- mierenie myšou vo vozidle so zbraňou (BVP, vrtuľník) ---------- */
 const AIM={ on:false, lo:-.6, hi:1.1, y:0, p:-.06, fire:false, zoom:false, zk:0, msg:'' };
-function armsAimOn(on, tip){ if(AIM.on===on) return; AIM.on=on; AIM.fire=AIM.zoom=false; document.body.classList.toggle('armedVeh',on); if(on){ AIM.y=car.h; armsInit(); if(!IS_TOUCH) showMsg(tip||'🖱️ Klikni do hry – myš mieri, ľavé tlačidlo strieľa, Q mení zbraň',3800); } else if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
+function armsAimOn(on, tip){ if(AIM.on===on) return; AIM.on=on; AIM.fire=AIM.zoom=false; document.body.classList.toggle('armedVeh',on); if(on){ AIM.y=car.h; armsInit(); if(!IS_TOUCH) showMsg(tip||'Klikni do hry – myš mieri, ľavé tlačidlo strieľa, Q mení zbraň',3800); } else if(document.pointerLockElement && document.exitPointerLock) document.exitPointerLock(); }
 function armsHud(s){ const e=document.getElementById('footAmmo'); if(e && AIM.msg!==s) e.textContent=AIM.msg=s; const a=document.getElementById('footAim'); if(a) a.classList.toggle('hit',ARMS.hitT>0); }
 (()=>{ const cv=document.getElementById('game'), ok=()=>AIM.on && state==='drive' && !ASK.on && !FOOT.on && !JET.on, locked=()=>document.pointerLockElement===cv;
   cv.addEventListener('mousedown',e=>{ if(!ok() || IS_TOUCH) return; look.drag=false; if(!locked()){ try{ const r=cv.requestPointerLock(); if(r && r.catch) r.catch(()=>{}); }catch(_){} if(!wbdOn()) return; } if(e.button===0) AIM.fire=true; else if(e.button===2) AIM.zoom=true; });

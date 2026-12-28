@@ -48,8 +48,8 @@ async function voxPlay(who, text, o){
 function voxStop(){ for(const k of ['src','nz']) if(VOX[k]){ try{ VOX[k].onended=null; VOX[k].stop(); }catch(_){} VOX[k]=null; } }      // nz = šum vysielačky
 /* ---------- titulky ---------- */
 function voxSubInit(){
-  const st=document.createElement('style'); st.textContent=`#voxSub{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);max-width:min(860px,86vw);text-align:center;font:500 20px/1.38 system-ui,"Segoe UI",sans-serif;color:#fff;background:rgba(8,12,18,.66);padding:7px 16px 9px;border-radius:9px;text-shadow:0 1px 2px #000;pointer-events:none;opacity:0;transition:opacity .16s;z-index:61}
-#voxSub.on{opacity:1}#voxSub b{color:#ffd05a;font-weight:700;margin-right:7px}body.touch #voxSub{font-size:15px;bottom:4%;max-width:46vw}body.touch.armedVeh:not(.stoCine) #voxSub,body.touch.foot:not(.stoCine) #voxSub{bottom:calc(4% + 40px)}@media(max-width:560px){body.touch:not(.stoCine) #voxSub,body.touch.armedVeh:not(.stoCine) #voxSub,body.touch.foot:not(.stoCine) #voxSub{bottom:276px;max-width:72vw}}body.stoCine #voxSub{bottom:2.6vh;background:none;max-width:min(1180px,94vw);font-size:min(20px,2.6vh)}`;
+  const st=document.createElement('style'); st.textContent=`#voxSub{position:absolute;left:50%;bottom:7%;transform:translateX(-50%);max-width:min(860px,86vw);text-align:center;font:500 20px/28px Barlow,system-ui,"Segoe UI",sans-serif;color:#fff;background:rgba(24,25,27,.76);padding:8px 16px;border-radius:12px;text-shadow:0 1px 2px #000;pointer-events:none;opacity:0;transition:opacity .16s;z-index:61}
+#voxSub.on{opacity:1}#voxSub b{color:#ffd23f;font-weight:500;margin-right:8px}body.touch #voxSub{line-height:1.38;font-size:15px;bottom:4%;max-width:46vw}body.touch.armedVeh:not(.stoCine) #voxSub,body.touch.foot:not(.stoCine) #voxSub{bottom:calc(4% + 40px)}@media(max-width:560px){body.touch:not(.stoCine) #voxSub,body.touch.armedVeh:not(.stoCine) #voxSub,body.touch.foot:not(.stoCine) #voxSub{bottom:276px;max-width:72vw}}body.stoCine #voxSub{bottom:2.6vh;background:none;max-width:min(1180px,94vw);font-size:min(20px,2.6vh);line-height:1.38}`;
   document.head.appendChild(st); VOX.sub=document.createElement('div'); VOX.sub.id='voxSub'; document.body.appendChild(VOX.sub);
 }
 function voxSub(name, text, t){ if(!VOX.sub) voxSubInit(); VOX.sub.innerHTML=(name? '<b>'+name+'</b>' : '')+text; VOX.sub.classList.add('on'); VOX.subT=t; }
@@ -75,5 +75,5 @@ function voxPolice(dt){
   if(!POLICE.on || state!=='drive'){ VOXP.t=Math.min(VOXP.t,2.2); return; } VOXP.t-=dt; if(VOXP.t>0 || VOX.src) return;
   let U=null, bd=130; for(const q of POLICE.units){ const d=Math.hypot(q.x-car.x,q.z-car.z); if(d<bd){ bd=d; U=q; } } const heli=HELI.on && HELI.phase==='chase' && HELI.dist<160 && Math.random()<.3; if(!U && !heli){ VOXP.t=1; return; }
   const L=POLICE.lines && !heli? POLICE.lines : heli? VOX_POLH : FOOT.on? (POLICE.caught? VOX_POLF.slice(0,3) : VOX_POLF) : bmxOn() && Math.random()<.6? VOX_POLB : VOX_POL; let s; do s=pick(L); while(s===VOXP.last && L.length>1); VOXP.last=s; VOXP.t=5.5+Math.random()*5;
-  voxPlay(heli? 'pol2' : 'pol'+(U.vx0??(U.vx0=Math.random()*3|0)),s,{ fx:'amp', at:heli? HELI : U, ref:34, vol:1.15 }); voxSub(heli? '🚁 POLÍCIA' : '📢 POLÍCIA',s,voxLen(s)+.4);
+  voxPlay(heli? 'pol2' : 'pol'+(U.vx0??(U.vx0=Math.random()*3|0)),s,{ fx:'amp', at:heli? HELI : U, ref:34, vol:1.15 }); voxSub(heli? 'Polícia · vrtuľník' : 'Polícia · amplión',s,voxLen(s)+.4);
 }

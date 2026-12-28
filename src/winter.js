@@ -9,7 +9,7 @@
 // Bez voľby hráča rozhoduje kalendár: december až február zima. ?zima / ?leto prebije voľbu bez zápisu.
 const ZIM={ on:false, uSnow:{ value:0 }, seen:new WeakSet(), only:[], kits:null, tex:null, fall:null, t:0 };
 ZIM.on=LV.zima;   // rozhoduje loadVideoSeason (load-video.js), lebo podľa obdobia sa vyberajú už zábery pri načítaní
-const ZIM_NAMES=[['leto','LETO','zelené stromy a tráva'],['zima','ZIMA','sneh, šmykľavé cesty a stromy bez lístia']];
+const ZIM_NAMES=[['leto','Leto','zelené stromy a tráva'],['zima','Zima','sneh, šmykľavé cesty a stromy bez lístia']];
 function zimSet(on){
   ZIM.on=LV.zima=!!on; menuMusicSeason(); musicSeason(); try{ localStorage.setItem('levice3dSezona',on? 'zima' : 'leto'); }catch(e){}
   for(const o of ZIM.only) o.visible=ZIM.on;

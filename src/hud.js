@@ -14,8 +14,8 @@ function showPlace(t){ elBig.textContent=t; elBig.classList.add('show');
 let placeShown=null, placeCand=null, placeT=0;
 function placeName(){
   const w=WORLD;
-  if(w.castle && Math.hypot(car.x-w.castle.cx, car.z-w.castle.cz)<55) return '🏰 '+(w.castle.name||'Levický hrad');
-  if(w.fountain && Math.hypot(car.x-w.fountain.x, car.z-w.fountain.z)<40) return '⛲ Námestie hrdinov';
+  if(w.castle && Math.hypot(car.x-w.castle.cx, car.z-w.castle.cz)<55) return (w.castle.name||'Levický hrad');
+  if(w.fountain && Math.hypot(car.x-w.fountain.x, car.z-w.fountain.z)<40) return 'Námestie hrdinov';
   const nr=curRoad;
   if(nr && nr.d<nr.seg.hw+3) return nr.seg.name || 'bezmenná ulica';
   return placeShown;
@@ -25,7 +25,7 @@ function updatePlace(dt){
   if(n!==placeCand){ placeCand=n; placeT=0; }
   placeT+=dt;
   if(placeCand && placeCand!==placeShown && placeT>.7){
-    placeShown=placeCand; elStreet.textContent=placeShown.replace(/^(🏰|⛲) /u,'');
+    placeShown=placeCand; elStreet.textContent=placeShown;
     if(placeShown!=='bezmenná ulica') showPlace(placeShown);
   }
 }
@@ -177,7 +177,7 @@ function renderMini(){
   const k=Math.min((ax>0?(W-12-cx):(cx-12))/(Math.abs(ax)||1e-6), (az>0?(H-12-cy):(cy-12))/(Math.abs(az)||1e-6));
   const sx=cx+ax*k, sy=cy+az*k;
   mctx.fillStyle='rgba(20,26,36,.85)'; mctx.beginPath(); mctx.arc(sx,sy,8,0,Math.PI*2); mctx.fill();
-  mctx.fillStyle='#fff'; mctx.font='700 11px Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='middle';
+  mctx.fillStyle='#fff'; mctx.font='700 11px Barlow, Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='middle';
   mctx.fillText('S',sx,sy+.5);
   miniScaleBar(s, H);
 }
@@ -194,19 +194,19 @@ function miniScaleBar(s, H, ctx, maxPx){
   const L=m*s, x=10, y=H-12;
   mctx.fillStyle='rgba(20,26,36,.75)'; mctx.fillRect(x-4,y-15,L+8+34,21);
   mctx.strokeStyle='#fff'; mctx.lineWidth=2; mctx.beginPath(); mctx.moveTo(x,y-4); mctx.lineTo(x,y); mctx.lineTo(x+L,y); mctx.lineTo(x+L,y-4); mctx.stroke();
-  mctx.fillStyle='#fff'; mctx.font='700 10px Segoe UI, sans-serif'; mctx.textAlign='left'; mctx.textBaseline='middle';
+  mctx.fillStyle='#fff'; mctx.font='700 10px Barlow, Segoe UI, sans-serif'; mctx.textAlign='left'; mctx.textBaseline='middle';
   mctx.fillText(m>=1000? (m/1000)+' km' : m+' m', x+L+5, y-3);
 }
 // pri stíhačke: názvy obcí (vodorovne, nezávisle od otočenia mapy), letisko a Mochovce
 function miniFarMarks(mctx, s, rot, R){
   if(typeof VILLAGE_FLY!=='undefined' && !VILLAGE_FLY.list && typeof villageFlyInit==='function') villageFlyInit();
   const pts=[]; for(const P of (typeof VILLAGE_FLY!=='undefined' && VILLAGE_FLY.list)||[]) if(P.kind==='village'||P.kind==='town') pts.push([P.x,P.z,P.name,P.kind==='town']);
-  if(typeof LZT!=='undefined' && LZT.built){ const R=lztLL(LZT_RWY); pts.push([(R[0].x+R[1].x)/2,(R[0].z+R[1].z)/2,'✈ letisko',true]); }
-  if(typeof MOCH!=='undefined' && MOCH.towers.length) pts.push([MOCH.towers[0].x,MOCH.towers[0].z,'☢ Mochovce',true]);
+  if(typeof LZT!=='undefined' && LZT.built){ const R=lztLL(LZT_RWY); pts.push([(R[0].x+R[1].x)/2,(R[0].z+R[1].z)/2,'Letisko',true]); }
+  if(typeof MOCH!=='undefined' && MOCH.towers.length) pts.push([MOCH.towers[0].x,MOCH.towers[0].z,'Mochovce',true]);
   for(const [x,z,name,big] of pts){ const dx=(x-car.x)*s, dz=(z-car.z)*s; if(dx*dx+dz*dz>R*R) continue;
     mctx.save(); mctx.translate(dx,dz); mctx.rotate(-rot);
     mctx.fillStyle='#333'; mctx.beginPath(); mctx.arc(0,0,big? 2.6 : 2,0,Math.PI*2); mctx.fill();
-    mctx.font=(big?'700 10px':'600 9px')+' Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='bottom';
+    mctx.font=(big?'700 10px':'600 9px')+' Barlow, Segoe UI, sans-serif'; mctx.textAlign='center'; mctx.textBaseline='bottom';
     mctx.lineWidth=3; mctx.strokeStyle='rgba(255,255,255,.85)'; mctx.strokeText(name,0,-3); mctx.fillStyle='#1d2430'; mctx.fillText(name,0,-3);
     mctx.restore(); }
 }
@@ -259,9 +259,9 @@ function renderBigMap(){
   g.strokeStyle='rgba(255,255,255,.35)'; g.lineWidth=1.5; g.beginPath(); g.roundRect? g.roundRect(X0,Y0,W,H,14) : g.rect(X0,Y0,W,H); g.stroke();
   // popisky: sever, mierka, nápoveda
   g.fillStyle='rgba(20,26,36,.85)'; g.beginPath(); g.arc(cx,Y0+18,11,0,Math.PI*2); g.fill();
-  g.fillStyle='#fff'; g.font='700 13px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('S',cx,Y0+18.5);
+  g.fillStyle='#fff'; g.font='700 13px Barlow, Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText('S',cx,Y0+18.5);
   g.save(); g.translate(X0+6,Y0); miniScaleBar(s, H-4, g, 120); g.restore();
-  g.font='600 12px Segoe UI, sans-serif'; g.textAlign='right'; g.textBaseline='bottom';
+  g.font='600 12px Barlow, Segoe UI, sans-serif'; g.textAlign='right'; g.textBaseline='bottom';
   const tip=IS_TOUCH? 'ťukni na minimapu – zavrieť' : 'pusti Tab – zavrieť';
   const tw=g.measureText(tip).width; g.fillStyle='rgba(20,26,36,.75)'; g.fillRect(X0+W-tw-22,Y0+H-28,tw+14,21);
   g.fillStyle='#e6edf5'; g.fillText(tip,X0+W-14,Y0+H-11);

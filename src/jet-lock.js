@@ -68,7 +68,7 @@ function jetLockUpdate(dt){
   if(!best){ L.cand=null; L.t=0; return; }
   if(jetLockSame(best,L.cand)) L.t+=dt; else { L.cand=best; L.t=0; }
   if((L.beepT-=dt)<=0){ L.beepT=.22; jetLockTone('seek'); }
-  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? '🔒 Zamknuté na slnko – tepelná hlavica 🔥' : L.T.kind==='sam'? (L.T.arm? '🔒 Zamknutý vysielajúci radar' : '🔒 Zamknutá batéria PVO') : '🔒 Cieľ zamknutý',1000); }
+  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? 'Zamknuté na slnko – tepelná hlavica ' : L.T.kind==='sam'? (L.T.arm? 'Zamknutý vysielajúci radar' : 'Zamknutá batéria PVO') : 'Cieľ zamknutý',1000); }
 }
 // HUD: štvorec okolo cieľa (pri hľadaní sa sťahuje), pri zámku červený kosoštvorec; vráti true, ak je zamknuté (zameriavač sa sfarbí na červeno)
 function jetLockDraw(g, C){
@@ -125,4 +125,4 @@ function jetWreckNear(x,y,z){
   const mw=misWreckNear(x,y,z); if(mw) what=mw;   // lietadlo alebo dron z misie
   return what;
 }
-const JET_WRECK_MSG={ air:'🎯 Zásah – lietadlo zostrelené!', rescue:'🎯 Zásah – vozidlo záchranárov zničené!', police:'🎯 Zásah – policajné auto zničené!', traffic:'🎯 Zásah – auto zničené!', truck:'🎯 Zásah – kamión zničený!', bus:'🎯 Zásah – autobus zničený!', train:'🎯 Zásah – vlak zničený!', farm:'🎯 Zásah stroja!', sam:'🎯 Zásah – batéria PVO zničená!' };
+const JET_WRECK_MSG={ air:'Zásah – lietadlo zostrelené', rescue:'Zásah – vozidlo záchranárov zničené', police:'Zásah – policajné auto zničené', traffic:'🎯 Zásah – auto zničené', truck:'Zásah – kamión zničený', bus:'Zásah – autobus zničený', train:'Zásah – vlak zničený', farm:'Zásah stroja', sam:'Zásah – batéria PVO zničená' };

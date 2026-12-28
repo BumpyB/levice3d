@@ -388,11 +388,11 @@ function waterCarTick(dt){
     const k=Math.min(1.6, depth/.8), damp=Math.exp(-dt*(.1+3*k*k)*Math.min(1,sp/4+.3));   // brodenie potokom (0,35 m) ~13 km/h, jazero takmer stojí (lineárny odpor dával v potoku len 5 km/h)
     car.vx*=damp; car.vz*=damp;
     if(sp>1.5) waterSpray(dt, lvl, sp, depth);
-    if(depth>.9 && depth<=1.1 && (!WATER.deepMsg || performance.now()-WATER.deepMsg>6000)){ WATER.deepMsg=performance.now(); showMsg('🌊 Auto je v hlbokej vode – cúvaj späť', 2200); }
+    if(depth>.9 && depth<=1.1 && (!WATER.deepMsg || performance.now()-WATER.deepMsg>6000)){ WATER.deepMsg=performance.now(); showMsg('Auto je v hlbokej vode – cúvaj späť', 2200); }
   }
   // voda nad kapotou (Hron, hlboké miesto) – motor zhasne, po chvíli späť na cestu
   car.wDrown=depth>1.1? (car.wDrown||0)+dt : 0;
-  if(car.wDrown>2.2){ car.wDrown=0; showMsg('🌊 Auto sa utopilo – odtiahnuté späť na cestu', 2600); if(typeof resetCar==='function') resetCar(); }
+  if(car.wDrown>2.2){ car.wDrown=0; showMsg('Auto sa utopilo – odtiahnuté späť na cestu', 2600); if(typeof resetCar==='function') resetCar(); }
   waterSprayTick(dt);
 }
 // špliechanie: jeden systém bodov (vopred, bez svetiel), kvapky letia od kolies a padajú

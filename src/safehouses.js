@@ -106,7 +106,7 @@ function updateSafeHouses(dt){
       const front=on && q.f<.6 && q.f>-(13+v*.6) && Math.abs(q.s)<3.4+Math.max(0,-q.f)*.42, fit=safeFits(g);
       if(inside) inG=g; else if(!door) g.rel=false; if(w && !foot) safeAssist(g,q,dt);
       g.tg= g.lock? 0 : inside? (g.rel? 1 : 0) : door && (fit || g.k>0) || front && fit? 1 : 0;
-      if(front && !fit && chase && v<7 && S.msgT<=0){ S.msgT=9; showMsg('🏠 Toto vozidlo sa do garáže nezmestí – choď dnu pešo',2600); }
+      if(front && !fit && chase && v<7 && S.msgT<=0){ S.msgT=9; showMsg('Toto vozidlo sa do garáže nezmestí – choď dnu pešo',2600); }
     }
     if(g.k!==g.tg && state!=='paused'){ const was=g.k; g.k=g.tg>g.k? Math.min(g.tg,g.k+dt/1.05) : Math.max(g.tg,g.k-dt/1.25); safeGatePose(g); safeSound(g,was===0 || was===1,g.k===g.tg); }
   }
@@ -121,9 +121,9 @@ function safeBackWall(g){
 function safeInside(dt, live){
   const S=SAFE_HIDE, g=S.g; if(!live) return; if(!g || g.k>0){ if(!g || !g.rel) S.t=0; if(g) S.mv=safeMoveKey(); return; }
   S.t+=dt; const el=document.getElementById('chase'), mv=safeMoveKey();
-  if(POLICE.on){ el.classList.add('on'); el.textContent='🏠 Ukrývaš sa – '+Math.max(0,S.NEED-S.t).toFixed(1)+' s'; if(S.t<S.NEED) return;
-    hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0'; stopPolice(); S.done=true; safeRepair(); showMsg('🏠 Si v bezpečí. '+safeOutTxt(),3600); S.mv=true; return; }
-  if(S.t>.7 && !S.done){ S.done=true; showMsg((safeRepair()? '🔧 Vozidlo je opravené. ' : '🏠 ')+safeOutTxt(),2800); }
+  if(POLICE.on){ el.classList.add('on'); el.textContent='Ukrývaš sa – '+Math.max(0,S.NEED-S.t).toFixed(1)+' s'; if(S.t<S.NEED) return;
+    hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0'; stopPolice(); S.done=true; safeRepair(); showMsg('Si v bezpečí. '+safeOutTxt(),3600); S.mv=true; return; }
+  if(S.t>.7 && !S.done){ S.done=true; showMsg((safeRepair()? 'Vozidlo je opravené. ' : '')+safeOutTxt(),2800); }
   if(S.t>.4 && mv && !S.mv) S.fc=false; if(FOOT.on? mv && !S.fc && safeLocal(g,car.x,car.z).f<2.6 : S.t>.4 && mv && !S.mv) g.rel=true; S.mv=mv;      // nové stlačenie, nie plyn držaný ešte z príchodu; pešo až pri bráne
 }
 function safeOutTxt(){ return FOOT.on? 'Keď pôjdeš k bráne, otvorí sa.' : 'Keď sa pohneš, brána sa otvorí.'; }

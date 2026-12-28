@@ -76,7 +76,7 @@ function physics(dt) {
   }
   else {
     NITRO.tank = Math.min(1, NITRO.tank + dt / NITRO.recharge);
-    if (NITRO.locked && NITRO.tank >= 1) { NITRO.locked = false; showMsg(IS_TOUCH ? '🔥 Nitro pripravené' : '🔥 Nitro pripravené (ľavý Shift)', 1300); }
+    if (NITRO.locked && NITRO.tank >= 1) { NITRO.locked = false; showMsg(IS_TOUCH ? 'Nitro pripravené' : 'Nitro pripravené (ľavý Shift)', 1300); }
   }
   if (hb) { acc -= Math.sign(f) * Math.min(Math.abs(f) / dt, 5 * G.brake); braking = true; }                    // ručná brzda
   // odpory: vzduch (∝ v²), dobeh pri pustenom plyne, tráva
@@ -163,7 +163,7 @@ function physBorder() {
     car.edge = true;   // neviditeľná hranica nie je náraz (damage.js)
     car.x += nx / L * Math.min(L + .3, .4 + L * .2); car.z += nz / L * Math.min(L + .3, .4 + L * .2);
     const vn = -(car.vx * nx + car.vz * nz) / L; if (vn > 0) { car.vx += nx / L * vn * 1.02; car.vz += nz / L * vn * 1.02; }
-    if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('🚧 Koniec mapy – ďalej sa nedá', 2200); }
+    if (!physics.edgeMsg || performance.now() - physics.edgeMsg > 3000) { physics.edgeMsg = performance.now(); showMsg('Koniec mapy – ďalej sa nedá', 2200); }
   }
   // hranice sveta
   const M = 20;
@@ -256,7 +256,7 @@ const PHYS_NO_FLAT = [0, 0, 0, 0], PHYS_FLAT_VK = [1, .8, .6, .4, .055];
 // výmena prestrelených pneumatík: mimo naháňačky stačí 4 s stáť
 function physFlatRepair(dt, n) {
   if (!n || (typeof POLICE !== 'undefined' && POLICE.on) || (typeof HELI !== 'undefined' && HELI.on) || Math.hypot(car.vx, car.vz) > .5) { physFlatRepair.t = 0; return; }
-  if ((physFlatRepair.t = (physFlatRepair.t || 0) + dt) > 4) { car.flat = [0, 0, 0, 0]; physFlatRepair.t = 0; showMsg('🔧 Pneumatiky vymenené', 1500); }
+  if ((physFlatRepair.t = (physFlatRepair.t || 0) + dt) > 4) { car.flat = [0, 0, 0, 0]; physFlatRepair.t = 0; showMsg('Pneumatiky vymenené', 1500); }
 }
 function physPlayerMass() { const CP = CAR.phys; return (CP && CP.mass) || 1; }
 function physBounce(k) { if (physPlayerMass() > 1.5) return 1; DMG.wall = 1.3; return 1 + (k - 1) * .2; }

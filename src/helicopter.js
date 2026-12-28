@@ -74,8 +74,8 @@ function heliTarget(){
 }
 function heliHurt(dmg, R){
   const H=HELI; if(H.phase==='fall' || R && R.own==='enemy') return; const was=H.hp; H.hp-=dmg;
-  if(H.hp>0){ if(was>HELI_HP/2 && H.hp<=HELI_HP/2) showMsg('🚁 Vrtuľník dymí, ešte chvíľu!',1600); return; }
-  Object.assign(H,{ on:false, shot:true, phase:'fall', t:0, vy:0, spin:0, smk:0 }); showMsg('💥 Policajný vrtuľník zostrelený!',2600);
+  if(H.hp>0){ if(was>HELI_HP/2 && H.hp<=HELI_HP/2) showMsg('Vrtuľník dymí, ešte chvíľu',1600); return; }
+  Object.assign(H,{ on:false, shot:true, phase:'fall', t:0, vy:0, spin:0, smk:0 }); showMsg('Policajný vrtuľník zostrelený',2600);
 }
 // pád: roztočí sa (chvostová vrtuľa nedrží smer), kĺže ďalej svojou rýchlosťou a pri dopade vybuchne
 function heliFall(dt){
@@ -91,11 +91,11 @@ function spawnHelicopter(){
   heliEnsureModel(); HELI.group.visible=true;
   Object.assign(HELI,{ on:true, parked:false, air:true });
   if(!HELIPAD.ok){ Object.assign(HELI,{ x:car.x+800, z:car.z+800, y:groundH(car.x+800,car.z+800)+60, phase:'chase', rotW:30 });   // bez heliportu ako predtým
-    showMsg('🚁 MI-8 vrtuľník sa pripája k naháňačke!', 3500); }
+    showMsg('MI-8 vrtuľník sa pripája k naháňačke', 3500); }
   else if(HELI.phase==='parked' || HELI.phase==='spindown' || HELI.phase==='none'){
     if(HELI.phase!=='spindown') Object.assign(HELI,{ x:HELIPAD.x, z:HELIPAD.z, y:HELIPAD.y+HELI.gear, h:HELIPAD.h, rotW:0 });
     HELI.phase='spool'; HELI.t=0;
-    showMsg('🚁 MI-8 vzlieta z heliportu nemocnice!', 3500); }
+    showMsg('MI-8 vzlieta z heliportu nemocnice', 3500); }
   else HELI.phase='chase';   // ešte letí späť – rovno sa otočí za hráčom
   heliSoundStart();
 }
@@ -272,8 +272,8 @@ function heliTirePuncture(p, direct){
   car.flat[bi]=1; HELI_GUN.popCD=2.5;                          // najviac jeden defekt za dávku
   heliTirePopSound(); if(typeof look!=='undefined') look.shake=Math.max(look.shake||0,.45);
   const n=car.flat.reduce((a,b)=>a+b,0), nm=['ľavá predná','pravá predná','ľavá zadná','pravá zadná'][bi];
-  if(n>=4) showMsg('🛞 Všetky pneumatiky prestrelené – auto ide len na diskoch!',3000);
-  else showMsg('💥 Prestrelená pneumatika ('+nm+') – defektov: '+n+' / 4',2200);
+  if(n>=4) showMsg('Všetky pneumatiky prestrelené – auto ide len na diskoch',3000);
+  else showMsg('Prestrelená pneumatika ('+nm+') – defektov: '+n+' / 4',2200);
 }
 const HELI_NOTIRE={ bmx:14, bvp:1.5, vlak:0, mi8:5 };                                   // vozidlá bez pneumatík: guľomet uberá zo stavu vozidla (jazdec na bicykli najviac)
 function heliGunImpact(p,kind){
@@ -306,7 +306,7 @@ function heliGunUpdate(dt, chasing){
   const ok=can && r>20 && r<330 && (FOOT.on? !FOOT.dead : !(car.flat && car.flat.every(f=>f)));   // cieľ splnený – všetky 4 prestrelené / hráč pešo zastrelený
   G.inRange= ok? G.inRange+dt : 0;
   if(ok && G.inRange>2){
-    if(!G.warned){ G.warned=true; showMsg('🚁 Vrtuľník po tebe strieľa z guľometu! '+(FOOT.on || HELI_NOTIRE[carKey]? 'Schovaj sa' : 'Mieri na pneumatiky'),2600); }
+    if(!G.warned){ G.warned=true; showMsg('Vrtuľník po tebe strieľa z guľometu. '+(FOOT.on || HELI_NOTIRE[carKey]? 'Schovaj sa' : 'Mieri na pneumatiky'),2600); }
     G.t-=dt; if(G.t<=0){ G.fire=!G.fire; G.t= G.fire? G.burst : 2+Math.random()*1.5; }
   } else { G.fire=false; G.t=.3; }
   if(!chasing) G.warned=false;

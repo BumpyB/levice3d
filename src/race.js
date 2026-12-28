@@ -6,7 +6,7 @@
 // ostávajú v traffic.js; ich jazdu po trase rieši raceRivalStep. Hráč postupuje po trase len do 28 m od nej
 // (skratka sa neráta – treba sa vrátiť). Brány: štart, kontrola každý kilometer, cieľ (40 m pred koncom trasy).
 const RACE_TRACKS=[
-  { key:'tlmKal', label:'TLMAČE → KALNÁ', info:'Tlmačská cesta, Levice, nadjazd Kalnickej',
+  { key:'tlmKal', label:'Tlmače → Kalná', info:'Tlmačská cesta, Levice, nadjazd Kalnickej',
     lobby:{ x:-171, z:-757, h:-Math.PI/2 },
     // policajná hliadka s radarom na Tureckom rade (bod od používateľa) na asfaltovom placi pri priepuste potoka – v OSM nie je,
     // obrys (m od bodu, x východ, z juh) odčítaný z ortofota ZBGIS 0,2 m/px – odhad ±1 m
@@ -165,7 +165,7 @@ function raceBest(){ try{ const v=parseFloat(localStorage.getItem(raceBestKey())
 function updateRace(dt){
   raceLobbyUpdate();
   if(RACE.phase==='off' || RACE.phase==='grid' || !RACE.T) return;
-  if(state==='arrest' && (RACE.phase==='count' || RACE.phase==='run')){ raceStop('🚔 Zatkli ťa – preteky skončili'); return; }
+  if(state==='arrest' && (RACE.phase==='count' || RACE.phase==='run')){ raceStop('Zatkli ťa – preteky skončili'); return; }
   raceTrapsUpdate(dt);
   const T=RACE.T, drive=state==='drive';
   if(RACE.phase==='count'){
@@ -173,7 +173,7 @@ function updateRace(dt){
     const n=Math.ceil(RACE.cd);
     if(n!==RACE.lastBeep && n<=3 && n>=1){ RACE.lastBeep=n; raceBeep(440,.22); }
     raceCountShow(n>=1 && n<=3? String(n) : '');
-    if(RACE.cd<=0){ RACE.phase='run'; raceBeep(880,.6); raceCountShow('ŠTART!'); RACE.goT=1.2; }
+    if(RACE.cd<=0){ RACE.phase='run'; raceBeep(880,.6); raceCountShow('Štart'); RACE.goT=1.2; }
   }
   if(RACE.goT>0){ RACE.goT-=dt; if(RACE.goT<=0) raceCountShow(''); }
   if(RACE.phase==='run' && drive && !JET.on){
@@ -198,9 +198,9 @@ function raceFinish(){
   if(rec) try{ localStorage.setItem(raceBestKey(), String(t)); }catch(e){}
   RACE.phase='done'; RACE.result={ pl, t, best, rec };
   raceBeep(660,.15); setTimeout(()=>raceBeep(990,.5),160);
-  raceCountShow(pl===1? '🏆 VÍŤAZSTVO!' : pl+'. MIESTO');
+  raceCountShow(pl===1? 'Víťazstvo' : pl+'. miesto');
   RACE.goT=4;
-  showMsg('🏁 Cieľ! '+pl+'. miesto · čas '+raceFmt(t)+(rec? ' · NOVÝ REKORD!' : ' · rekord '+raceFmt(best))+(IS_TOUCH? '' : ' · Enter = znova'),7000);
+  showMsg('Cieľ. '+pl+'. miesto · čas '+raceFmt(t)+(rec? ' · NOVÝ REKORD' : ' · rekord '+raceFmt(best))+(IS_TOUCH? '' : ' · Enter = znova'),7000);
 }
 
 // jazda súpera po trase (volá updateTraffic namiesto bežnej logiky NPC áut)
@@ -328,13 +328,13 @@ function raceHudUpdate(){
   const el=document.getElementById('raceHud'); if(!el) return;
   const T=RACE.T, n=RACE.rivals.length+1, R=RACE.result, best=raceBest();
   const left=Math.max(0,T.fin-RACE.prog);
-  let h='<div class="rh-t">🏁 '+T.label+'</div>';
+  let h='<div class="rh-t">'+T.label+'</div>';
   if(RACE.phase==='done' && R) h+='<div class="rh-big">'+R.pl+'. / '+n+' <span>'+raceFmt(R.t)+'</span></div>'+
-    '<div class="rh-r">'+(R.rec? '★ nový rekord' : 'rekord '+raceFmt(R.best))+'</div>'+
+    '<div class="rh-r">'+(R.rec? 'nový rekord' : 'rekord '+raceFmt(R.best))+'</div>'+
     '<div class="rh-r">'+(IS_TOUCH? 'ťukni sem – znova' : '<kbd>Enter</kbd> znova · <kbd>Backspace</kbd> koniec')+'</div>';
   else { h+='<div class="rh-big">'+(RACE.place||n)+'. / '+n+' <span>'+raceFmt(RACE.t)+'</span></div>'+
     '<div class="rh-r">do cieľa <b>'+(left<1000? Math.round(left/10)*10+' m' : (left/1000).toFixed(1).replace('.',',')+' km')+'</b>'+(best? ' · rekord '+raceFmt(best) : '')+'</div>';
-    if(RACE.offT>2) h+='<div class="rh-off">↩ Vráť sa na trasu (čiara na mape)</div>';
+    if(RACE.offT>2) h+='<div class="rh-off">Vráť sa na trasu (čiara na mape)</div>';
     if(!IS_TOUCH) h+='<div class="rh-r"><kbd>Backspace</kbd> vzdať</div>'; }
   if(el.dataset.h!==h){ el.innerHTML=h; el.dataset.h=h; }
 }
@@ -372,7 +372,7 @@ function raceLobbyBuild(){
   for(const sd of [-1,1]){ const m=new THREE.Mesh(postG,postM); m.position.set(0,(H+1)/2,sd*half); grp.add(m); }
   const bm=new THREE.MeshBasicMaterial({ map:raceBannerTex('🏁 PRETEKY','#ffd23f','#111',true), side:THREE.DoubleSide }); bm.userData.glow=true;
   const b=new THREE.Mesh(new THREE.PlaneGeometry(half*2,1.6), bm); b.position.set(0,H,0); b.rotation.y=-Math.PI/2; grp.add(b);
-  const sm=new THREE.MeshBasicMaterial({ map:raceBannerTex(T.label,'#14202e','#ffd23f',false), side:THREE.DoubleSide }); sm.userData.glow=true;
+  const sm=new THREE.MeshBasicMaterial({ map:raceBannerTex(T.label.toUpperCase(),'#14202e','#ffd23f',false), side:THREE.DoubleSide }); sm.userData.glow=true;
   const sub=new THREE.Mesh(new THREE.PlaneGeometry(half*1.6,.8), sm); sub.position.set(0,H-1.25,0); sub.rotation.y=-Math.PI/2; grp.add(sub);
   scene.add(grp);
   RACE.lobby={ grp, T, x:L.x, z:L.z, h:L.h, half };
@@ -393,8 +393,8 @@ function raceLobbyUpdate(){
   const inside=Math.abs(al)<2.2 && Math.abs(ac)<Lb.half-.3;
   if(inside && !RACE.lobbyIn){
     const T=raceTrackBuild(Lb.T); if(!T) return;
-    gameAsk('🏁 <b>Preteky '+Lb.T.label+'</b><br>'+(T.L/1000).toFixed(1).replace('.',',')+' km · '+Lb.T.info+' · 3 súperi'+(raceBestOf(Lb.T)? '<br>tvoj rekord '+raceFmt(raceBestOf(Lb.T)) : '')+'<br><br>Chceš začať preteky?',
-      ()=>{ RACE.T=Lb.T; raceGo(); showMsg('🏁 Na rošte v Tlmačoch – drž sa žltej čiary na mape!',3500); }, null, true);
+    gameAsk('<b>Preteky '+Lb.T.label+'</b><br>'+(T.L/1000).toFixed(1).replace('.',',')+' km · '+Lb.T.info+' · 3 súperi'+(raceBestOf(Lb.T)? '<br>tvoj rekord '+raceFmt(raceBestOf(Lb.T)) : '')+'<br><br>Chceš začať preteky?',
+      ()=>{ RACE.T=Lb.T; raceGo(); showMsg('Na rošte v Tlmačoch – drž sa žltej čiary na mape',3500); }, null, true);
   }
   if(inside) RACE.lobbyIn=true;
   else if(Math.hypot(dx,dz)>12) RACE.lobbyIn=false;   // znova sa spýta až po odjazde od brány
@@ -442,12 +442,12 @@ function raceTrapsUpdate(dt){
 }
 function raceTrapTrigger(t, kmh){
   if(RACE.trapKit) RACE.trapKit.group.visible=false;
-  if(POLICE.on){ showMsg('📸 Radar: '+Math.round(kmh)+' km/h',2000); return; }
+  if(POLICE.on){ showMsg('Radar: '+Math.round(kmh)+' km/h',2000); return; }
   startPolice();
   const U=POLICE.units[0]; if(U){                                         // prvá hliadka vyráža priamo z miesta radaru
     Object.assign(U,{ x:t.x, z:t.z, y:t.y, h:t.h, v:4, stuckT:0, revT:0 }); U.path=planPolice(U); U.pi=0;
     U.K.group.position.set(U.x,U.y,U.z); U.K.group.rotation.set(0,Math.PI/2-U.h,0); }
-  showMsg('📸🚨 Radar: '+Math.round(kmh)+' km/h pri hliadke na Tureckom rade – polícia ťa naháňa!',4000);
+  showMsg('Radar: '+Math.round(kmh)+' km/h pri hliadke na Tureckom rade – polícia ťa naháňa',4000);
 }
 // asfaltový plac pri hliadke: doska vo výške cesty (na skutočnosti leží na priepuste potoka – v hre je potok otvorený,
 // textúra terénu by plac prekreslila vodou), so stenami dolu k terénu; postaví sa raz, keď je svet hotový (stojí stále)

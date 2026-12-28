@@ -265,14 +265,14 @@ async function fuelExplode(b){
   // ľudia naokolo: blízkych zhodí, ostatní utekajú (do počítadla sa neráta – v nemocnici sa aj tak vynuluje)
   const d=new THREE.Vector3(); for(const H of footHumans()){ const dx=H.x-b.cx, dz=H.z-b.cz, l=Math.hypot(dx,dz); if(l<10) H.hit(d.set(l>.1? dx/l : 1,0,l>.1? dz/l : 0),3); }
   footPanic(b.cx,b.cz,60);
-  showMsg('💥 Narazil si do tankovacieho stojana!',2400);
+  showMsg('Narazil si do tankovacieho stojana',2400);
   await new Promise(r=>setTimeout(r,2800));           // výbuch ešte vidno
   stopPolice(); if(STO.on){ fuelCarShow(true); FUEL_FX.cam=FUEL_FX.wreck=null; state='drive'; arrestBusy=false; stoFail('Vrazil si do tankovacieho stojana'); return; }   // v misii príbehu kontrolný bod (story.js)
-  await arrestScene('dead','💥 VÝBUCH','Narazil si do <b>tankovacieho stojana</b> a benzínka vyletela do vzduchu.<br>Záchranka ťa odviezla do nemocnice…',3200);
+  await arrestScene('dead','Výbuch','Narazil si do <b>tankovacieho stojana</b> a benzínka vyletela do vzduchu.<br>Záchranka ťa odviezla do nemocnice…',3200);
   footMenuReset(); phantomHospitalRelease();          // ukradnuté auto zhorelo – späť vlastné, pred nemocnicou; počítadlo chodcov od nuly
   fuelCarShow(true); FUEL_FX.cam=FUEL_FX.wreck=null;
-  await arrestScene('s3','🏥 Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – popálený, ale živý.<br>Pred vchodom ťa čaká opravené auto. Pri stojanoch nabudúce brzdi!',3800);
+  await arrestScene('s3','Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – popálený, ale živý.<br>Pred vchodom ťa čaká opravené auto. Pri stojanoch nabudúce brzdi!',3800);
   document.getElementById('arrest').className=''; state='drive'; arrestBusy=false;
-  showMsg('🚗 Jazdíme ďalej – od nemocnice',2500);
+  showMsg('Jazdíme ďalej – od nemocnice',2500);
 }
 function fuelCarShow(on){ if(carGroup) carGroup.visible=on; for(const o of CAR.extra||[]) o.visible=on; }

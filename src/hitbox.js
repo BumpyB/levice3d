@@ -82,7 +82,7 @@ function hbxHit(what){
 }
 function hbxPanel(){
   if(!HBX.el) return;
-  HBX.el.textContent='🔲 Hitboxy (F3 vypnúť) – posledné nárazy:\n'+(HBX.log.length? HBX.log.map(e=>'• '+e.what+'\n   x '+e.x.toFixed(1)+'  z '+e.z.toFixed(1)+'  y '+e.y.toFixed(1)+'  '+e.v+' km/h').join('\n') : '• zatiaľ žiadne');
+  HBX.el.textContent='Hitboxy (F3 vypnúť) – posledné nárazy:\n'+(HBX.log.length? HBX.log.map(e=>'• '+e.what+'\n   x '+e.x.toFixed(1)+'  z '+e.z.toFixed(1)+'  y '+e.y.toFixed(1)+'  '+e.v+' km/h').join('\n') : '• zatiaľ žiadne');
 }
 // najbližšia budova / vozidlo k miestu nárazu
 function hbxBldName(x,z){

@@ -10,7 +10,7 @@ function mochBoomStart(hit){
   // najvyššia budova areálu nemocnice (poliklinika – jej strecha je nad lamelami fasády, výhľad na západ je voľný)
   let H=null; for(const b of WORLD.buildings){ if(b.kind!=='hospital' || !inCity(b.cx,b.cz)) continue; bldProps(b); const top=b.yT!==undefined? b.yT : b.poli? groundH(b.cx,b.cz)+(b.lid? b.lid.h : 30) : -1e9;
     if(!H || top>H.top) H={ b, top }; }
-  if(!H){ jetCrash('💥 Havária – reaktorová budova'); return; }
+  if(!H){ jetCrash('Havária – reaktorová budova'); return; }
   const top=H.top; H=H.b;
   // miesto na streche: okraj strechy smerom k Mochovciam, 4 m od neho; výška strechy + oči
   const tx=hit.cx, tz=hit.cz, d0=Math.hypot(tx-H.cx,tz-H.cz), ux=(tx-H.cx)/d0, uz=(tz-H.cz)/d0;
@@ -112,6 +112,6 @@ function mochBoomEnd(){
   document.body.classList.remove('cutscene');
   BOOM.el.flash.style.opacity=0; BOOM.el.cap.style.opacity=0; camera.fov=BOOM.fov0||62; camera.updateProjectionMatrix();
   JET.reactorHit=null; for(const M of JET_MIS.list){ M.on=false; M.g.visible=false; }
-  jetReset(); showMsg('✈️ Nová stíhačka na dráhe',1800);
+  jetReset(); showMsg('Nová stíhačka na dráhe',1800);
 }
 window.addEventListener('keydown',e=>{ if(BOOM.on && BOOM.t>1 && /^(Space|Enter|Escape)$/.test(e.code)){ e.preventDefault(); BOOM.t=Math.max(BOOM.t,BOOM.END-1.1); } });

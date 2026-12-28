@@ -12,7 +12,6 @@
 // Napojenia: jet.js (raketa, HUD), jet-lock.js (zámok, zásah), l39.js (kanón, HUD), sam.js (misCleared), hud.js (mapy), main.js.
 const MIS={ M:null, phase:'off', t:0, open:false, T:null, gates:[], gateGrp:null, targets:[], rangeGrp:null, rec:null, el:null, panel:null,
   prev:new THREE.Vector3(), prevOk:false, vy:0, sink:0, wasGround:true, res:null, blast:null, flares:[] };
-const MIS_ICON=['','🥉','🥈','🥇'];
 const MIS_LIST=[
   { key:'qra', plane:'mig', name:'Ostrý štart', info:'neznáme lietadlo letí na Mochovce', unit:'b', best:'max' },
   { key:'sead', plane:'mig', name:'Umlčanie PVO', info:'znič batérie pri Mochovciach a vráť sa', unit:'s', best:'min' },
@@ -106,7 +105,7 @@ function misStop(msg){
 }
 function misFail(why){
   if(MIS.phase!=='run') return;
-  MIS.phase='fail'; MIS.res={ why }; raceBeep(220,.5); showMsg('❌ '+why,3200);
+  MIS.phase='fail'; MIS.res={ why }; raceBeep(220,.5); showMsg(''+why,3200);
 }
 function misWin(v,medal,rows){
   if(MIS.phase!=='run') return;
@@ -114,7 +113,7 @@ function misWin(v,medal,rows){
   if(better || (old && medal>(old.m||0))){ R[M.key]={ v:better? +v.toFixed(2) : old.v, m:Math.max(medal,old? old.m||0 : 0) };
     try{ localStorage.setItem('levice-missions',JSON.stringify(R)); }catch(e){} }
   MIS.phase='done'; MIS.res={ v, medal, rows:rows||[], rec:better, old:old? old.v : null };
-  misSay(MIS_ICON[medal]+' Misia splnená: '+M.name,3600);
+  misSay('Misia splnená: '+M.name,3600);
   raceBeep(660,.12); setTimeout(()=>raceBeep(880,.12),130); setTimeout(()=>raceBeep(1175,.4),260);
 }
 function updateMissions(dt){   // každú snímku z loop()
@@ -209,7 +208,7 @@ function misTargetStep(T,dt){
     if(T.pos.y<groundH(T.pos.x,T.pos.z)+1){ T.pos.y=groundH(T.pos.x,T.pos.z)+1; misBlast(T.pos,1.6); T.hidden=true; T.g.visible=false; T.on=false; } }
   misTargetPose(T);
   // zrážka so stíhačkou vo vzduchu
-  if(T.alive && T.mode!=='land' && JET.crashT<=0 && !JET.ground && T.pos.distanceTo(JET.pos)<8){ misTargetKill(T); jetCrash('💥 Zrážka vo vzduchu'); }
+  if(T.alive && T.mode!=='land' && JET.crashT<=0 && !JET.ground && T.pos.distanceTo(JET.pos)<8){ misTargetKill(T); jetCrash('Zrážka vo vzduchu'); }
 }
 // samostatné pristátie po odovzdaní letisku: os dráhy zo SZ, zostup 4°, dojazd a rolovanie na plochu pri vjazde
 function misTargetLand(T,dt){
@@ -236,7 +235,7 @@ function misTargetFlares(T){
   T.fcd=1.6; T.flares--; let F0=null;
   for(const s of [-1,1]){ let F=MIS.flares.find(f=>!f.on); if(!F){ F=samFlareObj(); MIS.flares.push(F); }
     F.on=true; F.t=0; F.emit=0; F.g.visible=true; F.pos.copy(T.pos); F.vel.copy(T.vel); F.vel.y-=8; F.vel.x-=Math.sin(T.h)*s*14; F.vel.z+=Math.cos(T.h)*s*14; F0=F0||F; }
-  if(Math.random()<.45){ M.tgt={ kind:'flare', o:F0 }; showMsg('✨ Raketa išla po svetlici',1400); }
+  if(Math.random()<.45){ M.tgt={ kind:'flare', o:F0 }; showMsg('Raketa išla po svetlici',1400); }
 }
 function misTargetKill(T){
   if(!T.alive) return; T.alive=false; T.on=false; T.mode='wreck'; misBlast(T.pos,1.3);
@@ -265,7 +264,7 @@ function misGunBoxes(){
   return L;
 }
 function misGunHit(b){
-  if(b.S){ if(--b.S.hp<=0){ shdKill(b.S,'me'); showMsg(b.S.kal? '🎯 Kalibr zostrelený!' : JET_WRECK_MSG.drone,1200); } }
+  if(b.S){ if(--b.S.hp<=0){ shdKill(b.S,'me'); showMsg(b.S.kal? 'Kalibr zostrelený' : JET_WRECK_MSG.drone,1200); } }
   else if(b.T){ if(--b.T.hp<=0) misTargetKill(b.T); }
   else if(b.F) alnGunHit(b.F);
   else misTargetHit(b.G,2);
@@ -281,7 +280,7 @@ MIS_RUN.qra={
     samInit(); const a=-.2+Math.random()*.8, D=MIS_QRA.dist;                       // od východu až juhovýchodu
     misTargetNew(LZP1.x+Math.cos(a)*D,LZP1.z+Math.sin(a)*D,misAmslY(MIS_QRA.amsl),a+Math.PI,MIS_QRA.V);
     Object.assign(MIS,{ step:'find', idT:0, tId:0, shots:0, lost:MIS.forceLost??(Math.random()<.5), rock:[], act:0 });
-    misSiren(); misSay('🚨 Ostrý štart! Neznáme lietadlo letí na Mochovce',4500);
+    misSiren(); misSay('Ostrý štart! Neznáme lietadlo letí na Mochovce',4500);
   },
   step(dt){
     const T=MIS.T, d=T.pos.distanceTo(JET.pos);
@@ -392,9 +391,9 @@ MIS_RUN.weasel={
         const T=S.alive && !(S.quiet>0) && S.ammo>0? live.find(t=>Math.hypot(t.pos.x-S.x,t.pos.z-S.z)<MIS_WW.range) : null;
         if(!T){ S.strT=0; continue; }
         S.strT=(S.strT||0)+dt; S.revealed=true;
-        if(S.strT>3 && S.wcd<=0 && air<2){ S.wcd=9; samLaunch(S); const M=SAM.mis.find(m=>m.on && m.site===S && m.t===0); if(M){ M.tgt=T; M.other=true; air++; showMsg('🚀 PVO strieľa na dvojicu! Umlč radar',2200); } } }
+        if(S.strT>3 && S.wcd<=0 && air<2){ S.wcd=9; samLaunch(S); const M=SAM.mis.find(m=>m.on && m.site===S && m.t===0); if(M){ M.tgt=T; M.other=true; air++; showMsg('PVO strieľa na dvojicu. Umlč radar',2200); } } }
       for(const M of SAM.mis) if(!M.on && M.other && M.tgt && MIS.sk.includes(M.tgt)){ const T=M.tgt; M.tgt=null;
-        if(T.alive && M.pos.distanceTo(T.pos)<45){ T.alive=T.on=false; misBlast(T.pos,1.3); showMsg('💥 Prieskumné lietadlo zostrelené',2600); } }
+        if(T.alive && M.pos.distanceTo(T.pos)<45){ T.alive=T.on=false; misBlast(T.pos,1.3); showMsg('Prieskumné lietadlo zostrelené',2600); } }
       const s=misStrikerS();
       if(!MIS.sk.some(T=>T.alive)) return misFail('PVO zostrelila celú dvojicu');
       if(!MIS.inZone && s>-MIS_WW.edge){ MIS.inZone=true; misSay('Dvojica vlieta do dosahu PVO. Drž radary ticho',4000); }
@@ -414,7 +413,7 @@ MIS_RUN.weasel={
 };
 // vypnutie radaru: jeho rakety na dvojicu stratia cieľ, naše protiradarové letia na odhadnuté miesto
 function misRadarOff(S){
-  S.quiet=16+Math.random()*10; S.strT=0; showMsg('📡 Radar sa vypol',2000);
+  S.quiet=16+Math.random()*10; S.strT=0; showMsg('Radar sa vypol',2000);
   for(const M of SAM.mis) if(M.on && M.other && M.site===S) M.tgt=null;
   for(const M of JET_MIS.list) if(M.on && M.arm && M.tgt && M.tgt.o===S){ const d=Math.hypot(M.pos.x-S.x,M.pos.z-S.z), e=d*(.012+.02*Math.random()), b=Math.random()*Math.PI*2, x=S.x+Math.cos(b)*e, z=S.z+Math.sin(b)*e;
     M.tgt={ kind:'spot', o:new THREE.Vector3(x,groundH(x,z)+1,z) }; }
@@ -481,7 +480,7 @@ function misRangeBuild(){
     MIS.rTg.push({ x, y, z, panel:p, hp:3 }); }
 }
 function misTargetHit(G,n){ if(!misIs('range') || G.hp<=0) return; G.hp-=n; MIS.hits=(MIS.hits||0)+1;
-  if(G.hp<=0){ G.panel.rotation.z=-1.35; G.panel.position.y=.9; misBlast(_mC.set(G.x,G.y+2,G.z),.8); raceBeep(990,.12); showMsg('🎯 Terč '+MIS.targets.filter(t=>t.hp<=0).length+' / '+MIS.targets.length,1200); } }
+  if(G.hp<=0){ G.panel.rotation.z=-1.35; G.panel.position.y=.9; misBlast(_mC.set(G.x,G.y+2,G.z),.8); raceBeep(990,.12); showMsg('Terč '+MIS.targets.filter(t=>t.hp<=0).length+' / '+MIS.targets.length,1200); } }
 MIS_RUN.range={
   start(){ misRangeBuild(); MIS.rangeGrp.visible=true; for(const G of MIS.rTg){ G.hp=3; G.panel.rotation.z=0; G.panel.position.y=3.7; } MIS.targets=MIS.rTg.slice(); MIS.hits=0;
     const x=MIS_RANGE_AT.x-3300, z=MIS_RANGE_AT.z; misAirStart(x,z,groundH(MIS_RANGE_AT.x,z)+420,0,125); L39_GUN.n=L39_GUN.max; MIS.dryT=0;
@@ -532,7 +531,7 @@ MIS_RUN.show={
 function misFigure(v){
   v=Math.round(Math.max(40,Math.min(100,v))); MIS.pts.push(v); const f=MIS_SHOW[MIS.fi]; MIS.F={}; raceBeep(990,.15);
   if(MIS.fi>=MIS_SHOW.length-1){ const s=MIS.pts.reduce((a,b)=>a+b,0); return misWin(s,s>=420? 3 : s>=340? 2 : 1,MIS_SHOW.map((q,i)=>q[1]+' '+MIS.pts[i])); }
-  MIS.fi++; showMsg('👏 '+f[1]+' '+v+' b · ďalej '+MIS_SHOW[MIS.fi][1].toLowerCase(),3000);
+  MIS.fi++; showMsg(''+f[1]+' '+v+' b · ďalej '+MIS_SHOW[MIS.fi][1].toLowerCase(),3000);
 }
 function misSmoke(){   // trojfarebná dymová stopa za chvostom, obláčik každé ~3 m dráhy
   if(!MIS.prevOk) return; const S=SAM_FX.smoke, dx=JET.pos.x-MIS.prev.x, dy=JET.pos.y-MIS.prev.y, dz=JET.pos.z-MIS.prev.z, L=Math.hypot(dx,dy,dz); if(L>60) return;
@@ -548,11 +547,11 @@ function misHud(){
   let el=MIS.el; if(!el){ if(MIS.phase==='off') return; el=MIS.el=document.createElement('div'); el.id='misHud'; document.getElementById('hud').appendChild(el); }
   el.classList.toggle('on',MIS.phase!=='off'); if(MIS.phase==='off') return;
   el.classList.toggle('sim',JET.type!=='l39' && !JET.arcade);   // v simulácii má MiG vľavo hore rýchlosť a uhol nábehu
-  const M=MIS.M, R=MIS.res; let h='<div class="rh-t">🎯 '+M.name.toUpperCase()+'</div>';
+  const M=MIS.M, R=MIS.res; let h='<div class="rh-t">'+M.name+'</div>';
   const keysT=(a,b)=>IS_TOUCH? '<div class="rh-r"><b data-m="again">'+a+'</b> · <b data-m="end">'+b+'</b></div>' : '<div class="rh-r"><kbd>Enter</kbd> '+a+' · <kbd>Backspace</kbd> '+b+'</div>';
   if(MIS.phase==='run'){ const L=MIS_RUN[M.key].hud(); h+='<div class="mh-b">'+L[0]+'</div>'+L.slice(1).map(s=>'<div class="rh-r">'+s+'</div>').join('')+
     (IS_TOUCH? '<div class="rh-r"><b data-m="end">vzdať</b></div>' : '<div class="rh-r"><kbd>Backspace</kbd> vzdať</div>'); }
-  else if(MIS.phase==='done') h+='<div class="rh-big">'+MIS_ICON[R.medal]+' '+misFmt(M,R.v)+'</div><div class="rh-r">'+(R.rec? '★ nový rekord' : 'rekord '+misFmt(M,R.old))+'</div>'+R.rows.map(s=>'<div class="rh-r">'+s+'</div>').join('')+keysT('znova','koniec');
+  else if(MIS.phase==='done') h+='<div class="rh-big">'+uiMedal(R.medal)+misFmt(M,R.v)+'</div><div class="rh-r">'+(R.rec? 'nový rekord' : 'rekord '+misFmt(M,R.old))+'</div>'+R.rows.map(s=>'<div class="rh-r">'+s+'</div>').join('')+keysT('znova','koniec');
   else h+='<div class="rh-off">'+R.why+'</div>'+keysT('znova','koniec');
   if(el._h!==h) el.innerHTML=el._h=h;
 }
@@ -589,9 +588,9 @@ function misPanel(on){
   if(!el){ el=MIS.panel=document.createElement('div'); el.id='misPanel'; document.body.appendChild(el);
     el.addEventListener('click',e=>{ const r=e.target.closest('[data-k]'), s=e.target.closest('[data-s]'); if(r) misStart(r.dataset.k); else if(s){ misPanel(false); stoStart(s.dataset.s); } else if(e.target.closest('.jp-x')) misPanel(false); }); }
   el.classList.toggle('on',on); if(!on) return;
-  el.innerHTML='<button type="button" class="jp-x" aria-label="Zavrieť">✕</button><h2>🎯 Misie</h2><p>Vyber misiu'+(IS_TOUCH? '' : ' (klávesy 1 – '+(MIS_LIST.length+misHist().length)+')')+', hra ťa posadí do správneho lietadla</p><div class="jp-l">'+
-    MIS_LIST.map((M,i)=>{ const r=misRecOf(M); return '<button type="button" class="jp-r" data-k="'+M.key+'"><i>'+(r? MIS_ICON[r.m]||'·' : i+1)+'</i><span><b>'+M.name+'</b><small>'+(M.plane==='mig'? 'MiG-29' : M.plane==='l39'? 'L-39' : 'MiG-29 alebo L-39')+' · '+M.info+'</small></span><em>'+(r? misFmt(M,r.v) : '–')+'</em></button>'; }).join('')+
-    misHist().map((M,i)=>'<button type="button" class="jp-r" data-s="'+M.id+'"><i>'+(MIS_LIST.length+1+i)+'</i><span><b>'+M.name+'</b><small>'+M.act.toLowerCase()+' · '+M.info+'</small></span><em>'+(stoDone(M.id)? '✅' : '–')+'</em></button>').join('')+'</div>';
+  el.innerHTML='<button type="button" class="jp-x" aria-label="Zavrieť">'+uiIcon('close')+'</button><h2>Misie</h2><p>Vyber misiu'+(IS_TOUCH? '' : ' (klávesy 1 – '+(MIS_LIST.length+misHist().length)+')')+', hra ťa posadí do správneho lietadla</p><div class="jp-l">'+
+    MIS_LIST.map((M,i)=>{ const r=misRecOf(M); return '<button type="button" class="jp-r" data-k="'+M.key+'"><i>'+(r? uiMedal(r.m)||'–' : i+1)+'</i><span><b>'+M.name+'</b><small>'+(M.plane==='mig'? 'MiG-29' : M.plane==='l39'? 'L-39' : 'MiG-29 alebo L-39')+' · '+M.info+'</small></span><em>'+(r? misFmt(M,r.v) : '–')+'</em></button>'; }).join('')+
+    misHist().map((M,i)=>'<button type="button" class="jp-r" data-s="'+M.id+'"><i>'+(MIS_LIST.length+1+i)+'</i><span><b>'+M.name+'</b><small>'+M.act.toLowerCase()+' · '+M.info+'</small></span><em>'+(stoDone(M.id)? uiIcon('check') : '–')+'</em></button>').join('')+'</div>';
 }
 function misHist(){ return STO_MIS.filter(M=>M.hist); }   // historické misie (hist-missions.js)
 function misKey(e){   // otvorený zoznam berie klávesy (main.js)

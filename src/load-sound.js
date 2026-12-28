@@ -397,7 +397,7 @@ function ldShowcaseStart(){
   const lbl=bar.querySelector('[data-k="t"]'), N=LD_SCENE_NAMES.length;
   const tick=()=>{ const t=(performance.now()-LD_SHOW.t0)/1000; if(t>=LD_SND.T){ ldShowcaseStop(); return; }
     const slot=Math.min(N-1,Math.floor(t/LD_SND.scene)), j=window.LD_ORDER? window.LD_ORDER.indexOf(slot) : slot;
-    lbl.textContent='🎬 '+(slot+1)+' / '+N+' · '+(LD_SCENE_NAMES[j]||'')+' · '+t.toFixed(1)+' s'; };
+    lbl.textContent=''+(slot+1)+' / '+N+' · '+(LD_SCENE_NAMES[j]||'')+' · '+t.toFixed(1)+' s'; };
   tick(); LD_SHOW.timer=setInterval(tick,200);
   LD_SHOW.key=e=>{ if(e.code==='Escape'){ e.preventDefault(); e.stopPropagation(); ldShowcaseStop(); } };
   window.addEventListener('keydown',LD_SHOW.key,{ capture:true });

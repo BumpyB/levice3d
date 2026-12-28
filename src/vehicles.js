@@ -4,13 +4,13 @@
    Vozidlá s majákom: K zapína sirénu a majáky, premávka potom uhýba (vehSirenYield v traffic.js). Výkony sú herné odhady. */
 const VEH={ siren:false, snd:null };
 Object.assign(CAR_MODELS,{
-  ambul:{ name:'Sanitka', label:'SANITKA', tag:'SANITKA', kitFn:()=>vehRescueKit('med'), maxSpeed:43, power:4.0, nitro:4, mass:1.9, rpmMax:4200, engine:'diesel', siren:'med', info:'záchranka · K zapína majáky a sirénu · max. 155 km/h' },
-  hasici:{ name:'Hasičské auto', label:'HASIČI', tag:'HASIČI', kitFn:()=>vehRescueKit('fire'), maxSpeed:29, power:2.7, nitro:2.5, mass:7, rpmMax:2400, engine:'truck', siren:'fire', info:'cisterna · K zapína majáky a sirénu · max. 105 km/h' },
-  policia:{ name:'Policajná Patrícia', label:'POLÍCIA', tag:'POLÍCIA', kitFn:()=>vehPoliceKit(), maxSpeed:47, power:5.2, nitro:4.5, rpmMax:5800, engine:'felicia', siren:'police', info:'služobná Smola Patrícia · K zapína majáky a sirénu · max. 170 km/h' },
-  hummer:{ name:'Hummer H2', label:'HUMMER H2', kitFn:()=>vehPlainKit(buildHummerModel('yellow'),{ cam:1.12 }), maxSpeed:44, power:4.4, nitro:4, mass:2, grassK:.35, rpmMax:5200, engine:'v10', info:'6.0 V8 · terén mu nevadí · max. 160 km/h' },
-  phantom:{ name:'Phantom', label:'PHANTOM', kitFn:()=>vehPlainKit(buildPhantomModel(),{ cam:1.1 }), maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v10', info:'6.75 V12 · max. 240 km/h' },
-  limo:{ name:'Limuzína s prestrelenou strechou', label:'LIMUZÍNA', npc:true, kitFn:()=>vehLimoKit(), maxSpeed:58, power:5.0, nitro:4.5, mass:2.4, rpmMax:5600, engine:'v10', info:'hľadaná políciou' },
-  bmx:{ name:'BMX', label:'BMX', tag:'BICYKEL', kitFn:()=>bmxCarKit(), maxSpeed:14.5, power:3, nitro:0, mass:.12, rpmMax:1000, engine:'none', bmx:true, info:'W šliapanie, S brzda, šípky náklon, medzerník skok · vo vzduchu A/D točenie, šípky salto, medzerník + smer = trik · skejtpark je na Vinohradoch' } });
+  ambul:{ name:'Sanitka', label:'Sanitka', tag:'Sanitka', kitFn:()=>vehRescueKit('med'), maxSpeed:43, power:4.0, nitro:4, mass:1.9, rpmMax:4200, engine:'diesel', siren:'med', info:'záchranka · K zapína majáky a sirénu · max. 155 km/h' },
+  hasici:{ name:'Hasičské auto', label:'Hasiči', tag:'Hasiči', kitFn:()=>vehRescueKit('fire'), maxSpeed:29, power:2.7, nitro:2.5, mass:7, rpmMax:2400, engine:'truck', siren:'fire', info:'cisterna · K zapína majáky a sirénu · max. 105 km/h' },
+  policia:{ name:'Policajná Patrícia', label:'Polícia', tag:'Polícia', kitFn:()=>vehPoliceKit(), maxSpeed:47, power:5.2, nitro:4.5, rpmMax:5800, engine:'felicia', siren:'police', info:'služobná Smola Patrícia · K zapína majáky a sirénu · max. 170 km/h' },
+  hummer:{ name:'Hummer H2', label:'Hummer H2', kitFn:()=>vehPlainKit(buildHummerModel('yellow'),{ cam:1.12 }), maxSpeed:44, power:4.4, nitro:4, mass:2, grassK:.35, rpmMax:5200, engine:'v10', info:'6.0 V8 · terén mu nevadí · max. 160 km/h' },
+  phantom:{ name:'Phantom', label:'Phantom', kitFn:()=>vehPlainKit(buildPhantomModel(),{ cam:1.1 }), maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v10', info:'6.75 V12 · max. 240 km/h' },
+  limo:{ name:'Limuzína s prestrelenou strechou', label:'Limuzína', npc:true, kitFn:()=>vehLimoKit(), maxSpeed:58, power:5.0, nitro:4.5, mass:2.4, rpmMax:5600, engine:'v10', info:'hľadaná políciou' },
+  bmx:{ name:'BMX', label:'BMX', tag:'Bicykel', kitFn:()=>bmxCarKit(), maxSpeed:14.5, power:3, nitro:0, mass:.12, rpmMax:1000, engine:'none', bmx:true, info:'W šliapanie, S brzda, šípky náklon, medzerník skok · vo vzduchu A/D točenie, šípky salto, medzerník + smer = trik · skejtpark je na Vinohradoch' } });
 
 /* ---------- súpravy ---------- */
 function vehWheelBase(M){ const zs=[], g=M.g; let wx=0; for(const w of M.wheels){ let n=w; while(n.parent && n.parent!==g) n=n.parent; zs.push(n.position.z); wx=Math.max(wx,Math.abs(n.position.x)); } return { wx, wz:[Math.max(...zs),Math.min(...zs)] }; }
@@ -53,7 +53,7 @@ function vehLimoKit(){
 /* ---------- majáky a siréna ---------- */
 const VEH_OFF=[false,false];
 function vehBlink(){ if(!VEH.siren || !CAR.phys || !CAR.phys.siren) return VEH_OFF; const ph=(performance.now()/1000*1.6)%1; return [ph<.12||(ph>.2&&ph<.32),(ph>.5&&ph<.62)||(ph>.7&&ph<.82)]; }
-function vehSirenKey(){ if(trdOn()){ const c=TRD.T.cars[0]; trainHorn(c.cx||car.x,c.cz||car.z); return true; } if(!CAR.phys || !CAR.phys.siren || JET.on || FOOT.on) return false; VEH.siren=!VEH.siren; showMsg(VEH.siren? '🚨 Majáky a siréna zapnuté' : 'Majáky vypnuté',1200); return true; }
+function vehSirenKey(){ if(trdOn()){ const c=TRD.T.cars[0]; trainHorn(c.cx||car.x,c.cz||car.z); return true; } if(!CAR.phys || !CAR.phys.siren || JET.on || FOOT.on) return false; VEH.siren=!VEH.siren; showMsg(VEH.siren? 'Majáky a siréna zapnuté' : 'Majáky vypnuté',1200); return true; }
 // premávka uhýba hráčovi s majákom rovnako ako záchranárom
 function vehSirenYield(C){
   if(!VEH.siren || !CAR.phys || !CAR.phys.siren || JET.on || FOOT.on) return false; const dx=car.x-C.x, dz=car.z-C.z; if(dx*dx+dz*dz>45*45) return false;
@@ -111,7 +111,7 @@ const VEH_WBD='<b>W / S</b> alebo <b>↑ / ↓</b> – výškovka (nos dole / ho
 const VEH_HINT={
   bmx:'<b>W</b> – šliapať (rýchlo ťukaj alebo drž <b>Shift</b> = šprint) · <b>S</b> – brzda · <b>A / D</b> – riadenie · <b>C</b> – ručná brzda<br><b>↑ / ↓</b> – náklon dopredu, dozadu (dozadu = po zadnom kolese) · <b>Medzerník</b> – skrčiť sa a pustením vyskočiť (dlhšie = vyššie)<br>'+
     'Vo vzduchu: <b>A / D</b> točenie · <b>↑ / ↓</b> salto · <b>medzerník + A</b> barspin, <b>+ D</b> tailwhip, <b>+ W</b> superman, <b>+ S</b> no-hander, sám tabletop<br>'+
-    'Skok na zábradlie alebo hranu – <b>grind</b> · <b>J</b> v skejtparku – jazda na body<br><b>Pravé tlačidlo myši</b> – mieriť, <b>ľavé</b> – strieľať, <b>Q</b> – zbraň<br><b>E</b> – zosadnúť · <b>R</b> – späť na cestu · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
+    'Skok na zábradlie alebo hranu – grind · <b>J</b> v skejtparku – jazda na body<br><b>Pravé tlačidlo myši</b> – mieriť, <b>ľavé</b> – strieľať, <b>Q</b> – zbraň<br><b>E</b> – zosadnúť · <b>R</b> – späť na cestu · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
   bvp:'<b>W / S</b> – vpred, vzad · <b>A / D</b> – otáčanie pásmi (aj na mieste) · <b>medzerník</b> – brzda<br><b>Myš</b> – veža (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – paľba · <b>pravé</b> – priblížiť<br>'+
     '<b>Q</b>, <b>1–3</b> alebo koliesko – kanón 30 mm, guľomet, riadená strela<br><b>E</b> – vystúpiť · <b>R</b> – späť na cestu · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
   mi8:'<b>Medzerník</b> – stúpať · <b>L-Shift</b> – klesať · <b>W / S</b> – vpred, vzad · <b>A / D</b> – otáčanie<br><b>Myš</b> – guľomet (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – paľba<br><b>E</b> – vystúpiť na zemi · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
@@ -120,5 +120,5 @@ const VEH_HINT={
 function vehHint(){
   const h=document.getElementById('hint'); if(!h) return; if(VEH.hint0===undefined) VEH.hint0=h.innerHTML; if(FOOT.on || JET.on) return; let t=VEH_HINT[carKey]||VEH.hint0; if(carKey==='bmx' && !footArmed()) t=t.replace(/<b>Pravé tlačidlo myši<\/b>.*?<br>/,''); if(h.innerHTML!==t) h.innerHTML=t;
   const nt=document.querySelector('.nitro'); if(nt) nt.style.visibility= CAR.light || (CAR.phys && !CAR.phys.nitro)? 'hidden' : '';   // bicykel ani vrtuľník nitro nemajú
-  const nb=document.getElementById('tNitro'), hb=document.getElementById('tHand'), m={ bmx:['🚲','ŠLIAPAŤ','⤴️','SKOK'], mi8:['⬇️','KLESAŤ','⬆️','STÚPAŤ'], b534:['🔥','NAPLNO','💣','BOMBA'], bf109:['🔥','NAPLNO','💣','BOMBA'] }[carKey]||['🔥','NITRO','⛔','RUČNÁ']; if(nb) nb.innerHTML='<span>'+m[0]+'</span>'+m[1]; if(hb) hb.innerHTML='<span>'+m[2]+'</span>'+m[3];
+  const nb=document.getElementById('tNitro'), hb=document.getElementById('tHand'), m={ bmx:['bike','Šliapať','jump','Skok'], mi8:['down','Klesať','up','Stúpať'], b534:['flame','Naplno','bomb','Bomba'], bf109:['flame','Naplno','bomb','Bomba'] }[carKey]||['flame','Nitro','brake','Ručná']; if(nb) nb.innerHTML=uiBtn(m[0],m[1]); if(hb) hb.innerHTML=uiBtn(m[2],m[3]);
 }

@@ -83,8 +83,8 @@ function armsPlayerHit(R, at, d){
 /* ---------- výdrž hráčovho vozidla (len pri streľbe v misiách a z BVP) ---------- */
 const VHP={ hp:100, t:9 };
 function vehHurt(dmg, who){ VHP.hp-=dmg; VHP.t=0; vehHpHud(); if(VHP.hp<=0){ VHP.hp=100; vehHpHud(); const p=new THREE.Vector3(car.x,car.y+1,car.z); footBoomFx(p,1); if(ARMS.onWreck && ARMS.onWreck(who)){ if(wbdOn()) wbdOut(true); return; } vehWrecked(who); } }
-function vehWrecked(who){ car.vx=car.vz=0; if(BMX.s) BMX.s=0; showMsg('💥 Vozidlo zničené – '+(who||'zásah')+'. Pokračuješ s novým.',2600); resetCar(); }
-function vehHpHud(){ let e=VHP.el; if(!e){ e=VHP.el=document.createElement('div'); e.id='vehHp'; e.style.cssText='position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:210px;height:9px;border-radius:6px;background:rgba(0,0,0,.5);border:1px solid rgba(255,255,255,.35);display:none;pointer-events:none'; e.innerHTML='<i style="display:block;height:100%;border-radius:5px;background:#e5483a"></i>'; document.getElementById('hud').appendChild(e); }
+function vehWrecked(who){ car.vx=car.vz=0; if(BMX.s) BMX.s=0; showMsg('Vozidlo zničené – '+(who||'zásah')+'. Pokračuješ s novým.',2600); resetCar(); }
+function vehHpHud(){ let e=VHP.el; if(!e){ e=VHP.el=document.createElement('div'); e.id='vehHp'; e.style.cssText='position:absolute;left:50%;bottom:14px;transform:translateX(-50%);width:208px;height:4px;border-radius:2px;overflow:hidden;background:rgba(0,0,0,.55);display:none;pointer-events:none'; e.innerHTML='<i style="display:block;height:100%;background:#e5645a"></i>'; document.getElementById('hud').appendChild(e); }
   e.style.display=VHP.hp<100? 'block' : 'none'; e.firstChild.style.width=Math.max(0,VHP.hp)+'%'; }
 function vehHpStep(dt){ VHP.t+=dt; if(VHP.hp<100 && VHP.t>9){ VHP.hp=Math.min(100,VHP.hp+dt*8); vehHpHud(); } }
 /* ---------- zvuky zbraní ---------- */

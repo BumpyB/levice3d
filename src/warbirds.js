@@ -12,8 +12,8 @@ const WBD_P={
   bf109:{ pw:290, k0:9.6e-5, k1:1700, vs:43, vc:118, n:7, q:.85, roll:2.6, yaw:.36, gear:1.95, blades:3, guns:[[.25,.5,1.9],[-.25,.5,1.9]], cannon:[0,0,3.7], belt:[420,4], relT:[7,12], bomb:{ n:4, dmg:42, blast:16, m:1.15, name:'50 kg' }, gun:'2× MG 131 a kanón 20 mm' },
   cr32:{ vc:74, n:6, q:.7, gear:1.85, blades:2, guns:[[.2,.4,1.8],[-.2,.4,1.8]] }, yak9:{ vc:112, n:6.5, q:.62, gear:1.9, blades:3, guns:[[.2,.45,1.8],[-.2,.45,1.8]], cannon:[0,0,3.4] } };
 Object.assign(CAR_MODELS,{
-  b534:{ name:'Avia B-534', label:'AVIA B-534', tag:'DVOJPLOŠNÍK 1938', kitFn:()=>wbdKit('b534'), maxSpeed:108, power:3, nitro:0, mass:2, armor:1.5, ht:2.6, heli:true, wbd:WBD_P.b534, armed:'wbd', rpmMax:1000, engine:'none', info:'československá stíhačka · 4 guľomety, 6 bômb po 20 kg · W/S výškovka, A/D krídelká, Q/E smerovka' },
-  bf109:{ name:'Messerschmitt Bf 109 G-6', label:'Bf 109 G-6', tag:'STÍHAČKA 1944', kitFn:()=>wbdKit('bf109'), maxSpeed:148, power:3, nitro:0, mass:3.1, armor:1.8, ht:2.4, heli:true, wbd:WBD_P.bf109, armed:'wbd', rpmMax:1000, engine:'none', info:'Slovenské vzdušné zbrane · kanón, 2 guľomety, 4 bomby po 50 kg · W/S výškovka, A/D krídelká, Q/E smerovka' } });
+  b534:{ name:'Avia B-534', label:'Avia B-534', tag:'Dvojplošník 1938', kitFn:()=>wbdKit('b534'), maxSpeed:108, power:3, nitro:0, mass:2, armor:1.5, ht:2.6, heli:true, wbd:WBD_P.b534, armed:'wbd', rpmMax:1000, engine:'none', info:'československá stíhačka · 4 guľomety, 6 bômb po 20 kg · W/S výškovka, A/D krídelká, Q/E smerovka' },
+  bf109:{ name:'Messerschmitt Bf 109 G-6', label:'Bf 109 G-6', tag:'Stíhačka 1944', kitFn:()=>wbdKit('bf109'), maxSpeed:148, power:3, nitro:0, mass:3.1, armor:1.8, ht:2.4, heli:true, wbd:WBD_P.bf109, armed:'wbd', rpmMax:1000, engine:'none', info:'Slovenské vzdušné zbrane · kanón, 2 guľomety, 4 bomby po 50 kg · W/S výškovka, A/D krídelká, Q/E smerovka' } });
 function wbdOn(){ return !!(CAR.phys && CAR.phys.wbd) && !FOOT.on && !JET.on; }
 
 /* ---------- stavba modelu ---------- */
@@ -127,7 +127,7 @@ function wbdKit(key){
     drive:wbdDrive, mesh:wbdMesh, camera:wbdCamera, spawn:()=>wbdRunway(), reset:wbdReset, off(){ wbdSound(false); wbdView(false); }, canLeave:()=>!WBD.gnd? 'Najprv pristaň – drž X (brzda) a zleť nízko nad rovné pole' : WBD.V>2? 'Zastav' : '',
     enter(){ wbdArm(); wbdStand(); wbdAimOn(); }, leave(){ armsAimOn(false); wbdSound(false); wbdView(false); } };
 }
-const WBD_TIP='✈️ PgUp/PgDn plyn · W/S výškovka · A/D krídelká · Q/E smerovka · ľavé tlačidlo strieľa, pravé alebo B zhodí bombu';
+const WBD_TIP='PgUp/PgDn plyn · W/S výškovka · A/D krídelká · Q/E smerovka · ľavé tlačidlo strieľa, pravé alebo B zhodí bombu';
 function wbdAimOn(){ if(AIM.on) return; armsAimOn(true,WBD_TIP); AIM.y=AIM.p=0; }   // AIM.y a AIM.p sú pri lietadle len pohyb myši od minulej snímky (wbdLook)
 function wbdArm(){ const W=WBD; W.key=carKey; W.P=CAR.phys.wbd; W.K=CAR_MODELS[carKey].kit; W.am=W.P.belt.slice(); W.rel=[0,0]; W.cd=[0,0,0]; W.arm=null; W.out=false; W.K.group.visible=true; AIM.lo=-1.35; AIM.hi=1.35; AIM.y=AIM.p=0; W.ly=W.lp=0; W.cq=null; W.hold=false; W.edge=0; }
 function wbdStand(){ const W=WBD; W.gnd=true; W.V=0; W.thr=0; W.wr=W.wp=W.wy=0; W.ox=car.x; W.oz=car.z; W.agl=0; car.vx=car.vz=0; W.q.setFromEuler(new THREE.Euler(-.12,Math.PI/2-car.h,0,'YXZ')); W.vd.set(Math.cos(car.h),0,Math.sin(car.h)); }
@@ -136,7 +136,7 @@ function wbdAir(alt, V){ const W=WBD; wbdArm(); W.gnd=false; W.V=V||W.P.vc; W.th
 // voľná jazda: štart len zo zeme na prahu dráhy v Tekovskom Hrádku (aj po R a po havárii); v misiách a na historickej mape, kde letisko nie je, rovno vo vzduchu
 function wbdRunway(){
   const s=!HIST_ON() && !STO.M && letiskoSpawn(); if(!s){ wbdAir(260); return; }
-  placeCar(s.x,s.z,s.h); wbdArm(); wbdStand(); wbdAimOn(); WBD.edge=0; showMsg(IS_TOUCH? '🛫 Joystick dopredu pridá plyn, stroj sa po rozbehu odlepí sám' : '🛫 PgUp pridá plyn, PgDn uberie – stroj sa po rozbehu odlepí sám',4500);
+  placeCar(s.x,s.z,s.h); wbdArm(); wbdStand(); wbdAimOn(); WBD.edge=0; showMsg(IS_TOUCH? 'Joystick dopredu pridá plyn, stroj sa po rozbehu odlepí sám' : 'PgUp pridá plyn, PgDn uberie – stroj sa po rozbehu odlepí sám',4500);
 }
 function wbdReset(){ if(WBD.gnd || WBD.V<WBD.P.vs) wbdRunway(); else WBD.bp=true; }   // R: vo vzduchu bomba, na zemi znova štart
 // ďaleký dohľad v dnešnom svete ako pri stíhačke (v historickom ho riadi history.js)
@@ -169,7 +169,7 @@ function wbdDrive(dt){
   W.vd.lerp(_wF,Math.min(1,dt*(2.4+W.V*.03))).normalize(); const x0=car.x, y0=car.y, z0=car.z; car.x+=W.vd.x*W.V*dt; car.y+=W.vd.y*W.V*dt-sl*4*dt; car.z+=W.vd.z*W.V*dt; if(car.y>2400) car.y=2400;
   car.vx=W.vd.x*W.V; car.vz=W.vd.z*W.V; car.h=Math.atan2(_wF.z,_wF.x); car.yaw=0; car.steer=0; car.fwd=W.V;
   const g=surfaceH(car.x,car.z,car.y).h; W.agl=car.y-g;
-  if(W.agl<=0){ const sink=-W.vd.y*W.V; if(sink<7 && _wU.y>0 && Math.abs(_wL.y)<.42 && _wF.y>-.25 && W.V<P.vs*2.4 && !wbdWater(car.x,car.z)){ W.gnd=true; car.y=g; W.thr=0; W.stall=0; thud(.35); look.shake=Math.max(look.shake||0,.2); showMsg(IS_TOUCH? '🛬 Na zemi – joystick dopredu pridá plyn, dozadu brzdí' : '🛬 Na zemi – PgUp pridá plyn, X brzdí',1800); } else { car.x=x0; car.y=Math.max(y0,g); car.z=z0; wbdCrash(); return; } }
+  if(W.agl<=0){ const sink=-W.vd.y*W.V; if(sink<7 && _wU.y>0 && Math.abs(_wL.y)<.42 && _wF.y>-.25 && W.V<P.vs*2.4 && !wbdWater(car.x,car.z)){ W.gnd=true; car.y=g; W.thr=0; W.stall=0; thud(.35); look.shake=Math.max(look.shake||0,.2); showMsg(IS_TOUCH? 'Na zemi – joystick dopredu pridá plyn, dozadu brzdí' : 'Na zemi – PgUp pridá plyn, X brzdí',1800); } else { car.x=x0; car.y=Math.max(y0,g); car.z=z0; wbdCrash(); return; } }
   else if(W.agl<60 && wbdHit()){ car.x=x0; car.y=y0; car.z=z0; wbdCrash(); return; }
   const bx=car.x, bz=car.z; physBorder(); if(bx!==car.x || bz!==car.z) W.edge=1.2; W.ox=car.x; W.oz=car.z;
 }
@@ -186,7 +186,7 @@ function wbdHit(){ const y=car.y+WBD.P.gear; for(const [f,s] of [[3.4,0],[0,4.2]
 // zničené v misii: stroj zmizne a neriadi sa, kým sa časť nezačne znova; po zostrele ostane pilot na padáku
 function wbdOut(chute){ const W=WBD; W.out=true; W.V=0; W.gnd=true; car.vx=car.vz=0; W.K.group.visible=false; if(chute) wbdChute(car.x,car.y+1,car.z); }
 function wbdCrash(){
-  const p=new THREE.Vector3(car.x,car.y+1.5,car.z); footBoomFx(p,1.7); look.shake=1; WBD.V=0; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')){ wbdOut(false); return; } wbdRunway(); showMsg('💥 Lietadlo je na kusy – máš nové',2600);
+  const p=new THREE.Vector3(car.x,car.y+1.5,car.z); footBoomFx(p,1.7); look.shake=1; WBD.V=0; car.vx=car.vz=0; if(ARMS.onWreck && ARMS.onWreck('náraz')){ wbdOut(false); return; } wbdRunway(); showMsg('Lietadlo je na kusy – máš nové',2600);
 }
 function wbdMesh(dt){
   const W=WBD, K=W.K||CAR_MODELS[carKey].kit, P=CAR.phys.wbd, live=state==='drive', w= state==='menu'? 20 : W.gnd? 4+W.thr*30 : 40; W.prop=(W.prop+w*dt)%(Math.PI*2); K.group.position.set(car.x,car.y+ROAD_Y,car.z); K.group.quaternion.identity(); K.body.quaternion.copy(W.q); wbdPropStep(K.M,w,dt,W.prop); if(K.M.gear) K.M.gear.visible=W.gnd || (W.agl<30 && W.V<P.vs*1.9);
@@ -211,7 +211,7 @@ function wbdGuns(dt){
     if(P.cannon && W.cd[1]<=0){ W.cd[1]=.14; wbdPoint(_wO,P.cannon,base,W.q); armsFire({ x:_wO.x, y:_wO.y, z:_wO.z, d, v:740, vel:own, dmg:7, blast:2.2, spr:.004, life:1.8, col:0xff9a50, len:18, kind:'shell' }); armsSound('bmg',car.x,car.z,1); W.am[0]-=1; }
     if(W.am[0]<=0) W.rel[0]=P.relT[0]; }
   const bk=AIM.zoom||keys['KeyB']||W.bp; if(bk && !W.zp && !W.gnd && !W.arm) wbdBombKey(); if(W.arm) wbdBombWait(dt); W.zp=!!bk; W.bp=false;
-  armsHud('🔫 '+(W.rel[0]>0? 'nabíjam '+Math.ceil(W.rel[0])+' s' : W.am[0])+' · 💣 '+(W.rel[1]>0? 'nové o '+Math.ceil(W.rel[1])+' s' : W.am[1]+'× '+P.bomb.name)+' · ⬍ '+Math.max(0,Math.round(W.agl))+' m'+(W.gnd? IS_TOUCH? '' : ' · PgUp / PgDn plyn '+Math.round(W.thr*100)+' %, X brzda' : W.thr<.99? ' · plyn '+Math.round(W.thr*100)+' %' : ''));
+  armsHud('Guľomet '+(W.rel[0]>0? 'nabíjam '+Math.ceil(W.rel[0])+' s' : W.am[0])+' · bomba '+(W.rel[1]>0? 'nové o '+Math.ceil(W.rel[1])+' s' : W.am[1]+'× '+P.bomb.name)+' · výška '+Math.max(0,Math.round(W.agl))+' m'+(W.gnd? IS_TOUCH? '' : ' · PgUp / PgDn plyn '+Math.round(W.thr*100)+' %, X brzda' : W.thr<.99? ' · plyn '+Math.round(W.thr*100)+' %' : ''));
 }
 function wbdBombMesh(k){ if(!WBD.bg){ const B={ p:[], n:[], c:[] }; wbdHull(B,[[.62,0,.02,.02],[.5,0,.09,.09],[.2,0,.13,.13],[-.2,0,.11,.11],[-.5,0,.04,.04]],()=>0x4a5145,10); wbdBox(B,.3,.012,.24,0,0,-.52,0x3a4038); wbdBox(B,.012,.3,.24,0,0,-.52,0x3a4038); WBD.bg=wbdGeo(new THREE.BufferGeometry(),B); WBD.bg.userData.shared=true; } const m=new THREE.Mesh(WBD.bg,wbdSkin()); m.scale.setScalar(k); return m; }
 // pomoc pri bombách: keď je pozemný cieľ na dráhe tesne za miestom dopadu, bomba počká na správny okamih (najviac 1,1 s)
@@ -219,7 +219,7 @@ function wbdBombTo(T, I){ const W=WBD, l=Math.hypot(W.vd.x,W.vd.z)||1, dx=T.x+(T
 function wbdBombKey(){ const W=WBD, I=W.am[1]>0 && W.rel[1]<=0? wbdImpact(_wX) : null; let b=null, bd=W.V*.95; if(I) for(const T of ARMS.targets){ if(T.off || T.side!=='enemy' || T.mk==='air' || T.hl<.5) continue; const [al,cr]=wbdBombTo(T,I); if(al>2 && al<bd && cr<13){ bd=al; b=T; } } if(b) W.arm={ T:b, t:1.1 }; else wbdBomb(); }
 function wbdBombWait(dt){ const W=WBD, A=W.arm, I=W.gnd? null : wbdImpact(_wX); A.t-=dt; if(I && A.t>0 && ARMS.targets.has(A.T) && wbdBombTo(A.T,I)[0]>W.V*dt*.6) return; W.arm=null; if(!W.gnd) wbdBomb(); }
 function wbdBomb(){
-  const W=WBD, P=W.P, b=P.bomb; if(W.rel[1]>0 || W.am[1]<=0){ showMsg('💣 Bomby ešte nie sú',700); return; } wbdAxes(W.q); const s=(W.am[1]%2? 1 : -1)*1.6; W.am[1]--; const o={ x:car.x+_wL.x*s, y:car.y+P.gear-.8, z:car.z+_wL.z*s }; armsFire({ ...o, d:W.vd.clone(), v:W.V, g:9.81, dmg:b.dmg, blast:b.blast, kind:'bomb', mesh:wbdBombMesh(b.m), trace:false, life:25, safe:.12 }); thud(.18); if(W.am[1]<=0){ W.rel[1]=P.relT[1]; if(W.onEmpty) W.onEmpty(); }
+  const W=WBD, P=W.P, b=P.bomb; if(W.rel[1]>0 || W.am[1]<=0){ showMsg('Bomby ešte nie sú',700); return; } wbdAxes(W.q); const s=(W.am[1]%2? 1 : -1)*1.6; W.am[1]--; const o={ x:car.x+_wL.x*s, y:car.y+P.gear-.8, z:car.z+_wL.z*s }; armsFire({ ...o, d:W.vd.clone(), v:W.V, g:9.81, dmg:b.dmg, blast:b.blast, kind:'bomb', mesh:wbdBombMesh(b.m), trace:false, life:25, safe:.12 }); thud(.18); if(W.am[1]<=0){ W.rel[1]=P.relT[1]; if(W.onEmpty) W.onEmpty(); }
 }
 // kde bomba dopadne, keby sa pustila teraz
 function wbdImpact(out){ const W=WBD; let x=car.x, y=car.y+W.P.gear-.8, z=car.z, vy=W.vd.y*W.V; const vx=W.vd.x*W.V, vz=W.vd.z*W.V, h=.08; for(let t=0;t<14;t+=h){ vy-=9.81*h; x+=vx*h; y+=vy*h; z+=vz*h; const g=groundH(x,z); if(y<=g){ out.t=t; return out.set(x,g+.3,z); } } return null; }
@@ -250,12 +250,12 @@ function wbdHudDraw(){
   // dopad bomby
   if(B.am[1]>0 && B.rel[1]<=0 && B.vd.y<.2){ const I=wbdImpact(_wX), q=I && pr(_wV.copy(I)); if(q && q[0]>-50 && q[0]<W+50 && q[1]<h+50){ g.strokeStyle=B.arm? '#ffe04a' : 'rgba(255,120,80,.95)'; g.lineWidth=B.arm? 3 : 2; g.beginPath(); g.moveTo(q[0]-8,q[1]-8); g.lineTo(q[0]+8,q[1]+8); g.moveTo(q[0]+8,q[1]-8); g.lineTo(q[0]-8,q[1]+8); g.stroke(); g.beginPath(); g.ellipse(q[0],q[1],15,8,0,0,7); g.stroke(); } }
   // ciele: lietadlá v rámčeku s predsadením, pozemné malým trojuholníkom
-  g.textAlign='center'; g.textBaseline='top'; g.font='700 11px Segoe UI, sans-serif'; let far=null, fd=1e9, pri=false, fin=false; for(const T of ARMS.targets){ if(T.off || !T.mk) continue; const D=Math.hypot(T.x-P.x,T.y-P.y,T.z-P.z), own=T.side==='friend', air=T.mk==='air', q=pr(_wV.set(T.x,T.y+(T.ht||2)*(air? .5 : 1.6),T.z)); if(!own && (T.pri && !pri || D<fd && !!T.pri===pri)){ pri=!!T.pri; fd=D; far=T; fin=!!q && q[0]>=0 && q[0]<=W && q[1]>=0 && q[1]<=h; } if(!q || D>(air? 3200 : 2300)) continue; const c=own? '#7fd4ff' : air? '#ff6a4d' : T.mkc||'#ffc04d';
+  g.textAlign='center'; g.textBaseline='top'; g.font='700 11px Barlow, Segoe UI, sans-serif'; let far=null, fd=1e9, pri=false, fin=false; for(const T of ARMS.targets){ if(T.off || !T.mk) continue; const D=Math.hypot(T.x-P.x,T.y-P.y,T.z-P.z), own=T.side==='friend', air=T.mk==='air', q=pr(_wV.set(T.x,T.y+(T.ht||2)*(air? .5 : 1.6),T.z)); if(!own && (T.pri && !pri || D<fd && !!T.pri===pri)){ pri=!!T.pri; fd=D; far=T; fin=!!q && q[0]>=0 && q[0]<=W && q[1]>=0 && q[1]<=h; } if(!q || D>(air? 3200 : 2300)) continue; const c=own? '#7fd4ff' : air? '#ff6a4d' : T.mkc||'#ffc04d';
     if(air){ const s=Math.max(9,Math.min(26,4200/D)); g.strokeStyle=c; g.lineWidth=1.8; g.beginPath(); for(const [a,b] of [[-1,-1],[1,-1],[1,1],[-1,1]]){ g.moveTo(q[0]+a*s,q[1]+b*s-b*s*.5); g.lineTo(q[0]+a*s,q[1]+b*s); g.lineTo(q[0]+a*s-a*s*.5,q[1]+b*s); } g.stroke(); g.fillStyle=c; g.fillText(T.name? T.name+' '+Math.round(D/10)*10+' m' : Math.round(D/10)*10+' m',q[0],q[1]+s+3); if(!own && T.v && D<700){ const t=D/800, L=pr(_wV.set(T.x+T.v.x*t,T.y+1+T.v.y*t,T.z+T.v.z*t)); if(L){ g.fillStyle='rgba(255,90,60,.95)'; g.beginPath(); g.arc(L[0],L[1],3.6,0,7); g.fill(); } } }
     else { g.fillStyle=c; g.beginPath(); g.moveTo(q[0],q[1]); g.lineTo(q[0]-5,q[1]-8); g.lineTo(q[0]+5,q[1]-8); g.closePath(); g.fill(); if(T.name && (T===B.lock || own && D<900 || T.hl<.5)){ g.fillStyle='rgba(255,255,255,.92)'; g.fillText(T.name,q[0],q[1]-23); } } }
   // šípka na najbližší cieľ mimo obrazu
   if(far && !fin){ _wV.set(far.x-P.x,far.y-P.y,far.z-P.z).applyQuaternion(_wQ.copy(camera.quaternion).invert()); const a=Math.atan2(-_wV.y,_wV.x), R=Math.min(W,h)*.36, x=W/2+Math.cos(a)*R*1.25, y=h/2+Math.sin(a)*R; g.save(); g.translate(x,y); g.rotate(a); g.fillStyle=far.mk==='air'? '#ff6a4d' : '#ffc04d'; g.beginPath(); g.moveTo(15,0); g.lineTo(-7,-9); g.lineTo(-2,0); g.lineTo(-7,9); g.closePath(); g.fill(); g.restore(); g.fillStyle='rgba(255,255,255,.9)'; g.fillText(fd>950? (fd/1000).toFixed(1).replace('.',',')+' km' : Math.round(fd/10)*10+' m',x,y+13); }
-  if(B.stall>.25){ g.font='800 20px Segoe UI, sans-serif'; g.fillStyle=performance.now()%400<240? '#ff5a4a' : '#ffd0c0'; g.fillText('PÁDOVÁ RÝCHLOSŤ – NOS DOLE'+(IS_TOUCH? '' : ' (W)'),W/2,h*.3); } else if(B.agl<45 && B.vd.y<-.22 && B.agl/Math.max(1,-B.vd.y*B.V)<2){ g.font='800 20px Segoe UI, sans-serif'; g.fillStyle='#ff5a4a'; g.fillText('ZEM! PRITIAHNI'+(IS_TOUCH? '' : ' (S)'),W/2,h*.3); }
+  if(B.stall>.25){ g.font='800 20px Barlow, Segoe UI, sans-serif'; g.fillStyle=performance.now()%400<240? '#ff5a4a' : '#ffd0c0'; g.fillText('PÁDOVÁ RÝCHLOSŤ – NOS DOLE'+(IS_TOUCH? '' : ' (W)'),W/2,h*.3); } else if(B.agl<45 && B.vd.y<-.22 && B.agl/Math.max(1,-B.vd.y*B.V)<2){ g.font='800 20px Barlow, Segoe UI, sans-serif'; g.fillStyle='#ff5a4a'; g.fillText('ZEM! PRITIAHNI'+(IS_TOUCH? '' : ' (S)'),W/2,h*.3); }
 }
 
 /* ---------- zvuk vrtuľového motora ---------- */

@@ -8,11 +8,11 @@
    Vozidlá (po jednom z druhu) idú po lomenej čiare trasy v pravom pruhu so sirénou; NPC autá im uhýbajú (rescueYield).
    Pri stíhačke, v menu a počas pretekov sa nič nové nespúšťa. Vzhľad vozidiel, rýchlosti, časy a prahy sú herný odhad. */
 const RES_N=4;                                     // miesta v dave (person.js) za policajtmi: 2 záchranári + 2 hasiči
-const RESCUE={ G:null, U:{}, inc:[], wrecks:[], fx:[], water:[], ok:false, T:{ med:'🚑', fire:'🚒' } };
+const RESCUE={ G:null, U:{}, inc:[], wrecks:[], fx:[], water:[], ok:false, T:{ med:'', fire:'' } };
 const RES_HURT_V=14, RES_CRASH_V=14, RES_BURN_V=20, RES_WRECK_MAX=3;      // m/s: zranenie, vyradenie auta, horí naplno
 const RES_VMAX=21, RES_DEF={
-  med:{ hl:2.75, hw:1.0, ht:2.6, stop:8, glow:0x3a6bff, msg:'🚑 Záchranka je na ceste' },
-  fire:{ hl:3.9, hw:1.25, ht:3.1, stop:13, glow:0x3a6bff, msg:'🚒 Hasiči sú na ceste' } };
+  med:{ hl:2.75, hw:1.0, ht:2.6, stop:8, glow:0x3a6bff, msg:'Záchranka je na ceste' },
+  fire:{ hl:3.9, hw:1.25, ht:3.1, stop:13, glow:0x3a6bff, msg:'Hasiči sú na ceste' } };
 
 /* ---------- modely ---------- */
 // počiatok = stred vozidla na zemi, predok +z; materiály podľa druhu spoločné
@@ -141,7 +141,7 @@ function rescueWreckStep(W,dt){
 function rescueCrash(C){
   const v=C.crashV||0; C.crashV=0; if(v<RES_CRASH_V || C.rival || C.park) return false;
   const W=rescueWreck([C.g],{ x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl, hw:C.hw },v>=RES_BURN_V? 1 : .45); if(!W) return false;
-  showMsg(v>=RES_BURN_V? '🔥 Auto začalo horieť!' : '💨 Z rozbitého auta sa dymí',1800); return true;
+  showMsg(v>=RES_BURN_V? 'Auto začalo horieť' : 'Z rozbitého auta sa dymí',1800); return true;
 }
 // vozidlo zničené streľbou pešo (footHitVeh) – ostane po ňom horiaci vrak
 function rescueShot(b){

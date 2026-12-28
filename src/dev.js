@@ -40,7 +40,7 @@ function devStart(){
   DEV.x=p.x; DEV.y=p.y; DEV.z=p.z; DEV.yaw=Math.atan2(d.z,d.x); DEV.pitch=Math.asin(Math.max(-1,Math.min(1,d.y)));
   state='dev'; document.body.classList.add('devmode');
   devNpc(false); devHud(false); devPanelBuild();
-  showMsg('🛠 Režim vývojára – WASD/šípky pohyb, E/Q hore/dole, Shift rýchlo, myš rozhliadanie, F2 panel',4000);
+  showMsg('Režim vývojára – WASD/šípky pohyb, E/Q hore/dole, Shift rýchlo, myš rozhliadanie, F2 panel',4000);
 }
 // --- voľná kamera ---
 function devGoto(x,z,o){
@@ -110,14 +110,14 @@ function devPanelBuild(){
     ['Mochovce', ()=>{ const s=mochSpawn(); return s? [s.x,s.z] : null; }],
     ['Tekovský Hrádok – letisko', ()=>{ const s=letiskoSpawn(); return s? [s.x,s.z] : null; }] ];
   const btn=(id,txt)=>'<button data-a="'+id+'" style="margin:2px 2px 0 0;padding:3px 7px;border:1px solid #556;border-radius:4px;background:#2b3138;color:#e8eaec;cursor:pointer;font:inherit">'+txt+'</button>';
-  el.innerHTML='<div style="font-weight:700;margin-bottom:4px">🛠 Režim vývojára <span style="opacity:.6;font-weight:400">(F2 skryť)</span></div>'+
-    '<div>'+btn('npc','NPC')+btn('fog','Hmla')+btn('hud','Minimapa')+btn('cycle','Cyklus dňa')+btn('retro','Retro')+btn('hbx','🔲 Hitboxy')+'</div>'+
-    '<div>'+btn('t-day','☀️ Deň')+btn('t-dusk','🌇 Súmrak')+btn('t-night','🌙 Noc')+btn('t-dawn','🌅 Svitanie')+'</div>'+
+  el.innerHTML='<div style="font-weight:700;margin-bottom:4px">Režim vývojára <span style="opacity:.6;font-weight:400">(F2 skryť)</span></div>'+
+    '<div>'+btn('npc','NPC')+btn('fog','Hmla')+btn('hud','Minimapa')+btn('cycle','Cyklus dňa')+btn('retro','Retro')+btn('hbx','Hitboxy')+'</div>'+
+    '<div>'+btn('t-day','Deň')+btn('t-dusk','Súmrak')+btn('t-night','Noc')+btn('t-dawn','Svitanie')+'</div>'+
     '<div style="margin-top:4px">Teleport: <select data-a="tp" style="font:inherit;background:#2b3138;color:#e8eaec;border:1px solid #556;border-radius:4px">'+
       '<option value="">—</option>'+places.map((p,i)=>'<option value="'+i+'">'+p[0]+'</option>').join('')+'</select></div>'+
     '<div data-a="info" style="margin-top:5px;font-family:Consolas,monospace;font-size:11px;white-space:pre;opacity:.9"></div>'+
     '<div style="margin-top:3px;opacity:.6;font-size:11px">WASD/šípky · E/medzerník hore · Q/C dole · Shift 4× · koliesko rýchlosť · myš rozhliadanie</div>'+
-    '<div>'+btn('ldvideo','🎥 Zábery z hry')+btn('ldshow','🎬 Animácie načítania')+btn('exit','Ukončiť (načítať znova)')+'</div>';
+    '<div>'+btn('ldvideo','Zábery z hry')+btn('ldshow','Animácie načítania')+btn('exit','Ukončiť (načítať znova)')+'</div>';
   el.addEventListener('click',e=>{ const a=e.target.dataset && e.target.dataset.a; if(!a) return;
     if(a==='npc') devNpc(!DEV.npcOn); else if(a==='fog') devFog(!DEV.fogOn); else if(a==='hud') devHud(!DEV.hudOn);
     else if(a==='cycle') DEV.cycle(!DEV.cycleOn); else if(a==='retro'){ retroSet(!RETRO.on,true); devPanelSync(); } else if(a.startsWith('t-')) devTime(a.slice(2));

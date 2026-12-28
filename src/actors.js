@@ -264,7 +264,7 @@ function actFree(A){ if(A.g.parent) A.g.parent.remove(A.g); actDrop(A); for(cons
 const ACT_HERO={ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, shoe:0x3a3a3e, cap:0xb5161b, torso:'torsoJ' };
 /* ---------- vzhľad hráča vo voľnej jazde (voľba v menu, buildHeroPick v menu.js) ---------- */
 // ďalšia postava = ďalší riadok; vzhľady sú z obsadenia príbehu (STO_CAST), preto funkcia – story-missions.js sa načíta neskôr
-const HERO_LOOKS=[{ key:'hero', label:'BEŤÁR', info:'predvolený', look:()=>ACT_HERO }, { key:'dodo', label:'JOŠKO', info:'bunda a šiltovka', look:()=>STO_CAST.dodo.look }];
+const HERO_LOOKS=[{ key:'hero', label:'Beťár', info:'predvolený', look:()=>ACT_HERO }, { key:'dodo', label:'Joško', info:'bunda a šiltovka', look:()=>STO_CAST.dodo.look }];
 let heroKey='hero'; try{ const k=localStorage.getItem('levice3dPostava'); if(HERO_LOOKS.some(H=>H.key===k)) heroKey=k; }catch(e){}
 function heroLookNow(){ return HERO_LOOKS.find(H=>H.key===(startPlace==='pribeh'? 'hero' : heroKey)); }      // v príbehu je hráč vždy Beťár
 function heroMake(o){ const H=heroLookNow(), A=actMake(Object.assign({},o,H.look())); A.wear=H.key; return A; }
