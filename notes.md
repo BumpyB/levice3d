@@ -2401,3 +2401,23 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Skúšanie na počítači:** `cd server && npx wrangler@4 dev --port 8787`, hru otvoriť s `?mp=8787` (iná adresa sa cez odkaz zadať nedá).
 - **Overené (GPU, miestny server, `/tmp/levice/mp/`: `srv.mjs`, `hra.cjs`, `dalsie.cjs`):** protokol, limity a odmietnutie zlých správ; všetky modely, postavy, lietadlá, náves, plynulosť, mapa, pauza, odchod, výpadok servera, príbeh bez spojenia, hra bez servera. Neoverené: skutočný Cloudflare, mobil, viac skutočných hráčov naraz.
 - **Nasadené:** server beží na `levice3d-online.bumpyb.workers.dev` (nasadil používateľ), adresa je v `MP_URL`; ostrý test (hra + umelý hráč cez Cloudflare) prešiel. Ďalší krok po dohode: spoločná premávka (semafory, autá, autobusy, kamióny, vlaky, policajné autá).
+
+### 2026-12-29 – Claude Code: online voľná jazda, spoločná premávka (verzia 2)
+- **Nový `src/mp-npc.js`** (`mpn*`, za `multiplayer.js`): spoločné sú autá, autobusy, kamióny, vlaky, policajné hliadky a semafory. Každé NPC počíta jeden majiteľ, u ostatných stojí v tých istých zoznamoch s príznakom `o.mpg` a hýbe ho `mpnCar` / `mpnBus` / `mpnTruck` / `mpnTrain`. Formát položiek je v hlavičke súboru.
+- **Prevzatie (`mpnTake`):** náraz alebo zásah do cudzieho NPC, majiteľ odišiel alebo má pauzu (prevezme najbližší hráč). Rozhoduje vyššie číslo `mpE`, pri zhode menšie id hráča. Kamión a hliadka bez majiteľa zmiznú (trasu pozná len on).
+- **Semafory:** `SIG.t` ide podľa hodín servera, netreba nič posielať.
+- **Úpravy premávky:** `traffic.js`, `buses.js` (`busPlace`), `trucks.js`, `trains.js` (`trainRemove`, `trainBack`), `train-drive.js` (do vlaku, ktorý riadi iný hráč, sa nedá nastúpiť). Vozidlá nevznikajú na očiach iného hráča a ostatní hráči sú pre premávku prekážkou (`mpBodies`).
+- **Server:** `VER=2`, `VER_MIN=1`, `cleanNpc` (najviac 60 položiek). **Poradie nasadenia: najprv server, potom hra** – starý server novú hru odmietne, nový server prijme aj starú.
+- **Vlastné každému ostávajú:** chodci, cyklisti, poľné stroje, zrazené veci, cestujúci na staniciach; hráči cez seba stále prechádzajú.
+- **Overené (GPU, miestny server, `/tmp/levice/mp2/`: `srv.mjs`, `dve.cjs`, `offline.cjs`, spúšťa `beh.sh`):** protokol; dve hry naraz – 17 spoločných NPC, žiadne s dvoma majiteľmi, rozdiel polôh do 5,6 m pri vlaku 22 m/s a 3,3 m pri aute 12,5 m/s (zodpovedá oneskoreniu ~0,25 s), semafory zhodné, náraz, zničenie, policajná hliadka, pauza, odchod hráča, bez chýb v slučke; hra bez siete. Dve hry naraz potrebujú asi 7 GB voľnej pamäte.
+- **Nasadené:** server verzie 2 beží na Cloudflare (nasadil používateľ), prenos NPC medzi dvoma umelými hráčmi cez neho overený.
+- **Neoverené:** celá hra cez Cloudflare s verziou 2, mobil, viac než dvaja hráči, vlak riadený hráčom videný druhým, dlhšie hranie.
+
+### 2026-12-29 – Claude Code: nový vzhľad rozhrania („slovenská cesta“)
+- **Smer (odsúhlasil používateľ):** asfaltovo sivé plochy, jediný akcent žltá, podpis = biela tabuľa obce (`.sign`: názov hry, zvolená obec v menu, `#villageBanner` pri vjazde). Neón „Levice City“ na vstupe a pri načítaní ostal na želanie používateľa.
+- **CSS (`levice-3d.html`):** farby v `:root`, medzery po 4 px, bez žiar, gradientov, pulzovania a verzálok. Menu má hlavičku vľavo, voľby sú prepínače, ľavý panel výberu miesta sa posúva v `#menuScroll` a tlačidlo štartu ostáva pod ním.
+- **Nové súbory:** `src/ui-icons.js` (ikony Lucide 0.460, ISC), `data/font-barlow.js` (Barlow, jeden výrez – rozdelený na latin a latin-ext strácal vyrovnanie znakov pri „ľ“), `lib/barlow-OFL.txt`.
+- **Nápoveda (H):** `#hint` je už len zdroj textu, do ktorého píšu moduly vozidiel; `uiHelpHtml` z neho skladá tabuľku do `#help`. Položky treba písať ako `<b>kláves</b> – popis · …`.
+- **Texty:** emoji preč z hlášok, HUD, menu a dotykových tlačidiel; výkričníky preč z hlášok mimo príbehu. Texty hovorené v `misSay` a v príbehu ostali (okrem emoji). Pole `ic` misií a nápis brány pretekov v 3D svete sa nemenili. `scenar.md`: 17 riadkov len bez emoji.
+- **Overené (GPU, 1440 × 810, 1280 × 720 a dotyk 844 × 390):** vstup, tri kroky menu, klávesy menu, jazda, nápoveda 7 vozidiel, stíhačky a pešo, pauza, otázka, skoky, misie MiG-29, titulky, nápisy misií; bez chýb v konzole.
+- **Neoverené:** skutočný telefón, mobil na výšku, odohratá misia príbehu a preteky, prístrojová doska a tutoriál L-39 po zmene štýlu, Firefox.

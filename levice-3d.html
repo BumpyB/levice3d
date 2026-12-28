@@ -6,7 +6,23 @@
   <meta name="viewport"
     content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
   <title>Levice 3D – voľná jazda</title>
+  <script src="data/font-barlow.js"></script>
   <style>
+    /* rozhranie: asfaltovo sivé plochy, jediný akcent žltá (hlavné tlačidlo, výber karty, nitro), podpis = biela tabuľa obce .sign */
+    :root {
+      --panel: rgba(24, 25, 27, .9);
+      --card: #1c1d1f;
+      --raised: #2c2e31;
+      --line: rgba(239, 238, 233, .12);
+      --tx: #efeee9;
+      --tx2: #bbbab4;
+      --tx3: #97968f;
+      --acc: #ffd23f;
+      --acc-ink: #17150c;
+      --bad: #e5645a;
+      --ease: cubic-bezier(.22, 1, .36, 1);
+    }
+
     * {
       margin: 0;
       padding: 0;
@@ -20,7 +36,7 @@
       overflow: hidden;
       overscroll-behavior: none;   /* mobil: potiahnutie prsta nadol nesmie obnoviť stránku */
       background: #1a2430;
-      font-family: 'Segoe UI', system-ui, sans-serif;
+      font-family: 'Barlow', 'Segoe UI', system-ui, sans-serif;
       user-select: none;
     }
 
@@ -34,6 +50,60 @@
       -webkit-tap-highlight-color: transparent;
     }
 
+    button,
+    input {
+      font-family: inherit;
+    }
+
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--acc);
+      outline-offset: 2px;
+    }
+
+    /* ikony (src/ui-icons.js) a medaily */
+    .ic {
+      width: 18px;
+      height: 18px;
+      flex: none;
+      vertical-align: -4px;
+      fill: none;
+      stroke: currentColor;
+      stroke-width: 1.5;
+      stroke-linecap: round;
+      stroke-linejoin: round;
+    }
+
+    .medal {
+      display: inline-block;
+      width: .7em;
+      height: .7em;
+      margin-right: 8px;
+      border-radius: 50%;
+      background: #b87a45;
+    }
+
+    .medal.m2 {
+      background: #c3c7ca;
+    }
+
+    .medal.m3 {
+      background: #e8b923;
+    }
+
+    /* tabuľa obce ako pri ceste (city-limits.js): biela plocha, čierny rám kúsok od okraja */
+    .sign {
+      display: inline-block;
+      padding: 12px 24px;
+      color: #111;
+      background: #fbfbf8;
+      border-radius: 8px;
+      box-shadow: inset 0 0 0 4px #fbfbf8, inset 0 0 0 6px #111;
+      font-weight: 600;
+      line-height: 1.1;
+      white-space: nowrap;
+    }
+
     #game {
       display: block;
       width: 100vw;
@@ -45,7 +115,7 @@
       position: fixed;
       inset: 0;
       pointer-events: none;
-      color: #fff;
+      color: var(--tx);
       z-index: 5;
     }
 
@@ -53,86 +123,87 @@
       position: absolute;
       left: 16px;
       bottom: 16px;
-      min-width: 235px;
-      background: rgba(10, 14, 20, .78);
-      border: 1px solid rgba(255, 255, 255, .14);
-      border-left: 4px solid #ffd23f;
+      min-width: 240px;
+      background: var(--panel);
+      border: 1px solid var(--line);
       border-radius: 12px;
-      padding: 12px 16px;
-      backdrop-filter: blur(4px);
+      padding: 12px 16px 16px;
     }
 
     #panel .speed {
-      font-size: 30px;
-      font-weight: 800;
-      letter-spacing: .5px;
+      font-size: 40px;
+      font-weight: 500;
+      line-height: 1.1;
+      font-variant-numeric: tabular-nums;
     }
 
     #panel .speed small {
       font-size: 14px;
-      font-weight: 600;
-      color: #aab4c2;
-      margin-left: 4px;
+      font-weight: 400;
+      color: var(--tx3);
+      margin-left: 8px;
     }
 
     #panel .rows {
-      margin-top: 6px;
-      font-size: 13.5px;
-      color: #cfd8e3;
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--tx3);
       display: flex;
       flex-direction: column;
-      gap: 3px;
+      gap: 4px;
+      line-height: 20px;
     }
 
     #panel .nitro {
-      margin-top: 8px;
+      margin-top: 12px;
       display: flex;
       align-items: center;
       gap: 8px;
-      font-size: 13px;
-      color: #cfd8e3;
+      font-size: 14px;
+      color: var(--tx3);
     }
 
     #panel .nitro em {
       font-style: normal;
-      font-size: 11px;
-      color: #8fa0b3;
-      min-width: 62px;
+      font-size: 12px;
+      color: var(--tx3);
+      min-width: 64px;
       text-align: right;
     }
 
     #nitroBar {
       flex: 1;
-      height: 9px;
-      background: #232c38;
-      border-radius: 5px;
+      height: 4px;
+      background: rgba(239, 238, 233, .16);
+      border-radius: 2px;
       overflow: hidden;
     }
 
     #nitroFill {
       height: 100%;
       width: 100%;
-      background: linear-gradient(90deg, #2f86ff, #7fe0ff);
-      border-radius: 5px;
+      background: var(--acc);
+      border-radius: 2px;
     }
 
     #nitroFill.charging {
-      background: linear-gradient(90deg, #ff7a2f, #ffb03f);
+      background: var(--tx3);
     }
 
     #nitroFill.active {
-      box-shadow: 0 0 10px #7fe0ff;
+      background: #fff3c4;
     }
 
     #panel .rows b {
-      color: #fff;
+      color: var(--tx);
       float: right;
-      margin-left: 14px;
+      margin-left: 16px;
       font-variant-numeric: tabular-nums;
       max-width: 170px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-weight: 500;
     }
 
     #topmsg {
@@ -140,15 +211,19 @@
       top: 70px;
       left: 50%;
       transform: translateX(-50%);
-      background: rgba(10, 14, 20, .85);
-      border: 1px solid rgba(255, 255, 255, .18);
-      padding: 10px 22px;
-      border-radius: 30px;
-      font-size: 17px;
-      font-weight: 600;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      padding: 12px 20px;
+      border-radius: 12px;
+      font-size: 16px;
+      font-weight: 500;
       opacity: 0;
-      transition: opacity .25s;
-      white-space: nowrap;
+      transition: opacity .2s var(--ease);
+      white-space: normal;
+      line-height: 24px;
+      max-width: min(880px, 60vw);
+      width: max-content;
+      text-align: center;
     }
 
     #topmsg.show {
@@ -159,16 +234,16 @@
     #raceHud {
       position: absolute;
       left: 16px;
-      top: 14px;
+      top: 16px;
       display: none;
-      min-width: 210px;
-      background: rgba(14, 18, 26, .82);
-      border-left: 4px solid #ffd23f;
-      border-radius: 10px;
-      padding: 8px 14px 9px;
-      color: #e6edf5;
-      font-size: 13px;
+      min-width: 216px;
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: var(--tx);
+      font-size: 14px;
       pointer-events: auto;
+      border: 1px solid var(--line);
     }
 
     #raceHud.on {
@@ -176,42 +251,37 @@
     }
 
     :is(#raceHud, #misHud) .rh-t {
-      font-weight: 800;
-      font-size: 12px;
-      letter-spacing: .6px;
-      color: #ffd23f;
+      font-weight: 500;
+      font-size: 14px;
+      color: var(--tx2);
     }
 
     :is(#raceHud, #misHud) .rh-big {
-      font-weight: 900;
-      font-size: 30px;
-      line-height: 1.15;
-    }
-
-    :is(#raceHud, #misHud) .rh-big span {
-      font-size: 18px;
-      font-weight: 700;
-      margin-left: 8px;
+      font-weight: 500;
+      font-size: 32px;
+      line-height: 40px;
       font-variant-numeric: tabular-nums;
     }
 
+    :is(#raceHud, #misHud) .rh-big span {
+      font-size: 20px;
+      font-weight: 400;
+      margin-left: 8px;
+      font-variant-numeric: tabular-nums;
+      color: var(--tx2);
+    }
+
     :is(#raceHud, #misHud) .rh-r {
-      font-size: 12px;
-      color: #b8c4d2;
-      margin-top: 2px;
+      font-size: 14px;
+      color: var(--tx2);
+      margin-top: 4px;
+      line-height: 20px;
     }
 
     :is(#raceHud, #misHud) .rh-off {
       margin-top: 4px;
-      font-weight: 800;
-      color: #ff6a5a;
-    }
-
-    :is(#raceHud, #misHud) kbd {
-      background: #2a3444;
-      border-radius: 4px;
-      padding: 0 5px;
-      font-size: 11px;
+      font-weight: 500;
+      color: var(--bad);
     }
 
     #raceCount {
@@ -220,10 +290,10 @@
       top: 34%;
       transform: translate(-50%, -50%);
       display: none;
-      font-weight: 900;
-      font-size: 110px;
+      font-weight: 600;
+      font-size: 112px;
       color: #ffd23f;
-      text-shadow: 0 4px 0 #111, 0 0 30px rgba(0, 0, 0, .6);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, .6);
       white-space: nowrap;
       pointer-events: none;
     }
@@ -233,11 +303,11 @@
     }
 
     #raceCount.pop {
-      animation: racePop .45s ease-out;
+      animation: racePop .3s var(--ease);
     }
 
     @keyframes racePop {
-      from { transform: translate(-50%, -50%) scale(1.8); opacity: .2; }
+      from { transform: translate(-50%, -50%) scale(1.15); opacity: .2; }
       to { transform: translate(-50%, -50%) scale(1); opacity: 1; }
     }
 
@@ -245,16 +315,16 @@
     #misHud {
       position: absolute;
       left: 16px;
-      top: 14px;
+      top: 16px;
       display: none;
-      min-width: 210px;
+      min-width: 216px;
       max-width: 330px;
-      background: rgba(14, 18, 26, .82);
-      border-left: 4px solid #ffd23f;
-      border-radius: 10px;
-      padding: 8px 14px 9px;
-      color: #e6edf5;
-      font-size: 13px;
+      background: var(--panel);
+      border-radius: 12px;
+      padding: 12px 16px;
+      color: var(--tx);
+      font-size: 14px;
+      border: 1px solid var(--line);
     }
 
     #misHud.on {
@@ -266,20 +336,21 @@
     }
 
     #misHud .mh-b {
-      font-weight: 800;
+      font-weight: 500;
       font-size: 16px;
-      line-height: 1.25;
-      margin-top: 2px;
+      line-height: 24px;
+      margin-top: 4px;
     }
 
     #misHud [data-m] {
       pointer-events: auto;
       display: inline-block;
-      padding: 5px 10px;
-      margin-top: 3px;
-      background: #2a3444;
-      border-radius: 6px;
+      padding: 8px 12px;
+      margin-top: 4px;
+      background: var(--raised);
+      border-radius: 8px;
       cursor: pointer;
+      font-weight: 500;
     }
 
     body.touch #misHud {
@@ -317,17 +388,18 @@
 
     #jumpLive {
       top: 24%;
-      font-weight: 900;
+      font-weight: 600;
       font-size: 44px;
       font-variant-numeric: tabular-nums;
-      text-shadow: 0 3px 0 #111, 0 0 18px rgba(0, 0, 0, .6);
+      text-shadow: 0 2px 12px rgba(0, 0, 0, .7);
     }
 
     #jumpCard {
       top: 18%;
-      background: rgba(14, 18, 26, .86);
+      background: var(--panel);
       border-radius: 12px;
-      padding: 10px 22px 12px;
+      padding: 16px 24px;
+      border: 1px solid var(--line);
     }
 
     #jumpLive.on, #jumpCard.on {
@@ -335,20 +407,22 @@
     }
 
     #jumpCard .jc-t {
-      font-weight: 800;
+      font-weight: 500;
       font-size: 14px;
-      color: #ffd23f;
+      color: var(--tx2);
     }
 
     #jumpCard .jc-d {
-      font-weight: 900;
-      font-size: 42px;
+      font-weight: 500;
+      font-size: 40px;
       line-height: 1.2;
+      font-variant-numeric: tabular-nums;
     }
 
     #jumpCard .jc-r {
-      font-size: 13px;
-      color: #c6d0dc;
+      font-size: 14px;
+      color: var(--tx2);
+      line-height: 20px;
     }
 
     :is(#jumpPanel, #misPanel) {
@@ -359,13 +433,14 @@
       z-index: 20;
       display: none;
       box-sizing: border-box;
-      width: min(720px, 94vw);
+      width: min(760px, 94vw);
       max-height: 90vh;
       overflow: auto;
-      background: rgba(14, 18, 26, .95);
-      border-radius: 14px;
-      padding: 18px 20px 20px;
-      color: #e6edf5;
+      background: var(--card);
+      border-radius: 16px;
+      padding: 24px;
+      color: var(--tx);
+      border: 1px solid var(--line);
     }
 
     :is(#jumpPanel, #misPanel).on {
@@ -373,26 +448,29 @@
     }
 
     :is(#jumpPanel, #misPanel) h2 {
-      margin: 0 40px 4px 0;
-      font-size: 22px;
+      margin: 0 48px 4px 0;
+      font-size: 24px;
+      line-height: 32px;
+      font-weight: 500;
     }
 
     :is(#jumpPanel, #misPanel) p {
-      margin: 0 0 12px;
-      font-size: 13px;
-      color: #b8c4d2;
+      margin: 0 0 16px;
+      font-size: 14px;
+      color: var(--tx2);
+      line-height: 20px;
     }
 
     :is(#jumpPanel, #misPanel) .jp-x {
       position: absolute;
-      right: 12px;
-      top: 12px;
+      right: 16px;
+      top: 16px;
       width: 36px;
       height: 36px;
       border: 0;
       border-radius: 8px;
-      background: #2a3444;
-      color: #fff;
+      background: transparent;
+      color: var(--tx2);
       font-size: 16px;
       cursor: pointer;
     }
@@ -400,32 +478,36 @@
     :is(#jumpPanel, #misPanel) .jp-l {
       display: grid;
       grid-template-columns: repeat(auto-fill, minmax(300px, 1fr));
-      gap: 6px;
+      gap: 4px;
     }
 
     :is(#jumpPanel, #misPanel) .jp-r {
       display: flex;
       align-items: center;
-      gap: 10px;
+      gap: 12px;
       padding: 8px 12px;
       border: 0;
       border-radius: 8px;
-      background: #1d2634;
+      background: transparent;
       color: inherit;
       font: inherit;
       text-align: left;
       cursor: pointer;
+      transition: background-color .15s var(--ease);
     }
 
-    :is(#jumpPanel, #misPanel) .jp-r:hover, :is(#jumpPanel, #misPanel) .jp-r:focus-visible {
-      background: #31405a;
+    :is(#jumpPanel, #misPanel) .jp-r:hover, :is(#jumpPanel, #misPanel) .jp-r:focus-visible,
+    :is(#jumpPanel, #misPanel) .jp-x:hover {
+      background: var(--raised);
     }
 
     :is(#jumpPanel, #misPanel) .jp-r i {
       width: 24px;
       font-style: normal;
-      font-size: 20px;
+      font-size: 14px;
       text-align: center;
+      color: var(--tx3);
+      font-variant-numeric: tabular-nums;
     }
 
     :is(#jumpPanel, #misPanel) .jp-r span {
@@ -433,20 +515,34 @@
     }
 
     :is(#jumpPanel, #misPanel) .jp-r b {
-      font-size: 14px;
+      font-size: 16px;
+      line-height: 20px;
+      font-weight: 500;
     }
 
     :is(#jumpPanel, #misPanel) .jp-r small {
       display: block;
-      font-size: 11px;
+      font-size: 12px;
       font-weight: 400;
-      color: #a3b0bf;
+      color: var(--tx3);
+      line-height: 16px;
     }
 
     :is(#jumpPanel, #misPanel) .jp-r em {
       font-style: normal;
-      font-weight: 800;
+      font-weight: 500;
       text-align: right;
+      font-variant-numeric: tabular-nums;
+    }
+
+    :is(#jumpPanel, #misPanel) .medal {
+      margin-right: 6px;
+    }
+
+    :is(#jumpPanel, #misPanel) .jp-r .medal {
+      width: 12px;
+      height: 12px;
+      margin: 0;
     }
 
     body.jumpOpen #pauseBanner {
@@ -462,54 +558,62 @@
       z-index: 63;   /* nad čiernym prechodom príbehu (#stoFade 60): misia na odpoveď čaká, otázka musí byť vidieť */
       display: none;
       min-width: 320px;
-      max-width: 90vw;
-      background: rgba(14, 18, 26, .94);
-      border: 2px solid #ffd23f;
-      border-radius: 14px;
-      padding: 18px 22px 16px;
-      color: #e6edf5;
-      font-size: 15px;
-      line-height: 1.45;
-      text-align: center;
-      box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+      max-width: min(520px, 90vw);
+      background: var(--card);
+      border: 1px solid var(--line);
+      border-radius: 16px;
+      padding: 24px;
+      color: var(--tx2);
+      font-size: 16px;
+      line-height: 24px;
+      text-align: left;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, .4);
     }
 
     #askBox.on {
       display: block;
     }
 
+    #askBox .q b {
+      font-weight: 500;
+      color: var(--tx);
+    }
+
     #askBox .b {
-      margin-top: 14px;
+      margin-top: 24px;
       display: flex;
-      gap: 12px;
-      justify-content: center;
+      gap: 8px;
+      justify-content: flex-start;
+      flex-wrap: wrap;
     }
 
     #askBox button {
       font: inherit;
-      font-weight: 800;
-      padding: 8px 18px;
+      font-weight: 500;
+      padding: 8px 16px;
       border-radius: 10px;
       border: 0;
       cursor: pointer;
-      background: #2a3444;
-      color: #e6edf5;
+      background: var(--raised);
+      color: var(--tx);
     }
 
     #askBox button.y {
-      background: #ffd23f;
-      color: #111;
+      background: var(--acc);
+      color: var(--acc-ink);
     }
 
     #askBox button.a {
-      background: #3a2a2e;
-      color: #ffb8ae;
+      background: transparent;
+      color: var(--bad);
     }
 
     #askBox kbd {
       font-size: 11px;
-      opacity: .7;
-      margin-left: 4px;
+      margin-left: 8px;
+      background: transparent;
+      border-color: currentColor;
+      color: inherit;
     }
 
     body.touch #askBox kbd {
@@ -524,12 +628,13 @@
       left: 12px;
       top: 12px;
       pointer-events: auto;
-      font: 800 13px Segoe UI, sans-serif;
-      padding: 7px 12px;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, .25);
-      background: rgba(14, 18, 26, .8);
-      color: #e6edf5;
+      font-size: 14px;
+      font-weight: 500;
+      padding: 6px 12px 6px 8px;
+      border-radius: 8px;
+      border: 1px solid var(--line);
+      background: var(--panel);
+      color: var(--tx);
     }
 
     /* na dotyku je vľavo hore minimapa – tlačidlá MENU a (v príbehu) MISIA sú pod ňou */
@@ -558,62 +663,59 @@
       transform: translate(-50%, -50%);
       z-index: 30;
       pointer-events: none;
-      padding: 18px 38px;
-      border-radius: 18px;
-      background: rgba(12, 18, 28, .78);
-      color: #ffd23f;
-      font: 800 44px "Segoe UI", Arial, sans-serif;
-      letter-spacing: 4px;
+      padding: 16px 32px;
+      border-radius: 16px;
+      background: var(--panel);
+      color: var(--tx);
+      font: 500 32px/40px 'Barlow', 'Segoe UI', system-ui, sans-serif;
       text-align: center;
-      box-shadow: 0 6px 30px rgba(0, 0, 0, .35);
+      border: 1px solid var(--line);
     }
 
     #pauseBanner span {
       display: block;
-      margin-top: 6px;
-      color: #dbe6f5;
-      font-size: 15px;
-      font-weight: 600;
-      letter-spacing: 1px;
+      margin-top: 4px;
+      color: var(--tx2);
+      font-size: 16px;
+      font-weight: 400;
+      line-height: 24px;
     }
 
     body.paused #pauseBanner {
       display: block;
     }
 
-    /* názov obce pri vjazde (rovnaké okno ako pauza, samo zmizne) */
+    /* názov obce pri vjazde: tá istá tabuľa, okolo ktorej hráč práve prešiel */
     #villageBanner {
       position: fixed;
       left: 50%;
       top: 30%;
-      transform: translate(-50%, -50%) scale(.92);
+      transform: translate(-50%, calc(-50% + 8px));
       z-index: 29;
       pointer-events: none;
       opacity: 0;
-      transition: opacity .45s, transform .45s;
-      padding: 16px 40px;
-      border-radius: 18px;
-      background: rgba(12, 18, 28, .78);
-      color: #ffd23f;
-      font: 800 40px "Segoe UI", Arial, sans-serif;
-      letter-spacing: 2px;
+      transition: opacity .4s var(--ease), transform .4s var(--ease);
+      padding: 20px 48px;
+      border-radius: 10px;
+      background: #fbfbf8;
+      color: #111;
+      font: 600 48px/1.1 'Barlow', 'Segoe UI', system-ui, sans-serif;
       text-align: center;
-      box-shadow: 0 6px 30px rgba(0, 0, 0, .35);
+      box-shadow: inset 0 0 0 5px #fbfbf8, inset 0 0 0 8px #111, 0 4px 16px rgba(0, 0, 0, .3);
       white-space: nowrap;
     }
 
     #villageBanner.show {
       opacity: 1;
-      transform: translate(-50%, -50%) scale(1);
+      transform: translate(-50%, -50%);
     }
 
     #villageBanner span {
       display: block;
       margin-top: 4px;
-      color: #dbe6f5;
-      font-size: 17px;
+      color: #111;
+      font-size: 24px;
       font-weight: 600;
-      letter-spacing: 1px;
     }
 
     #villageBanner span:empty {
@@ -635,30 +737,17 @@
       transform: translateX(-50%);
       display: none;
       white-space: nowrap;
-      background: rgba(150, 10, 16, .85);
-      border: 2px solid #ff4a4a;
+      background: #a3231f;
       color: #fff;
-      font-weight: 800;
+      font-weight: 500;
       font-size: 16px;
-      letter-spacing: .5px;
-      padding: 6px 18px;
-      border-radius: 24px;
-      animation: chaseBlink .5s infinite alternate;
+      padding: 8px 16px;
+      border-radius: 8px;
+      font-variant-numeric: tabular-nums;
     }
 
     #chase.on {
       display: block;
-    }
-
-    @keyframes chaseBlink {
-      from {
-        box-shadow: 0 0 6px #ff2a2a;
-      }
-
-      to {
-        box-shadow: 0 0 22px #3a6bff;
-        border-color: #5a8bff;
-      }
     }
 
     body.touch #chase {
@@ -693,23 +782,22 @@
 
     #arrest .big {
       font-size: 64px;
-      font-weight: 900;
-      letter-spacing: 3px;
-      text-shadow: 0 4px 20px rgba(0, 0, 0, .6);
+      font-weight: 600;
+      text-shadow: 0 2px 12px rgba(0, 0, 0, .5);
     }
 
     #arrest .txt {
-      font-size: 21px;
-      font-weight: 600;
-      margin-top: 14px;
+      font-size: 20px;
+      font-weight: 500;
+      margin-top: 16px;
       line-height: 1.45;
       text-shadow: 0 2px 8px rgba(0, 0, 0, .7);
     }
 
     #arrest .skip {
-      font-size: 12px;
-      color: rgba(255, 255, 255, .6);
-      margin-top: 26px;
+      font-size: 14px;
+      color: rgba(255, 255, 255, .75);
+      margin-top: 24px;
     }
 
     #arrest.s1 {
@@ -784,12 +872,12 @@
     }
 
     #arrest.s3 {
-      background: radial-gradient(ellipse at center, rgba(14, 24, 40, .88), rgba(5, 9, 16, .96));
+      background: rgba(16, 17, 18, .94);
     }
 
     /* smrť pešo (onfoot.js – footDie): tmavočervená, bez policajného blikania */
     #arrest.dead {
-      background: radial-gradient(ellipse at center, rgba(90, 6, 10, .9), rgba(18, 0, 2, .97));
+      background: rgba(52, 8, 9, .95);
     }
 
     body.touch #arrest .big {
@@ -806,9 +894,8 @@
       left: 50%;
       transform: translateX(-50%);
       color: #fff;
-      font-weight: 800;
-      font-size: 22px;
-      letter-spacing: .5px;
+      font-weight: 500;
+      font-size: 24px;
       text-shadow: 0 2px 6px rgba(0, 0, 0, .75);
       opacity: 0;
       transition: opacity .4s;
@@ -824,63 +911,77 @@
     }
 
     /* počas naháňačky pod pruhom polície */
-    #hint {
-      position: absolute;
-      right: 16px;
-      bottom: 16px;
-      font-size: 11.5px;
-      color: #9fb0c2;
-      background: rgba(10, 14, 20, .6);
-      border-radius: 10px;
-      padding: 8px 12px;
-      line-height: 1.7;
-      text-align: right;
-    }
-
-    #hint b {
-      color: #e6edf5;
-    }
-
-    /* nápoveda kláves je skrytá – ukáže ju pauza klávesom H, v strede obrazovky */
+    /* #hint je len zdroj textu, píšu doň moduly vozidiel; tabuľku z neho skladá uiHelpHtml (ui-icons.js) */
     #hint {
       display: none;
     }
 
-    body.helpOpen #hint {
-      display: block;
+    #help {
+      display: none;
       position: fixed;
       left: 50%;
       top: 50%;
-      right: auto;
-      bottom: auto;
       transform: translate(-50%, -50%);
       z-index: 31;
-      max-width: 92vw;
-      padding: 18px 26px;
-      font-size: 15px;
-      line-height: 1.9;
-      text-align: left;
-      color: #b9c6d4;
-      background: rgba(12, 18, 28, .9);
+      width: min(880px, 94vw);
+      max-height: 92vh;
+      overflow-y: auto;
+      padding: 24px;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 16px;
-      box-shadow: 0 6px 30px rgba(0, 0, 0, .35);
+      color: var(--tx);
     }
 
-    body.helpOpen #hint::before {
-      content: "⏸ PAUZA – OVLÁDANIE";
+    body.helpOpen #help {
       display: block;
-      margin-bottom: 8px;
-      color: #ffd23f;
-      font: 800 24px "Segoe UI", Arial, sans-serif;
-      letter-spacing: 2px;
     }
 
-    body.helpOpen #hint::after {
-      content: "H, P alebo Esc – pokračovať";
+    #help h2 {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      margin-bottom: 16px;
+      font-size: 24px;
+      line-height: 32px;
+      font-weight: 500;
+    }
+
+    #help h2 small {
+      font-size: 14px;
+      font-weight: 400;
+      color: var(--tx3);
+    }
+
+    #helpKeys {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 0 32px;
+    }
+
+    #helpKeys div {
+      display: grid;
+      grid-template-columns: 152px 1fr;
+      gap: 12px;
+      align-items: baseline;
+      padding: 8px 0;
+      border-top: 1px solid var(--line);
+      font-size: 14px;
+      line-height: 20px;
+    }
+
+    #helpKeys .w {
+      grid-column: 1 / -1;
       display: block;
-      margin-top: 10px;
-      color: #dbe6f5;
-      font-weight: 600;
+    }
+
+    #helpKeys p {
+      color: var(--tx2);
+    }
+
+    #helpKeys span {
+      color: var(--tx3);
+      line-height: 24px;
     }
 
     body.helpOpen #pauseBanner {
@@ -890,26 +991,16 @@
     #miniWrap {
       position: absolute;
       right: 16px;
-      top: 14px;
-    }
-
-    #miniWrap .cap {
-      font-size: 10px;
-      color: #8fa0b3;
-      text-align: center;
-      margin-top: 3px;
-      background: rgba(10, 14, 20, .6);
-      border-radius: 6px;
-      padding: 2px 6px;
+      top: 16px;
     }
 
     #mini {
       pointer-events: auto;
       cursor: pointer;
       display: block;
-      border-radius: 10px;
-      border: 1px solid rgba(255, 255, 255, .2);
-      background: rgba(8, 12, 18, .85);
+      border-radius: 12px;
+      border: 1px solid var(--line);
+      background: var(--card);
     }
 
     /* ---------- overlaye ---------- */
@@ -919,88 +1010,73 @@
       display: flex;
       align-items: center;
       justify-content: center;
-      background: radial-gradient(ellipse at center, rgba(8, 14, 10, .55), rgba(5, 9, 6, .85));
+      background: rgba(16, 17, 18, .8);
       z-index: 10;
     }
 
     .card {
-      background: rgba(12, 17, 24, .93);
-      border: 1px solid rgba(255, 255, 255, .16);
-      border-top: 5px solid #ffd23f;
-      border-radius: 18px;
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 16px;
       padding: 30px 40px;
       max-width: 580px;
       width: 92%;
-      color: #fff;
-      text-align: center;
-      box-shadow: 0 20px 60px rgba(0, 0, 0, .5);
-    }
-
-    .card h1 {
-      font-size: 34px;
-      letter-spacing: 2px;
-      color: #ffd23f;
-    }
-
-    .card .sub {
-      color: #c8d2de;
-      font-size: 15px;
-      margin-top: 6px;
-    }
-
-    .card .car {
-      display: inline-block;
-      margin-top: 14px;
-      padding: 7px 18px;
-      border-radius: 30px;
-      background: #1b4f9c;
-      font-weight: 800;
-      letter-spacing: 1.5px;
-      font-size: 15px;
+      color: var(--tx);
+      text-align: left;
     }
 
     .card .pick {
       display: flex;
-      gap: 10px;
+      gap: 4px;
       justify-content: center;
       flex-wrap: wrap;
-      margin-top: 14px;
+      margin-top: 8px;
+      padding: 4px;
+      border-radius: 12px;
+      background: rgba(239, 238, 233, .06);
     }
 
     .card .pick button {
       flex: 1;
-      min-width: 160px;
-      max-width: 240px;
-      padding: 10px 12px;
-      border-radius: 14px;
+      min-width: 0;
+      max-width: none;
+      padding: 6px 12px;
+      border-radius: 8px;
       cursor: pointer;
-      border: 2px solid rgba(255, 255, 255, .18);
-      background: rgba(255, 255, 255, .06);
-      color: #fff;
+      border: 0;
+      background: transparent;
+      color: var(--tx2);
       font: inherit;
       text-align: center;
+      line-height: 20px;
+      transition: background-color .15s var(--ease), color .15s var(--ease);
     }
 
     .card .pick button b {
       display: block;
-      font-size: 16px;
-      letter-spacing: 1.3px;
+      font-size: 14px;
+      font-weight: 500;
     }
 
     .card .pick button span {
       display: block;
-      font-size: 11.5px;
-      color: #9fb0c4;
-      margin-top: 3px;
+      font-size: 12px;
+      color: var(--tx3);
+      margin-top: 0;
+      line-height: 16px;
+    }
+
+    .card .pick button:hover {
+      color: var(--tx);
     }
 
     .card .pick button.sel {
-      border-color: #ffd23f;
-      background: #1b4f9c;
+      background: #44474b;
+      color: #fff;
     }
 
     .card .pick button.sel span {
-      color: #dbe6f5;
+      color: var(--tx2);
     }
 
     /* menu v troch krokoch (src/menu.js) – pozadie kreslí hra do plátna (showroom / náhľad miesta) */
@@ -1020,15 +1096,15 @@
 
     /* 0. príbeh alebo voľná jazda: dve veľké karty, okná v nich kreslí showroom */
     #modeGrid {
-      width: min(1120px, 100%);
+      width: min(1200px, 100%);
       flex: 1 1 auto;
       min-height: 0;
       display: grid;
       grid-template-columns: 1fr 1fr;
       grid-auto-rows: max-content;
       align-content: safe center;
-      gap: 26px;
-      padding: 12px 6px;
+      gap: 24px;
+      padding: 16px 4px;
       overflow-y: auto;
     }
 
@@ -1039,26 +1115,35 @@
 
     .vcard.mcard .txt {
       flex: 1;
-      padding: 13px 20px 16px;
+      padding: 20px 24px 24px;
     }
 
     .vcard.mcard b {
-      font-size: 25px;
-      letter-spacing: 2px;
+      font-size: 28px;
+      line-height: 32px;
     }
 
     .vcard.mcard span {
-      font-size: 14.5px;
-      line-height: 1.5;
-      color: #c8d2de;
+      font-size: 16px;
+      line-height: 24px;
+      color: var(--tx2);
+      margin-top: 8px;
+    }
+
+    .vcard.mcard .tag {
+      top: 20px;
+      right: 24px;
+      font-size: 14px;
+      line-height: 32px;
     }
 
     .vcard.mcard em {
       display: block;
-      margin-top: 8px;
+      margin-top: 12px;
       font-style: normal;
-      font-size: 13.5px;
-      color: #ffd23f;
+      font-size: 14px;
+      color: var(--tx3);
+      line-height: 20px;
     }
 
     #modeFoot {
@@ -1066,57 +1151,78 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      justify-content: center;
-      gap: 6px 10px;
-      margin-top: 12px;
-      font-size: 12px;
-      color: #8fa0b3;
+      justify-content: flex-start;
+      gap: 8px 24px;
+      margin-top: 16px;
+      font-size: 14px;
+      color: var(--tx3);
+      width: min(1200px, 100%);
+      padding: 0 4px;
     }
 
     #modeFoot button {
       padding: 4px 12px;
-      background: rgba(255, 255, 255, .06);
-      border: 1px solid rgba(255, 255, 255, .25);
-      border-radius: 8px;
-      color: #dbe6f5;
-      font: 12px sans-serif;
+      background: transparent;
+      border: 0;
+      border-radius: 6px;
+      color: var(--tx2);
       cursor: pointer;
+      line-height: 24px;
+      font-size: 14px;
+      transition: background-color .15s var(--ease), color .15s var(--ease);
     }
 
     #modeFoot button b {
-      font-weight: 400;
+      font-weight: 500;
     }
 
     #modeFoot button.sel {
-      border-color: #ffd23f;
-      background: #1b4f9c;
+      background: #44474b;
+      color: #fff;
     }
 
     #modeFoot .qualPick,
     #modeFoot .filmPick,
     #modeFoot .zimPick {
       display: flex;
-      gap: 6px;
+      gap: 4px;
+      padding: 4px;
+      border-radius: 10px;
+      background: rgba(239, 238, 233, .06);
+    }
+
+    #modeFoot .fo {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    #modeFoot button:hover {
+      color: var(--tx);
+    }
+
+    #credbtn {
+      margin-left: auto;
     }
 
     #modeCred {
       display: none;
       position: absolute;
-      bottom: calc(100% + 10px);
-      left: 50%;
-      transform: translateX(-50%);
+      bottom: calc(100% + 8px);
+      left: auto;
       width: min(760px, 94vw);
       max-height: 60vh;
       overflow-y: auto;
       box-sizing: border-box;
-      padding: 14px 18px;
-      background: rgba(12, 17, 24, .97);
-      border: 1px solid rgba(255, 255, 255, .25);
+      padding: 16px 20px;
+      background: var(--card);
+      border: 1px solid var(--line);
       border-radius: 12px;
-      color: #c8d2de;
-      font-size: 12px;
-      line-height: 1.6;
+      color: var(--tx2);
+      font-size: 14px;
+      line-height: 20px;
       text-align: left;
+      right: 0;
     }
 
     #modeCred.on {
@@ -1124,20 +1230,21 @@
     }
 
     #modebtn {
-      position: absolute;
-      left: 2.5vw;
-      top: 2.5vh;
-      padding: 6px 12px;
-      background: rgba(255, 255, 255, .06);
-      border: 1px solid rgba(255, 255, 255, .25);
-      border-radius: 10px;
-      color: #dbe6f5;
-      font: 13px sans-serif;
+      position: static;
+      padding: 8px 16px 8px 12px;
+      background: var(--raised);
+      border: 0;
+      border-radius: 8px;
+      color: var(--tx);
       cursor: pointer;
+      margin-left: auto;
+      font-size: 14px;
+      line-height: 20px;
+      transition: background-color .15s var(--ease);
     }
 
     #modebtn:hover {
-      border-color: #ffd23f;
+      background: #3a3c40;
     }
 
     /* 1. výber vozidla */
@@ -1148,21 +1255,33 @@
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 2.5vh 2.5vw 2vh;
-      color: #fff;
-      text-align: center;
+      padding: 24px 32px;
+      color: var(--tx);
+      text-align: left;
+    }
+
+    .vehHead {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+      width: min(1200px, 100%);
+      padding: 0 4px;
+    }
+
+    #vehPage .vehHead {
+      width: min(1280px, 100%);
     }
 
     .vehHead h1 {
-      font-size: 34px;
-      letter-spacing: 2px;
-      color: #ffd23f;
+      font-size: 28px;
+      color: #111;
     }
 
     .vehHead .sub {
-      color: #c8d2de;
-      font-size: 15px;
-      margin-top: 4px;
+      color: var(--tx2);
+      font-size: 18px;
+      margin-top: 0;
+      line-height: 24px;
     }
 
     #vehGrid {
@@ -1171,13 +1290,15 @@
       min-height: 0;
       overflow-y: auto;
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(230px, 1fr));
+      grid-template-columns: repeat(auto-fill, minmax(232px, 1fr));
       grid-auto-rows: max-content;  /* karta s overflow:hidden by sa inak pri nízkej obrazovke stlačila a orezala názov */
       align-content: safe center;
-      gap: 14px;
-      padding: 12px 6px;
-      margin-top: 6px;
-      scroll-padding: 12px;
+      gap: 16px;
+      padding: 16px 4px;
+      margin-top: 8px;
+      scroll-padding: 16px;
+      scrollbar-width: thin;
+      scrollbar-color: #44474b transparent;
     }
 
     .vcard {
@@ -1186,15 +1307,21 @@
       flex-direction: column;
       padding: 0;
       overflow: hidden;
-      border: 2px solid rgba(255, 255, 255, .16);
-      border-radius: 16px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
       background: transparent;
-      color: #fff;
+      color: var(--tx);
       font: inherit;
-      text-align: center;
+      text-align: left;
       cursor: pointer;
       outline: none;
-      transition: border-color .15s, box-shadow .15s, transform .15s;
+      transition: border-color .15s var(--ease);
+    }
+
+    /* výber a zameranie sú tu to isté, stačí jeden rám */
+    .vcard:focus-visible,
+    #placePick button.sel:focus-visible {
+      outline: none;
     }
 
     .vcard .win {
@@ -1204,65 +1331,95 @@
     }
 
     .vcard .txt {
-      background: rgba(12, 17, 24, .9);
-      padding: 8px 10px 9px;
+      background: var(--card);
+      padding: 12px 16px 16px;
+      position: relative;
+      flex: 1;
     }
 
     .vcard b {
       display: block;
       font-size: 16px;
-      letter-spacing: 1.3px;
+      line-height: 20px;
+      font-weight: 500;
     }
 
     .vcard span {
       display: block;
-      font-size: 11.5px;
-      color: #9fb0c4;
-      margin-top: 3px;
+      font-size: 13px;
+      color: var(--tx3);
+      margin-top: 4px;
+      line-height: 16px;
     }
 
     .vcard .tag {
       position: absolute;
-      top: 8px;
-      left: 10px;
-      font: 700 10.5px sans-serif;
+      top: 12px;
+      left: auto;
       font-style: normal;
-      letter-spacing: 1.5px;
-      color: #ffd23f;
-      background: rgba(0, 0, 0, .45);
-      padding: 2px 7px;
-      border-radius: 8px;
+      color: var(--tx3);
+      right: 16px;
+      font-size: 12px;
+      line-height: 20px;
     }
 
     .vcard.sel {
-      border-color: #ffd23f;
-      box-shadow: 0 0 0 3px rgba(255, 210, 63, .22), 0 10px 30px rgba(0, 0, 0, .45);
-      transform: translateY(-2px);
+      border-color: var(--acc);
+      box-shadow: inset 0 0 0 1px var(--acc);
     }
 
+    /* rám karty kreslí aj spodok s textom, okno s modelom je priesvitné až na plátno */
     .vcard.sel .txt {
-      background: #1b4f9c;
+      box-shadow: inset 1px -1px 0 var(--acc), inset -1px 0 0 var(--acc);
+      background: var(--raised);
     }
 
     .vcard.sel span {
-      color: #dbe6f5;
+      color: var(--tx2);
     }
 
     #vehHint {
-      margin-top: 2px;
+      margin-top: 8px;
     }
 
     #devbtn {
       display: block;
-      margin: 8px auto 0;
-      padding: 4px 12px;
+      margin: 0;
+      padding: 4px 0;
       background: transparent;
-      border: 1px solid rgba(255, 255, 255, .35);
-      border-radius: 6px;
-      color: #fff;
-      opacity: .7;
+      border: 0;
+      border-radius: 4px;
+      color: var(--tx3);
       cursor: pointer;
-      font: 12px sans-serif;
+      font-size: 14px;
+    }
+
+    #devbtn:hover {
+      color: var(--tx);
+    }
+
+    .pickHint {
+      font-size: 14px;
+      line-height: 20px;
+      color: var(--tx3);
+    }
+
+    #modeHint {
+      width: min(1200px, 100%);
+      padding: 0 4px;
+    }
+
+    #vehFoot {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      width: min(1280px, 100%);
+      margin-top: 8px;
+      padding: 0 4px;
+    }
+
+    #vehFoot #vehHint {
+      margin: 0;
     }
 
     body.touch .kbOnly {
@@ -1274,10 +1431,10 @@
       position: absolute;
       inset: 0;
       display: grid;
-      grid-template-columns: minmax(290px, 340px) 1fr minmax(300px, 380px);
-      align-items: center;
+      grid-template-columns: minmax(304px, 344px) 1fr minmax(320px, 384px);
+      align-items: start;
       gap: 0 16px;
-      padding: 2vh 1.6vw;
+      padding: 16px;
       pointer-events: none;
     }
 
@@ -1285,14 +1442,28 @@
       pointer-events: auto;
       max-width: none;
       width: auto;
-      max-height: 96vh;
+      max-height: calc(100vh - 32px);
       overflow-y: auto;
-      padding: 16px 20px;
-      background: rgba(12, 17, 24, .86);
+      padding: 20px;
+      background: var(--panel);
+      scrollbar-width: thin;
+      scrollbar-color: #44474b transparent;
     }
 
     #placePage .menuL {
       grid-column: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* voľby sa posúvajú, tlačidlo štartu ostáva pod nimi */
+    #menuScroll {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      scrollbar-width: thin;
+      scrollbar-color: #44474b transparent;
     }
 
     #placePage .menuR {
@@ -1300,38 +1471,39 @@
     }
 
     #placePage .menuR .spots {
-      margin-top: 0;
-    }
-
-    #placePage .keys b {
-      min-width: 100px;
+      margin-top: 16px;
     }
 
     #placePage .car {
       display: block;
       margin-top: 12px;
+      font-size: 24px;
+      line-height: 32px;
+      font-weight: 500;
     }
 
     #backbtn {
       display: block;
-      width: 100%;
-      padding: 6px 10px;
-      background: rgba(255, 255, 255, .06);
-      border: 1px solid rgba(255, 255, 255, .25);
-      border-radius: 10px;
-      color: #dbe6f5;
-      font: 13px sans-serif;
+      width: auto;
+      padding: 4px 0;
+      background: transparent;
+      border: 0;
+      border-radius: 4px;
+      color: var(--tx2);
       cursor: pointer;
+      align-self: flex-start;
+      font-size: 14px;
+      line-height: 20px;
     }
 
     #backbtn:hover {
-      border-color: #ffd23f;
+      color: var(--tx);
     }
 
     #placePick {
       flex-direction: column;
-      gap: 6px;
-      margin-top: 6px;
+      gap: 0;
+      margin-top: 8px;
     }
 
     #placePick button {
@@ -1339,16 +1511,27 @@
       width: 100%;
       max-width: none;
       min-width: 0;
-      padding: 6px 10px;
-      outline: none;
+      padding: 6px 12px;
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+      text-align: left;
     }
 
     #placePick button b {
-      font-size: 14.5px;
+      font-size: 15px;
+      flex: none;
+    }
+
+    #placePick button span {
+      margin-left: auto;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
     }
 
     #timePick {
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     #timePick button {
@@ -1357,7 +1540,7 @@
     }
 
     #mpPick {
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     #mpPick button {
@@ -1368,19 +1551,19 @@
     #mpMore label {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       margin-top: 8px;
-      font-size: 13px;
+      font-size: 14px;
     }
 
     #mpName {
       flex: 1;
       min-width: 0;
-      padding: 7px 10px;
-      font: 700 14px Segoe UI, sans-serif;
-      color: #fff;
-      background: rgba(255, 255, 255, .1);
-      border: 1px solid rgba(255, 255, 255, .3);
+      padding: 8px 12px;
+      font: 500 14px 'Barlow', 'Segoe UI', system-ui, sans-serif;
+      color: var(--tx);
+      background: rgba(239, 238, 233, .08);
+      border: 1px solid var(--line);
       border-radius: 8px;
       user-select: text;
       -webkit-user-select: text;
@@ -1388,65 +1571,62 @@
 
     #mpMore small {
       display: block;
-      margin-top: 6px;
-      font-size: 11px;
-      line-height: 1.35;
-      opacity: .75;
+      margin-top: 8px;
+      font-size: 12px;
+      line-height: 16px;
+      color: var(--tx3);
     }
 
     #heroPick {
-      margin-top: 6px;
+      margin-top: 8px;
     }
 
     #heroPick button {
       display: flex;
       align-items: center;
-      gap: 9px;
+      gap: 8px;
       min-width: 0;
-      padding: 5px 8px 5px 5px;
+      padding: 4px;
       text-align: left;
     }
 
     #heroPick canvas {
       flex: none;
-      width: 48px;
-      height: 48px;
-      border-radius: 8px;
+      width: 32px;
+      height: 32px;
+      border-radius: 4px;
     }
 
-    #qualPick,
-    #zimPick,
-    #filmPick {
-      margin-top: 6px;
-      gap: 6px;
+    /* nastavenia obrazu: popis vľavo, voľba vpravo */
+    .opt {
+      display: grid;
+      grid-template-columns: 96px 1fr;
+      align-items: center;
     }
 
-    #qualPick button,
-    #zimPick button,
-    #filmPick button {
-      min-width: 0;
-      padding: 6px 4px;
+    .opt + .opt {
+      margin-top: 8px;
     }
 
-    #qualPick button b,
-    #zimPick button b,
-    #filmPick button b {
-      font-size: 12.5px;
-      letter-spacing: .5px;
+    #placePage .opt > * {
+      margin: 0;
+    }
+
+    .opt .pick button {
+      padding: 4px 4px;
     }
 
     #placePage .pickHint {
-      margin-top: 12px;
+      margin-top: 16px;
     }
 
     #placePage #startbtn {
       margin-top: 16px;
       font-size: 16px;
-      padding: 12px 22px;
-      position: sticky;  /* na nízkej obrazovke a mobile ostane vidno pri dolnom okraji, zoznam miest sa posúva pod ním */
-      bottom: 6px;
-      z-index: 2;
-      box-shadow: 0 -6px 16px 8px rgba(12, 17, 24, .8);
+      padding: 12px 20px;
+      position: static;  /* na nízkej obrazovke a mobile ostane vidno pri dolnom okraji, zoznam miest sa posúva pod ním */
+      flex: none;
+      width: 100%;
     }
 
     #placeCap {
@@ -1454,26 +1634,42 @@
       grid-row: 1;
       align-self: end;
       justify-self: center;
-      margin-bottom: 2vh;
-      background: rgba(8, 12, 18, .72);
-      border: 1px solid rgba(255, 255, 255, .16);
-      border-radius: 22px;
-      padding: 8px 20px;
-      color: #fff;
-      font-weight: 800;
-      letter-spacing: 1.5px;
+      margin-bottom: 8px;
+      padding: 0;
+      color: var(--tx);
+      font-weight: 500;
       text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 8px;
     }
 
     #placeCap:empty {
       display: none;
     }
 
+    #placeCap .sign {
+      font-size: 28px;
+    }
+
+    #placeCap b:not(.sign) {
+      font-size: 20px;
+      line-height: 28px;
+      padding: 4px 16px;
+      border-radius: 8px;
+      background: var(--panel);
+    }
+
     #placeCap span {
       font-weight: 400;
-      letter-spacing: .3px;
-      color: #c8d2de;
-      margin-left: 6px;
+      color: var(--tx2);
+      margin-left: 0;
+      font-size: 14px;
+      line-height: 20px;
+      padding: 4px 12px;
+      border-radius: 8px;
+      background: var(--panel);
     }
 
     /* úzka obrazovka (mobil na šírku): oba panely vľavo pod sebou, náhľad vpravo */
@@ -1492,7 +1688,20 @@
 
       #placePage .menuR {
         grid-column: 1;
-        margin-top: 10px;
+        margin-top: 8px;
+      }
+
+      #placePage .menuL,
+      #menuScroll {
+        overflow: visible;
+      }
+
+      /* dlhý zoznam na mobile: tlačidlo štartu ostáva pri dolnom okraji */
+      #placePage #startbtn {
+        position: sticky;
+        bottom: 0;
+        z-index: 2;
+        box-shadow: 0 0 0 12px #1c1d1f;
       }
 
       #placeCap {
@@ -1503,59 +1712,68 @@
       }
 
       .vehHead h1 {
-        font-size: 24px;
+        font-size: 22px;
+        padding: 10px 18px;
+      }
+
+      .vehHead .sub {
+        font-size: 14px;
+        line-height: 20px;
+      }
+
+      #modePage,
+      #vehPage {
+        padding: 12px 16px;
       }
 
       #modeGrid {
-        gap: 14px;
+        gap: 12px;
       }
 
       .vcard.mcard b {
-        font-size: 19px;
+        font-size: 20px;
+        line-height: 24px;
       }
 
       .vcard.mcard span {
-        font-size: 12.5px;
-        line-height: 1.4;
+        font-size: 13px;
+        line-height: 16px;
+        margin-top: 4px;
       }
 
       .vcard.mcard em {
-        margin-top: 5px;
+        margin-top: 4px;
         font-size: 12px;
       }
 
       #vehGrid {
         grid-template-columns: repeat(auto-fill, minmax(170px, 1fr));
-        gap: 10px;
+        gap: 12px;
       }
     }
 
-    /* nízka obrazovka: miesta bez popisu (ten je aj pod náhľadom), aby ostalo vidno dennú dobu a tlačidlo štartu */
+    /* nízka obrazovka: menšie medzery a voľby bez popisu, aby sa celý ľavý panel zmestil */
     @media (max-height: 860px) and (min-width: 1001px) {
-      #placePick button span,
-      #heroPick button span {
+      #timePick button span,
+      #heroPick button span,
+      #mpPick button span {
         display: none;
       }
 
-      #placePick button {
-        padding: 7px 10px;
-      }
-
-      #timePick button {
-        padding: 5px 6px;
-      }
-
       #placePage .car {
-        margin-top: 8px;
+        margin-top: 4px;
       }
 
       #placePage .pickHint {
-        margin-top: 8px;
+        margin-top: 12px;
       }
 
-      #placePage #startbtn {
-        margin-top: 10px;
-        padding: 10px 22px;
+      #placePage .opt > .pickHint {
+        margin-top: 0;
+      }
+
+      .menuL .pick {
+        margin-top: 4px;
       }
     }
 
@@ -1565,7 +1783,12 @@
       }
 
       .vcard .txt {
-        padding: 5px 8px 6px;
+        padding: 8px 12px;
+      }
+
+      .vcard .tag {
+        top: 8px;
+        right: 12px;
       }
 
       .vcard .win {
@@ -1582,12 +1805,19 @@
         display: block;
       }
 
+      .vcard.mcard .tag {
+        font-size: 12px;
+        line-height: 24px;
+        top: 8px;
+        right: 16px;
+      }
+
       .vcard.mcard .win {
         height: 34vh;
       }
 
       .vcard.mcard .txt {
-        padding: 6px 12px 8px;
+        padding: 8px 16px;
       }
 
       #modeFoot {
@@ -1606,8 +1836,12 @@
       }
 
       #modebtn {
-        position: static;
-        margin-bottom: 6px;
+        padding: 8px;
+      }
+
+      .vehHead .sub,
+      #modebtn .lab {
+        display: none;
       }
     }
 
@@ -1616,101 +1850,114 @@
       display: none;
     }
 
-    .card .pickHint {
-      color: #8fa0b3;
-      font-size: 11.5px;
-      margin-top: 5px;
-    }
-
     .card .spots {
-      color: #8fa0b3;
-      font-size: 12.5px;
-      margin-top: 12px;
-      line-height: 1.6;
+      color: var(--tx2);
+      font-size: 14px;
+      margin-top: 16px;
+      line-height: 20px;
     }
 
     .card .keys {
       margin-top: 16px;
-      background: rgba(255, 255, 255, .06);
-      border-radius: 12px;
-      padding: 12px 16px;
-      font-size: 13.5px;
-      color: #cfd8e3;
-      line-height: 2;
-      text-align: left;
+      padding: 0;
+      font-size: 14px;
+      color: var(--tx2);
+      line-height: 20px;
+    }
+
+    .card .keys div {
+      display: grid;
+      grid-template-columns: 112px 1fr;
+      gap: 12px;
+      align-items: baseline;
+      padding: 6px 0;
+      border-top: 1px solid var(--line);
+    }
+
+    .card .keys kbd {
+      margin-right: 4px;
     }
 
     .card .keys b {
-      display: inline-block;
-      min-width: 128px;
-      color: #fff;
+      color: var(--tx3);
+      font-weight: 400;
+    }
+
+    .card .spots b {
+      font-weight: 500;
+      color: var(--tx);
     }
 
     kbd {
-      background: #2a3442;
-      border: 1px solid #46536a;
-      border-bottom-width: 3px;
-      border-radius: 5px;
-      padding: 1px 7px;
+      background: var(--raised);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 0 6px;
       font-size: 12px;
       font-family: inherit;
-      color: #fff;
+      color: var(--tx);
+      display: inline-block;
+      min-width: 24px;
+      text-align: center;
+      line-height: 20px;
+      font-weight: 500;
     }
 
     #startbtn {
       margin-top: 20px;
       font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 1px;
-      color: #111;
-      background: #ffd23f;
+      font-weight: 600;
+      color: var(--acc-ink);
+      background: var(--acc);
       border: none;
-      border-radius: 30px;
-      padding: 13px 34px;
+      border-radius: 10px;
+      padding: 12px 24px;
       cursor: pointer;
-      animation: pulse 1.4s infinite;
+      line-height: 24px;
+      transition: background-color .15s var(--ease), transform .15s var(--ease);
     }
 
     #startbtn:hover {
-      background: #ffe27a;
+      background: #ffdf73;
     }
 
-    @keyframes pulse {
+    #startbtn:active {
+      transform: scale(.98);
+    }
 
-      0%,
-      100% {
-        transform: scale(1);
-      }
-
-      50% {
-        transform: scale(1.05);
-      }
+    #startbtn kbd {
+      margin-left: 8px;
+      background: transparent;
+      border-color: rgba(23, 21, 12, .4);
+      color: inherit;
     }
 
     .foot {
-      margin-top: 14px;
-      font-size: 11px;
-      color: #6d7f93;
-      line-height: 1.6;
+      margin-top: 16px;
+      font-size: 12px;
+      color: var(--tx3);
+      line-height: 16px;
     }
 
     .card .music {
-      margin-top: 14px;
-      font-size: 13.5px;
-      color: #cfd8e3;
+      margin-top: 16px;
+      font-size: 14px;
+      color: var(--tx3);
       display: flex;
       align-items: center;
-      justify-content: center;
-      gap: 8px;
+      justify-content: flex-start;
+      gap: 4px 8px;
       flex-wrap: wrap;
+      line-height: 20px;
     }
 
     .card .music b {
-      color: #ffd23f;
+      color: var(--tx);
       max-width: 480px;
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
+      font-weight: 500;
     }
 
     /* ---------- načítavanie ---------- */
@@ -1718,38 +1965,35 @@
       max-width: 460px;
     }
 
-    #loadcard h1 {
-      font-size: 26px;
-    }
-
     #loadbar {
       width: 100%;
-      height: 10px;
-      background: #232c38;
-      border-radius: 6px;
-      margin-top: 18px;
+      height: 4px;
+      background: rgba(239, 238, 233, .16);
+      border-radius: 2px;
+      margin-top: 16px;
       overflow: hidden;
     }
 
     #loadfill {
       height: 100%;
       width: 5%;
-      background: linear-gradient(90deg, #ffd23f, #ff9d3f);
+      background: var(--acc);
       transition: width .4s;
-      border-radius: 6px;
+      border-radius: 2px;
     }
 
     #ldSndHint {
-      margin-top: 6px;
+      margin-top: 4px;
       font-size: 12px;
-      color: #ffd27a;
+      color: var(--tx2);
     }
 
     #loadstatus {
       margin-top: 12px;
-      font-size: 13.5px;
-      color: #c8d2de;
+      font-size: 14px;
+      color: var(--tx2);
       min-height: 20px;
+      line-height: 20px;
     }
 
     /* ---------- dotykové ovládanie (telefón / tablet) ---------- */
@@ -1774,8 +2018,8 @@
       border-radius: 50%;
       pointer-events: auto;
       touch-action: none;
-      background: radial-gradient(circle, rgba(255, 255, 255, .10), rgba(10, 14, 20, .45));
-      border: 2px solid rgba(255, 255, 255, .28);
+      background: rgba(24, 25, 27, .45);
+      border: 1px solid rgba(239, 238, 233, .3);
     }
 
     #joy::before,
@@ -1809,8 +2053,8 @@
       height: 62px;
       margin: -31px 0 0 -31px;
       border-radius: 50%;
-      background: radial-gradient(circle at 40% 35%, #fff3b8, #ffd23f 55%, #c99a12);
-      box-shadow: 0 4px 14px rgba(0, 0, 0, .5);
+      background: rgba(239, 238, 233, .85);
+      box-shadow: 0 2px 8px rgba(0, 0, 0, .4);
     }
 
     .tbtn {
@@ -1822,18 +2066,27 @@
       align-items: center;
       justify-content: center;
       flex-direction: column;
-      color: #fff;
-      font-weight: 800;
+      color: var(--tx);
+      font-weight: 500;
       font-size: 13px;
-      letter-spacing: .5px;
-      background: rgba(10, 14, 20, .6);
-      border: 2px solid rgba(255, 255, 255, .3);
+      background: rgba(24, 25, 27, .7);
+      border: 1px solid rgba(239, 238, 233, .28);
       -webkit-tap-highlight-color: transparent;
     }
 
     .tbtn span {
-      font-size: 24px;
-      line-height: 1;
+      line-height: 24px;
+    }
+
+    .tbtn .ic {
+      width: 24px;
+      height: 24px;
+      vertical-align: top;
+    }
+
+    .tsmall .tbtn .ic {
+      width: 20px;
+      height: 20px;
     }
 
     .tbtn.down {
@@ -1846,7 +2099,6 @@
       bottom: calc(110px + env(safe-area-inset-bottom));
       width: 84px;
       height: 84px;
-      border-color: #5aa8ff;
     }
 
     /* hráč pešo (src/onfoot.js): zameriavač v strede obrazovky, náboje pod ním, na mobile tlačidlo streľby */
@@ -1918,12 +2170,13 @@
     #footAmmo {
       bottom: calc(18px + env(safe-area-inset-bottom));
       transform: translateX(-50%);
-      padding: 6px 14px;
-      border-radius: 14px;
-      background: rgba(10, 14, 20, .55);
-      font: 800 18px/1 system-ui, sans-serif;
-      color: #fff;
-      text-shadow: 0 0 3px #000;
+      padding: 8px 16px;
+      border-radius: 12px;
+      background: var(--panel);
+      font: 500 16px/20px 'Barlow', 'Segoe UI', system-ui, sans-serif;
+      color: var(--tx);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     #tShoot {
@@ -1932,7 +2185,6 @@
       bottom: calc(118px + env(safe-area-inset-bottom));
       width: 92px;
       height: 92px;
-      border-color: #ff5a4a;
     }
 
     body.touch.armedVeh #tShoot,
@@ -1995,8 +2247,8 @@
       border-radius: 27px;
       pointer-events: auto;
       touch-action: none;
-      background: rgba(10, 14, 20, .55);
-      border: 2px solid rgba(255, 255, 255, .3);
+      background: rgba(24, 25, 27, .7);
+      border: 1px solid rgba(239, 238, 233, .28);
     }
 
     body.touch.jet #thrSlider,
@@ -2064,7 +2316,6 @@
       bottom: calc(22px + env(safe-area-inset-bottom));
       width: 84px;
       height: 84px;
-      border-color: #ff7a5a;
     }
 
     #tLock {
@@ -2072,7 +2323,6 @@
       bottom: calc(210px + env(safe-area-inset-bottom));
       width: 84px;
       height: 84px;
-      border-color: #ffd23c;
     }
 
     /* kanón MiG-29 (V) – vľavo od PODVOZKU, nad KLAMNÝMI CIEĽMI */
@@ -2081,7 +2331,6 @@
       bottom: calc(116px + env(safe-area-inset-bottom));
       width: 84px;
       height: 84px;
-      border-color: #ff9a5a;
     }
 
     #tGear {
@@ -2098,13 +2347,11 @@
       width: 84px;
       height: 84px;
       font-size: 11px;
-      border-color: #fff2b0;
     }
 
     #tGear small, #tFlare small {
-      font-size: 9px;
-      font-weight: 600;
-      opacity: .8;
+      font-size: 10px;
+      font-weight: 400;
     }
 
     /* úzka obrazovka (na výšku): RAKETA a PODVOZOK nad stĺpcom tlačidiel, aby nezasahovali do joysticku */
@@ -2161,11 +2408,10 @@
       position: absolute;
       left: 0;
       right: 0;
-      top: -16px;
+      top: -20px;
       color: #fff;
-      font: 800 10px sans-serif;
+      font: 500 12px/16px 'Barlow', 'Segoe UI', system-ui, sans-serif;
       text-align: center;
-      letter-spacing: .5px;
       text-shadow: 0 1px 3px #000;
     }
 
@@ -2185,17 +2431,15 @@
       height: 26px;
       margin-bottom: -13px;
       border-radius: 13px;
-      background: radial-gradient(circle at 40% 35%, #fff3b8, #ffd23f 55%, #c99a12);
-      box-shadow: 0 3px 10px rgba(0, 0, 0, .5);
-      color: #3a2a00;
-      font: 800 11px sans-serif;
+      background: var(--tx);
+      color: var(--acc-ink);
+      font: 600 12px/26px 'Barlow', 'Segoe UI', system-ui, sans-serif;
       text-align: center;
-      line-height: 26px;
     }
 
     #thrSlider.ab .knob {
       /* pri zapnutej forsáži */
-      background: radial-gradient(circle at 40% 35%, #ffe0b0, #ff7a1a 60%, #b8400a);
+      background: #e8742a;
       color: #fff;
     }
 
@@ -2210,9 +2454,7 @@
       bottom: auto;
       top: 8px;
       min-width: 0;
-      padding: 6px 12px;
-      border-left-width: 1px;
-      border-top: 3px solid #ffd23f;
+      padding: 8px 12px;
       display: flex;
       align-items: center;
       gap: 12px;
@@ -2222,11 +2464,11 @@
       font-size: 22px;
     }
 
-    /* stíhačka: žltý pás vľavo = ukazovateľ plynu (výška = plyn, oranžový pri forsáži); na mobile pás navrchu sa plní zľava */
+    /* stíhačka: žltý pás na kraji panela = ukazovateľ plynu (výška = plyn, oranžový pri forsáži); na mobile pás navrchu sa plní zľava */
     #thrBar {
       display: none;
       position: absolute;
-      left: -4px;
+      left: -1px;
       top: -1px;
       bottom: -1px;
       width: 4px;
@@ -2246,12 +2488,7 @@
     }
 
     #thrBar.ab #thrFill {
-      background: #ff7a1a;
-      box-shadow: 0 0 10px #ff7a1a;
-    }
-
-    body.jet #panel {
-      border-left-color: transparent;
+      background: #e8742a;
     }
 
     body.jet #thrBar {
@@ -2260,9 +2497,9 @@
 
     #thrTxt {
       display: none;
-      font-size: 12px;
-      color: #aab4c2;
-      margin-top: 6px;
+      font-size: 14px;
+      color: var(--tx3);
+      margin-top: 8px;
     }
 
     body.jet #thrTxt {
@@ -2273,14 +2510,10 @@
       display: none;
     }
 
-    body.touch.jet #panel {
-      border-top-color: transparent;
-    }
-
     body.touch #thrBar {
       left: -1px;
       right: -1px;
-      top: -3px;
+      top: -1px;
       bottom: auto;
       width: auto;
       height: 3px;
@@ -2305,14 +2538,20 @@
 
     body.touch #panel .hitsT {
       display: block;
-      font-size: 16px;
-      font-weight: 800;
+      font-size: 14px;
+      font-weight: 400;
       font-variant-numeric: tabular-nums;
+      color: var(--tx2);
     }
 
     body.touch #panel .nitro {
       margin-top: 0;
-      width: 120px;
+      width: 96px;
+    }
+
+    body.touch.jet #thrTxt {
+      margin-top: 0;
+      font-size: 12px;
     }
 
     body.touch #panel .nitro>span {
@@ -2327,14 +2566,26 @@
       transform-origin: top left;
     }
 
-    body.touch #miniWrap .cap {
+    body.touch #villageBanner {
+      padding: 12px 28px;
+      font-size: 32px;
+    }
+
+    body.touch #villageBanner span {
+      font-size: 18px;
+    }
+
+    body.touch #panel .nitro em,
+    body.touch.jet #panel .hitsT {
       display: none;
     }
 
     body.touch #topmsg {
       top: 62px;
       font-size: 14px;
-      padding: 7px 16px;
+      padding: 8px 16px;
+      line-height: 20px;
+      max-width: 46vw;
     }
 
     body.touch #street {
@@ -2349,11 +2600,7 @@
     body.touch .card {
       max-height: 94vh;
       overflow-y: auto;
-      padding: 18px 20px;
-    }
-
-    body.touch .card h1 {
-      font-size: 26px;
+      padding: 16px;
     }
 
     body.touch .card .keys,
@@ -2363,8 +2610,8 @@
 
     /* autori máp a hlasov musia byť vidno aj na mobile – sú na konci posúvateľného panela */
     body.touch .card .foot {
-      font-size: 10px;
-      line-height: 1.45;
+      font-size: 11px;
+      line-height: 16px;
     }
 
     .card .tkeys {
@@ -2374,17 +2621,17 @@
     body.touch .card .tkeys {
       display: block;
       margin-top: 12px;
-      font-size: 13px;
-      color: #cfd8e3;
-      line-height: 1.7;
+      font-size: 14px;
+      color: var(--tx2);
+      line-height: 20px;
     }
 
     #loaderr {
-      margin-top: 10px;
-      font-size: 12.5px;
-      color: #ff9d9d;
+      margin-top: 8px;
+      font-size: 14px;
+      color: var(--bad);
       display: none;
-      line-height: 1.5;
+      line-height: 20px;
     }
 
     /* ---------- načítavacia obrazovka: animované scény ----------
@@ -3329,11 +3576,10 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      gap: 6vh;
+      gap: 40px;
       /* priesvitné: za ním stojí zastavená scéna načítavacej obrazovky */
-      background: radial-gradient(ellipse at 50% 45%, rgba(20, 14, 40, .25) 0, rgba(12, 10, 28, .5) 60%, rgba(6, 5, 14, .78) 100%);
-      color: #f3e9ff;
-      font-family: "Segoe UI", Arial, sans-serif;
+      background: rgba(16, 17, 18, .5);
+      color: var(--tx);
       user-select: none;
     }
 
@@ -3343,27 +3589,24 @@
     }
 
     #sgPlay {
-      font: 900 clamp(26px, 4.6vw, 54px) 'Arial Black', Arial, sans-serif;
-      letter-spacing: .12em;
-      padding: .45em 1.4em;
-      color: #fff;
-      background: linear-gradient(180deg, #3fe07a, #14a04a);
-      border: 3px solid #c8ffd9;
-      border-radius: 999px;
-      box-shadow: 0 0 18px #2bff7a, 0 0 46px rgba(0, 220, 90, .55), inset 0 2px 0 rgba(255, 255, 255, .35);
+      font: 600 24px/32px 'Barlow', 'Segoe UI', system-ui, sans-serif;
+      padding: 12px 40px;
+      color: var(--acc-ink);
+      background: var(--acc);
+      border: 0;
+      border-radius: 12px;
       cursor: pointer;
-      animation: sgPulse 1.6s ease-in-out infinite;
+      transition: background-color .15s var(--ease), transform .15s var(--ease);
     }
 
     #sgPlay:hover,
     #sgPlay:focus-visible {
-      filter: brightness(1.12);
+      background: #ffdf73;
       outline: none;
     }
 
-    @keyframes sgPulse {
-      0%, 100% { transform: scale(1); }
-      50% { transform: scale(1.06); }
+    #sgPlay:active {
+      transform: scale(.98);
     }
 
     /* kým čaká na HRAJ: bez nadpisu a karty načítania (nadpis je na úvodnej obrazovke) */
@@ -3374,18 +3617,17 @@
 
     #startGate .sgHint {
       text-shadow: 0 1px 4px #000;
-      font-size: clamp(13px, 1.6vw, 17px);
-      opacity: .7;
+      font-size: 16px;
+      margin-top: -24px;
+      color: var(--tx);
     }
 
     #loadcard {
       position: relative;
       z-index: 2;
       max-width: 300px;
-      padding: 12px 20px 12px;
-      border-top-width: 3px;
-      background: rgba(10, 14, 20, .82);
-      backdrop-filter: blur(4px);
+      padding: 16px 20px;
+      background: var(--panel);
     }
 
     #loadcard #loadbar {
@@ -3463,14 +3705,14 @@
   <div id="hud">
     <div id="panel">
       <div class="speed"><span id="kmh">0</span><small>km/h</small></div>
-      <div class="hitsT">💥 <span id="hitsT">0</span></div>
+      <div class="hitsT"><span data-ic="walk" title="Zrazení chodci"></span> <span id="hitsT">0</span></div>
       <div class="rows">
         <div class="nohist">Ulica <b id="hudStreet">–</b></div>
         <div>Najazdené <b id="odo">0,00 km</b></div>
         <div>Čas jazdy <b id="drvT">0:00</b></div>
         <div id="altRow">Nadm. výška <b id="alt">–</b></div>
         <div class="nohist">Zrazení chodci <b id="hits">0</b></div>
-        <div id="mpRow" style="display:none">🌐 Hráči online <b id="mpN"></b></div>
+        <div id="mpRow" style="display:none">Hráči online <b id="mpN"></b></div>
       </div>
       <div id="thrBar">
         <div id="thrFill"></div>
@@ -3482,16 +3724,14 @@
         </div><em id="nitroTxt">L-Shift</em>
       </div>
     </div>
-    <button id="menuBtn" type="button">☰ MENU</button>
-    <button id="storyBtn" type="button">📖 MISIA</button>
+    <button id="menuBtn" type="button"><span data-ic="menu"></span> Menu</button>
+    <button id="storyBtn" type="button"><span data-ic="book"></span> Misia</button>
     <div id="topmsg"></div>
     <div id="villageBanner"><b></b><span></span></div>
-    <div id="pauseBanner">⏸ PAUZA<span>stlač P pre pokračovanie · H nápoveda</span></div>
+    <div id="pauseBanner">Pauza<span><kbd>P</kbd> pokračovať &nbsp; <kbd>H</kbd> ovládanie</span></div>
     <div id="chase"></div>
     <div id="street"></div>
     <div id="miniWrap"><canvas id="mini" width="216" height="170"></canvas>
-      <div class="cap nohist">Minimapa – reálna sieť ulíc · <b>S</b> = sever</div>
-      <div class="cap onhist" style="display:none">Mapa z rokov 1920 – 1934 · <b>S</b> = sever</div>
     </div>
     <div id="hint">
       <b>Šípky / WASD</b> – plyn a riadenie<br>
@@ -3503,6 +3743,11 @@
     </div>
   </div>
 
+  <div id="help">
+    <h2>Ovládanie<small><kbd>H</kbd> pokračovať</small></h2>
+    <div id="helpKeys"></div>
+  </div>
+
   <div id="footAim"></div>
   <div id="footAmmo"></div>
 
@@ -3510,32 +3755,32 @@
     <div id="joy">
       <div id="knob"></div>
     </div>
-    <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span>🔥</span>NITRO</div>
-    <div class="tbtn" id="tHand" data-key="KeyB"><span>⛔</span>RUČNÁ</div>
-    <div class="tbtn" id="tShoot" data-key="KeyJ"><span>🔫</span>STREĽBA</div>
-    <div class="tbtn jetBtn" id="tLock" data-key="Space"><span>🎯</span>ZAMERAŤ</div>
-    <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span>🚀</span>RAKETA</div>
-    <div class="tbtn jetBtn" id="tGun" data-key="KeyV"><span>🔫</span>KANÓN</div>
-    <div class="tbtn jetBtn" id="tFlare" data-key="KeyF"><span>✨</span>KLAMNÉ<small>ciele · auto</small></div>
-    <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span>🛬</span>PODVOZOK<small>vysunutý</small></div>
+    <div class="tbtn" id="tNitro" data-key="ShiftLeft"><span data-ic="flame"></span>Nitro</div>
+    <div class="tbtn" id="tHand" data-key="KeyB"><span data-ic="brake"></span>Ručná</div>
+    <div class="tbtn" id="tShoot" data-key="KeyJ"><span data-ic="aim"></span>Streľba</div>
+    <div class="tbtn jetBtn" id="tLock" data-key="Space"><span data-ic="lock"></span>Zamerať</div>
+    <div class="tbtn jetBtn" id="tFire" data-key="KeyR"><span data-ic="rocket"></span>Raketa</div>
+    <div class="tbtn jetBtn" id="tGun" data-key="KeyV"><span data-ic="aim"></span>Kanón</div>
+    <div class="tbtn jetBtn" id="tFlare" data-key="KeyF"><span data-ic="shield"></span>Klamné<small>ciele · auto</small></div>
+    <div class="tbtn jetBtn" id="tGear" data-key="KeyG"><span data-ic="gearDown"></span>Podvozok<small>vysunutý</small></div>
     <div id="thrSlider">
-      <div class="lbl">PLYN</div>
+      <div class="lbl">Plyn</div>
       <div class="fill"></div>
       <div class="knob">0</div>
     </div>
     <div class="tsmall">
-      <div class="tbtn" data-key="KeyK" title="klaksón">📯</div>
-      <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu">↩️</div>
-      <div class="tbtn carOnly" data-key="KeyJ" title="skokové výzvy">🚀</div>
-      <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta">🚶</div>
-      <div class="tbtn footWpn" data-key="ControlLeft" title="skrčiť sa / vstať">🧎</div>
-      <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / baterka / pištoľ / samopal">🔁</div>
-      <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia">🕹️</div>
-      <div class="tbtn misBtn" data-key="KeyJ" title="misie">🎯</div>
-      <div class="tbtn misBtn" data-key="KeyI" title="pohľad z kabíny / zvonku">👁️</div>
-      <div class="tbtn l39Only" data-key="KeyN" title="nastúpiť / vystúpiť – L-39, MiG-29">🛩️</div>
-      <div class="tbtn" data-key="KeyM" title="hudba">🎵</div>
-      <div class="tbtn" data-key="KeyP" title="pauza">⏸️</div>
+      <div class="tbtn" data-key="KeyK" title="klaksón" data-ic="horn"></div>
+      <div class="tbtn carOnly" data-key="KeyR" title="späť na cestu" data-ic="undo"></div>
+      <div class="tbtn carOnly" data-key="KeyJ" title="skokové výzvy" data-ic="trophy"></div>
+      <div class="tbtn footOnly" data-key="KeyE" title="vystúpiť / nastúpiť do auta" data-ic="walk"></div>
+      <div class="tbtn footWpn" data-key="ControlLeft" title="skrčiť sa / vstať" data-ic="crouch"></div>
+      <div class="tbtn footWpn" data-key="KeyQ" title="zbraň: päste / baterka / pištoľ / samopal" data-ic="swap"></div>
+      <div class="tbtn jetOnly" data-key="KeyX" title="arkáda / simulácia" data-ic="stick"></div>
+      <div class="tbtn misBtn" data-key="KeyJ" title="misie" data-ic="target"></div>
+      <div class="tbtn misBtn" data-key="KeyI" title="pohľad z kabíny / zvonku" data-ic="eye"></div>
+      <div class="tbtn l39Only" data-key="KeyN" title="nastúpiť / vystúpiť – L-39, MiG-29" data-ic="plane"></div>
+      <div class="tbtn" data-key="KeyM" title="hudba" data-ic="music"></div>
+      <div class="tbtn" data-key="KeyP" title="pauza" data-ic="pause"></div>
     </div>
   </div>
 
@@ -3543,7 +3788,7 @@
     <div class="box">
       <div class="big"></div>
       <div class="txt"></div>
-      <div class="skip">ťukni / klikni / medzerník – ďalej</div>
+      <div class="skip">klikni alebo medzerník – ďalej</div>
     </div>
   </div>
 
@@ -3552,90 +3797,93 @@
   <div id="overlayStart" class="overlay mode">
     <div id="modePage">
       <div class="vehHead">
-        <h1>🦁 LEVICE 3D</h1>
-        <div class="sub">Reálne ulice Levíc a okolia – čo si zahráš?</div>
+        <h1 class="sign">Levice 3D</h1>
+        <div class="sub">Skutočné ulice Levíc a okolia</div>
       </div>
       <div id="modeGrid">
-        <button type="button" class="vcard mcard sel" data-mode="pribeh"><i class="tag"></i><div class="win"></div>
-          <div class="txt"><b>📖 PRÍBEH</b><span>Beťár sa vrátil z Anglicka a chce späť otcovu garáž. Brigáda za dve eurá, autičkári, dva gangy a jedna voľba.</span><em></em></div></button>
-        <button type="button" class="vcard mcard" data-mode="jazda"><i class="tag"></i><div class="win"></div>
-          <div class="txt"><b>🚗 VOĽNÁ JAZDA</b><span>Celé Levice a okolie bez úloh. Vyber si vozidlo, miesto a dennú dobu – od bicykla po stíhačku.</span><em></em></div></button>
+        <button type="button" class="vcard mcard sel" data-mode="pribeh"><div class="win"></div>
+          <div class="txt"><b>Príbeh</b><i class="tag"></i><span>Beťár sa vrátil z Anglicka a chce späť otcovu garáž. Brigáda za dve eurá, autičkári, dva gangy a jedna voľba.</span><em></em></div></button>
+        <button type="button" class="vcard mcard" data-mode="jazda"><div class="win"></div>
+          <div class="txt"><b>Voľná jazda</b><i class="tag"></i><span>Celé Levice a okolie bez úloh. Vyber si vozidlo, miesto a dennú dobu – od bicykla po stíhačku.</span><em></em></div></button>
       </div>
-      <div class="pickHint" id="modeHint"><span class="kbOnly">← → a Enter, alebo </span>klikni na kartu · postavy, firmy a udalosti v príbehu sú vymyslené</div>
-      <div id="modeFoot">Kvalita obrazu<span class="kbOnly"> · Q</span>
-        <div class="qualPick"></div>
-        <span class="filmLab">Vzhľad<span class="kbOnly"> · F</span></span>
-        <div class="filmPick"></div>
-        <span>Obdobie<span class="kbOnly"> · Z</span></span>
-        <div class="zimPick"></div>
+      <div class="pickHint" id="modeHint">Postavy, firmy a udalosti v príbehu sú vymyslené</div>
+      <div id="modeFoot">
+        <div class="fo">Kvalita obrazu<span class="qualPick"></span></div>
+        <div class="fo filmLab">Vzhľad<span class="filmPick"></span></div>
+        <div class="fo">Obdobie<span class="zimPick"></span></div>
         <button type="button" id="credbtn">Autori a zdroje</button>
         <div id="modeCred"></div>
       </div>
     </div>
     <div id="vehPage">
-      <button id="modebtn" type="button">← Hlavné menu<span class="kbOnly"> (Esc)</span></button>
       <div class="vehHead">
-        <h1>🦁 LEVICE 3D</h1>
-        <div class="sub">Voľná jazda po reálnych uliciach Levíc a okolia – vyber si vozidlo</div>
+        <h1 class="sign">Levice 3D</h1>
+        <div class="sub">Voľná jazda – vyber si vozidlo</div>
+        <button id="modebtn" type="button"><span data-ic="back"></span><span class="lab"> Hlavné menu</span></button>
       </div>
       <div id="vehGrid"></div>
-      <div class="pickHint" id="vehHint"><span class="kbOnly">← → ↑ ↓ a Enter, alebo </span>klikni na vozidlo</div>
-      <button id="devbtn">🛠 Režim vývojára (voľná kamera)</button>
+      <div id="vehFoot">
+        <div class="pickHint" id="vehHint"><span class="kbOnly">Šípky a Enter, alebo klikni na vozidlo</span></div>
+        <button id="devbtn">Režim vývojára (voľná kamera)</button>
+      </div>
     </div>
     <div id="placePage">
       <div class="card side menuL">
-      <button id="backbtn" type="button">← Iné vozidlo<span class="kbOnly"> (Esc)</span></button>
-      <div class="car">LEVICA 307</div>
-      <div class="pickHint">Kde začneš<span class="kbOnly"> · ↑ ↓</span></div>
+      <button id="backbtn" type="button"><span data-ic="back"></span> Iné vozidlo</button>
+      <div id="menuScroll">
+      <div class="car">Levica 307</div>
+      <div class="pickHint">Kde začneš</div>
       <div class="pick" id="placePick"></div>
-      <div class="pickHint">Denná doba<span class="kbOnly"> · ← →</span></div>
+      <div class="pickHint">Denná doba</div>
       <div class="pick" id="timePick"></div>
-      <div class="pickHint">Postava<span class="kbOnly"> · P</span></div>
+      <div class="pickHint">Postava</div>
       <div class="pick" id="heroPick"></div>
       <div id="mpBox" style="display:none">
         <div class="pickHint">Hráči</div>
         <div class="pick" id="mpPick"></div>
         <div id="mpMore"><label>Prezývka <input id="mpName" type="text" maxlength="16" autocomplete="off" spellcheck="false"></label>
-          <small>Ostatní uvidia tvoju prezývku a polohu v hre. Denná doba a ročné obdobie sú online pre všetkých rovnaké, premávku má každý svoju.</small></div>
+          <small>Ostatní uvidia tvoju prezývku a polohu v hre. Denná doba a ročné obdobie sú online pre všetkých rovnaké, premávka v okolí je spoločná, chodcov má každý svojich.</small></div>
       </div>
-      <button id="startbtn">STLAČ MEDZERNÍK A JAZDI</button>
+      </div>
+      <button id="startbtn">Jazdiť <kbd class="kbOnly">Medzerník</kbd></button>
       </div>
       <div id="placeCap"></div>
       <div class="card side menuR">
-      <div class="pickHint">Kvalita obrazu<span class="kbOnly"> · Q</span></div>
-      <div class="pick qualPick" id="qualPick"></div>
-      <div class="pickHint filmLab">Vzhľad<span class="kbOnly"> · F</span></div>
-      <div class="pick filmPick" id="filmPick"></div>
-      <div class="pickHint">Ročné obdobie<span class="kbOnly"> · Z</span></div>
-      <div class="pick zimPick" id="zimPick"></div>
+      <div class="opt"><div class="pickHint">Kvalita</div><div class="pick qualPick" id="qualPick"></div></div>
+      <div class="opt filmLab"><div class="pickHint">Vzhľad</div><div class="pick filmPick" id="filmPick"></div></div>
+      <div class="opt"><div class="pickHint">Obdobie</div><div class="pick zimPick" id="zimPick"></div></div>
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci
         (cez cestu len po zebre) a autobusy Arriva jazdia po skutočných trasách liniek MHD a zastavujú na ich
         zastávkach.<br>Vyjdi na kopce nad mestom, pozri si Námestie hrdinov, Levický hrad aj železnicu.</div>
       <div class="keys">
-        <div><b>Riadenie</b> <kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> alebo
-          <kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd>
-        </div>
-        <div><b>Ručná brzda</b> <kbd>Medzerník</kbd> / <kbd>B</kbd> (drift v zákrutách)</div>
-        <div><b>Klaksón</b> <kbd>K</kbd> &nbsp; <b>Späť na cestu</b> <kbd>R</kbd></div>
-        <div><b>Nitro</b> <kbd>ľavý Shift</kbd> (2 s, potom 10 s dobíjanie)</div>
-        <div><b>Vozidlo</b> si vyberáš tu v menu; v hre môžeš vystúpiť (<kbd>E</kbd>) a nastúpiť do hocijakého iného</div>
-        <div><b>Pešo</b> <kbd>E</kbd> vystúpiš z auta – chôdza <kbd>WASD</kbd>, mierenie myšou, streľba ľavým tlačidlom, <b>koliesko</b> zbraň</div>
-        <div><b>Rozhliadanie</b> drž tlačidlo myši a ťahaj · <b>koliesko</b> priblíženie</div>
-        <div><b>Skoky</b> <kbd>J</kbd> &nbsp; <b>Mapa</b> <kbd>Tab</kbd> &nbsp; <b>Menu</b> <kbd>Esc</kbd></div>
-        <div><b>Pauza</b> <kbd>P</kbd> &nbsp; <b>Nápoveda kláves</b> <kbd>H</kbd> &nbsp; <b>Hudba</b> <kbd>M</kbd></div>
+        <div><b>Riadenie</b><span><kbd>↑</kbd><kbd>↓</kbd><kbd>←</kbd><kbd>→</kbd> alebo <kbd>WASD</kbd></span></div>
+        <div><b>Ručná brzda</b><span><kbd>Medzerník</kbd> alebo <kbd>B</kbd> v zákrute drift</span></div>
+        <div><b>Nitro</b><span><kbd>ľavý Shift</kbd> 2 s, potom 10 s dobíja</span></div>
+        <div><b>Klaksón</b><span><kbd>K</kbd></span></div>
+        <div><b>Späť na cestu</b><span><kbd>R</kbd></span></div>
+        <div><b>Vystúpiť</b><span><kbd>E</kbd> a nastúpiť do hocijakého iného vozidla</span></div>
+        <div><b>Pešo</b><span><kbd>WASD</kbd> chôdza, myš mieri, ľavé tlačidlo strieľa, koliesko mení zbraň</span></div>
+        <div><b>Rozhliadanie</b><span>drž tlačidlo myši a ťahaj, koliesko približuje</span></div>
+        <div><b>Skokové výzvy</b><span><kbd>J</kbd></span></div>
+        <div><b>Mapa</b><span><kbd>Tab</kbd></span></div>
+        <div><b>Hudba</b><span><kbd>M</kbd></span></div>
+        <div><b>Pauza</b><span><kbd>P</kbd></span></div>
+        <div><b>Všetky klávesy</b><span><kbd>H</kbd></span></div>
+        <div><b>Menu</b><span><kbd>Esc</kbd></span></div>
+        <div><b>Voľby v menu</b><span><kbd>P</kbd> postava <kbd>Q</kbd> kvalita <kbd>F</kbd> vzhľad <kbd>Z</kbd> obdobie</span></div>
       </div>
       <div class="tkeys"><b>Joystick</b> vľavo – hore plyn, dole brzda/cúvanie, do strán riadenie<br>
-        <b>🔥 Nitro</b> · <b>⛔ Ručná brzda</b> (drift) · ťahaj prstom po obrazovke – rozhliadanie, dvoma prstami
+        <b>Nitro</b> · <b>Ručná</b> brzda (drift) · ťahaj prstom po obrazovke – rozhliadanie, dvoma prstami
         priblíženie<br>
-        Najlepšie na šírku 📱↔️
+        Najlepšie na šírku
       </div>
-      <div class="music">🎵 Soundtrack: <b id="stName">Lava Ruka – Z levických ulíc</b></div>
+      <div class="music">Hudba <b id="stName">Lava Ruka – Z levických ulíc</b></div>
       <div class="foot">Beat z intra (30,0 – 40,7 s, 4 takty pri 90 BPM) hrá v nekonečnej 8-bit slučke.<br>Mapové dáta ©
         OpenStreetMap contributors, ODbL 1.0 · výškopis: DMR 5.0, stromy: DMP 1.0, budovy: LLS © ÚGKK SR, CC BY 4.0 ·
         ortofoto © GKÚ, NLC · mapa z rokov 1920 – 1934: MO SR – TOPÚ, SvF STU, GKÚ · prelety lietadiel: adsb.lol, ODbL 1.0.<br>
         Všetky hlasy sú syntetické: OmniVoice (k2-fsa), váhy modelu CC BY-NC – len na nekomerčné použitie · hlásenia v kabíne eSpeak NG.<br>
         Zvuky mesta a nárazov z Freesoundu (upravené): dav vonfleisch, CC BY 3.0 · doprava aUREa, náraz Halleck, karoséria j_soundeffects, CC BY 4.0 ·
-        ostatné CC0; kroky Kenney a TinyWorlds, CC0. Výber a strih podľa projektu Streets of Prague.
+        ostatné CC0; kroky Kenney a TinyWorlds, CC0. Výber a strih podľa projektu Streets of Prague. Písmo Barlow, OFL 1.1 · ikony Lucide, ISC.
       </div>
       </div>
     </div>
@@ -3644,7 +3892,7 @@
   <!-- úvodná obrazovka: hra (načítanie, zvuk, hudba) sa spustí až po kliknutí / klávese – prehliadač inak zvuk nepustí -->
   <div id="startGate">
     <div class="sgTitle"><span class="ldNeonA">Levice</span><span class="ldNeonB">City</span></div>
-    <button id="sgPlay" type="button">▶ HRAJ</button>
+    <button id="sgPlay" type="button">Hrať</button>
     <div class="sgHint">alebo stlač ľubovoľnú klávesu</div>
   </div>
 
@@ -5535,7 +5783,7 @@
         <div id="loadfill"></div>
       </div>
       <div id="loadstatus">Načítavam…</div>
-      <div id="ldSndHint" style="display:none">🔊 Klikni alebo stlač klávesu – zapne sa zvuk</div>
+      <div id="ldSndHint" style="display:none">Klikni alebo stlač klávesu, zapne sa zvuk</div>
       <div id="loaderr"></div>
     </div>
   </div>
@@ -5615,6 +5863,7 @@
   <!-- ortofoto ZBGIS © GKÚ, NLC – satelitný pohľad zo stíhačky nad 1 km (tools/sat_ortho.py) -->
   <script src="data/sat-ortho.js"></script>
   <!-- kód hry (src/, v tomto poradí) -->
+  <script src="src/ui-icons.js"></script>
   <script src="src/util.js"></script>
   <script src="src/person.js"></script>
   <script src="src/actors.js"></script>
@@ -5750,6 +5999,7 @@
   <script src="src/sporitelna.js"></script>
   <script src="src/pervitin.js"></script>
   <script src="src/multiplayer.js"></script>
+  <script src="src/mp-npc.js"></script>
   <script src="src/main.js"></script>
 </body>
 

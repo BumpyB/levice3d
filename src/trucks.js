@@ -414,7 +414,7 @@ function truckSpawn(t){
       const p=truckPointAt(Rr.pts,s), d=Math.hypot(p.x-car.x,p.z-car.z);
       if(d<lo*.9 || d>hi*1.1) continue;
       let near=1e9; for(const o of TRUCKS.list) if(o.active) near=Math.min(near,Math.hypot(o.x-p.x,o.z-p.z));
-      if(near<170 || truckBusy(p.x,p.z,45)) continue;
+      if(near<170 || truckBusy(p.x,p.z,45) || mpnSees(p.x,p.z)) continue;
       if(!t.M){ t.M=truckMakeModel(TRUCKS.list.indexOf(t)%2===0? 'rampa' : undefined); t.g=t.M.g; t.tg=t.M.tg; }   // každý druhý slot má náves s rampou (skoky autom) – asi polovica kamiónov
       truckRecolor(t.M.M);                                                 // iná farba pri každom vzniku – model (štýl návesu) sa necháva
       const q=truckPointAt(Rr.pts,s+6), h=Math.atan2(q.z-p.z,q.x-p.x), fx=Math.cos(h), fz=Math.sin(h);
@@ -430,7 +430,7 @@ function truckSpawn(t){
   }
   return false;
 }
-function truckDespawn(t){ t.active=false; t.free=true; if(t.g){ t.g.visible=false; t.tg.visible=false; } }
+function truckDespawn(t){ mpnDrop(t); t.active=false; t.free=true; if(t.g){ t.g.visible=false; t.tg.visible=false; } }
 
 /* ---------- jazda ---------- */
 // voľná dráha v pruhu pred kamiónom (brzdná vzdialenosť k prekážke)
@@ -447,6 +447,7 @@ function truckBlock(t,soft){
     if(always) return;
     const b=ahead(x,z,lat+2.8,to); if(b!==null) t.near=Math.min(t.near,b);      // širší pás – vozidlo musíme sledovať aj počas obchádzania
     const dx=x-t.x, dz=z-t.z; if(dx*dx+dz*dz<400) t.beside=true; };
+  for(const o of mpBodies()) if(Math.abs(o.y-t.y)<3) add(o.x,o.z,TRC.HW+Math.min(1,o.hw)+.4,36,4.9+o.hl,false);   // ostatní hráči online
   if(!truckJet() && Math.abs(car.y-t.y)<3) add(car.x,car.z,Math.min(2.2,TRC.HW+CAR_HW+.4),36,4.9+2.2,false);
   for(const o of TRAFFIC.cars){ if(!o.active || o.pkd && !o.mv || Math.abs(o.x-t.x)>40 || Math.abs(o.z-t.z)>40) continue;
     add(o.x,o.z,2.0,36,TRC.HL+o.hl+2,false); }
@@ -539,7 +540,7 @@ function truckLights(t){
 function updateTrucks(dt,live){
   if(!TRUCKS.ok){ if(WORLD && WORLD.roadGrid) truckInit(); if(!TRUCKS.ok) return; }
   const jet=truckJet(), far=scene.fog? scene.fog.far : 950;
-  let nAct=0; for(const t of TRUCKS.list) if(t.active) nAct++;
+  let nAct=0; for(const t of TRUCKS.list) if(t.active && (!MP.ok || Math.hypot(t.x-car.x,t.z-car.z)<1300)) nAct++;
   const show=live || (typeof DEV!=='undefined' && DEV.on && DEV.npcOn);   // v dev režime (tlačidlo NPC) sa kamióny objavia tiež
   if(show){
     TRUCKS.routeT-=dt;                                            // trate okolo hráča – stavia sa podľa potreby (A* je drahý)
@@ -555,8 +556,9 @@ function updateTrucks(dt,live){
   }
   for(const t of TRUCKS.list){
     if(!t.active) continue;
+    if(t.mpg){ mpnTruck(t,dt); truckLights(t); continue; }   // počíta ho iný hráč (mp-npc.js)
     const d=Math.hypot(t.x-car.x,t.z-car.z);
-    if(d>(jet? far+700 : 1500) || t.stuckT>150 || (d>250 && t.stuckT>12 && !truckSeen(t.x,t.z))){ truckDespawn(t); continue; }
+    if(d>(jet? far+700 : 1500) && !mpnKeep(t.x,t.z,800) || t.stuckT>150 || (d>250 && t.stuckT>12 && !truckSeen(t.x,t.z))){ truckDespawn(t); continue; }
     if(!show) continue;                                   // pauza: kamión stojí (ako TRAFFIC)
     truckStep(t,dt); truckLights(t);
   }

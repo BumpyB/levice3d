@@ -299,6 +299,10 @@ function trainsRevStep(){
     return false; }
   return true;
 }
+// koniec vlaku: vozne preč zo scény
+function trainRemove(T){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } const i=TRAINS.moving.indexOf(T); if(i>=0) TRAINS.moving.splice(i,1); }
+// trasa späť pre vlak, ktorý v Leviciach obracia
+function trainBack(R0){ return R0.back || (R0.back={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS, stops:(R0.stops||[R0.stopS]).map(q=>R0.len-q).sort((a,b)=>a-b) }); }
 function updateTrains(dt, live){
   if(!TRAINS.routes.length) return;
   if(live){
@@ -328,6 +332,7 @@ function updateTrains(dt, live){
     }
   }
   for(let i=TRAINS.moving.length-1;i>=0;i--){ const T=TRAINS.moving[i];
+    if(T.mpg){ mpnTrain(T,dt); placeTrain(T); continue; }   // počíta ho iný hráč (mp-npc.js)
     if(T.drv){ placeTrain(T); continue; }   // riadi hráč (train-drive.js)
     if(live){
       const freight=T.kind==='freight', vmax=freight? 16 : 22;
@@ -344,15 +349,15 @@ function updateTrains(dt, live){
         if(T.atLevice && T.wait<=0 && T.extra<15 && PAX.list.some(p=>p.st==='board' && p.T===T)){ T.extra+=dt; T.wait=.01; }   // počká na nastupujúcich
         if(T.wait<=0){ T.state='run'; T.stopped=true; T.ns++; if(T.atLevice) paxDepart(T);
           if(T.kind==='362' && T.atLevice){                                                       // osobný zo Šurian končí v Leviciach – ide späť
-            const R0=T.R, R=R0.back || (R0.back={ C:R0.C.slice().reverse().map(p=>({...p, s:R0.len-p.s})), len:R0.len, stopS:R0.len-R0.stopS, stops:(R0.stops||[R0.stopS]).map(q=>R0.len-q).sort((a,b)=>a-b) });
+            const R0=T.R, R=trainBack(R0);
             T.s=R.len-(T.s-T.len); T.R=R; T.cars.reverse(); for(const c of T.cars) c.flip=c.flip? 0 : 1;
             T.ns=0; while(T.ns<R.stops.length && R.stops[T.ns]+T.len/2<T.s+5) T.ns++; }
           trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); } }
       if(freight && !T.horned && Math.abs(T.s-T.R.stopS)<120){ T.horned=true; trainHorn(T.cars[0].cx||0, T.cars[0].cz||0); }
       T.s+=T.v*dt;
       // koniec trasy, alebo ďaleko od auta a vzďaľuje sa → zmizne (uvoľní miesto pre ďalší vlak pri aute)
-      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>camera.far+200) T.gone=true; T.dPrev=dCar;   // až za dohľadom kamery (vidno ho aj ako siluetu na horizonte)
-      if(T.s-T.len>T.R.len || T.gone){ for(const c of T.cars){ scene.remove(c.mesh); if(c.type==='cont') c.mesh.geometry.dispose(); } TRAINS.moving.splice(i,1); continue; }
+      const c0=T.cars[0], dCar=c0.cx===undefined? 0 : Math.hypot(c0.cx-car.x,c0.cz-car.z); if(dCar>(T.dPrev||0)+.01 && dCar>camera.far+200 && !mpnKeep(c0.cx,c0.cz,3500)) T.gone=true; T.dPrev=dCar;   // až za dohľadom kamery (vidno ho aj ako siluetu na horizonte)
+      if(T.s-T.len>T.R.len || T.gone){ trainRemove(T); continue; }
     }
     placeTrain(T);
   }

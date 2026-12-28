@@ -416,24 +416,27 @@ function busSetLine(B,L){
 }
 // v noci jazdí v Leviciach a okolí len máloktorý autobus: noc najviac 2 (z toho 1 prímestský), súmrak/svitanie 3, cez deň všetky (BUS_N = 5)
 function busNightCap(){ const L=typeof DN!=='undefined'? DN.L : 1; return L<.35? { all:2, region:1 } : L<.6? { all:3, region:1 } : { all:BUS_N, region:REGION_BUS_MAX }; }
+// postaví autobus na linku L do dĺžky s
+function busPlace(B, L, s){
+  const p=lineAt(L,s); busSetLine(B,L);
+  const nr=nearestRoad(p.x,p.z), rd=nr && nr.d<9 && nr.seg.road;
+  Object.assign(B,{ s, v:0, active:true, stopT:0, layT:0, trail:[], y:rd && rd.deckH? deckAtRoad(rd,p.x,p.z) : groundH(p.x,p.z) });
+  while(B.ns<L.stops.length && L.stops[B.ns]<s+2) B.ns++;
+  // vlečka (poloha zadnej nápravy) – body po trase za predkom
+  for(let k2=14;k2>=0;k2--){ const q=lineAt(L,s-k2*.6); B.trail.push({ x:q.x, z:q.z }); }
+  B.x=p.x; B.z=p.z; B.h=Math.atan2(p.dz,p.dx); dmgRepair(B.mesh);
+}
 function busSpawn(B, nearCar){
-  const LS=busNet.lines, cap=busNightCap();
-  if(BUSES.filter(o=>o!==B && o.active).length>=cap.all){ B.active=false; return false; }
+  mpnDrop(B); const LS=busNet.lines, cap=busNightCap();
+  if(BUSES.filter(o=>o!==B && o.active && mpnNear(o.x,o.z)).length>=cap.all){ B.active=false; return false; }
   for(let t=0;t<60;t++){
     let k=Math.random()*busNet.total, L=LS[0]; for(const M of LS){ if((k-=M.len)<=0){ L=M; break; } }   // dlhšie trasy častejšie
     const s=Math.random()*Math.max(1,L.len-40), p=lineAt(L,s), d=Math.hypot(p.x-car.x,p.z-car.z);
-    if(nearCar && (d<220 || d>650)) continue;
+    if(nearCar && (d<220 || d>650) || mpnSees(p.x,p.z)) continue;
     if(BUSES.some(o=>o!==B && o.active && Math.hypot(o.x-p.x,o.z-p.z)<45)) continue;
     // prímestské linky premávajú zriedka: na každom smere linky najviac 1 autobus, spolu najviac REGION_BUS_MAX
     if(L.region && (BUSES.some(o=>o!==B && o.active && o.L===L) || BUSES.filter(o=>o!==B && o.active && o.L && o.L.region).length>=cap.region)) continue;
-    busSetLine(B,L);
-    const nr=nearestRoad(p.x,p.z), rd=nr && nr.d<9 && nr.seg.road;
-    Object.assign(B,{ s, v:0, active:true, stopT:0, layT:0, trail:[], y:rd && rd.deckH? deckAtRoad(rd,p.x,p.z) : groundH(p.x,p.z) });
-    while(B.ns<L.stops.length && L.stops[B.ns]<s+2) B.ns++;
-    // vlečka (poloha zadnej nápravy) – body po trase za predkom
-    for(let k2=14;k2>=0;k2--){ const q=lineAt(L,s-k2*.6); B.trail.push({ x:q.x, z:q.z }); }
-    B.x=p.x; B.z=p.z; B.h=Math.atan2(p.dz,p.dx); dmgRepair(B.mesh);
-    return true;
+    busPlace(B,L,s); return true;
   }
   B.active=false; return false;
 }
@@ -528,12 +531,13 @@ function updateBuses(dt, live){
   if(!busNet) return;
   const cfx=Math.cos(car.h), cfz=Math.sin(car.h);
   // nad limit pre dennú dobu (v noci) zmizne autobus ďaleko od hráča (> 250 m – nevidno ho miznúť)
-  const cap=busNightCap(); let nAct=BUSES.filter(o=>o.active).length;
-  if(nAct>cap.all) for(const B of BUSES){ if(nAct<=cap.all) break; if(B.active && Math.hypot(B.x-car.x,B.z-car.z)>250){ B.active=false; B.mesh.visible=false; nAct--; } }
+  const cap=busNightCap(); let nAct=BUSES.filter(o=>o.active && mpnNear(o.x,o.z)).length;
+  if(nAct>cap.all) for(const B of BUSES){ if(nAct<=cap.all) break; if(B.active && !B.mpg && Math.hypot(B.x-car.x,B.z-car.z)>250 && mpnPrune(B.x,B.z)){ B.active=false; B.mesh.visible=false; nAct--; } }
   for(const B of BUSES){
-    if(!B.active || Math.hypot(B.x-car.x,B.z-car.z)>900){ if(live && Math.random()<.02) busSpawn(B,true); if(!B.active){ B.mesh.visible=false; continue; } }
+    if(!B.active || !B.mpg && Math.hypot(B.x-car.x,B.z-car.z)>900 && !mpnKeep(B.x,B.z,900)){ if(live && Math.random()<.02) busSpawn(B,true); if(!B.active){ B.mesh.visible=false; continue; } }
     B.mesh.visible=true;
-    if(live){
+    if(B.mpg) mpnBus(B,dt);      // počíta ho iný hráč (mp-npc.js)
+    else if(live){
       const L=B.L, P0=lineAt(L,B.s);
       // rýchlosť: trieda cesty + zákruty v najbližších 45 m (plynulé brzdenie pred nimi)
       let vT=L.vcls[P0.i];
@@ -544,6 +548,7 @@ function updateBuses(dt, live){
       // prekážky: hráčovo auto, chodci, iné autobusy
       let blk=1e9, byCar=false;
       if(Math.abs(car.y-B.y)<2.5){ const a=ahead(car.x,car.z,Math.min(2.3,BUS_W/2+CAR_HW+.4),-1,20); if(a!==null){ blk=Math.min(blk,a-BUS_AXF-3.2); byCar=a<12; } }
+      for(const o of mpBodies()){ if(Math.abs(o.x-B.x)>30 || Math.abs(o.z-B.z)>30 || Math.abs(o.y-B.y)>2.5) continue; const a=ahead(o.x,o.z,BUS_W/2+Math.min(1,o.hw)+.4,-1,20+o.hl); if(a!==null) blk=Math.min(blk,a-BUS_AXF-o.hl-1.2); }   // ostatní hráči online
       // keď mu hráč stojí v ceste, šofér zatrúbi
       B.honkT=byCar? (B.honkT||0)+dt : 0;
       if(B.honkT>3){ B.honkT=-2; if(Math.hypot(B.x-car.x,B.z-car.z)<40) busHonk(); }
@@ -582,7 +587,7 @@ function updateBuses(dt, live){
         else{ B.s=L.len-.3; B.v=0; B.layT+=dt;
           // na konečnej postojí; keď ho hráč nevidí, odíde (zmizne) a objaví sa inde na linke
           const dx=B.x-car.x, dz=B.z-car.z, d=Math.hypot(dx,dz), behind=dx*cfx+dz*cfz< -30;
-          if(B.layT>8 && (d>160 || behind)){ busSpawn(B,true); continue; } }
+          if(B.layT>8 && (d>160 || behind) && !mpnKeep(B.x,B.z,250)){ busSpawn(B,true); continue; } }
       }
       // predná náprava ide po jazdnom pruhu, zadná po stope (prirodzené zatáčanie dlhého autobusu)
       const P=lineAt(B.L,B.s), last=B.trail[B.trail.length-1];

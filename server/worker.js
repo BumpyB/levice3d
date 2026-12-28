@@ -1,15 +1,15 @@
 // Levice 3D – server pre hru viacerých hráčov (Cloudflare Worker, nasadenie je v wrangler.toml a v notes.md)
 /* Server nič nepočíta: prijme polohu od každého hráča, skontroluje ju a 10× za sekundu pošle všetkým spoločný balík zmien.
    Nič neukladá – prezývky a polohy sú len v pamäti, kým je hráč pripojený.
-   Správy (JSON, protokol VER):
+   Správy (JSON, protokol VER; hra s verziou 1 nepozná NPC, inak je rovnaká):
      hráč → server   ['h', VER, prezývka]            prihlásenie, prvá správa
-                     ['s', stav]                      poloha; stav = [čas ms, vozidlo, x,y,z, qx,qy,qz,qw, rýchlosť, volant, príznaky, príves|0]
+                     ['s', stav, npc|0]               poloha a NPC, ktoré hráč počíta pre ostatných (položky opisuje src/mp-npc.js); stav = [čas ms, vozidlo, x,y,z, qx,qy,qz,qw, rýchlosť, volant, príznaky, príves|0]
      server → hráč   { t:'w', id, now, p:[[id,prezývka,stav|0]…] }   privítanie; now = čas servera (spoločný deň a noc)
-                     { t:'j', id, n } prišiel · { t:'l', id } odišiel · { t:'s', p:[[id,stav]…] } zmeny
+                     { t:'j', id, n } prišiel · { t:'l', id } odišiel · { t:'s', p:[[id,stav,npc|0]…] } zmeny
    Zatvorenie: 4001 stará verzia hry, 4002 plno, 4003 porušenie pravidiel. */
 import { DurableObject } from 'cloudflare:workers';
 
-const VER=1, MAX=40, MAX_IP=6, TICK=100, MSG_MAX=600, RATE=20, BURST=60, IDLE=150e3, HELLO=10e3;
+const VER=2, VER_MIN=1, MAX=40, MAX_IP=6, TICK=100, MSG_MAX=9000, RATE=20, BURST=60, IDLE=150e3, HELLO=10e3;
 
 export default {
   async fetch(req, env){
@@ -46,6 +46,15 @@ export function cleanState(a){
   return a;
 }
 
+// NPC: najviac 60 položiek [gid, mpE, druh, x, z, čísla alebo krátke slová…]; čo nesedí, vypadne
+export function cleanNpc(a){
+  if(!Array.isArray(a)) return 0; const out=[];
+  for(const q of a.slice(0,60)){ if(!Array.isArray(q) || q.length<5 || q.length>14) continue;
+    if(!Number.isInteger(q[0]) || q[0]<1 || q[0]>1e12 || !Number.isInteger(q[1]) || q[1]<1 || q[1]>1e6 || !Number.isInteger(q[2]) || q[2]<0 || q[2]>9) continue;
+    if(q.every((v,i)=>typeof v==='number'? Number.isFinite(v) && Math.abs(v)<=(i<2? 1e12 : i<5? 1e5 : 2e7) : i>4 && typeof v==='string' && /^[a-z0-9]{0,40}$/i.test(v))) out.push(q); }
+  return out.length? out : 0;
+}
+
 export class Miestnost extends DurableObject{
   constructor(ctx, env){ super(ctx,env); this.P=new Map(); this.seq=0; this.timer=null; }
 
@@ -70,19 +79,19 @@ export class Miestnost extends DurableObject{
     let m; try{ m=JSON.parse(data); }catch(e){ m=null; }
     if(!Array.isArray(m)){ this.kick(p,4003,'zlá správa'); return; }
     if(m[0]==='h'){
-      if(p.name!==null) return; if(m[1]!==VER){ this.kick(p,4001,'stará verzia'); return; }
+      if(p.name!==null) return; if(!(m[1]>=VER_MIN && m[1]<=VER)){ this.kick(p,4001,'stará verzia'); return; }
       p.name=cleanName(m[2]); p.last=now;
       const L=[]; for(const q of this.P.values()) if(q!==p && q.name!==null) L.push([q.id,q.name,q.st||0]);
       this.send(p,JSON.stringify({ t:'w', id:p.id, now, p:L })); this.all({ t:'j', id:p.id, n:p.name },p); return;
     }
-    if(m[0]==='s' && p.name!==null){ const s=cleanState(m[1]); if(!s){ if(++p.bad>200) this.kick(p,4003,'zlá správa'); return; } p.st=s; p.dirty=true; p.last=now; }
+    if(m[0]==='s' && p.name!==null){ const s=cleanState(m[1]); if(!s){ if(++p.bad>200) this.kick(p,4003,'zlá správa'); return; } p.st=s; p.npc=cleanNpc(m[2]); p.dirty=true; p.last=now; }
   }
 
   tick(){
     const now=Date.now(), L=[];
     for(const p of [...this.P.values()]){
       if(now-p.last>IDLE || (p.name===null && now-p.born>HELLO)){ this.kick(p,4000,'nečinný'); continue; }
-      if(p.dirty){ p.dirty=false; L.push([p.id,p.st]); } }
+      if(p.dirty){ p.dirty=false; L.push([p.id,p.st,p.npc]); } }
     if(L.length && this.P.size>1) this.all({ t:'s', p:L });
     if(!this.P.size && this.timer){ clearInterval(this.timer); this.timer=null; }      // prázdna miestnosť zaspí a nemíňa bezplatný limit
   }

@@ -1,10 +1,10 @@
 'use strict';
 // Levice 3D – hra viacerých hráčov vo voľnej jazde (mp*): spojenie so serverom (server/worker.js), ostatní hráči vo svete a na mape
-/* Každý prehliadač počíta svoj svet sám (premávka, chodci, polícia), po sieti ide len poloha vozidla alebo postavy hráča.
+/* Každý prehliadač počíta svoj svet sám, po sieti ide poloha vozidla alebo postavy hráča a premávka v okolí iných hráčov (mp-npc.js).
    Cudzie vozidlo je kópia modelu z ponuky (zdieľaná geometria), hráč cez neho prejde. Kreslí sa o MP_LAG neskôr, aby bolo medzi čím
    dopočítavať polohu. Bez adresy servera alebo bez voľby Online sa nič nepripája a hra ostáva offline. */
 const MP_URL='wss://levice3d-online.bumpyb.workers.dev/ws';      // server (server/worker.js) na Cloudflare; prázdna adresa = voľba Online sa v menu neukáže
-const MP_VER=1, MP_LAG=220, MP_AIR=new Set(['mig','l39','mi8','b534','bf109']);
+const MP_VER=2, MP_LAG=220, MP_AIR=new Set(['mig','l39','mi8','b534','bf109']);
 const MP={ url:'', on:false, name:'', ws:null, ok:false, id:0, P:new Map(), skew:0, sendT:0, sentAt:0, last:'', st:null, rep:0, retry:0, retryAt:0, stop:false, zim:null, n:-1 };
 const MP_F={ brake:1, crouch:2, pause:4, gear:8, pistol:16, smg:32, aim:64 };
 
@@ -17,7 +17,7 @@ const MP_F={ brake:1, crouch:2, pause:4, gear:8, pistol:16, smg:32, aim:64 };
 function mpMenuInit(){
   const box=document.getElementById('mpPick'), wrap=document.getElementById('mpBox'), inp=document.getElementById('mpName'); if(!box || !wrap || !inp || !MP.url) return;
   wrap.style.display=''; box.innerHTML='';
-  for(const [on,label,info] of [[false,'SÁM','bez pripojenia'],[true,'🌐 ONLINE','s ostatnými hráčmi']]){ const b=document.createElement('button'); b.type='button'; b.dataset.on=on? 1 : 0;
+  for(const [on,label,info] of [[false,'Sám','bez pripojenia'],[true,'Online','s ostatnými hráčmi']]){ const b=document.createElement('button'); b.type='button'; b.dataset.on=on? 1 : 0;
     b.innerHTML='<b>'+label+'</b><span>'+info+'</span>'; b.addEventListener('click',e=>{ e.stopPropagation(); mpSet(on); }); box.appendChild(b); }
   inp.value=MP.name;
   for(const ev of ['keydown','keyup']) inp.addEventListener(ev,e=>{ e.stopPropagation(); if(ev==='keydown' && /^(Enter|NumpadEnter|Escape)$/.test(e.code)){ e.preventDefault(); inp.blur(); } });      // písmená prezývky nesmú ovládať menu
@@ -36,31 +36,31 @@ function mpConnect(){
   ws.onopen=()=>{ if(MP.ws===ws) ws.send(JSON.stringify(['h',MP_VER,MP.name])); };
   ws.onmessage=e=>{ if(MP.ws!==ws) return; let m; try{ m=JSON.parse(e.data); }catch(_){ return; } mpMsg(m); };
   ws.onclose=e=>{ if(MP.ws!==ws) return; const was=MP.ok; mpDrop();
-    if(e.code===4001){ MP.stop=true; showMsg('🌐 Server má novšiu verziu hry – obnov stránku (Ctrl + F5)',5000); return; }
-    if(e.code===4002 && !MP.retry) showMsg('🌐 Server je plný – skúšam ďalej',3500);
-    else if(was) showMsg('🌐 Spojenie sa prerušilo – pripájam znova',3000); else if(!MP.retry) showMsg('🌐 Server neodpovedá – zatiaľ jazdíš sám',3500);
+    if(e.code===4001){ MP.stop=true; showMsg('Server má novšiu verziu hry – obnov stránku (Ctrl + F5)',5000); return; }
+    if(e.code===4002 && !MP.retry) showMsg('Server je plný – skúšam ďalej',3500);
+    else if(was) showMsg('Spojenie sa prerušilo – pripájam znova',3000); else if(!MP.retry) showMsg('Server neodpovedá – zatiaľ jazdíš sám',3500);
     mpRetry(); };
 }
 function mpRetry(){ MP.retry=Math.min(6,MP.retry+1); MP.retryAt=performance.now()+Math.min(60,2**MP.retry)*1000*(.8+Math.random()*.4); }
 // zahodí spojenie aj cudzích hráčov
-function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
+function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; mpnReset(); MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
 function mpMsg(m){
   if(m.t==='w'){
     MP.ok=true; MP.id=m.id; MP.skew=m.now-Date.now(); MP.retry=0; mpSeason(true);
     for(const [id,n,s] of m.p){ mpJoin(id,n); if(s) mpState(id,s); }
-    showMsg(m.p.length? '🌐 Online – '+mpCount(m.p.length)+' v hre s tebou' : '🌐 Online – zatiaľ si tu sám',3000);
+    showMsg(m.p.length? 'Online – '+mpCount(m.p.length)+' v hre s tebou' : 'Online – zatiaľ si tu sám',3000);
   }
-  else if(m.t==='j'){ mpJoin(m.id,m.n); if(state==='drive') showMsg('🌐 '+m.n+' je v hre',2200); }
+  else if(m.t==='j'){ mpJoin(m.id,m.n); if(state==='drive') showMsg(''+m.n+' je v hre',2200); }
   else if(m.t==='l'){ const R=MP.P.get(m.id); if(R){ mpFree(R); MP.P.delete(m.id); } }
-  else if(m.t==='s') for(const [id,s] of m.p) if(id!==MP.id) mpState(id,s);
+  else if(m.t==='s') for(const [id,s,npc] of m.p) if(id!==MP.id) mpState(id,s,npc);
 }
 function mpCount(n){ return n+(n===1? ' ďalší hráč' : n<5? ' ďalší hráči' : ' ďalších hráčov'); }
 function mpJoin(id, name){ if(id===MP.id || MP.P.has(id)) return; MP.P.set(id,{ id, name:String(name), col:'hsl('+(id*137.5%360).toFixed(0)+',85%,62%)', buf:[], off:null, key:'', x:0, y:0, z:0, h:0, has:false }); }
 // stav od hráča: časy sú podľa jeho hodín, rozdiel hodín sa drží podľa najrýchlejšie doručenej správy
-function mpState(id, s){
+function mpState(id, s, npc){
   const R=MP.P.get(id); if(!R) return; const now=performance.now(), o=now-s[0];
   if(R.off===null || Math.abs(o-R.off)>4000){ R.off=o; R.buf.length=0; } else R.off= o<R.off? o : R.off+(o-R.off)*.01;
-  const B=R.buf, L=B[B.length-1]; if(L && s[0]<=L[0]) return; if(L && L[1]!==s[1]) B.length=0;      // prestup do iného vozidla: medzi nimi sa nedopočítava
+  const B=R.buf, L=B[B.length-1]; if(L && s[0]<=L[0]) return; s.npc=npc||0; mpnRecv(R,s); if(L && L[1]!==s[1]) B.length=0;      // prestup do iného vozidla: medzi nimi sa nedopočítava
   B.push(s); if(B.length>30) B.shift();
 }
 // ročné obdobie je online pre všetkých rovnaké (podľa mesiaca servera); po odpojení sa vráti voľba hráča
@@ -90,15 +90,14 @@ function mpOwn(){
   const v= jet? JET.V||0 : car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h), e=!jet && CAR.extra && CAR.extra[0], p=_mpV.copy(g.position); if(q===_mpQ){ const o=body.kit.body.position; p.add(o).sub(_mpV2.copy(o).applyQuaternion(q)); }      // náklon je okolo karosérie, u ostatných okolo počiatku skupiny
   return [t,mpVehKey(),r(p.x,100),r(p.y,100),r(p.z,100),...q4(q),r(Math.max(-1500,Math.min(1500,v)),10),r(Math.max(-1,Math.min(1,car.steer||0)),100),f, e? [r(e.position.x,100),r(e.position.y,100),r(e.position.z,100),...q4(e.quaternion)] : 0];
 }
-// 10× za sekundu; kto stojí, posiela stav len raz za 2 s (šetrí limit servera)
+// 10× za sekundu; kto stojí a nikoho pri sebe nemá, posiela stav len raz za 2 s (šetrí limit servera), pri spoločnej premávke 5× za sekundu
 function mpSend(now){
   if(!MP.ok || MP.ws.readyState!==1 || now<MP.sendT) return; MP.sendT=Math.max(MP.sendT+100,now-50); const s=mpOwn(); if(!s) return;
-  const k=JSON.stringify(s.slice(1)); MP.rep= k===MP.last? MP.rep+1 : 0; if(MP.rep>2 && now-MP.sentAt<2000) return;      // po zastavení ešte dvakrát to isté, aby ostatní nedopočítavali pohyb ďalej
-  if(k!==MP.last && now-MP.sentAt>250 && MP.st){ const o=MP.st.slice(); o[0]=s[0]-100; MP.ws.send(JSON.stringify(['s',o])); }      // rozbeh po státí: posledná pokojná poloha tesne pred ním, inak by sa u ostatných prvý pohyb natiahol
-  MP.last=k; MP.sentAt=now; MP.st=s; MP.ws.send(JSON.stringify(['s',s]));
+  const k=JSON.stringify(s.slice(1)), npc=mpnItems(); if(npc && k===MP.last && now-MP.sentAt<190) return; MP.rep= k===MP.last? MP.rep+1 : 0; if(!npc && MP.rep>2 && now-MP.sentAt<2000) return;      // po zastavení ešte dvakrát to isté, aby ostatní nedopočítavali pohyb ďalej
+  MP.last=k; MP.sentAt=now; MP.st=s; MP.ws.send(JSON.stringify(['s',s,npc]));
 }
 // karta na pozadí nekreslí snímky (loop stojí) – spojenie drží časovač a ostatní vidia, že hráč má pauzu
-setInterval(()=>{ if(!MP.ok || !MP.st || MP.ws.readyState!==1 || performance.now()-MP.sentAt<5000) return; const s=MP.st.slice(); s[0]=Math.round(performance.now()); s[11]|=MP_F.pause; MP.st=s; MP.last=''; MP.sentAt=performance.now(); MP.ws.send(JSON.stringify(['s',s])); },5000);
+setInterval(()=>{ if(!MP.ok || !MP.st || MP.ws.readyState!==1 || performance.now()-MP.sentAt<5000) return; const s=MP.st.slice(); s[0]=Math.round(performance.now()); s[11]|=MP_F.pause; MP.st=s; MP.last=''; MP.sentAt=performance.now(); MP.ws.send(JSON.stringify(['s',s,0])); },5000);
 
 /* ---------- modely ostatných ---------- */
 // kópia bez svetiel (počet svetiel v scéne sa nemení), bez žiar a bez userData (odkazy na objekty); map: pôvodný objekt → kópia
@@ -134,7 +133,7 @@ function mpModelFree(R){
 function mpFree(R){ mpModelFree(R); if(R.lab){ scene.remove(R.lab); R.lab.material.map.dispose(); R.lab.material.dispose(); R.lab=null; } }
 // menovka nad vozidlom: rovnako veľká na obrazovke v každej vzdialenosti
 function mpLabel(R){
-  const c=document.createElement('canvas'), g=c.getContext('2d'), F='700 34px Segoe UI, sans-serif'; g.font=F; const w=Math.ceil(g.measureText(R.name).width)+36; c.width=w; c.height=52;
+  const c=document.createElement('canvas'), g=c.getContext('2d'), F='700 34px Barlow, Segoe UI, sans-serif'; g.font=F; const w=Math.ceil(g.measureText(R.name).width)+36; c.width=w; c.height=52;
   g.font=F; g.fillStyle='rgba(16,22,32,.72)'; g.beginPath(); if(g.roundRect) g.roundRect(0,0,w,52,16); else g.rect(0,0,w,52); g.fill(); g.fillStyle=R.col; g.textAlign='center'; g.textBaseline='middle'; g.fillText(R.name,w/2,28);
   const t=new THREE.CanvasTexture(c); t.minFilter=THREE.LinearFilter; t.generateMipmaps=false; const m=new THREE.SpriteMaterial({ map:t, transparent:true, depthWrite:false, fog:false }); m.userData.glow=true;
   R.lab=new THREE.Sprite(m); R.lab.renderOrder=20; R.asp=w/52; scene.add(R.lab);
@@ -149,9 +148,9 @@ function mpRemote(R, dt, now){
   if(b){ R.x=L(2,a,b); R.y=L(3,a,b); R.z=L(4,a,b); } else{ R.x=a[2]; R.y=a[3]; R.z=a[4]; }
   _mpQ.set(a[5],a[6],a[7],a[8]).normalize(); if(b) _mpQ.slerp(_mpQ2.set(b[5],b[6],b[7],b[8]).normalize(),Math.min(1,k));
   _mpV.set(0,0,1).applyQuaternion(_mpQ); R.h=Math.atan2(_mpV.z,_mpV.x); R.has=true; const v=s[9], f=s[11], air=MP_AIR.has(s[1]), foot=s[1][0]==='@', d=far(R.x,R.z), lim=air? 9000 : foot? 450 : 1300;
-  R.pause=!!(f&MP_F.pause); if(d>lim){ if(R.g){ R.g.visible=false; if(R.A) R.A.g.visible=false; if(R.ex) R.ex.visible=false; } if(R.lab) R.lab.visible=false; return; }
+  R.pause=!!(f&MP_F.pause); mpnApply(R,a,b,k); if(d>lim){ if(R.g){ R.g.visible=false; if(R.A) R.A.g.visible=false; if(R.ex) R.ex.visible=false; } if(R.lab) R.lab.visible=false; return; }
   if(R.key!==s[1] || !R.g){ mpBuild(R,s[1]); }
-  R.g.visible=true; R.g.position.set(R.x,R.y,R.z); R.g.quaternion.copy(_mpQ); const st=R.pause? 0 : dt;
+  R.g.visible=!(R.drv && s[1]==='vlak'); R.g.position.set(R.x,R.y,R.z); R.g.quaternion.copy(_mpQ); const st=R.pause? 0 : dt;
   if(R.A){
     const A=R.A, w=f&MP_F.smg? 'smg' : f&MP_F.pistol? 'gun' : ''; if(w!==R.prop){ actDrop(A); if(w){ const o=actProp(w); actHold(A,o,1); } R.prop=w; }
     A.g.visible=true; A.x=R.x; A.y=R.y; A.z=R.z; A.h=R.h; A.sp=v; A.cr=f&MP_F.crouch? 1 : 0; A.mode=v>.28? 'walk' : f&MP_F.aim? 'aim' : 'idle'; actStep(A,dt);
@@ -172,7 +171,7 @@ function mpUpdate(dt){
   else if(!MP.ws && !MP.stop && now>=MP.retryAt) mpConnect();
   if(MP.ok){
     if(SHD.dn0===undefined) DN.t=((Date.now()+MP.skew)/1000)%DN.T;      // spoločný deň a noc podľa hodín servera (nočný nálet má vlastnú tmu)
-    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now);
+    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now); mpnUpdate(dt);
   }
   const n=MP.ok? MP.P.size+1 : want? 0 : -1; if(n!==MP.n){ MP.n=n; const r=document.getElementById('mpRow'); if(r){ r.style.display=n<0? 'none' : ''; document.getElementById('mpN').textContent=n>0? n : 'pripájam…'; } }
 }
@@ -180,6 +179,6 @@ function mpUpdate(dt){
 function mpMapDraw(g, s, rot, R){
   if(!MP.ok) return; for(const P of MP.P.values()){ if(!P.has) continue; let x=(P.x-car.x)*s, z=(P.z-car.z)*s; const d=Math.hypot(x,z), out=d>R; if(out){ x*=R/d; z*=R/d; }
     g.save(); g.translate(x,z); g.save(); g.rotate(P.h+Math.PI/2); g.fillStyle=P.col; g.strokeStyle='#10161f'; g.lineWidth=1.5; g.beginPath(); if(out) g.arc(0,0,3.5,0,Math.PI*2); else{ g.moveTo(0,-7); g.lineTo(5,5); g.lineTo(-5,5); g.closePath(); } g.fill(); g.stroke(); g.restore();
-    if(!out){ g.rotate(-rot); g.font='700 10px Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='bottom'; g.lineWidth=3; g.strokeStyle='rgba(255,255,255,.85)'; g.strokeText(P.name,0,-8); g.fillStyle='#1d2430'; g.fillText(P.name,0,-8); }
+    if(!out){ g.rotate(-rot); g.font='700 10px Barlow, Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='bottom'; g.lineWidth=3; g.strokeStyle='rgba(255,255,255,.85)'; g.strokeText(P.name,0,-8); g.fillStyle='#1d2430'; g.fillText(P.name,0,-8); }
     g.restore(); }
 }
