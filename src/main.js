@@ -674,6 +674,8 @@ async function boot(){
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
+    memCrashInit();            // telefón minule kartu ukončil → nižšia kvalita (texmem.js)
+    voxPack();                 // nahrávky hlasov mimo pamäte karty (vox.js, len mobil)
     memDropScripts();          // text vykonaných dátových skriptov (texmem.js)
     initThree();
     initSoundtrack();   // beží na pozadí
@@ -714,6 +716,7 @@ async function boot(){
     mcdMark();             // McDonald's pri pumpe Tesco (mcdonald.js)
     shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotel Rozkvet – vlastný model (shops.js)
     hatMark();             // komplex hotela Atóm pred rekonštrukciou – vlastný model (atom.js)
+    mzdMark();             // nízka budova s mozaikou na Štefánikovej (mosaic-house.js)
     upsMark();             // úrad práce na Štúrovej – vlastný model (upsvar.js)
     spoMark();             // budova Slovenskej sporiteľne a pavilóny na Mlynskej (sporitelna.js)
     prkMark();             // altánok v Mestskom parku – vlastný model (park.js)
@@ -781,7 +784,7 @@ async function boot(){
     for(const f of [prkGazeboBuild,prkPondBuild,prkBridgeBuild,prkFishBuild,prkKlubBuild]) staticBuild(f);   // Mestský park (park.js)
     prkFountainBuild();
     staticBuild(artBuildStefanik);    // socha M. R. Štefánika v mestskom parku (public-art.js)
-    staticBuild(artBuildMozaiky);     // dve fasádne mozaiky – rohová budova a hala ESt Levice
+    staticBuild(artBuildMozaiky);     // mozaika na hale ESt Levice
     staticBuild(artBuildTrojnyStlp);  // Trojičný stĺp 1777 (public-art.js)
     staticBuild(artBuildPannaMaria);  // mariánsky stĺp 1786, Kalvínsky dvor (public-art.js)
     staticBuild(artBuildKittenberger);// busta K. Kittenbergera 2021 (public-art.js)
@@ -806,6 +809,7 @@ async function boot(){
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotel Rozkvet (shops.js)
     staticBuild(buildAtom);           // komplex hotela Atóm (atom.js)
+    staticBuild(mzdBuild);            // budova s mozaikou na Štefánikovej (mosaic-house.js)
     staticBuild(buildUpsvar);         // úrad práce na Štúrovej (upsvar.js)
     staticBuild(biedBuild);           // Biedronka: priečelie, logo, dlažba, vozíky (biedronka.js)
     staticBuild(junBuild);            // CK Junior podľa fotiek (junior.js)
@@ -832,7 +836,7 @@ async function boot(){
     staticBuild(hbBuild);             // bazilika, krídla, bašty, nádvorie (benadik.js)
     await bootYield();
     buildProtesters();
-    xmsBuild();              // vianočné trhy na tom istom mieste, len v zime (xmas.js)
+    if(!MEM_SMALL || ZIM.on) xmsBuild();   // vianočné trhy na tom istom mieste, len v zime (xmas.js)
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
     zimBuild(()=>memCompactNew(buildSes));            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
@@ -895,6 +899,7 @@ async function boot(){
     document.body.classList.remove('loading');
     document.body.classList.add('inMenu');
     state='menu';
+    if(MEM_CRASH) showMsg('Telefónu minule došla pamäť – kvalita obrazu je teraz '+QUAL_NAMES.find(q=>q[0]===QUAL.key)[1].toLowerCase()+'.',6000);
     requestAnimationFrame(loop);
     if(/[?&#]dev\b/.test(location.search+location.hash)) devStart();   // levice-3d.html?dev – rovno režim vývojára (dev.js)
   }catch(e){

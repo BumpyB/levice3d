@@ -289,7 +289,7 @@ function sepsHall(K,b,inYard){
   const P=b.pts; if(!P || P.length<4) return;
   let cx=0,cz=0; for(const p of P){ cx+=p.x; cz+=p.z; } cx/=P.length; cz/=P.length;
   // výška: podlažia z LLS, ale malá technická budova nesmie byť vysoká (podľa ortofota sú drobné objekty jednoposchodové)
-  const L=Math.min(10.5, Math.max(3.0, Math.min((b.levels||1)*3.1, 2.8+Math.sqrt(b.area||100)*0.30)));
+  const mos=b.id===58396750, L= mos || b.id===1369400269? 10.9 : Math.min(10.5, Math.max(3.0, Math.min((b.levels||1)*3.1, 2.8+Math.sqrt(b.area||100)*0.30)));
   let le=0, ux=1, uz=0;                                   // najdlhšia hrana → orientácia a polovičná šírka
   for(let i=0;i<P.length;i++){ const A=P[i], C=P[(i+1)%P.length], d=Math.hypot(C.x-A.x,C.z-A.z);
     if(d>le){ le=d; ux=(C.x-A.x)/d; uz=(C.z-A.z)/d; } }
@@ -304,7 +304,7 @@ function sepsHall(K,b,inYard){
     const o=0.16;
     sepsFace(K.M,[A.x+nx*o,ya,A.z+nz*o],[C.x+nx*o,yc,C.z+nz*o],[C.x+nx*o,yc-0.7,C.z+nz*o],[A.x+nx*o,ya-0.7,A.z+nz*o],[inn[0],ya,inn[2]],SEPS_COL.wallD); }   // rímsa
   sepsHallPlinth(K,P,sg);
-  sepsHallWindows(K,P,L,sg,SEPS.nHal);
+  if(mos) sepsMosHall(K,P,L,sg); else sepsHallWindows(K,P,L,sg,SEPS.nHal);
   const y=groundH(cx,cz)+L+0.14;
   // strecha: trojuholníky z reálnej triangulácie pôdorysu (veterník z ťažiska by pri konkávnom
   // pôdorysne presahoval mimo stien – vyzeralo by to ako chvějúca sa doska)
@@ -332,7 +332,7 @@ function w0(b,cx,cz,uz,ux){ let w=0; for(const p of b.pts) w=Math.max(w, Math.ab
 // okná a dvere: všeobecné prevádzkové prvky (bez nápisov a bez vymýšľaných detailov – pravidlo 9).
 // Pás tesne pod rímsou; pri vyššej budove aj druhý rad, inak by bola fasáva prázdna plocha.
 function sepsHallWindows(K,P,L,sg,sd){
-  const rows=L>6.6? [1.15, 3.9] : [1.15];
+  const rows=L>10.6? [1.15, 4.4, 7.7] : L>6.6? [1.15, 3.9] : [1.15];
   for(let i=0;i<P.length;i++){ const A=P[i], C=P[(i+1)%P.length];
     let ex=C.x-A.x, ez=C.z-A.z; const el=Math.hypot(ex,ez)||1; ex/=el; ez/=el;
     const nx=sg*ez, nz=-sg*ex, ix=(A.x+C.x)/2-nx*12, iz=(A.z+C.z)/2-nz*12;
@@ -347,6 +347,24 @@ function sepsHallWindows(K,P,L,sg,sd){
     if(el>9 && i===0){ const u=el*0.5, fr=u/el, px=A.x+ex*u, pz=A.z+ez*u, gy=yA+(yC-yA)*fr;
       sepsQuad(K.M,px,pz,nx,nz,ex,ez,-0.75,0.75,gy+0.05,gy+2.2,ix,iz,SEPS_COL.dark,0.07);   // vchodové dvere
       sepsQuad(K.M,px,pz,nx,nz,ex,ez,-0.9,0.9,gy+2.2,gy+2.45,ix,iz,SEPS_COL.concD,0.09); } } } // preklad
+// správna budova s mozaikou (public-art.js) podľa Street View: vpredu nad prízemím predsadená časť, vpravo pole mozaiky
+// bez okien a odkvapová rúra, na bočnej stene vchod so strieškou. Počty okien mimo záberu sú odhad.
+function sepsMosHall(K,P,L,sg){
+  const wall=i=>{ const A=P[i], C=P[(i+1)%P.length], el=Math.hypot(C.x-A.x,C.z-A.z), ex=(C.x-A.x)/el, ez=(C.z-A.z)/el, nx=sg*ez, nz=-sg*ex, ix=(A.x+C.x)/2-nx*12, iz=(A.z+C.z)/2-nz*12;
+    const g=u=>groundH(A.x,A.z)+(groundH(C.x,C.z)-groundH(A.x,A.z))*u/el;
+    return { A, el, ex, ez, nx, nz, g, at:(u,o,y)=>[A.x+ex*u+nx*o,y,A.z+ez*u+nz*o], q:(u0,u1,y0,y1,c,o)=>sepsQuad(K.M,A.x,A.z,nx,nz,ex,ez,u0,u1,y0,y1,ix,iz,c,o) }; };
+  const win=(w,u,dy,h,o,n)=>{ const y=w.g(u)+L-dy, gl=hashStr('sepsmos'+n+Math.round(u*10)+dy)%100<40? SEPS_COL.glassL : SEPS_COL.glass; w.q(u-h*.5-.1,u+h*.5+.1,y-1.72,y+.06,SEPS_COL.wallD,o+.04); w.q(u-h*.5,u+h*.5,y-1.6,y,gl,o+.08); };
+  // box pri stene: líce, vrch, spodok a boky
+  const box=(w,u0,u1,y0,y1,o,c)=>{ const m=w.at((u0+u1)/2,o/2,(y0+y1)/2), p=w.at; sepsFace(K.M,p(u0,o,y0),p(u1,o,y0),p(u1,o,y1),p(u0,o,y1),m,c);
+    for(const y of [y0,y1]) sepsFace(K.M,p(u0,0,y),p(u1,0,y),p(u1,o,y),p(u0,o,y),m,c); for(const u of [u0,u1]) sepsFace(K.M,p(u,0,y0),p(u,o,y0),p(u,o,y1),p(u,0,y1),m,c); };
+  const F=wall(2), S=wall(1), N=wall(3), M=5.3, y=F.g(0);   // hrany pôdorysu: 2 = predná (vedie od rohu s mozaikou), 1 = bočná, 3 = zadný koniec
+  box(F,M,F.el,y+3.15,y+L+.02,.4,SEPS_COL.wall);
+  for(let u=M+2;u<F.el-1.2;u+=2.8){ win(F,u,1.0,1.5,.4,'a'); win(F,u,4.3,1.5,.4,'b'); win(F,u,8.0,1.5,0,'c'); }
+  sepsBeam(K.M,...F.at(.16,.16,y+.1),...F.at(.16,.16,y+L-.1),.12,SEPS_COL.concD);
+  for(const u of [2.2,3.7,6.4,7.9,9.6]){ const v=S.el-u; win(S,v,1.3,.95,0,'d'); win(S,v,4.6,.95,0,'e'); if(u<4) win(S,v,7.9,.95,0,'f'); }
+  const d=S.el-6.8, gy=S.g(d); S.q(d-.8,d+.8,gy,gy+2.3,SEPS_COL.wallD,.05); S.q(d-.7,d+.7,gy+.1,gy+2.2,SEPS_COL.glass,.09); box(S,d-1.6,d+1.6,gy+2.75,gy+2.95,1.5,SEPS_COL.concD);
+  for(let u=2.2;u<N.el-1;u+=3.2) for(const dy of [1.3,4.6,7.9]) win(N,u,dy,1.3,0,'g');
+}
 // v noci rozsvietené okná hál: farba vrcholu skla slúži ako signál (rovnaký trik ako okná vlakov v daynight.js)
 function sepsWinPatch(mat){
   mat.onBeforeCompile=sh=>{ sh.uniforms.uDnNight=DN.uNight; sh.uniforms.uDnWin={ value:SEPS_COL.glassL };

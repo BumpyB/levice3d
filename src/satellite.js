@@ -19,8 +19,22 @@ function satAvailable(){ return !!window.LEVICE_SAT; }
 const FARV_CAM=30000;   // m: rovina orezania pri ďalekom dohľade – veže Mochoviec vidno v opare aj za hmlou, kopce obzoru sú až za nimi
 const FARV={ on:false, t:0, r:0, near:0, save:null, mask:null, uni:{ uFvMask:{ value:null }, uFvGrid:{ value:new THREE.Vector4() }, uFvCut:{ value:0 } } };
 function fogFarView(){ return FARV.on? FARV.r : scene.fog? scene.fog.far : 950; }   // koniec hmly, ako ho vidno na obrazovke
-function farViewUpdate(dt,ok){
-  const far=qual().far; FARV.on=false; if(!ok || !far) FARV.t=0;
+// Ďaleký dohľad na zemi mimo Levíc (a vo vrtuľníku či z rozhľadne): z poľa vidno SES Tlmače, komíny a kopce ako v skutočnosti. Len počítač.
+// Dlaždice za bežným dohľadom sú zjednodušené, ešte ďalej je terén s ortofotom. scene.fog sa nemení, NPC vznikajú ako doteraz.
+const LANDF={ on:false, out:false };
+function landFarUpdate(cagl){
+  const Q=qual(), c=camera.position, free=!IS_TOUCH && !JET.on && !HIST.on && !STP.in && !(typeof BOOM!=='undefined' && BOOM.on) && !!JET.tilesR && (state==='drive' || state==='paused');
+  const m=WORLD_HALF+(LANDF.out? 100 : 300); LANDF.out=Math.max(Math.abs(c.x),Math.abs(c.z))>m || cagl>(LANDF.out? 20 : 28);   // hysterézia, aby sa na okraji mesta neprepínalo
+  const on=LANDF.on=free && !!Q.land && LANDF.out;
+  if(free && !WBD.view){ const ext=on || FARV.t>0, L= ext? Math.max(Q.ext||0,JET.tilesR[0]) : JET.tilesR[0];
+    if(TILES.R_LOAD!==L){ TILES.R_LOAD=L; TILES.R_KEEP= ext? L+300 : JET.tilesR[1]; TILES.R_FULL= ext? JET.tilesR[0]+150 : qualFull(false); } }
+  return { free, far:on? Q.land : 0 };
+}
+function farViewUpdate(dt,ok,land){
+  const far=ok? qual().far : land && land.far || FARV.far||0; FARV.on=false;
+  if(!ok && land && land.free && !land.far && FARV.t>0) FARV.t=Math.max(0,FARV.t-dt/1.5*2);   // vjazd do mesta: dohľad sa plynulo stiahne
+  else if(!ok && !(land && land.far) || !far) FARV.t=0;
+  FARV.far=far; if(!ok && FARV.t>0) ok=true; if(land && land.far) ok=true;
   if(ok && far && scene.fog){
     if(!SAT.built){ satBuild(); satScan(true); }   // hneď po nástupe na dráhe, nie až počas letu (seknutie)
     // už od zeme (Mochovce a kopce musia byť skutočné aj pri nízkom lete), po nástupe sa rozjasní za ~1,5 s
@@ -165,7 +179,7 @@ function satUpdate(dt){
   if(m>0 && !SAT.built) satBuild();
   if(m>0 && !SAT.on) satScan(true);
   SAT.on=m>0; SAT.mix=m;
-  farViewUpdate(dt,ok);
+  farViewUpdate(dt,ok,ok? null : landFarUpdate(cagl));
   // nočné svetlá ako pouličné lampy (rovnaký nábeh), za súmraku slabšie
   if(SAT.grp && SAT.grp.visible){ const lo=typeof DN!=='undefined'? Math.max(0,Math.min(1,(DN.N-.3)/.45)) : 0; SAT.mat.emissive.setScalar(lo*1.15); }
   if(!SAT.on){ if(camera.layers.mask!==1){ camera.layers.set(0); camera.far=satTileFar(); camera.updateProjectionMatrix(); } return; }

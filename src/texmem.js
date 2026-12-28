@@ -17,6 +17,7 @@ const TEXMEM={ on:false, frames:0, list:[], canv:new Map(), seen:new WeakSet(), 
 // skladá znova (14–90 ms = seknutie). Pár desiatok shaderov sa preto drží natrvalo.
 function memKeepPrograms(){ for(const q of renderer.info.programs) if(!q._kept){ q._kept=true; q.usedTimes++; } }
 
+const TEXMEM_FULL=190;   // m: bližšie má textúra plné rozlíšenie
 let TEXMEM_WAIT=null;   // sivý štvorček 4 × 4 na pár snímok, kým sa textúra rozbalí (tmavší ako 0,5 – maska okien by inak svietila)
 const TEXMEM_KEYS=['map','emissiveMap','bumpMap','alphaMap','normalMap','specularMap','roughnessMap','metalnessMap'];
 
@@ -94,7 +95,10 @@ function texMemDist(){ return (scene.fog? scene.fog.far : 950)+150; }
 // Prevrátenie (flipY) WebGL pri ImageBitmap neberie do úvahy – prevráti sa už pri rozbalení.
 function texMemLoad(C){
   if(C.state || !C.blob) return; C.state='load'; TEXMEM.loads++;
-  createImageBitmap(C.blob,{ imageOrientation: C.flip? 'flipY' : 'none', premultiplyAlpha:'none' }).then(b=>{ C.img=b; C.state=''; TEXMEM.open++;
+  // ďaleko od hráča stačí polovičné rozlíšenie (štvrtina pamäte grafiky); pri priblížení ju texMemUpdate vymení za plnú
+  const o={ imageOrientation: C.flip? 'flipY' : 'none', premultiplyAlpha:'none' }, w=C.info.width, h=C.info.height;
+  C.half= Math.min(w,h)>=128 && !C.ents.some(E=>texMemNear(E,TEXMEM_FULL+60)); if(C.half){ o.resizeWidth=w>>1; o.resizeHeight=h>>1; o.resizeQuality='medium'; }
+  createImageBitmap(C.blob,o).then(b=>{ C.img=b; C.state=''; TEXMEM.open++;
     for(const E of C.ents) if(E.ph){ E.ph=false; E.t.needsUpdate=true; } }, e=>{ C.state='chyba'; console.debug('texmem', e); });
 }
 function texMemDrop(C){ if(C.img){ C.img.close(); C.img=null; TEXMEM.open--; } }
@@ -108,7 +112,8 @@ function texMemUpdate(){
   if(M.frames%6===0 && M.open<24){ let k=4; for(let i=0;i<n && k;i++){ const E=M.list[i], C=E.C; if(!C.blob || C.img || C.state || texMemUp(E.t) || !texMemNear(E,250)) continue; E.ph=true; texMemLoad(C); k--; } }
   for(let q=Math.ceil(n/20);q>0;q--){ const E=M.list[M.i=(M.i+1)%n], C=E.C; if(!C.blob) continue;
     if(texMemNear(E,D)){
-      if(texMemUp(E.t)){ if(C.img && C.ents.every(e=>texMemUp(e.t) || !texMemNear(e,D))) texMemDrop(C); }
+      if(C.half && !C.img && !C.state && M.open<12 && texMemUp(E.t) && texMemNear(E,TEXMEM_FULL)){ for(const e of C.ents) if(texMemUp(e.t)) e.ph=true; texMemLoad(C); }   // kým sa rozbalí plná, ostáva v grafike polovičná
+      else if(texMemUp(E.t)){ if(C.img && C.ents.every(e=>texMemUp(e.t) || !texMemNear(e,D))) texMemDrop(C); }
       else if(!C.img){ if(M.open<12) texMemLoad(C); }   // najviac ~12 rozbalených naraz (presun na iné miesto mapy)
       else if(!up){ up=true; renderer.initTexture(E.t); }   // vopred, kým je objekt ešte v hmle – bez čierneho bliknutia
     }else{ if(C.img && !C.ents.some(e=>texMemNear(e,D))) texMemDrop(C);
@@ -127,6 +132,15 @@ function memCompactGeo(g){
     if(ok) g.setAttribute(k,new THREE.BufferAttribute(d,a.itemSize,k!=='aLay')); }
 }
 function memCompact(o){ if(o.traverse) o.traverse(q=>{ if(q.isMesh && q.geometry && !q.geometry.userData.shared && !q.isSkinnedMesh) memCompactGeo(q.geometry); }); }
+// dlaždica: po nahratí do grafiky netreba kópiu vrcholov v pamäti (po strate kontextu sa dlaždice stavajú nanovo).
+// Obal sa musí vypočítať predtým – kreslenie aj tileFogBox ho neskôr berú z geometrie.
+function memGeoOnce(g){
+  if(!g || !g.isBufferGeometry || g.userData.once || g.userData.shared || !g.attributes.position) return; g.userData.once=true;
+  g.computeBoundingSphere(); g.computeBoundingBox();
+  for(const a of [...Object.values(g.attributes), g.index]) if(a && a.isBufferAttribute && !a.isInstancedBufferAttribute && a.usage===THREE.StaticDrawUsage && !a.version) a.onUploadCallback=memArrDrop;
+}
+function memArrDrop(){ this.array=new this.array.constructor(0); }
+function memTile(o){ memCompact(o); o.traverse(q=>{ if(q.isMesh && !q.isSkinnedMesh) memGeoOnce(q.geometry); }); }
 // čo fn pridá do scény, sa zmenší až po staticBatchRun (zlučovanie číta pôvodné hodnoty a geometrie môžu byť spoločné)
 const MEM_LATE=[];
 function memCompactNew(fn){ if(!MEM_SMALL) return fn(); const before=new Set(scene.children); fn(); for(const ch of scene.children) if(!before.has(ch)) MEM_LATE.push(ch); }
@@ -174,4 +188,17 @@ function memOrthoSat(O){
   const w=O.width>>1, h=O.height>>1, cv=document.createElement('canvas'); cv.width=w; cv.height=h; const g=cv.getContext('2d'), S=512; g.imageSmoothingQuality='high';
   for(let y=0;y<O.height;y+=S) for(let x=0;x<O.width;x+=S){ const cw=Math.min(S,O.width-x), ch=Math.min(S,O.height-y); g.drawImage(memOrthoCrop(O,x,y,cw,ch),0,0,cw,ch,x/2,y/2,cw/2,ch/2); }
   return cv;
+}
+
+/* --- poistka: telefón kartu ukončil (málo pamäte) a načítal znova ---
+   Kým hra beží v popredí, je v localStorage značka; pri riadnom odchode (pagehide, skrytie karty) sa zmaže. Ak ju nový štart nájde,
+   minulý beh neskončil riadne → kvalita o stupeň nižšie, aby sa reštart neopakoval dookola. */
+const MEM_RUN='levice3dBeh';
+let MEM_CRASH=false;
+function memCrashInit(){
+  if(!IS_TOUCH) return; const put=v=>{ try{ v? localStorage.setItem(MEM_RUN,v) : localStorage.removeItem(MEM_RUN); }catch(e){} };
+  try{ MEM_CRASH=!!localStorage.getItem(MEM_RUN); }catch(e){}
+  if(MEM_CRASH){ const i=QUAL_NAMES.findIndex(q=>qualLevels()[q[0]]===qual()); if(i>0){ QUAL.key=QUAL_NAMES[i-1][0]; try{ localStorage.setItem('levice3dKvalita',QUAL.key); }catch(e){} } }
+  put('1'); addEventListener('pagehide',()=>put(null)); addEventListener('pageshow',e=>{ if(e.persisted) put('1'); });
+  document.addEventListener('visibilitychange',()=>put(document.hidden? null : '1'));   // kartu na pozadí smie systém zavrieť kedykoľvek
 }

@@ -20,7 +20,7 @@ function mochBoomStart(hit){
   JET.group.visible=false; JET.V=0; jetSound(0,false); jetFogReset();   // bežná hmla (silueta veží stojí pred jej koncom)
   car.x=cx; car.z=cz; car.vx=car.vz=0; car.y=groundH(cx,cz);
   // dohľad dlaždíc ako pri aute: so stíhačkou (4 km) by sa okolo nemocnice postavilo takmer celé mesto – snímky sa pri hríbe sekali
-  BOOM.tilesR=[TILES.R_LOAD,TILES.R_KEEP,TILES.R_FULL]; if(JET.tilesR){ TILES.R_LOAD=JET.tilesR[0]; TILES.R_KEEP=JET.tilesR[1]; TILES.R_FULL=Infinity; }
+  BOOM.tilesR=[TILES.R_LOAD,TILES.R_KEEP,TILES.R_FULL]; if(JET.tilesR){ TILES.R_LOAD=JET.tilesR[0]; TILES.R_KEEP=JET.tilesR[1]; TILES.R_FULL=qualFull(false); }
   if(TILES.list.length) tilesEnsure(cx,cz,450);
   mochBoomBuild(); BOOM.grp.visible=false;
   document.body.classList.add('cutscene');

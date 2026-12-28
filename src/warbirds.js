@@ -140,7 +140,7 @@ function wbdRunway(){
 }
 function wbdReset(){ if(WBD.gnd || WBD.V<WBD.P.vs) wbdRunway(); else WBD.bp=true; }   // R: vo vzduchu bomba, na zemi znova štart
 // ďaleký dohľad v dnešnom svete ako pri stíhačke (v historickom ho riadi history.js)
-function wbdView(on){ const W=WBD; if(W.view===on) return; W.view=on; if(HIST.on) return; if(!JET.tilesR) qualApply(); TILES.R_LOAD= on? qual().jet : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1]; TILES.R_FULL= on && !IS_TOUCH? 2000 : Infinity; if(!on) qualFogBase(); }
+function wbdView(on){ const W=WBD; if(W.view===on) return; W.view=on; if(HIST.on) return; if(!JET.tilesR) qualApply(); TILES.R_LOAD= on? qual().jet : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1]; TILES.R_FULL= on && !IS_TOUCH? 2000 : qualFull(on); if(!on) qualFogBase(); }
 
 /* ---------- let ---------- */
 const _wF=new THREE.Vector3(), _wU=new THREE.Vector3(), _wL=new THREE.Vector3(), _wT=new THREE.Vector3(), _wQ=new THREE.Quaternion(), _wE=new THREE.Euler(), _wX=new THREE.Vector3(), WBD_Y=new THREE.Vector3(0,1,0);

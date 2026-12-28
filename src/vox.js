@@ -9,10 +9,16 @@ function voxKey(who, text){
 function voxHas(who, text){ return !!VOX.D[voxKey(who,text)]; }
 // odhad dĺžky vety bez nahrávky
 function voxLen(text){ return 1+text.length*.064; }
+function voxBytes(d){ const s=atob(d), a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+// mobil: 10 MB textu nahrávok sa pri štarte prebalí do jedného bloku mimo pamäte karty (Blob), v D ostane len značka 1
+function voxPack(){
+  if(!MEM_SMALL || VOX.blob) return; const D=VOX.D, P=[], M=VOX.at=new Map(); let n=0;
+  for(const k in D){ const a=voxBytes(D[k]); P.push(a); M.set(k,[n,n+a.length]); n+=a.length; D[k]=1; } VOX.blob=new Blob(P);
+}
 // dekódovaná nahrávka (posledných 60 ostáva v pamäti)
 async function voxBuf(who, text){
   const k=voxKey(who,text), B=VOX.buf; if(B.has(k)) return B.get(k); const d=VOX.D[k]; if(!d || !audio.ctx) return null;
-  const s=atob(d), a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); let b=null; try{ b=await audio.ctx.decodeAudioData(a.buffer); }catch(e){ delete VOX.D[k]; return null; }
+  let b=null; try{ b=await audio.ctx.decodeAudioData(d===1? await VOX.blob.slice(...VOX.at.get(k)).arrayBuffer() : voxBytes(d).buffer); }catch(e){ delete VOX.D[k]; return null; }
   B.set(k,b); if(B.size>60) B.delete(B.keys().next().value); return b;
 }
 let VOX_CURVE=null;

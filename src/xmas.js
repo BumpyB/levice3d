@@ -181,7 +181,8 @@ function xmsSync(){
 }
 function xmsStory(on){ XMS.story=on; XMS.dirty=true; }      // story.js: hideProtest / upratanie misie
 function xmsUpdate(dt){   // main.js a dev.js po zimUpdate
-  const X=XMS; if(!X.g) return; const on=xmsSync(), night=Math.min(1,DN.uNight.value*1.15), d=Math.hypot(camera.position.x-SQR.c.x,camera.position.y-groundH(SQR.c.x,SQR.c.z),camera.position.z-SQR.c.z); X.U.uN.value=night; X.U.uL.value=.16+.84*DN.L; X.lamps.visible=ZIM.on && !HIST.on && d<1100; X.glow.opacity=night*.16; for(const o of X.lamps.children) if(o.userData.soft) o.visible=night>.02;
+  const X=XMS; if(!X.g){ if(!ZIM.on){ xmsSync(); return; } X.on=null; xmsBuild(); }   // mobil: trhy sa postavia až pri prvom zapnutí zimy (main.js)
+  const on=xmsSync(), night=Math.min(1,DN.uNight.value*1.15), d=Math.hypot(camera.position.x-SQR.c.x,camera.position.y-groundH(SQR.c.x,SQR.c.z),camera.position.z-SQR.c.z); X.U.uN.value=night; X.U.uL.value=.16+.84*DN.L; X.lamps.visible=ZIM.on && !HIST.on && d<1100; X.glow.opacity=night*.16; for(const o of X.lamps.children) if(o.userData.soft) o.visible=night>.02;
   X.g.visible=on && d<1400; if(!X.g.visible) return;
   X.near.visible=d<170; X.t+=Math.min(.1,dt); X.U.uT.value=X.t%1000; X.U.uH.value=renderer.domElement.height/2; X.pool.opacity=night; X.pool.visible=night>.02;
 }

@@ -16,7 +16,7 @@ function estPatchOsm(L){ const D=estData();
   for(const a of D.add){ if(has.has(a.id)) continue; const pts=a.p.map(q=>({ x:q[0], z:q[1] })); if(polyArea(pts)<0) pts.reverse(); const c=centroid(pts), area=Math.abs(polyArea(pts));
     L.push({ pts, cx:c.x, cz:c.z, area, levels:a.lv||(area>350? 4:2), lv:a.lv, kind:a.k, name:a.n||null, historic:null, type:a.k==='apartments'?'apt':'house', id:a.id, man:null, tower:null, hgt:0, atrium:true }); EST.add++; } }
 // po priradení LLS: výšky panelákov, ktoré lidar nemá
-function estPatchHeights(L){ const D=estData();
+function estPatchHeights(L){ const D=estData(); mzdBlockHeight(L);      // blok vedľa budovy s mozaikou (mosaic-house.js)
   for(const b of L){ const v=D.lv[b.id]; if(!v || b.lid) continue; b.lv=v[0]; b.levels=v[0]; if(v[1]) b.lid={ h:v[1], rs:'flat', rh:0, across:false, towers:[] }; } }
 
 /* ---------- farby ---------- */

@@ -193,37 +193,11 @@ function artBuildStefanik(){
    (2026) – ide o zjednodušenú, ale vernú kompozíciu: rozloženie útvarov,
    farebnosť a mierka sediac, detail každej kameňovej inkrustácie nemôže
    byť 1:1. Rozmery odhadnuté z fotiek a z výšky stavby.
-     A) rohová budova Štefánikova × Tekovská (x=−231 z=−129): vodorovná
-        mozaika ľudového ornamentu – ružový podklad, biela vlnovka a kruhový
-        medailón s červeným kvetom, zasadená v travertínovom ráme.
-     B) hala v areáli ESt Levice (x=71 z=−1802): zvislá geometrická mozaika
-        so šípkami a dráhou rakety na tmavom podklade, podpísaná „PG 1976“.
+     A) rohová budova na Štefánikovej: vlastný model v mosaic-house.js.
+     B) správna budova ESt Levice (OSM 58396750 a 1369400269, tvar v seps.js): pravý koniec
+        dlhej prednej steny. Kresba je prepísaná z vyrovnanej fotky, podpis „PG 1976“.
    ================================================================ */
-const ART_MOS=[
-  { id:'juh',   x:-231, z:-129,  az:152, w:11.6, h:3.1, y0:1.0, frame:.44, tex:'kvet' },
-  { id:'sever', x:71,   z:-1802, az:-115, w:5.6, h:4.9, y0:.6,  frame:0,   tex:'strela' }
-];
-
-// nájde hranu budovy pri bode (x,z) s normálou najbližšie k azimute az (stupne, 0=východ, 90=j)
-function artWallAt(x,z,azDeg){
-  const q=[]; WORLD.bldGrid.query(x,z,q);
-  let bd=null, bdQ=[]; bdQ.push(...new Set(q));
-  for(const b of bdQ) if(pointInPoly(x,z,b.pts)){ bd=b; break; }
-  if(!bd) for(const b of bdQ) if(!bd && b.type==='house'){ bd=b; break; }
-  if(!bd) return null;
-  const A=azDeg*Math.PI/180, ax=Math.cos(A), az2=Math.sin(A);   // požadovaná normála (0=východ, 90=j)
-  let best=null;
-  for(let i=0;i<bd.pts.length;i++){
-    const p=bd.pts[i], r=bd.pts[(i+1)%bd.pts.length], dx=r.x-p.x, dz=r.z-p.z, L=Math.hypot(dx,dz);
-    if(L<3) continue;
-    let nx=dz/L, nz=-dx/L;
-    const mx=(p.x+r.x)/2, mz=(p.z+r.z)/2;
-    if(nx*(mx-bd.cx)+nz*(mz-bd.cz) < 0){ nx=-nx; nz=-nz; }        // normála musí smerovať od stredu budovy (von)
-    const sc=(nx*ax+nz*az2) - Math.max(0,(8-L))/8*2;            // kratšie steny a nesprávny smer nevýhodné
-    if(!best || sc>best.sc) best={ sc, mx, mz, nx, nz, L, lv:(bd.levels||2) };
-  }
-  return best;
-}
+const ART_MOS={ a:[55.6,-1824.2], c:[67.5,-1799.2], w:4.75, h:9.7, gap:.45, y0:.5 };   // stena zľava doprava, gap = omietka pri rohu
 
 // kresbu prevrstvi mriežkou kameňov – inkruštovaná mozaika je z blízka viditeľná
 function artTessellate(cv,step,jit,seed){
@@ -236,143 +210,49 @@ function artTessellate(cv,step,jit,seed){
   }
 }
 
-// mozaika ľudového ornamentu (rohová budova) – ružové pozadie, vlnovka, medailón s kvetom
-function artMosKvet(){
-  if(artMosKvet.t) return artMosKvet.t;
-  const cv=texCanvas(1024,274,(g,W,H)=>{
-    const r=artRnd(57);
-    g.fillStyle='#d5ada2'; g.fillRect(0,0,W,H);
-    for(let i=0;i<7000;i++){ g.fillStyle=['#e6c6b9','#c99b8e','#f0dbcf','#b57f76','#d8aa9b'][(r()*5)|0];
-      g.globalAlpha=.3+r()*.5; g.fillRect(r()*W,r()*H,4,4); }    // ružový podklad z drobných kameňov
-    g.globalAlpha=1;
-    // voľná vlnovka – čierna, okrová, biela a sivá čiara idú mierne posunuté
-    const wave=(y0,amp,k,ph,col,w)=>{ g.strokeStyle=col; g.lineWidth=w; g.lineCap='round'; g.beginPath();
-      for(let x=-30;x<=W+30;x+=10){ const y=y0+Math.sin(x*k+ph)*amp+Math.sin(x*k*2.3+ph)*amp*.34;
-        if(x===-30) g.moveTo(x,y); else g.lineTo(x,y); } g.stroke(); };
-    const K=.0075;
-    wave(H*.70,H*.20,K,2.6,'#241f1b',30);
-    wave(H*.64,H*.20,K,2.6,'#8f7c4f',24);
-    wave(H*.55,H*.21,K,2.5,'#f4eee2',44);
-    wave(H*.50,H*.22,K,2.5,'#b8b4aa',15);
-    wave(H*.30,H*.15,K,.4,'#f0e9dc',26);
-    // zákruty a ulista po ľavej strane
-    const scroll=(x,y,R,a0,a1,col,w)=>{ g.strokeStyle=col; g.lineWidth=w; g.beginPath(); g.arc(x,y,R,a0,a1); g.stroke(); };
-    scroll(W*.075,H*.28,34,Math.PI*.2,Math.PI*2.1,'#f2ece0',20);
-    scroll(W*.075,H*.28,18,Math.PI*.2,Math.PI*1.9,'#241f1b',9);
-    scroll(W*.145,H*.62,44,Math.PI*1.1,Math.PI*2.6,'#b8b4aa',16);
-    scroll(W*.205,H*.22,26,Math.PI*.9,Math.PI*2.4,'#8f7c4f',12);
-    g.fillStyle='#241f1b';                                        // čierny list vpravo dole
-    g.beginPath(); g.moveTo(W*.30,H*.86); g.quadraticCurveTo(W*.36,H*.66,W*.43,H*.74);
-    g.quadraticCurveTo(W*.37,H*.95,W*.30,H*.86); g.fill();
-    // kruhový medailón s červeným ľudovým kvetom
-    const cx=W*.575, cy=H*.50, R=H*.40;
-    g.fillStyle='#f5f0e4'; g.beginPath(); g.arc(cx,cy,R,0,7); g.fill();
-    g.strokeStyle='#241f1b'; g.lineWidth=8; g.setLineDash([18,12]);
-    g.beginPath(); g.arc(cx,cy,R*.97,0,7); g.stroke(); g.setLineDash([]);
-    for(let i=0;i<10;i++){ const a=i/10*Math.PI*2;                // okvetné lístky
-      g.save(); g.translate(cx,cy); g.rotate(a); g.fillStyle=i%2? '#b93528':'#8e2a20';
-      g.beginPath(); g.ellipse(R*.44,0,R*.40,R*.17,0,0,7); g.fill(); g.restore(); }
-    g.fillStyle='#221d1a'; g.beginPath();                          // nerovnomerný stred
-    for(let i=0;i<12;i++){ const a=i/12*Math.PI*2, rr=R*(.20+.07*((i*7)%3));
-      const x=cx+Math.cos(a)*rr, y=cy+Math.sin(a)*rr; if(!i) g.moveTo(x,y); else g.lineTo(x,y); } g.fill();
-    for(let i=0;i<9;i++){ const a=(i+.5)/9*Math.PI*2;             // červené lupienky okolo kruhu
-      g.save(); g.translate(cx+Math.cos(a)*R*1.16,cy+Math.sin(a)*R*1.16); g.rotate(a);
-      g.fillStyle='#b93528'; g.beginPath(); g.ellipse(0,0,R*.13,R*.055,0,0,7); g.fill(); g.restore(); }
-    // ružičky a plást vpravo
-    for(const [fx,fy,fr,pc,cc] of [[W*.895,H*.30,30,'#f0e7d8','#b9a05e'],[W*.945,H*.55,20,'#e9dcc8','#8f7c4f']]){
-      for(let i=0;i<6;i++){ const a=i/6*Math.PI*2; g.fillStyle=pc;
-        g.beginPath(); g.ellipse(fx+Math.cos(a)*fr*.66,fy+Math.sin(a)*fr*.66,fr*.42,fr*.24,a,0,7); g.fill(); }
-      g.fillStyle=cc; g.beginPath(); g.arc(fx,fy,fr*.34,0,7); g.fill(); }
-    g.fillStyle='#a8904f';                                        // plástová včelia plást
-    for(let a=0;a<5;a++) for(let k=0;k<3;k++){ const hx=W*.70+a*22, hy=H*.58+k*19+(a%2)*9;
-      g.beginPath(); for(let s=0;s<6;s++){ const an=Math.PI/3*s+Math.PI/6, x=hx+Math.cos(an)*11, y=hy+Math.sin(an)*11;
-        if(!s) g.moveTo(x,y); else g.lineTo(x,y); } g.fill(); }
-  });
-  artTessellate(cv,6,.13,5);
-  const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return artMosKvet.t=t;
+// farby kociek: kľúč útvaru → odtiene; opakovaný odtieň je častejší
+const ART_MOS_PAL={ '#4b4c55':['#4b4c55','#4b4c55','#55565f','#3f4048','#5d5f70','#6a6c78'], '#c3cbc9':['#c3cbc9','#c3cbc9','#d0d6d3','#b4bdbd'], '#6f82b5':['#6f82b5','#8797c4','#5a6ea6','#a9b4d2','#4f619a'],
+  '#c04a35':['#c04a35','#c04a35','#cc5a42','#b03f2c'], '#c9a52c':['#c9a52c','#c9a52c','#d6b340','#b8941f'], '#2f2f2d':['#2f2f2d','#3a3a38'] };
+// obrys kresby v dielikoch fotky 1000 × 1600
+function artMosShapes(g){
+  const D='#4b4c55', L='#c3cbc9', B='#6f82b5', R='#c04a35', Y='#c9a52c', K='#2f2f2d';
+  const q=(c,x0,y0,x1,y1)=>{ g.fillStyle=c; g.fillRect(x0,y0,x1-x0,y1-y0); }, poly=(c,...P)=>{ g.fillStyle=c; g.beginPath(); for(let i=0;i<P.length;i+=2) g.lineTo(P[i],P[i+1]); g.fill(); };
+  const half=(c,x,y,rx,ry,s)=>{ g.fillStyle=c; g.beginPath(); g.ellipse(x,y,rx,ry,0,Math.PI*.5,Math.PI*1.5,s>0); g.fill(); };
+  q(D,0,0,1000,1600);
+  // stredný modrý a svetlý stĺp so zubami
+  q(B,440,180,650,1250); q(L,480,495,575,1338); q(L,440,1010,480,1338); for(let i=0;i<14;i++) q(L,575,630+i*44.3,615,652+i*44.3); q(L,575,1240,650,1250);
+  for(let i=0;i<8;i++) q(L,440,693+i*43,480,715+i*43); q(B,440,1240,480,1262); q(B,440,1285,480,1306);
+  for(const x of [500,542]){ q(K,x-4,180,x,460); q(L,x,180,x+5,460); }
+  for(let i=0;i<10;i++) q(L,650,210+i*45.6,693,232+i*45.6);
+  // horné pásy a lomená šípka
+  q(R,360,0,445,82); q(B,440,0,580,82); q(R,440,28,480,50); q(R,440,72,480,82); q(R,572,28,580,50); q(L,580,0,650,138); q(L,327,82,650,138); q(L,327,82,385,365); q(R,650,0,693,180); q(R,385,138,693,180); q(R,385,138,440,365); poly(L,240,365,470,365,355,470);
+  // šípky vľavo a svetlá šípka vpravo
+  poly(R,360,478,360,645,182,645); q(R,300,640,362,1600); poly(Y,360,560,530,716,360,716); q(Y,362,700,440,1600);
+  q(L,650,690,723,1250); poly(L,650,690,802,860,650,860);
+  // červená šípka vpravo s lomeným driekom
+  poly(R,770,890,903,1020,633,1020); q(R,723,1010,814,1318); q(R,545,1250,814,1318); q(R,545,1250,637,1600); q(B,637,1318,657,1600); q(L,657,1318,728,1600);
+  // zvislé pásy dole a zuby v červenom drieku
+  q(L,440,1306,545,1600); for(const [x0,x1] of [[440,444],[461,474],[487,500],[513,517],[523,527],[533,537]]) q(K,x0,1338,x1,1600);
+  for(let i=0;i<5;i++) q(L,323,1340+i*44,362,1361+i*44);
+  // veľký kruh s pásmi, krížik
+  g.fillStyle=L; g.beginPath(); g.ellipse(393,1132,141,108,0,0,7); g.fill(); g.save(); g.clip(); for(const [x0,x1] of [[363,379],[393,405],[418,431],[445,457],[471,483],[497,509],[523,530]]) q(K,x0,1020,x1,1245); g.restore();
+  q(L,105,1136,280,1143); q(K,250,1131,280,1135); q(K,250,1141,280,1145); q(L,190,1070,197,1207);
+  // dva terče
+  half(L,200,292,64,53,-1); half(Y,200,292,66,53,1); for(const x of [166,173,180,187,195]) q(K,x,241,x+2.5,343);
+  half(R,790,456,88,72,-1); half(Y,800,456,88,72,1); q(L,791,300,798,605);
 }
-
-// geometrická mozaika so šípkami a raketou (ESt Levice) – tmavý podklad, farebná geometria
-function artMosStrela(){
-  if(artMosStrela.t) return artMosStrela.t;
-  const cv=texCanvas(512,1000,(g,W,H)=>{
-    const r=artRnd(64);
-    g.fillStyle='#5b646f'; g.fillRect(0,0,W,H);
-    for(let i=0;i<9000;i++){ g.fillStyle=['#6a737e','#4c545d','#78828c','#40474f','#8b949c'][(r()*5)|0];
-      g.globalAlpha=.25+r()*.45; g.fillRect(r()*W,r()*H,4,4); }   // bridlicový podklad
-    g.globalAlpha=1;
-    const rect=(x,y,w,h,c)=>{ g.fillStyle=c; g.fillRect(x,y,w,h); };
-    // zvislé farebné pásy zdola
-    rect(W*.20,H*.42,W*.085,H*.58,'#c9502c');
-    rect(W*.30,H*.50,W*.075,H*.50,'#dfb733');
-    rect(W*.52,H*.66,W*.085,H*.34,'#c9502c');
-    rect(W*.44,H*.74,W*.05,H*.26,'#7c8791');
-    // veľké šípy smerom hore
-    const arrow=(x,yBase,h,w,c)=>{ g.fillStyle=c; g.beginPath();
-      g.moveTo(x,yBase-h); g.lineTo(x+w*.5,yBase-h+w*.62); g.lineTo(x+w*.19,yBase-h+w*.62);
-      g.lineTo(x+w*.19,yBase); g.lineTo(x-w*.19,yBase); g.lineTo(x-w*.19,yBase-h+w*.62);
-      g.lineTo(x-w*.5,yBase-h+w*.62); g.closePath(); g.fill(); };
-    arrow(W*.245,H*.98,H*.62,W*.30,'#c9502c');
-    arrow(W*.335,H*.98,H*.52,W*.19,'#dfb733');
-    arrow(W*.625,H*.98,H*.36,W*.26,'#c9502c');
-    // raketa v strede – biele telo, modré „pásy“, plutvy
-    const rx=W*.50, rw=W*.115, top=H*.10, bot=H*.86;
-    g.fillStyle='#eef1f2'; g.beginPath();
-    g.moveTo(rx,top); g.quadraticCurveTo(rx+rw,top+H*.07,rx+rw,bot); g.lineTo(rx-rw,bot);
-    g.quadraticCurveTo(rx-rw,top+H*.07,rx,top); g.fill();
-    for(let y=H*.22;y<bot-20;y+=34){ rect(rx-rw*.62,y,rw*1.24,13,'#7f95bd'); }   // rebrík trupu
-    g.fillStyle='#cfd4d7'; g.beginPath();                                          // plutvy
-    g.moveTo(rx-rw,bot); g.lineTo(rx-rw*1.9,bot+H*.045); g.lineTo(rx-rw,bot+H*.045); g.closePath(); g.fill();
-    g.beginPath(); g.moveTo(rx+rw,bot); g.lineTo(rx+rw*1.9,bot+H*.045); g.lineTo(rx+rw,bot+H*.045); g.closePath(); g.fill();
-    // pruhovaná guľa (vľavo dole) a terče
-    g.save(); g.beginPath(); g.arc(W*.30,H*.635,W*.155,0,7); g.clip();
-    g.fillStyle='#e7e9e6'; g.fillRect(W*.14,H*.48,W*.33,H*.31);
-    for(let x=W*.17;x<W*.47;x+=W*.042){ rect(x,H*.48,W*.016,H*.31,'#2f3338'); } g.restore();
-    g.fillStyle='#dfb733'; g.beginPath(); g.arc(W*.72,H*.30,W*.075,0,7); g.fill();
-    g.fillStyle='#c9502c'; g.beginPath(); g.arc(W*.72,H*.30,W*.042,0,7); g.fill();
-    g.fillStyle='#dfb733'; g.beginPath(); g.arc(W*.22,H*.21,W*.055,0,7); g.fill();
-    g.fillStyle='#8f9aa3'; g.beginPath(); g.arc(W*.22,H*.21,W*.03,0,7); g.fill();
-    // hore tehličkové bloky a hviezda
-    rect(W*.34,H*.045,W*.16,H*.05,'#c9502c'); rect(W*.34,H*.095,W*.16,H*.02,'#e7e9e6');
-    rect(W*.40,H*.115,W*.13,H*.045,'#c9502c');
-    const star=(x,y,R,c)=>{ g.fillStyle=c; g.beginPath();
-      for(let i=0;i<10;i++){ const a=-Math.PI/2+i*Math.PI/5, rr=i%2? R*.44:R;
-        const px=x+Math.cos(a)*rr, py=y+Math.sin(a)*rr; if(!i) g.moveTo(px,py); else g.lineTo(px,py); } g.fill(); };
-    star(W*.40,H*.245,W*.055,'#eef1f2');
-    g.strokeStyle='#eef1f2'; g.lineWidth=3;                                        // tenké čiary
-    for(const [x0,y0,x1,y1] of [[W*.06,H*.60,W*.06,H*.70],[W*.02,H*.65,W*.12,H*.65],[W*.86,H*.20,W*.86,H*.36],[W*.80,H*.28,W*.94,H*.28]]){
-      g.beginPath(); g.moveTo(x0,y0); g.lineTo(x1,y1); g.stroke(); }
-    g.fillStyle='#9aa3ac'; g.font='bold 26px monospace'; g.textAlign='right';       // podpis autora
-    g.fillText('PG 1976',W*.94,H*.965);
-  });
-  artTessellate(cv,5,.12,9);
-  const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return artMosStrela.t=t;
+function artMosTiles(g,W,H){
+  const cv=document.createElement('canvas'); cv.width=W; cv.height=H; const q=cv.getContext('2d',{ willReadFrequently:true }); q.scale(W/1000,H/1600); artMosShapes(q);
+  const px=q.getImageData(0,0,W,H).data, r=artRnd(64), T=4, rgb=c=>{ const n=parseInt(c.slice(1),16); return [n>>16,n>>8&255,n&255]; }, P=Object.keys(ART_MOS_PAL).map(k=>({ k:rgb(k), c:ART_MOS_PAL[k].map(rgb) }));
+  for(let y=0;y<H;y+=T) for(let x=0;x<W;x+=T){ const i=(Math.min(H-1,y+2)*W+Math.min(W-1,x+2))*4; let b=P[0], bd=1e9;
+    for(const p of P){ const d=(px[i]-p.k[0])**2+(px[i+1]-p.k[1])**2+(px[i+2]-p.k[2])**2; if(d<bd){ bd=d; b=p; } }
+    const c=b.c[r()*b.c.length|0], j=1.04+r()*.14, f=k=>'rgb('+c.map(v=>Math.min(255,v*k|0)).join()+')'; g.fillStyle=f(j*.72); g.fillRect(x,y,T,T); g.fillStyle=f(j); g.fillRect(x,y,T-.7,T-.7); }
+  g.save(); g.scale(W/1000,H/1600); g.fillStyle='#8d97a0'; g.font='bold 30px monospace'; g.textBaseline='middle'; g.fillText('PG 1976',773,1546,104);   // podpis autora
+  g.fillStyle='#dcdcd8'; g.fillRect(893,62,105,83); g.fillStyle='#26282b'; g.fillRect(899,83,95,27); g.fillRect(912,129,70,10); g.restore();   // vetracia mriežka
 }
-
 function artBuildMozaiky(){
-  for(const cfg of ART_MOS){
-    const w=artWallAt(cfg.x,cfg.z,cfg.az);
-    if(!w){ console.log('Mozaika '+cfg.id+': nenájdená stena'); continue; }
-    const gy=groundH(w.mx+w.nx*2,w.mz+w.nz*2);
-    const ry=Math.atan2(w.nx,w.nz);                                   // lokálne +kolmo na stenu
-    const G=new THREE.Group(); G.position.set(w.mx,gy,w.mz); G.rotation.y=ry; scene.add(G);
-    const pw=Math.min(cfg.w,w.L-1.2), ph=Math.min(cfg.h,(w.lv||2)*3.1-cfg.y0-.6);
-    const tex=cfg.tex==='kvet'? artMosKvet() : artMosStrela();
-    const mat=new THREE.MeshLambertMaterial({ map:tex }); mat.userData.shared=true;
-    const pan=new THREE.Mesh(new THREE.BoxGeometry(pw,ph,.14),mat);
-    pan.position.set(0,cfg.y0+ph*.5,.12); pan.receiveShadow=true; G.add(pan);       // 12 cm pred stenou
-    if(cfg.frame){                                                  // travertínový rám (foto A)
-      const st=new THREE.MeshLambertMaterial({ color:0xd9bd8e }); st.userData.shared=true;
-      const F=cfg.frame, D=.34;
-      const bar=(x,y,w2,h2)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w2,h2,D),st);
-        m.position.set(x,y,.18); m.castShadow=true; m.receiveShadow=true; G.add(m); };
-      bar(0,cfg.y0-F*.5,pw+F*2,F); bar(0,cfg.y0+ph+F*.5,pw+F*2,F);
-      bar(-(pw*.5+F*.5),cfg.y0+ph*.5,F,ph); bar(pw*.5+F*.5,cfg.y0+ph*.5,F,ph);
-    }
-    console.log('Mozaika '+cfg.id+': '+Math.round(w.mx)+','+Math.round(w.mz)+' ('+Math.round(pw)+'×'+Math.round(ph)+' m)');
-  }
+  const M=ART_MOS, dx=M.c[0]-M.a[0], dz=M.c[1]-M.a[1], L=Math.hypot(dx,dz), nx=dz/L*-1, nz=dx/L, k=(L-M.gap-M.w/2)/L, x=M.a[0]+dx*k, z=M.a[1]+dz*k;
+  shMount(shPlane(M.w,M.h,artMosTiles,false,160), x+nx*.07, groundH(M.c[0],M.c[1])+M.y0+M.h/2, z+nz*.07, nx, nz);
 }
 
 // čistina okolo umeleckého diela – stromy z DMP by inokedy stáli priamo v podstavci
@@ -877,7 +757,9 @@ function artBuildKittenberger(){
    odlial umelecký zlievač Zsolt Bartusz), v pravom je zväčšený
    Štúrov vlastnoručný podpis. Na podstavci pred bustou je doska
    s nápisom „1815 1856 … My dali sme sa na cestu ducha…".
-   Odhady: výška blokov (12 ton kameňa, podľa postavy na fotke ~2,3 m),
+   Čelom (busta, podpis) stojí k úradu práce na Štúrovej – fotky od používateľa (2026). Bloky sa hore zužujú a dole
+   vybiehajú dopredu, pravý s podpisom je odsadený dozadu.
+   Odhady: výška blokov (~2,7 m podľa pomeru k buste), odsadenie pravého bloku,
    presné znenie textu na doske je z OSM neúplné – doska má len roky
    a úvod citátu.
    ================================================================ */
@@ -888,14 +770,8 @@ function artSignTex(){
   if(artSignTex.t) return artSignTex.t;
   const cv=texCanvas(512,196,(g,W,H)=>{
     g.clearRect(0,0,W,H);
-    g.strokeStyle='#6d5a3c'; g.lineWidth=11; g.lineCap='round'; g.lineJoin='round';
-    const pts=[[.05,.66],[.13,.30],[.19,.20],[.24,.34],[.27,.62],[.31,.72],[.36,.52],[.42,.24],[.47,.20],[.50,.42],[.53,.70],[.58,.62],[.63,.30],[.69,.22],[.74,.40],[.78,.66],[.86,.58],[.94,.34],[.97,.46]];
-    g.beginPath(); let first=true;
-    for(const p of pts){ const x=p[0]*W, y=p[1]*H; if(first){ g.moveTo(x,y); first=false; } else g.lineTo(x,y); }
-    g.stroke();
-    g.lineWidth=7; g.beginPath(); g.moveTo(W*.02,H*.80); g.quadraticCurveTo(W*.42,H*.94,W*.90,H*.74); g.stroke();
-    for(const [x,y] of [[.30,.86],[.60,.86],[.82,.80]]){ g.lineWidth=5; g.beginPath();
-      g.moveTo(W*x,H*y); g.lineTo(W*(x+.05),H*(y-.10)); g.stroke(); }
+    g.fillStyle=g.strokeStyle='#23302a'; g.textAlign='center'; g.textBaseline='middle'; g.lineWidth=3;
+    g.translate(W/2,H*.52); g.rotate(-.05); g.font='italic bold 104px "Segoe Script","URW Chancery L","Z003","Apple Chancery","Brush Script MT",cursive'; g.fillText('Ľudovít Štúr',0,0,W*.94); g.strokeText('Ľudovít Štúr',0,0,W*.94);
   });
   const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   return artSignTex.t=t;
@@ -903,33 +779,38 @@ function artSignTex(){
 
 function artBuildStur(){
   const A=ART_STUR, c=project(A.lat,A.lon);
-  const P=artPlace(c,{ x:-.30, z:.955 }), G=P.G;                                               // čelom od chodníka
-  const cs=artConcreteTex(31); cs.repeat.set(1,3);
+  const P=artPlace(c,{ x:-.45, z:-.893 }), G=P.G, H=2.7;                                      // kolmo na Štúrovu, čelom k úradu práce (upsvar.js)
+  const cs=artConcreteTex(31); cs.wrapS=cs.wrapT=THREE.RepeatWrapping; cs.repeat.set(.4,.4);
   const stone=new THREE.MeshLambertMaterial({ map:cs }); stone.userData.shared=true;
-  const pt=artSettTex().clone(); pt.needsUpdate=true; pt.wrapS=pt.wrapT=THREE.RepeatWrapping; pt.repeat.set(3,2);
-  const paveM=new THREE.MeshLambertMaterial({ map:pt }); paveM.userData.shared=true;
-  artPad(G,5.6,3.6,paveM);
-  // dva bloky z umelého kameňa (pravý je o niečo nižší), mierne otočené k sebe
-  const blk=(w,h,d,x,ry)=>{ const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),stone);
-    b.position.set(x,h*.5+.02,0); b.rotation.y=ry; b.castShadow=true; b.receiveShadow=true; G.add(b); return b; };
-  blk(2.55,2.35,.42,-1.42,.10);
-  blk(2.65,2.15,.42, 1.46,-.10);
-  // bronzové roky a podpis
-  const yr=(t,x,y)=>{ const q=artPlate(.80,.34,[{t:t,s:1.3}],{ seed:83, bg:'#5a4a33', fg:'#c9b184' });
-    q.position.set(x,y,.225); q.rotation.y=x<0?.10:-.10; G.add(q); };
-  yr('1815',-2.32,2.02); yr('1856', 2.34,1.80);
+  const pt=artSettTex().clone(); pt.needsUpdate=true; pt.wrapS=pt.wrapT=THREE.RepeatWrapping; pt.repeat.set(.5,.5);
+  const paveM=new THREE.MeshLambertMaterial({ map:pt, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }); paveM.userData.shared=true; zimPatch(paveM,'P');
+  { const D={ l:{ x:c.x, z:c.z }, ux:-.893, uz:.45, nx:-.45, nz:-.893 }; biedPave(D,[[-3.4,-2],[-3.4,4.5],[3.4,4.5],[3.4,-2]],0,paveM,.06,3); }   // dlažba po teréne
+  // blok: vnútorná hrana xi je zvislá, vonkajšia sa hore zužuje (x0 → x1), líce je vyduté – dole vybieha dopredu; zadok v z = zb
+  const face=y=>.42+.5*Math.pow(1-Math.min(1,y/H),2.2);                                       // hrúbka bloku vo výške y
+  const slab=(xi,x0,x1,zb)=>{ const p=[], u=[], N=9, q=(...V)=>{ for(const i of [0,1,2,0,2,3]){ p.push(...V[i].slice(0,3)); u.push(V[i][3],V[i][4]); } };
+    const s=x0>xi? 1 : -1, row=i=>{ const y=H*i/N, xo=x0+(x1-x0)*i/N, z=zb+face(y); return s>0? { y, l:xi, r:xo, z } : { y, l:xo, r:xi, z }; };
+    for(let i=0;i<N;i++){ const A=row(i), B=row(i+1);
+      q([A.l,A.y,A.z,A.l,A.y],[A.r,A.y,A.z,A.r,A.y],[B.r,B.y,B.z,B.r,B.y],[B.l,B.y,B.z,B.l,B.y]); q([A.r,A.y,zb,A.r,A.y],[A.l,A.y,zb,A.l,A.y],[B.l,B.y,zb,B.l,B.y],[B.r,B.y,zb,B.r,B.y]);
+      q([A.r,A.y,A.z,A.z,A.y],[A.r,A.y,zb,zb,A.y],[B.r,B.y,zb,zb,B.y],[B.r,B.y,B.z,B.z,B.y]); q([A.l,A.y,zb,zb,A.y],[A.l,A.y,A.z,A.z,A.y],[B.l,B.y,B.z,B.z,B.y],[B.l,B.y,zb,zb,B.y]); }
+    const T=row(N); q([T.l,H,T.z,T.l,0],[T.r,H,T.z,T.r,0],[T.r,H,zb,T.r,.4],[T.l,H,zb,T.l,.4]);
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(u,2)); g.computeVertexNormals();
+    const m=new THREE.Mesh(g,stone); m.position.y=.02; m.castShadow=m.receiveShadow=true; G.add(m); };
+  const ZL=-.25, ZR=-.95; slab(-.06,-1.98,-1.66,ZL); slab(.06,1.98,1.66,ZR);
+  // tmavé bronzové roky a podpis priamo na kameni, naklonené podľa líca
+  const onFace=(o,x,y,zb)=>{ const d=.05; o.position.set(x,y+.02,zb+face(y)+.03); o.rotation.x=-Math.atan((face(y-d)-face(y+d))/(2*d)); G.add(o); };
+  const yr=(t,x,zb)=>onFace(shPlane(.42,.16,(g,W,h)=>{ g.clearRect(0,0,W,h); g.fillStyle='#2b2a26'; g.textAlign='center'; g.textBaseline='middle'; g.font='bold '+h*.95+'px serif'; g.fillText(t,W/2,h*.55,W); },true,160),x,2.45,zb);
+  yr('1815',-1.42,ZL); yr('1856',1.36,ZR);
   const sg=new THREE.MeshLambertMaterial({ map:artSignTex(), transparent:true }); sg.userData.shared=true;
-  const sign=new THREE.Mesh(new THREE.BoxGeometry(1.95,.72,.04),[sg,sg,sg,sg,sg,sg]);
-  sign.position.set(1.42,1.35,.235); sign.rotation.y=-.10; G.add(sign);
+  onFace(new THREE.Mesh(new THREE.PlaneGeometry(1.5,.55),sg),.9,2.02,ZR);
   // podstavec s bustou a doskou pred ľavým blokom
-  const ped=new THREE.Mesh(new THREE.BoxGeometry(.78,1.18,.62),stone); ped.position.set(-.62,.61,.62); ped.castShadow=true; G.add(ped);
-  const lip=new THREE.Mesh(new THREE.BoxGeometry(.92,.09,.74),stone); lip.position.set(-.62,1.24,.62); lip.castShadow=true; G.add(lip);
+  const ped=new THREE.Mesh(new THREE.BoxGeometry(.78,1.18,.62),stone); ped.position.set(-1.05,.61,.72); ped.castShadow=true; G.add(ped);
+  const lip=new THREE.Mesh(new THREE.BoxGeometry(.92,.09,.74),stone); lip.position.set(-1.05,1.24,.72); lip.castShadow=true; G.add(lip);
   const pl=artPlate(.60,.34,[ {t:'ĽUDOVÍT ŠTÚR',s:1.15}, {t:'1815 – 1856',s:.85},
     {t:'My dali sme sa na cestu',s:.62}, {t:'ducha…',s:.62} ],{ seed:89 });
-  pl.position.set(-.62,.78,.935); G.add(pl);
+  pl.position.set(-1.05,.78,1.035); G.add(pl);
   const B=artBust({ beard:true, mustache:true, turn:-.12, coat:false, hair:true });
-  B.position.set(-.62,1.285,.62); B.scale.setScalar(.95); G.add(B);
-  artBarrier(c.x,c.z,5.4,1.3,0,'stur-pomnik',P.gy+2.6);
+  B.position.set(-1.05,1.285,.72); B.scale.setScalar(1.22); G.add(B);
+  artBarrier(c.x,c.z,4.0,1.9,Math.atan2(.45,-.893),'stur-pomnik',P.gy+2.6);
   console.log('Pomník Ľ. Štúra (Peter Mészároš, 2007): '+Math.round(c.x)+','+Math.round(c.z));
 }
 

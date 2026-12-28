@@ -11,8 +11,8 @@ function fogFarTiles(){ return FARV.on? TILES.R_LOAD-100 : scene.fog? scene.fog.
 function fogCullUpdate(){   // každú snímku: hrubé orezanie raz za 10 snímok, drobnosti po desatinách (naraz to bolo 3–7 ms = seknutie)
   FOG_CULL.frame=(FOG_CULL.frame|0)+1;
   if(FOG_CULL.frame%10===0){
-    const c=camera.position, F=fogFarTiles()+50;
-    for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<F; }
+    const c=camera.position, F=fogFarTiles()+50, FF=SAT.on? Infinity : fogFarView()+50;
+    for(const o of FOG_CULL){ const r=o.userData.cullR||20; o.visible=Math.hypot(o.position.x-c.x,o.position.z-c.z)-r<(o.userData.farv && (FARV.on || SAT.on)? FF : F); }
     for(const G of STATIC_CELLS){ const b=G.userData.bs; G.visible=Math.hypot(b.center.x-c.x,b.center.z-c.z)-b.radius<F; }
     if(typeof waterCull==='function') waterCull(F);   // hladina Hrona (water.js) – aj podľa postavených dlaždíc
   }

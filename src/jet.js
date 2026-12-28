@@ -287,7 +287,7 @@ function jetEnable(on){
   // väčší dohľad v lietadle: dlaždice ďalej (hmla v jetUpdate podľa výšky), auto má pôvodné polomery
   if(!JET.tilesR) qualApply();
   TILES.R_LOAD= on? qual().jet : JET.tilesR[0]; TILES.R_KEEP= on? TILES.R_LOAD+300 : JET.tilesR[1];
-  TILES.R_FULL= on && !IS_TOUCH? 2500 : Infinity;   // 2,5–4 km zjednodušené dlaždice (terén, cesty, budovy, lesy)
+  TILES.R_FULL=qualFull(on);   // 2,5–4 km zjednodušené dlaždice (terén, cesty, budovy, lesy)
   camera.far= on && !IS_TOUCH? 4500 : 4000; camera.updateProjectionMatrix();
   if(on){ jetReset(); if(audio.engGain && audio.ctx) audio.engGain.gain.setTargetAtTime(0,audio.ctx.currentTime,.05);
     // L-39: MiG-29 zostáva schovaný, lieta sa model z src/l39.js (zdieľa JET); nápoveda je jeho vlastná

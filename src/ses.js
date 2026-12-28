@@ -362,7 +362,8 @@ function buildSesKotol(){
 }
 function buildSes(){
   const all=WORLD.buildings.filter(b=>/^ses-/.test(b.custom||''));
-  SES.grp=sesGroup(all.filter(b=>!b.factory), project(48.2905,18.5445), 900);
+  SES.grp=sesGroup(all.filter(b=>!b.factory), project(48.2905,18.5445), 900); SES.grp.userData.sat=SES.grp.userData.farv=true;   // haly vidno z diaľky aj zo satelitu (satellite.js)
+
   const tl=all.filter(b=>b.factory==='tex'); if(tl.length) SES.texGrp=sesGroup(tl, project(48.2033,18.6014), 450);
   const sp=all.filter(b=>b.factory==='sport'); for(const b of sp) sesGroup([b], { x:b.cx, z:b.cz }, 120);   // zimný štadión (sports.js)
   // komín (samostatne – je vidieť zďaleka aj v satelitnom pohľade); kolízia ako budova s výškou (auto aj stíhačka)

@@ -6,7 +6,7 @@
 // so 6 poľami a 5 podlažiami, vľavo vzadu dnešný Bytový dom Atóm (vtedy 7 podlaží, dnes nadstavaný a ružovo-sivý).
 // Členenie úsekov: letecká snímka (rám na streche, zlomy výšok) a LLS ÚGKK SR (úseky 25,4 / – / 11,5 m a 21,6 / 17,1 / 13,7 m).
 // ODHAD (fotka to neukazuje): zadné strany a štíty, blok B a bytový dom v rovnakom štýle, spojovacie krčky, nízka hala v dvore,
-// výška hornej časti haly. Nápis v 4. poli prízemia je na fotke nečitateľný, preto tam nie je.
+// výška hornej časti haly. SZ štít s bufetmi a prístavba s mozaikou sú v atom-side.js (podľa fotiek). Nápis v 4. poli prízemia je na fotke nečitateľný, preto tam nie je.
 // Označenie: hatMark() po shopsMark(), stavba: buildAtom() v staticBuild() v main.js.
 // =============================================================================
 
@@ -124,7 +124,7 @@ function hatBar(O, u, D, yG, secs) {
     hatFront(hatEdge(q[2], q[3]), yG, S.n, { bays: S.bays });
     const low = (N) => N ? (N.n >= S.n ? null : yG + hatH(N.n) - .6) : undefined;   // nad nižším susedom len horná časť štítu
     let f = low(R); if (f !== null) hatGable(hatEdge(q[1], q[2]), yG, S.n, f, !R && S.stairs);
-    f = low(L); if (f !== null) hatGable(hatEdge(q[3], q[0]), yG, S.n, f, !L && S.stairs);
+    f = low(L); if (S.side) atsGable(hatEdge(q[3], q[0]), yG, S.n); else if (f !== null) hatGable(hatEdge(q[3], q[0]), yG, S.n, f, !L && S.stairs);
     hatRoof(q, yG + hatH(S.n)); s = s1;
   });
   return P;
@@ -152,10 +152,10 @@ function hatSign(P, s, yR) {
   for (const x of [.9, 3.1]) hatBox(e, x - .04, x + .04, yR - .5, yR + .7, -.03, .03, M.metal);
 }
 // jednoduchý nízky objekt (krček, hala): draw = okná v páse, h = výška
-function hatLow(pts, yG, h, kind) {
+function hatLow(pts, yG, h, kind, own) {
   pts = namCcw(pts);
   for (let i = 0; i < pts.length; i++) {
-    const e = hatEdge(pts[i], pts[(i + 1) % pts.length]); if (e.L < .3) continue;
+    const e = hatEdge(pts[i], pts[(i + 1) % pts.length]); if (e.L < .3 || own && own(e, yG, h)) continue;      // own = stena s vlastnou kresbou
     facadeWall(e.a, e.c, yG - 1.2, yG + h, 20, (g, W, H, sx, R, sy, L) => {
       const at = shMeter(g, R, sx, sy); facPlaster(g, W, H, HAT_C.wall); at(0, yG - 1.2, L, 1.5, HAT_C.stone);
       if (L < 5 || kind === 'plain') return;
@@ -175,12 +175,12 @@ function buildAtom() {
   if (B.hall) {
     const yG = B.hall.hatG;
     // hotel z fotky: od SZ 3, 5 a 7 podlaží; pri pohľade od parkoviska je veža vľavo a rám na jej ľavom rohu
-    const P = hatBar({ x: 488.9, z: -190 }, U, 17.8, yG, [{ L: 21.7, n: 3, bays: 6, shop: 'shop', stairs: false }, { L: 21.8, n: 5, bays: 6, shop: 'shop' }, { L: 15.6, n: 7, bays: 4, shop: 'hotel', stairs: true }]);
+    const P = hatBar({ x: 488.9, z: -190 }, U, 17.8, yG, [{ L: 21.7, n: 3, bays: 6, shop: 'shop', side: true }, { L: 21.8, n: 5, bays: 6, shop: 'shop' }, { L: 15.6, n: 7, bays: 4, shop: 'hotel', stairs: true }]);
     const yR = yG + hatH(7); hatRoofFrame(P, yR, 51.2, 59.1, 5.2); hatSign(P, 47.9, yR);
     hatLow(V([[524.2, -139.7], [516.9, -128.9], [508.7, -135.3], [515.4, -146.6]]), yG, 7.4, 'link');             // krček k bytovému domu
     hatLow(V([[510.2, -134.1], [502.2, -124], [499.4, -126.3], [508, -137.2]]), yG, 3.9, 'plain');
-    hatLow(V([[439.7, -151.2], [455.4, -171.2], [458.6, -168.6], [465.8, -177.8], [476.9, -186.2], [477.9, -176], [505.6, -154.2], [503.6, -144.7], [501.9, -146.1], [481.1, -118.7]]), yG, 6.2, 'hall');
-    hatLow(V([[462, -158], [487, -138.4], [479.2, -128.7], [454.4, -148.3]]), yG + 6, 5.4, 'hall');                    // zvýšený stred haly
+    hatLow(V([[439.7, -151.2], [455.4, -171.2], [458.6, -168.6], [465.8, -177.8], [468.9, -175.9], [471.6, -179.4], [476.9, -186.2], [482.7, -181.7], [477.9, -176], [505.6, -154.2], [503.6, -144.7], [501.9, -146.1], [481.1, -118.7]]), yG, 5.2, 'hall', atsHall);
+    hatLow(V([[462, -158], [487, -138.4], [479.2, -128.7], [454.4, -148.3]]), yG + 5, 6.4, 'hall');                    // zvýšený stred haly
   }
   if (B.block) {
     const yG = B.block.hatG, P = hatBar({ x: 553.9, z: -138.6 }, U, 17.4, yG, [{ L: 15.3, n: 7, bays: 4, shop: 'shop', stairs: true }, { L: 14.8, n: 5, bays: 4, shop: 'shop' }, { L: 21.3, n: 4, bays: 6, shop: 'shop' }]);
