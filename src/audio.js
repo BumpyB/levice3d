@@ -5,7 +5,7 @@
 // syntéza motora zo zážihov: poloha kľuky → pri každom zážihu impulz do rezonátorov výfuku (+ šum, klepanie, turbo)
 class EngineGen{
   constructor(sr){ this.sr=sr; this.ph=0; this.rpm=800; this.load=0; this.tr=800; this.tl=0; this.seed=987654321;
-    this.nz=0; this.nzLp=0; this.dcx=0; this.dcy=0; this.lp=0; this.boost=0; this.tph=0; this.p=null; this.res=[]; this.banks={}; this.W=null; }
+    this.nz=0; this.nzLp=0; this.dcx=0; this.dcy=0; this.lp=0; this.boost=0; this.tph=0; this.bov=0; this.p=null; this.res=[]; this.banks={}; this.W=null; }
   rnd(){ this.seed=(this.seed*1664525+1013904223)>>>0; return this.seed/4294967296; }
   set(rpm,load){ const p=this.p; this.tr= p && p.rpmScale && !(p.sample && this.W)? (p.sIdle||p.idle)+(rpm-p.idle)*p.rpmScale : rpm; this.tl=load; }
   // tabuľky pracovného cyklu (720° kľuky = 2 otáčky, L vzoriek) podľa otáčok, vyrezané z nahrávky v uhle kľuky
@@ -42,6 +42,10 @@ class EngineGen{
       s+=this.n2*roar*(.5+.5*Math.max(0,Math.cos(6.283185*this.th*halfCyl)));
       // prskanie výfuku po pustení plynu z vysokých otáčok
       if(this.pop>.002){ this.popLp+=((this.rnd()*2-1)*this.pop-this.popLp)*kPop; s+=this.popLp*(p.popVol||0); this.pop*=.9965; }
+      // turbo: hvizd rastie s plnením, po pustení plynu odfúkne prebytočný tlak
+      if(p.tw){ this.boost+=(ld*Math.min(1,r0/(p.max*.7))-this.boost)*this.kB; if(this.load<.25 && this.boost>.45){ this.bov=this.boost; this.boost=0; }
+        this.tph+=(2600+5200*this.boost)/sr; if(this.tph>1) this.tph-=1; s+=Math.sin(this.tph*6.2832)*p.tw*this.boost*this.boost;
+        if(this.bov>.002){ s+=this.n2*this.bov*(p.bov||0); this.bov*=this.kV; } }
       out[i]=s*gOut;
     }
   }
@@ -52,7 +56,7 @@ class EngineGen{
       return { bank:r.bank||0, g:r.g, knock:!!r.knock, load:r.load||0, a1:2*R*Math.cos(w), a2:R*R, x1:0, x2:0, y1:0, y2:0 }; });
     this.kS=1-Math.exp(-1/(sr*.035)); this.kL=1-Math.exp(-1/(sr*.08));
     this.nzD=Math.exp(-1/(sr*p.noiseT)); this.nzA=1-Math.exp(-2*Math.PI*p.noiseLp/sr);
-    this.kB=1-Math.exp(-1/(sr*.6)); this.kLp=p.lp? 1-Math.exp(-2*Math.PI*p.lp/sr) : 1;
+    this.kB=1-Math.exp(-1/(sr*.6)); this.kV=Math.exp(-1/(sr*.09)); this.kLp=p.lp? 1-Math.exp(-2*Math.PI*p.lp/sr) : 1;
   }
   render(out,n){
     const p=this.p; if(!p){ out.fill(0); return; }
@@ -132,7 +136,7 @@ registerProcessor('engine-gen',EngineProc);`;
     const g=new EngineGen(c.sampleRate), sp=c.createScriptProcessor(1024,1,1);
     sp.onaudioprocess=ev=>{ const o=ev.outputBuffer.getChannelData(0); g.render(o,o.length); };
     sp.connect(engineEq(c));
-    audio.eng={ send:m=>{ if(m.profile) g.setProfile(m.profile); if(m.rpm!=null) g.set(m.rpm,m.load); }, profile:null };
+    audio.eng={ send:m=>{ if(m.tables) g.setTables(m.tables); if(m.profile) g.setProfile(m.profile); if(m.rpm!=null) g.set(m.rpm,m.load); }, profile:null };
     for(const [nm,srcObj] of ENGINE_BANKS()){
       const tb=engineTables(nm,srcObj); if(tb) g.setTables(tb);
     }
@@ -321,7 +325,7 @@ function updateEngine(){
   // záťaž: plyn / nitro naplno, cúvanie stredne, brzdenie a dobeh = motor brzdí
   const load= state!=='drive'? 0 : NITRO.active? 1 : up? .85-.45*TRANS.cruise : down&&fwd<.5? .55 : 0;   // ustálená rýchlosť = polovičný plyn
   if(audio.eng){
-    if(audio.eng.profile!==P){ audio.eng.profile=P; audio.eng.send({ profile:P }); if(audio.engEq) audio.engEq.gain.value=P.bassDb||0; }
+    if(audio.eng.profile!==P){ audio.eng.profile=P; evcReady(P); audio.eng.send({ profile:P }); if(audio.engEq) audio.engEq.gain.value=P.bassDb||0; }
     audio.eng.send({ rpm, load:Math.max(load, P.minLoad||0) });
   }
   const g= state==='drive'&&!audio.muted&&!mute? P.vol*(.7+.3*Math.max(load, P.minLoad||0)) : 0;

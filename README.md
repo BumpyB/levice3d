@@ -4,6 +4,8 @@ Príbeh a voľná jazda po Leviciach a okolí v prehliadači. Skutočné ulice, 
 
 **▶ Hrať:** https://bumpyb.github.io/levice3d/
 
+**Android appka:** [stiahnuť APK](https://github.com/BumpyB/levice3d/releases/latest/download/levice-3d.apk) (51 MB, Android 8 a novší). Stiahnutý súbor otvor v telefóne a povoľ inštaláciu z neznámeho zdroja. Celá hra je v appke, internet treba len na voľbu Online.
+
 ![Naháňačka – BMW M5 a policajné Škody Felicia](docs/nahanacka.png)
 
 ![BMW M5 pred plavárňou na Tureckom rade](docs/plavaren.png)

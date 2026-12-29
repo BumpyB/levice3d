@@ -4,12 +4,12 @@
    Vozidlá s majákom: K zapína sirénu a majáky, premávka potom uhýba (vehSirenYield v traffic.js). Výkony sú herné odhady. */
 const VEH={ siren:false, snd:null };
 Object.assign(CAR_MODELS,{
-  ambul:{ name:'Sanitka', label:'Sanitka', tag:'Sanitka', kitFn:()=>vehRescueKit('med'), maxSpeed:43, power:4.0, nitro:4, mass:1.9, rpmMax:4200, engine:'diesel', siren:'med', info:'záchranka · K zapína majáky a sirénu · max. 155 km/h' },
-  hasici:{ name:'Hasičské auto', label:'Hasiči', tag:'Hasiči', kitFn:()=>vehRescueKit('fire'), maxSpeed:29, power:2.7, nitro:2.5, mass:7, rpmMax:2400, engine:'truck', siren:'fire', info:'cisterna · K zapína majáky a sirénu · max. 105 km/h' },
-  policia:{ name:'Policajná Patrícia', label:'Polícia', tag:'Polícia', kitFn:()=>vehPoliceKit(), maxSpeed:47, power:5.2, nitro:4.5, rpmMax:5800, engine:'felicia', siren:'police', info:'služobná Smola Patrícia · K zapína majáky a sirénu · max. 170 km/h' },
-  hummer:{ name:'Hummer H2', label:'Hummer H2', kitFn:()=>vehPlainKit(buildHummerModel('yellow'),{ cam:1.12 }), maxSpeed:44, power:4.4, nitro:4, mass:2, grassK:.35, rpmMax:5200, engine:'v10', info:'6.0 V8 · terén mu nevadí · max. 160 km/h' },
-  phantom:{ name:'Phantom', label:'Phantom', kitFn:()=>vehPlainKit(buildPhantomModel(),{ cam:1.1 }), maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v10', info:'6.75 V12 · max. 240 km/h' },
-  limo:{ name:'Limuzína s prestrelenou strechou', label:'Limuzína', npc:true, kitFn:()=>vehLimoKit(), maxSpeed:58, power:5.0, nitro:4.5, mass:2.4, rpmMax:5600, engine:'v10', info:'hľadaná políciou' },
+  ambul:{ name:'Sanitka', label:'Sanitka', tag:'Sanitka', kitFn:()=>vehRescueKit('med'), maxSpeed:43, power:4.0, nitro:4, mass:1.9, rpmMax:4200, engine:'d4', siren:'med', info:'záchranka · K zapína majáky a sirénu · max. 155 km/h' },
+  hasici:{ name:'Hasičské auto', label:'Hasiči', tag:'Hasiči', kitFn:()=>vehRescueKit('fire'), maxSpeed:29, power:2.7, nitro:2.5, mass:7, rpmMax:2400, engine:'d6f', siren:'fire', info:'cisterna · K zapína majáky a sirénu · max. 105 km/h' },
+  policia:{ name:'Policajná Patrícia', label:'Polícia', tag:'Polícia', kitFn:()=>vehPoliceKit(), maxSpeed:47, power:5.2, nitro:4.5, rpmMax:5800, engine:'pol', siren:'police', info:'služobná Smola Patrícia · K zapína majáky a sirénu · max. 170 km/h' },
+  hummer:{ name:'Hummer H2', label:'Hummer H2', kitFn:()=>vehPlainKit(buildHummerModel('yellow'),{ cam:1.12 }), maxSpeed:44, power:4.4, nitro:4, mass:2, grassK:.35, rpmMax:5200, engine:'v8', info:'6.0 V8 · terén mu nevadí · max. 160 km/h' },
+  phantom:{ name:'Phantom', label:'Phantom', kitFn:()=>vehPlainKit(buildPhantomModel(),{ cam:1.1 }), maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v12', info:'6.75 V12 · max. 240 km/h' },
+  limo:{ name:'Limuzína s prestrelenou strechou', label:'Limuzína', npc:true, kitFn:()=>vehLimoKit(), maxSpeed:58, power:5.0, nitro:4.5, mass:2.4, rpmMax:5600, engine:'v12x', info:'hľadaná políciou' },
   bmx:{ name:'BMX', label:'BMX', tag:'Bicykel', kitFn:()=>bmxCarKit(), maxSpeed:14.5, power:3, nitro:0, mass:.12, rpmMax:1000, engine:'none', bmx:true, info:'W šliapanie, S brzda, šípky náklon, medzerník skok · vo vzduchu A/D točenie, šípky salto, medzerník + smer = trik · skejtpark je na Vinohradoch' } });
 
 /* ---------- súpravy ---------- */

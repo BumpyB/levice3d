@@ -550,8 +550,8 @@ function footSwapInto(T){
 }
 // jazdné vlastnosti ukradnutého auta: Felicia ako hrateľná, Hummer a Phantom sú herné odhady
 function footJackModel(C){
-  const base= C.pkd? C.base : C.hummer? { name:'Hummer H2', label:'Hummer H2', maxSpeed:44, power:4.4, nitro:4, mass:2, rpmMax:5200, engine:'v10', info:'6.0 V8 (herný odhad)' }
-            : C.phantom? { name:'Rolls-Royce Phantom', label:'Phantom', maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v10', info:'6.75 V12 (herný odhad)' }
+  const base= C.pkd? C.base : C.hummer? { name:'Hummer H2', label:'Hummer H2', maxSpeed:44, power:4.4, nitro:4, mass:2, rpmMax:5200, engine:'v8', info:'6.0 V8 (herný odhad)' }
+            : C.phantom? { name:'Rolls-Royce Phantom', label:'Phantom', maxSpeed:66, power:5.6, nitro:5, mass:2.6, rpmMax:5600, engine:'v12', info:'6.75 V12 (herný odhad)' }
             : CAR_MODELS.felicia;
   const M=Object.assign({}, base, { npc:true, kit:footJackKit(C) }); delete M.kitFn;
   return M;

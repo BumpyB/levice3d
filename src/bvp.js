@@ -5,7 +5,7 @@
    Q alebo 1–3 mení zbraň. Vozidlo pláva, pneumatiky nemá a cez bežné autá prejde po streche a zošliape ich. */
 const BVP={ K:null, park:[], ty:0, gp:0, w:0, cd:0, rel:0, am:[120,600,4], max:[120,600,4], relT:[5,6,9], track:[0,0], v:[0,0], rec:0, alarm:0, crushT:0, spd:0, ov:[0,0,0,0], loop:null };
 const BVP_W=[{ n:'Kanón 30 mm', rate:5, v:960, dmg:7, blast:2.6, spr:.003 },{ n:'Guľomet 7,62', rate:12, v:855, dmg:1.5, blast:0, spr:.006 },{ n:'Riadená strela', rate:.4, v:95, dmg:70, blast:8, spr:0 }];
-CAR_MODELS.bvp={ name:'BVP-2', label:'BVP-2', tag:'BVP', kitFn:()=>bvpCarKit(), maxSpeed:18, power:3.4, nitro:3, grassK:.05, mass:13, armor:7, ht:2.2, amph:true, armed:'bvp', rpmMax:2400, engine:'truck', info:'pásové vozidlo s kanónom 30 mm · myš mieri, ľavé tlačidlo strieľa, Q mení zbraň · pláva' };
+CAR_MODELS.bvp={ name:'BVP-2', label:'BVP-2', tag:'BVP', kitFn:()=>bvpCarKit(), maxSpeed:18, power:3.4, nitro:3, grassK:.05, mass:13, armor:7, ht:2.2, amph:true, armed:'bvp', rpmMax:2400, engine:'bv6', info:'pásové vozidlo s kanónom 30 mm · myš mieri, ľavé tlačidlo strieľa, Q mení zbraň · pláva' };
 
 /* ---------- model ---------- */
 function bvpCamo(){ const t=new THREE.CanvasTexture(texCanvas(256,256,(g,w,h)=>{ g.fillStyle='#56633c'; g.fillRect(0,0,w,h); let s=11; const r=()=>(s=(s*16807)%2147483647)/2147483647;

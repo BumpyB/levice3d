@@ -307,20 +307,20 @@ const CAR_MODELS={
          debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },   // logo na stredoch kolies → kríž (carDebadge)
   // to isté BMW s maskáčovou fóliou (podľa fotky: khaki, piesková, tmavoolivová), ŠPZ z fotky
   m5camo:{ name:'EBND M5 Camo', label:'EBND M5 Camo', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
-         rpmMax:8250, engine:'v10', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
+         rpmMax:8250, engine:'m5x', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
          gears:[19.5,29.4,43,56,67,80,115],
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],
          exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'maskáčová fólia · V10 5.0 · 373 kW',
          debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },
-  // BMW M3 E46 (tuning model zo SketchUpu, tools/e46_dae.py), červená, ŠPZ od používateľa; zvuk motora z nahrávky M5 (vlastnú S54 nemáme)
+  // BMW M3 E46 (tuning model zo SketchUpu, tools/e46_dae.py), červená, ŠPZ od používateľa; zvuk radového šesťvalca odvodený z nahrávky M5 (engine-voices.js)
   e46:{ name:'EBND M3 E46', label:'EBND M3 E46', b64:()=>window.LEVICE_CAR_GLB_E46, maxSpeed:72, power:6.4, nitro:5.5,
-         rpmMax:8000, engine:'v10', paintEnv:1, backfire:true, plate:'LV090DA', plateTies:6, e46Extras:true,   // pásky: pri L a medzi D a A
+         rpmMax:8000, engine:'r6', paintEnv:1, backfire:true, plate:'LV090DA', plateTies:6, e46Extras:true,   // pásky: pri L a medzi D a A
          gears:[17.5,29.3,44.3,60.2,74,96],   // SMG II, 6 st. (m/s pri 8000 ot.); 6. predĺžený ako pri M5
          plates:[[0,-.15,2.142, 0,0,1],[0,.22,-2.253, 0,.18,-.98]],   // ŠPZ: stred a normála v pivote karosérie (y − 0,55); zadná na veku kufra medzi svetlami
          exhausts:[[.2825,.30,-2.30],[-.2825,.30,-2.30]], flameS:1.35, info:'R6 3.2 · 252 kW · max. 250 km/h' },   // plamene: len 2 veľké (jeden na dvojicu koncoviek), podľa želania používateľa
-  // 4nuly A3 (procedurálny model podľa fotiek od používateľa, car-nula.js), čierne, ŠPZ z fotky; motor 1.8 turbo je odhad, zvuk zo 4-valca Felicie
+  // 4nuly A3 (procedurálny model podľa fotiek od používateľa, car-nula.js), čierne, ŠPZ z fotky; motor 1.8 turbo je odhad, zvuk odvodený z nahrávky M5 (engine-voices.js)
   nula:{ name:'4nuly A3', label:'4nuly A3', kitFn:()=>nulaCarKit(), maxSpeed:60, power:5.2, nitro:5,
-         rpmMax:6500, engine:'felicia', info:'1.8 20V turbo · 110 kW · max. 216 km/h',
+         rpmMax:6500, engine:'t4', info:'1.8 20V turbo · 110 kW · max. 216 km/h',
          gears:[15.3,26.4,38.9,51.4,70] },   // 5 st. (m/s pri 6500 ot.); 5. predĺžený ako pri BMW
   // policajná Škoda Felicia (naháňa hráča po 5 zrazených chodcoch) – nie je na výber
   police:{ name:'Smola Patrícia – polícia', label:'Polícia', b64:()=>window.LEVICE_CAR_GLB_POLICE, npc:true, maxSpeed:46, power:6, nitro:0,
@@ -333,11 +333,11 @@ const CAR_MODELS={
          rpmMax:2300, engine:'zetor', info:'4-valec diesel · 50 kW · max. 40 km/h' },
   // veľké stroje z NPC premávky (farm.js, trucks.js, buses.js) – rýchlosti a výkony sú herné odhady, nie údaje výrobcu
   combine:{ name:'Kombajn Klas Medion 310', label:'Kombajn Klas', tag:'Kombajn', kitFn:()=>combineCarKit(), maxSpeed:7, power:3.2, nitro:2, grassK:.1, mass:6,
-         rpmMax:2300, engine:'zetor', info:'Medion 310 · lišta C 390 · max. 25 km/h' },
+         rpmMax:2300, engine:'k6', info:'Medion 310 · lišta C 390 · max. 25 km/h' },
   truck:{ name:'Kamión s návesom', label:'Kamión', tag:'Kamión', kitFn:()=>truckCarKit(), maxSpeed:25, power:2.3, mass:10, nitro:2.5,
-         rpmMax:2200, engine:'truck', info:'ťahač s plachtovým návesom · max. 90 km/h' },
+         rpmMax:2200, engine:'d6', info:'ťahač s plachtovým návesom · max. 90 km/h' },
   bus:{ name:'Autobus Arriva', label:'Autobus Arriva', tag:'Autobus', kitFn:()=>busCarKit(), maxSpeed:23, power:2.4, mass:8, nitro:2.5,
-         rpmMax:2300, engine:'truck', info:'prímestský autobus · 12,1 m · max. 80 km/h' }
+         rpmMax:2300, engine:'d6b', info:'prímestský autobus · 12,1 m · max. 80 km/h' }
 };
 let carKey='p307';
 async function gunzipB64(b64){

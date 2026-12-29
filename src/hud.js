@@ -134,7 +134,7 @@ function renderMini(){
   if(jet) misMapDraw(mctx, s, rot, 72);   // ciele misie (missions.js)
   if(!jet) raceMapDraw(mctx, s, false);   // trasa pretekov (race.js)
   if(!jet){ jumpMapDraw(mctx, s, rot, 150); stoMapDraw(mctx, s, rot, 84, false); prvMapDraw(mctx, s, rot, 84); }   // skokové výzvy (jumps.js), príbeh (story.js)
-  mpMapDraw(mctx, s, rot, 84);   // ostatní hráči (multiplayer.js)
+  mpMapDraw(mctx, s, rot, [12-cx,W-12-cx,12-cy,H-34-cy], 1);   // ostatní hráči (multiplayer.js)
   // autobusy
   mctx.fillStyle='#13a6c6'; mctx.strokeStyle='#0b4f60'; mctx.lineWidth=1;
   for(const B of BUSES){ if(!B.active || B.cx===undefined) continue; const x=(B.cx-car.x)*s, z=(B.cz-car.z)*s; if(x*x+z*z>150*150) continue;
@@ -257,7 +257,7 @@ function renderBigMap(){
     for(const U of POLICE.units){ g.fillStyle=(performance.now()%500)<250? '#ff2a2a' : '#2a5bff'; g.strokeStyle='#fff';
       g.beginPath(); g.arc((U.x-car.x)*s,(U.z-car.z)*s,5,0,Math.PI*2); g.fill(); g.stroke(); }
   }
-  mpMapDraw(g, s, 0, Math.min(W,H)/2-14);   // ostatní hráči (multiplayer.js)
+  mpMapDraw(g, s, 0, [18-W/2,W/2-18,44-H/2,H/2-18], 1.4);   // ostatní hráči (multiplayer.js)
   // hráč (šípka v smere jazdy)
   g.rotate(car.h+Math.PI/2); g.fillStyle='#ff4d4d'; g.strokeStyle='#fff'; g.lineWidth=2;
   g.beginPath(); g.moveTo(0,-11); g.lineTo(8,8); g.lineTo(0,4); g.lineTo(-8,8); g.closePath(); g.fill(); g.stroke();

@@ -173,10 +173,19 @@ function mpUpdate(dt){
   }
   const n=MP.ok? MP.P.size+1 : want? 0 : -1; if(n!==MP.n){ MP.n=n; const r=document.getElementById('mpRow'); if(r){ r.style.display=n<0? 'none' : ''; document.getElementById('mpN').textContent=n>0? n : 'pripájam…'; } }
 }
-// ostatní hráči na minimape a veľkej mape; ďalší ako R px ostanú na okraji
-function mpMapDraw(g, s, rot, R){
-  if(!MP.ok) return; for(const P of MP.P.values()){ if(!P.has) continue; let x=(P.x-car.x)*s, z=(P.z-car.z)*s; const d=Math.hypot(x,z), out=d>R; if(out){ x*=R/d; z*=R/d; }
-    g.save(); g.translate(x,z); g.save(); g.rotate(P.h+Math.PI/2); g.fillStyle=P.col; g.strokeStyle='#10161f'; g.lineWidth=1.5; g.beginPath(); if(out) g.arc(0,0,3.5,0,Math.PI*2); else{ g.moveTo(0,-7); g.lineTo(5,5); g.lineTo(-5,5); g.closePath(); } g.fill(); g.stroke(); g.restore();
-    if(!out){ g.rotate(-rot); g.font='700 10px Barlow, Segoe UI, sans-serif'; g.textAlign='center'; g.textBaseline='bottom'; g.lineWidth=3; g.strokeStyle='rgba(255,255,255,.85)'; g.strokeText(P.name,0,-8); g.fillStyle='#1d2430'; g.fillText(P.name,0,-8); }
-    g.restore(); }
+// ostatní hráči na minimape a veľkej mape: šípka v smere jazdy s menom; kto je mimo výrezu, má na okraji ukazovateľ smeru s menom a vzdialenosťou
+// B = okraje výrezu od stredu mapy na obrazovke [vľavo, vpravo, hore, dole], k = veľkosť značiek
+function mpMapDraw(g, s, rot, B, k){
+  if(!MP.ok) return; const cs=Math.cos(rot), sn=Math.sin(rot), used=[], L=[];
+  for(const P of MP.P.values()) if(P.has){ const x=(P.x-car.x)*s, z=(P.z-car.z)*s; L.push({ P, x:x*cs-z*sn, y:x*sn+z*cs, d:Math.hypot(P.x-car.x,P.z-car.z) }); }
+  L.sort((a,b)=>a.d-b.d); g.save(); g.rotate(-rot); g.lineJoin='round'; g.textAlign='center'; g.textBaseline='middle'; g.font='700 '+Math.round(10*k)+'px Barlow, Segoe UI, sans-serif';
+  const T=[]; for(const q of L){ const P=q.P, f=Math.min(1, q.x>0? B[1]/q.x : q.x<0? B[0]/q.x : 1, q.y>0? B[3]/q.y : q.y<0? B[2]/q.y : 1), out=f<1, x=q.x*f, y=q.y*f;
+    g.save(); g.translate(x,y); g.scale(k,k); g.rotate(out? Math.atan2(q.y,q.x)+Math.PI/2 : P.h+rot+Math.PI/2); g.globalAlpha=P.pause? .55 : 1; g.fillStyle=P.col; g.strokeStyle='#10161f'; g.lineWidth=1.6; g.beginPath();
+    if(out){ g.moveTo(0,-8); g.lineTo(7,3); g.lineTo(-7,3); } else{ g.moveTo(0,-9); g.lineTo(6.5,6.5); g.lineTo(0,3.5); g.lineTo(-6.5,6.5); }
+    g.closePath(); g.fill(); g.stroke(); g.restore();
+    const t=out? P.name+' · '+(q.d<1000? Math.round(q.d/10)*10+' m' : (q.d/1000).toFixed(1).replace('.',',')+' km') : P.name, w=g.measureText(t).width/2+3, h=6.5*k;
+    let tx=Math.max(B[0]+w-6*k,Math.min(B[1]-w+6*k,x)), ty=y+(y-17*k<B[2]? 15*k : -15*k); if(used.some(u=>Math.abs(u[0]-tx)<u[2]+w && Math.abs(u[1]-ty)<h*2)) ty=2*y-ty;      // prekryté meno ide na druhú stranu značky, inak sa vynechá (bližší hráč má prednosť)
+    if(ty-h<B[2]-8*k || ty+h>B[3]+8*k || used.some(u=>Math.abs(u[0]-tx)<u[2]+w && Math.abs(u[1]-ty)<h*2)) continue; used.push([tx,ty,w]); T.push([t,tx,ty]); }
+  g.lineWidth=3; for(const [t,x,y] of T){ g.strokeStyle='rgba(255,255,255,.9)'; g.strokeText(t,x,y); g.fillStyle='#1d2430'; g.fillText(t,x,y); }
+  g.restore();
 }
