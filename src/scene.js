@@ -475,7 +475,7 @@ function* buildRoadsTile(t){
     const hf=r.deckH? (x,z)=>deckAtRoad(r,x,z) : xcH;          // most: výška mostovky
     const dp=r._dp||(r._dp= r.deckH? r.pts : densify(r.pts, hw+ew));
     for(const run of tileRuns(dp,t)){
-      if(kerbs) stKerbRoad(r,hw,run,kerb,pave,B,marks); else if(E) addRibbon(E, run.pts, hw+ew, ROAD_Y, hf, run.prev, run.next);
+      if(kerbs) stKerbRoad(r,hw,run,kerb,pave,B,marks); else if(E && !r.noEdge) addRibbon(E, run.pts, hw+ew, ROAD_Y, hf, run.prev, run.next);
       addRibbon(B, run.pts, hw, ROAD_Y, hf, run.prev, run.next);
     }
     laneTaper(r,hw,ew,B,E,inT,hf);                              // plynulé rozšírenie pri zmene počtu pruhov (lanes.js)

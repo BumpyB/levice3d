@@ -267,6 +267,7 @@ function dnInitLamps(){
         W.bldGrid.query(px,pz,qb); if(qb.some(b=>!b.noRender && pointInPoly(px,pz,b.pts))) continue;
         out.push({ x:px, z:pz, ax:-rx*side, az:-rz*side, rx:cx, rz:cz }); }
       acc=(acc+L)%step; } }
+  out.push(...hpkLamps());                                          // parkovisko pri hrade (hrad-park.js)
   out.push(...sqrLamps());                                          // lampy na Námestí hrdinov (square.js)
   for(const l of out){ const t=tileAt(l.x,l.z); if(!t) continue; (t.lamps||(t.lamps=[])).push(l); n++;
     // stĺp – kolízia ako stĺpik závory

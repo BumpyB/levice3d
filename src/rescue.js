@@ -11,60 +11,45 @@ const RES_N=4;                                     // miesta v dave (person.js) 
 const RESCUE={ G:null, U:{}, inc:[], wrecks:[], fx:[], water:[], ok:false, T:{ med:'', fire:'' } };
 const RES_HURT_V=14, RES_CRASH_V=14, RES_BURN_V=20, RES_WRECK_MAX=3;      // m/s: zranenie, vyradenie auta, horí naplno
 const RES_VMAX=21, RES_DEF={
-  med:{ hl:2.75, hw:1.0, ht:2.6, stop:8, glow:0x3a6bff, msg:'Záchranka je na ceste' },
+  med:{ hl:3.0, hw:1.02, ht:2.75, stop:8, glow:0x3a6bff, msg:'Záchranka je na ceste' },
   fire:{ hl:3.9, hw:1.25, ht:3.1, stop:13, glow:0x3a6bff, msg:'Hasiči sú na ceste' } };
 
 /* ---------- modely ---------- */
 // počiatok = stred vozidla na zemi, predok +z; materiály podľa druhu spoločné
 function rescueModel(kind){
-  const G=new THREE.Group(), P=farmParts(), D=RES_DEF[kind], med=kind==='med';
-  const body=farmMat(med? 0xf2d21b : 0xc3161c), white=farmMat(0xf1f1ec), dark=farmMat(0x1a1c1f), glass=farmMat(0x22303a,{ name:'glass' }), grey=farmMat(0x8d9399),
+  if(kind==='med'){ const M=ambModel(), G=M.g; M.glow=rescueGlow(G,.45,2.68,.8,RES_DEF.med.glow); return rescueModelEnd(M,'m'); }      // tvar a polep sanitky: ambulance.js
+  const G=new THREE.Group(), P=farmParts(), D=RES_DEF[kind];
+  const body=farmMat(0xc3161c), white=farmMat(0xf1f1ec), dark=farmMat(0x1a1c1f), glass=farmMat(0x22303a,{ name:'glass' }), grey=farmMat(0x8d9399),
         bl=farmMat(0x2550c8,{ emissive:0x2f62ff, emissiveIntensity:.2 }), br=bl.clone(), tail=farmMat(0x8f1414,{ emissive:0xa01a1c, emissiveIntensity:.4 }), head=farmMat(0xf4f0de,{ emissive:0xf4ecd0, emissiveIntensity:.5 });
   for(const m of [bl,br,tail,head]) m.userData.glow=true;
   const decal=(w,h,x,y,z,side,W,H,draw)=>G.add(farmDecal(farmTextTex(W,H,draw),w,h,x,y,z,side));
   const txt=(g,t,x,y,fs,col)=>{ g.fillStyle=col; g.font='900 '+fs+'px Arial, sans-serif'; g.textAlign='center'; g.textBaseline='middle'; g.fillText(t,x,y); };
-  let zf, zr, wr, wx;
-  if(med){   // dodávka so zvýšenou strechou
-    zf=1.75; zr=-1.65; wr=.35; wx=.86;
-    P.box(body,1.96,1.75,4.0,0,1.42,-.72); P.box(body,1.8,.28,3.7,0,2.42,-.78);                       // skriňa, strecha
-    P.box(body,1.94,.72,1.5,0,.9,1.98); P.box(body,1.86,.1,.75,0,1.3,2.25,.25);                       // predok, kapota
-    P.box(glass,1.74,.95,.08,0,1.75,1.62,-.5); P.box(body,1.8,.1,.9,0,2.2,1.05);                      // čelné sklo
-    for(const s of [-1,1]){ P.box(glass,.04,.55,.8,s*.985,1.72,.85); P.box(dark,.12,.22,.16,s*1.1,1.5,1.45); P.box(white,.02,.1,3.8,s*.985,1.02,-.7); }
-    P.box(dark,1.96,.3,.12,0,.52,2.72); P.box(dark,1.96,.25,.1,0,.5,-2.73); P.box(glass,1.5,.6,.04,0,1.75,-2.735); P.box(dark,.03,1.6,.03,0,1.4,-2.74);
-    for(const s of [-1,1]){ P.box(head,.36,.2,.06,s*.7,.98,2.74); P.box(tail,.14,.42,.05,s*.88,1.15,-2.74); }
-    P.box(white,1.3,.1,.32,0,2.6,.75); P.box(bl,.5,.16,.28,.36,2.72,.75); P.box(br,.5,.16,.28,-.36,2.72,.75);
-    for(const s of [-1,1]){ decal(2.9,1.0,s*.99,1.35,-1.1,s,580,200,(g,w,h)=>{ g.fillStyle='#c8201f'; for(let i=0;i<10;i++) g.fillRect(i*w/10+(0),h*.66,w/20,h*.3);   // pruh z červených polí
-        txt(g,'AMBULANCIA',w/2,h*.32,84,'#c8201f'); });
-      decal(.8,.4,s*.99,2.4,-.6,s,200,100,(g,w,h)=>txt(g,'155',w/2,h/2,90,'#c8201f')); }
-    { const d=farmDecal(farmTextTex(400,60,(g,w,h)=>{ g.translate(w,0); g.scale(-1,1); txt(g,'AMBULANCIA',w/2,h/2,52,'#c8201f'); }),1.25,.19,0,1.12,2.745,0); G.add(d); }   // zrkadlovo – číta sa v spätnom zrkadle
-  }else{   // cisternová striekačka
-    zf=2.35; zr=-1.95; wr=.52; wx=1.02;
-    P.box(dark,1.0,.3,7.2,0,.75,-.1);                                                                  // rám
-    P.box(body,2.46,1.75,2.1,0,1.95,2.75); P.box(body,2.3,.16,1.9,0,2.88,2.72); P.box(white,2.5,.34,2.14,0,1.22,2.75);   // kabína
-    P.box(glass,2.2,.85,.06,0,2.2,3.81); P.box(dark,2.5,.34,.16,0,.72,3.84);
-    for(const s of [-1,1]){ P.box(glass,.04,.72,.8,s*1.235,2.2,3.0); P.box(glass,.04,.72,.62,s*1.235,2.2,2.15); P.box(dark,.14,.5,.2,s*1.38,2.1,3.65); }
-    P.box(body,2.5,2.05,4.9,0,1.95,-1.3); P.box(grey,2.4,.1,4.8,0,3.02,-1.3); P.box(white,2.54,.3,4.94,0,1.18,-1.3);       // nadstavba
-    for(const s of [-1,1]) for(const z of [.15,-1.3,-2.75]){ P.box(grey,.04,1.25,1.25,s*1.255,2.12,z); for(let k=0;k<5;k++) P.box(dark,.05,.015,1.2,s*1.262,1.65+k*.24,z); }   // roletky
-    P.box(grey,1.6,1.3,.05,0,2.0,-3.765); P.box(dark,2.5,.25,.12,0,.62,-3.8);
-    for(const s of [-1,1]){ P.rod(grey,.035,[s*.3,3.22,1.1],[s*.3,3.22,-3.6]); P.box(head,.34,.22,.06,s*.9,1.2,3.83); P.box(tail,.16,.36,.05,s*1.08,1.1,-3.79); P.box(dark,.05,.5,.9,s*1.16,.72,zf); }
-    for(let k=0;k<13;k++) P.rod(grey,.022,[-.3,3.22,1.0-k*.37],[.3,3.22,1.0-k*.37]);                  // rebrík na streche
-    P.cyl(dark,.1,.1,.5,10,.75,3.2,-3.0,0,0,Math.PI/2);
-    P.box(white,1.9,.1,.34,0,3.01,3.0); P.box(bl,.62,.2,.32,.62,3.14,3.0); P.box(br,.62,.2,.32,-.62,3.14,3.0);
-    for(const s of [-1,1]) decal(1.9,.34,s*1.275,1.18,2.7,s,380,68,(g,w,h)=>txt(g,'HASIČI',w/2,h/2,60,'#c3161c'));
-    for(const s of [-1,1]) decal(.7,.35,s*1.275,1.18,-3.2,s,140,70,(g,w,h)=>txt(g,'150',w/2,h/2,62,'#c3161c'));
-    decal(1.5,.3,0,1.62,3.812,0,300,60,(g,w,h)=>txt(g,'HASIČI',w/2,h/2,54,'#ffffff'));
-  }
+  // cisternová striekačka
+  const zf=2.35, zr=-1.95, wr=.52, wx=1.02;
+  P.box(dark,1.0,.3,7.2,0,.75,-.1);                                                                  // rám
+  P.box(body,2.46,1.75,2.1,0,1.95,2.75); P.box(body,2.3,.16,1.9,0,2.88,2.72); P.box(white,2.5,.34,2.14,0,1.22,2.75);   // kabína
+  P.box(glass,2.2,.85,.06,0,2.2,3.81); P.box(dark,2.5,.34,.16,0,.72,3.84);
+  for(const s of [-1,1]){ P.box(glass,.04,.72,.8,s*1.235,2.2,3.0); P.box(glass,.04,.72,.62,s*1.235,2.2,2.15); P.box(dark,.14,.5,.2,s*1.38,2.1,3.65); }
+  P.box(body,2.5,2.05,4.9,0,1.95,-1.3); P.box(grey,2.4,.1,4.8,0,3.02,-1.3); P.box(white,2.54,.3,4.94,0,1.18,-1.3);       // nadstavba
+  for(const s of [-1,1]) for(const z of [.15,-1.3,-2.75]){ P.box(grey,.04,1.25,1.25,s*1.255,2.12,z); for(let k=0;k<5;k++) P.box(dark,.05,.015,1.2,s*1.262,1.65+k*.24,z); }   // roletky
+  P.box(grey,1.6,1.3,.05,0,2.0,-3.765); P.box(dark,2.5,.25,.12,0,.62,-3.8);
+  for(const s of [-1,1]){ P.rod(grey,.035,[s*.3,3.22,1.1],[s*.3,3.22,-3.6]); P.box(head,.34,.22,.06,s*.9,1.2,3.83); P.box(tail,.16,.36,.05,s*1.08,1.1,-3.79); P.box(dark,.05,.5,.9,s*1.16,.72,zf); }
+  for(let k=0;k<13;k++) P.rod(grey,.022,[-.3,3.22,1.0-k*.37],[.3,3.22,1.0-k*.37]);                  // rebrík na streche
+  P.cyl(dark,.1,.1,.5,10,.75,3.2,-3.0,0,0,Math.PI/2);
+  P.box(white,1.9,.1,.34,0,3.01,3.0); P.box(bl,.62,.2,.32,.62,3.14,3.0); P.box(br,.62,.2,.32,-.62,3.14,3.0);
+  for(const s of [-1,1]) decal(1.9,.34,s*1.275,1.18,2.7,s,380,68,(g,w,h)=>txt(g,'HASIČI',w/2,h/2,60,'#c3161c'));
+  for(const s of [-1,1]) decal(.7,.35,s*1.275,1.18,-3.2,s,140,70,(g,w,h)=>txt(g,'150',w/2,h/2,62,'#c3161c'));
+  decal(1.5,.3,0,1.62,3.812,0,300,60,(g,w,h)=>txt(g,'HASIČI',w/2,h/2,54,'#ffffff'));
   G.add(P.build());
   const tire=farmTireMat(), wheels=[], steer=[];
-  for(const [z,f] of [[zf,1],[zr,0]]) for(const s of [-1,1]){ const W=farmParts(); W.cyl(tire,wr,wr,med? .24 : .34,20,0,0,0,0,0,Math.PI/2); W.cyl(med? white : grey,wr*.58,wr*.58,med? .26 : .36,14,0,0,0,0,0,Math.PI/2);
-    for(let k=0;k<5;k++){ const a=k/5*Math.PI*2; W.cyl(dark,.03,.03,med? .28 : .38,6,0,Math.cos(a)*wr*.36,Math.sin(a)*wr*.36,0,0,Math.PI/2); }
+  for(const [z,f] of [[zf,1],[zr,0]]) for(const s of [-1,1]){ const W=farmParts(); W.cyl(tire,wr,wr,.34,20,0,0,0,0,0,Math.PI/2); W.cyl(grey,wr*.58,wr*.58,.36,14,0,0,0,0,0,Math.PI/2);
+    for(let k=0;k<5;k++){ const a=k/5*Math.PI*2; W.cyl(dark,.03,.03,.38,6,0,Math.cos(a)*wr*.36,Math.sin(a)*wr*.36,0,0,Math.PI/2); }
     const w=W.build(), h=new THREE.Group(); h.position.set(s*wx,wr,z); h.add(w); G.add(h); wheels.push(w); if(f) steer.push(h); }
-  G.traverse(o=>{ if(o.isMesh && !o.material.transparent) o.castShadow=true; });
-  const glow=[1,-1].map(s=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:D.glow, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, fog:false })); sp.material.userData.glow=true;
-    sp.scale.set(2.2,2.2,1); sp.position.set(s*(med? .36 : .62),med? 2.75 : 3.2,med? .75 : 3.0); G.add(sp); return sp; });
-  dmgMark(G,med? 'm' : 'b',true,wheels); G.visible=false; scene.add(G);
-  return { g:G, wheels, steer, wr, zf, zr, bl, br, glow };
+  return rescueModelEnd({ g:G, wheels, steer, wr, zf, zr, bl, br, glow:rescueGlow(G,.62,3.2,3.0,D.glow) },'b');
 }
+// žiara majákov: ľavá a pravá
+function rescueGlow(G, x, y, z, col){ return [1,-1].map(s=>{ const sp=new THREE.Sprite(new THREE.SpriteMaterial({ map:jetPuffTex(), color:col, blending:THREE.AdditiveBlending, depthWrite:false, transparent:true, fog:false })); sp.material.userData.glow=true; sp.scale.set(2.2,2.2,1); sp.position.set(s*x,y,z); G.add(sp); return sp; }); }
+function rescueModelEnd(M, dmg){ M.g.traverse(o=>{ if(o.isMesh && !o.material.transparent) o.castShadow=true; }); dmgMark(M.g,dmg,true,M.wheels); M.g.visible=false; scene.add(M.g); return M; }
 function rescueStretcher(){   // nosidlá na kolieskach, lôžko vo výške .68 m, predok (nohy pacienta) +z
   const P=farmParts(), fr=farmMat(0xd9dcdf), pad=farmMat(0xd9622b), w=farmMat(0x202226);
   P.box(pad,.56,.09,1.95,0,.66,0); P.box(farmMat(0xf3f3ef),.46,.08,.34,0,.73,-.78);

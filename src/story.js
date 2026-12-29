@@ -164,8 +164,8 @@ function stoBoardFind(add){ for(const L of [STO.park,STO.home? STO.home.cars : [
 function stoCollide(R){ if(STO.home){ for(const P of STO.home.cars) footBoxPush(P,R,1); footBoxPush(STO.home.seat,R,1); } for(const P of STO.park) if(P.on) footBoxPush(P,R,1); for(const b of STO.boxes) if(!b.off && !b.B) footBoxPush(b,R,1); for(const C of STO.cars) if(C.tg && C.active) footBoxPush({ x:C.thx, z:C.thz, h:C.thh, y:C.y, hl:TRV.L/2, hw:1.3 },R,1); }
 
 /* ---------- autá príbehu ---------- */
-function stoCarKit(kind){
-  let C; if(kind==='hummer') C=trafficMakeHummer('eagle'); else if(kind==='phantom') C=trafficMakePhantom(); else if(kind==='patricia'){ C=trafficMakeCar(CAR_MODELS.police.kit,70+STO.cars.length); }
+function stoCarKit(kind, plain){
+  let C; if(kind==='hummer') C=trafficMakeHummer(plain? 'plain' : 'eagle'); else if(kind==='phantom') C=trafficMakePhantom(); else if(kind==='patricia'){ C=trafficMakeCar(CAR_MODELS.police.kit,70+STO.cars.length); }
   else{ const K=CAR_MODELS[kind].kit, g=K.group.clone(true), A=[], B=[]; K.group.traverse(o=>A.push(o)); g.traverse(o=>B.push(o)); const map=new Map(A.map((o,k)=>[o,B[k]])); for(const o of B.filter(o=>o.isSprite)) o.parent.remove(o); for(const o of B) if(o.userData._dc){ o.layers.mask|=o.userData._dc; o.userData._dc=0; }      // vzor môže byť práve skrytý pre vzdialenosť (detailCullUpdate)
     for(const o of [K.flame,K.modelFlame,K.pops]) if(o && map.get(o)) map.get(o).visible=false; const m={}; for(const nm of ['tail','headReflector','paint']) if(K.mats && K.mats[nm]) m[nm]=K.mats[nm].clone(); g.traverse(o=>{ if(o.isMesh) for(const nm in m) if(o.material===K.mats[nm]) o.material=m[nm]; });
     C={ g, body:map.get(K.body)||null, wheels:K.wheels.map(w=>map.get(w)).filter(Boolean), steer:K.steer.map(w=>map.get(w)).filter(Boolean), paint:m.paint||null, tail:m.tail||null, head:m.headReflector||null, wr:K.wr||.32, hl:K.hl, hw:K.hw, mass:CAR_MODELS[kind].mass||1 };
@@ -174,7 +174,8 @@ function stoCarKit(kind){
 }
 /* o: { mode:'park'|'path'|'flee'|'chase'|'follow', pts, v (max. rýchlosť m/s), hp, gun:{ dmg, range, rate, at() }, color, onDead, onEnd, name, near (gumový pás), who, ff, fling:{ x, z } (výbuch odhodí vrak, napr. z cesty) } */
 function stoCar(kind, x, z, h, o){
-  const pool=STO.cpool[kind]||(STO.cpool[kind]=[]); let C=pool.find(c=>!c.sto); if(!C){ C=stoCarKit(kind); pool.push(C); } dmgRepair(C.g);
+  const plain=kind==='hummer' && !!o && o.color!==undefined && o.color!==0xffffff, pk=kind+(plain? '1' : '');      // polep s orlom má len biely Hummer
+  const pool=STO.cpool[pk]||(STO.cpool[pk]=[]); let C=pool.find(c=>!c.sto); if(!C){ C=stoCarKit(kind,plain); pool.push(C); } dmgRepair(C.g);
   const s=Object.assign({ mode:'park', v:20, hp:16, pts:null },o||{}); s.hp0=s.hp; Object.assign(C,{ sto:s, rival:true, active:true, x, z, h, y:stoSpotY(x,z), v:s.v0||0, kn:null, flat:null, crashV:0, shockT:0, brake:false, pts:null, pi:0, steerA:0, revT:0, stuckT:0, gunT:1.5+Math.random(), burst:0, fixed:true, npcK:'sto'+(stoCar.n=(stoCar.n||0)+1) });
   if(C.paint && s.color!==undefined && C.paint.color) C.paint.color.setHex(s.color); C.g.visible=true; C.g.position.set(x,C.y,z); C.g.rotation.set(0,Math.PI/2-h,0); if(C.tg){ C.tx=undefined; stoTrailer(C,.016); C.tg.visible=true; } TRAFFIC.cars.push(C); STO.cars.push(C); pkdClear(x,z,4.5); return C;
 }

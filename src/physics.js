@@ -138,6 +138,7 @@ function physWorld(dt, onR) {
   // zrážky s budovami: dlhé vozidlá (autobus, kamión, kombajn) sa skúšajú vo viacerých kruhoch pozdĺž osi (CAR.colOffs, cars.js)
   physStaticCollide(physBldCollide);
   physStaticCollide(physNpcCollide);                         // NPC vozidlá – dlhé vozidlo vo viacerých kruhoch pozdĺž osi
+  mpCollide();                                              // ostatní hráči online (mp-hit.js)
   physStaticCollide(physTreeCollide);                       // stromy (kmeň = kruh)
   physStaticCollide(fntCollide);                            // fontána v Tlmačoch – kruhový obruč (fountain.js)
   if (typeof waterCarTick === 'function' && !(CAR.phys && CAR.phys.amph)) { const wx = car.vx, wz = car.vz; waterCarTick(dt); dmgOwn(car.vx - wx, car.vz - wz); }   // voda: odpor podľa hĺbky, špliechanie (water.js)

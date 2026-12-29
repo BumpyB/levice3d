@@ -24,8 +24,8 @@ const TRV={ L:13.2, KING:4.5, AXLE:9.3, WR:0.52, HL:6.7, HW:1.32 };
 const TRUCK_ART=0.6;                                            // najväčší povolený lom súpravy (rad) – predok návesu nesmie zasiahnuť kabínu
 const TRUCK_VMAX=21;                                          // 75 km/h – strop naloženého kamióna
 const TRUCK_STYLE=['nano','nano','nano','reefer','cisterna'];  // plachta prevláda
-const TRUCK_PAINT=[0xdad7cf,0xb0181d,0x1d4f9c,0x1f6b3a,0xe6dcbd,0x2e4a63,0xc9761c,0x74777c];
-const TRUCK_CURTAIN=[0xdedbd4,0xb9bec4,0x2f5f96,0x9c2b28,0xe8e4da,0x5d7a55];
+const TRUCK_PAINT=[0xdad7cf,0xb0181d,0x1d4f9c,0x1f6b3a,0xe6dcbd,0x2e4a63,0xc9761c,0x74777c,0xf0efea,0xe0b21e,0x14254f,0x5a1a24,0x1f7a78,0x2c2f34,0x3f8a4a,0x6f9cc4,0xd2491f,0x4b2f6b];
+const TRUCK_CURTAIN=[0xdedbd4,0xb9bec4,0x2f5f96,0x9c2b28,0xe8e4da,0x5d7a55,0xd9a52a,0x1f3a63,0x2c2f34,0xc4642a,0x3f8f8c,0x7c2436];
 const TRUCK_AXLES=[-4.0,-4.8,-5.6];                           // nápravy návesu (podvozok vzadu)
 // náves s rampou: klin od zeme za návesom až nad strechu kabíny (3,9 m), na konci strmší odrazový mostík – auto hráča po ňom vyskočí.
 // z = pozdĺž návesu (0 = stred korby), h = výška vrchu plechu nad zemou; hw = polovičná šírka plochy

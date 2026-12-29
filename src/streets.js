@@ -317,6 +317,7 @@ function* stParkTile(t, B, edge, marks){
       const up=(b.z-a.z)*(d.x-a.x)-(b.x-a.x)*(d.z-a.z)>0, i=put(a.x,a.z), j=put(b.x,b.z), l=put(d.x,d.z); up? B.idx.push(i,j,l) : B.idx.push(i,l,j); };
     for(const f of THREE.ShapeUtils.triangulateShape(P.map(p=>new THREE.Vector2(p.x,p.z)),[])) tri(P[f[0]],P[f[1]],P[f[2]],0);
     groundLiftOver(B,c0,i0);
+    if(pv.bays){ (t.bays||(t.bays=[])).push(...pv.bays.map(b=>({ ...b }))); continue; }      // presne dané státia, čiary si kreslí modul (hrad-park.js)
     const done=[], pd=.1+.24*pkdRnd(c.x,c.z,9), bay=(q,nx,nz)=>{ done.push(q); (t.bays||(t.bays=[])).push({ x:q.x, z:q.z, nx, nz, d:pd }); }, order=P.map((p,i)=>i).sort((i,j)=>Math.hypot(P[(j+1)%n].x-P[j].x,P[(j+1)%n].z-P[j].z)-Math.hypot(P[(i+1)%n].x-P[i].x,P[(i+1)%n].z-P[i].z));
     for(const i of order){ const a=P[i], b=P[(i+1)%n], L=Math.hypot(b.x-a.x,b.z-a.z); if(L<.5) continue; const dx=(b.x-a.x)/L, dz=(b.z-a.z)/L, s=A>0? 1 : -1, nx=-dz*s, nz=dx*s;   // n = dovnútra
       addRibbon(edge,densify([a,b],.1),.09,ROAD_Y,xcH);

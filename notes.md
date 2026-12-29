@@ -2421,3 +2421,54 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Texty:** emoji preč z hlášok, HUD, menu a dotykových tlačidiel; výkričníky preč z hlášok mimo príbehu. Texty hovorené v `misSay` a v príbehu ostali (okrem emoji). Pole `ic` misií a nápis brány pretekov v 3D svete sa nemenili. `scenar.md`: 17 riadkov len bez emoji.
 - **Overené (GPU, 1440 × 810, 1280 × 720 a dotyk 844 × 390):** vstup, tri kroky menu, klávesy menu, jazda, nápoveda 7 vozidiel, stíhačky a pešo, pauza, otázka, skoky, misie MiG-29, titulky, nápisy misií; bez chýb v konzole.
 - **Neoverené:** skutočný telefón, mobil na výšku, odohratá misia príbehu a preteky, prístrojová doska a tutoriál L-39 po zmene štýlu, Firefox.
+
+### 2026-12-29 – Claude Code: online voľná jazda, zrážky medzi hráčmi
+- **Nový `src/mp-hit.js`** (`mph*`, za `mp-npc.js`): každý hráč počíta len svoje vozidlo, druhý je preň pohyblivá prekážka s hmotnosťou z `CAR_MODELS`. `mpCollide` volajú `physWorld` (všetky pozemné vozidlá vrátane BMX a BVP) a `footCollide` (pešo).
+- **Súčasná poloha:** hráč do 50 m sa kreslí tam, kde práve je (`mphPredict`: posledná správa + rýchlosť × jej vek), do 100 m prechod na pôvodné oneskorenie `MP_LAG`. Inak by každý videl inú vzájomnú polohu.
+- **Rana:** kto náraz zistí, pošle druhému jeho zmenu rýchlosti (položka premávky druhu 5, opakuje sa 0,5 s). Kto ho zistil aj sám, správu zahodí (`MPH_SAME`). **Server sa nemenil** (`cleanNpc` položku prepustí), preto `MP_VER` ostal 2; hra bez tohto modulu ju ignoruje.
+- **`R.solid`:** hráči štartujú na tom istom mieste, prekážkou sú pre seba, až keď sa raz vzdialia; po presune a po pauze znova.
+- Preliačené plechy a okná vidia obaja; model druhého hráča sa opraví po jeho presune alebo zmene vozidla. Zrazený hráč pešo spadne a ostatní ho vidia ležať (`MPH_DOWN` v stave).
+- **Obmedzenia:** lietadlá a vrtuľník sa zrážajú len ako prekážka pre autá na zemi (samy náraz nepočítajú), vlak riadený hráčom rieši `trainCollide`; náraz autom neroztočí (hráčovo auto v hre rotáciu od nárazu nemá); škody z nárazov do stien a do premávky ostatní nevidia.
+- **Overené (GPU, dve hry cez miestny server, `/tmp/levice/mp2/zraz.cjs`, `zraz2.cjs`):** spoločný štart, náraz do stojaceho (14 → 4,5 a 8,5 m/s u oboch zhodne), čelný, dobehnutie, jazda vedľa seba bez dotyku, kamión a jeho náves, BMX (pád), chodec, presun dovnútra druhého; hra bez siete. **Neoverené:** skutočné oneskorenie internetu, viac než dvaja hráči naraz, BVP a kombajn, lietadlo na zemi, mobil.
+
+### 2026-12-29 – Claude Code: karta Online v hlavnom menu
+- **Hlavné menu má tri karty:** Príbeh, Voľná jazda, Online. Prepínač Sám / Online z výberu miesta zmizol; prezývka (`#mpBox`) sa tam ukáže, len keď hráč zvolil Online.
+- **`src/menu.js`:** tretí záznam v `MENU.modes` (`key:'online'`), skupina áut `menuConvoy` / `MENU_CONVOY`; `menuChooseMode` volá `mpSet`; šípky chodia po jednej karte. Kto hral naposledy online, má kartu Online predvolenú. Kamera skupín (`C.men`) ráta zvlášť šírku a výšku, aby úzka karta neorezala krajných.
+- **`src/multiplayer.js`:** `mpMenuInit` a `mpSync` už len prezývka. Bez adresy servera (`MP_URL`) sa karta odstráni a ostanú dve.
+- **`levice-3d.html`:** mriežka podľa počtu kariet, výška okien podľa výšky obrazovky; na mobile na výšku je obrázok vľavo a text vpravo, aby bolo naraz vidno všetky tri.
+- **Overené (GPU):** 1440 × 810, 1280 × 720, 1280 × 640, dotyk 844 × 390, 768 × 1024, 390 × 844, 360 × 640 bez posúvania; klávesy, prepnutie online → sám a späť, príbeh sa nepripája, menu bez adresy servera, bez chýb v konzole. **Neoverené:** spojenie so skutočným serverom po tejto zmene, skutočný telefón, Firefox.
+
+### 2026-12-29 – Claude Code: nový model Hummera
+- **`src/hummer.js`:** model podľa dvoch fotiek bieleho auta s orlom. `hummerGeo(scheme)` postaví tvar raz a všetky Hummery ho zdieľajú (jedna sieť na materiál, 14 sietí karosérie, ~14 400 trojuholníkov aj s kolesami; na mobile pneumatiky bez dezénu). Boky sa nad pásom okien skláňajú dnu, okná sú skutočné sklá zapustené do plechu (predtým maľované), pribudli lemy blatníkov, tvarovaná kapota, chrómová maska so 7 otvormi, delený nárazník s hmlovkami, zrkadlá, stierače, strešné okno, dvojité nášľapy, spodok a disky s 8 otvormi.
+- **Schémy:** `eagle` (polep), `yellow`, nová `plain` – farbu celého auta určuje `paint.color`. `stoCar` (`src/story.js`) ju použije pre každý Hummer s inou farbou než bielou; predtým mali čierne autá v príbehu biele boky s orlom.
+- **Odhad:** zadok auta, strešné okno a rezerva na dverách (fotky ukazujú len bok a predok zboku), ŠPZ `LV207HM` je vymyslená.
+- **Overené (GPU):** 9 pohľadov na model, jazda, čierne a biele auto vedľa seba, náraz, vysypané okná a oprava, noc, zaparkovaný pred Deska barom, karta Online v menu; bez chýb v konzole. **Neoverené:** celé misie príbehu, mobil, zima, online.
+
+### 2026-12-29 – Claude Code: viac farieb áut
+- **`CAR_PAINTS` (`src/traffic.js`):** 42 lakov, spoločné pre premávku aj parkoviská (predtým dva zoznamy po 12). Biela, strieborná, sivá a čierna sú v zozname viackrát, aby boli častejšie. Zaparkované auto má farbu podľa miesta, takže je vždy rovnaká.
+- **Hummer a Phantom v premávke** menia farbu pri každom vzniku cez `C.recolor(hex)`; Phantom má vlastný zoznam `PHANTOM_PAINTS`. Biely Hummer s orlom ostáva.
+- **Kamióny:** 18 farieb kabíny a 12 farieb plachty (`src/trucks.js`).
+- **Online (`src/mp-npc.js`):** posiela sa aj farba Hummera a Phantomu; staršia hra ju ignoruje, `MP_VER` sa nemenil.
+- **Nemenené:** autá hráča (farby podľa fotiek), autobusy, polícia, záchranári, autá príbehu a súperi v pretekoch.
+- **Overené (GPU):** 150 vznikov Felicie, Hummera a Phantomu (39, 33 a 8 farieb), prijatie farby Phantomu cez `mpnMake`, snímka všetkých lakov; bez chýb v konzole. **Neoverené:** dve hry naraz online, kamióny a parkoviská na snímke, mobil.
+
+### 2026-12-29 – Claude Code: nový model Phantomu
+- **`src/phantom.js`:** zaoblená karoséria z hladkých plôch namiesto vytiahnutého obrysu. `phantomGeo()` ju spočíta raz a zdieľajú ju všetky Phantomy (11 sietí karosérie, ~23 000 trojuholníkov aj s kolesami, na mobile redšia sieť). Tvar určujú `phantomX` (bok), `phantomSh` (rameno), `phantomRail` (hrana strechy), `phantomEnd` (oblúk čela a zadku), `phantomSpine` (kapota k maske). Okná sú skutočné sklá v chrómovom ráme, bok už nemá textúru, farbu celého auta určuje `paint.color`.
+- **Limuzína z príbehu (`vehLimoKit`, `src/vehicles.js`):** má ten istý tvar, diery v streche kopírujú jej oblúk (`phantomRoofY`).
+- **Predloha:** Phantom VII podľa fotky od používateľa (šedozelený, pohľad spredu zľava): matný kovový kryt masky prechádzajúci na kapotu, hranaté svetlomety a okrúhle hmlovky v chróme, tmavý spodok, chrómová linka po kapote, disky so 7 otvormi. Farba z fotky je v `PHANTOM_PAINTS`, auto v ponuke ostalo čierne.
+- **Odhad:** zadok a pravý bok na fotke nie sú; ŠPZ `LV001RR` je vymyslená.
+- **Overené (GPU):** 9 pohľadov, náraz a vysypané okná, menu, jazda, noc, limuzína, autá príbehu v dvoch farbách, vznik v premávke; bez chýb v konzole. **Neoverené:** celé misie príbehu, mobil, zima, online.
+
+### 2026-12-29 – Claude Code: parkovisko pri Levickom hrade
+- **Nový `src/hrad-park.js`** (`hpk*`) podľa výkresu a fotky od používateľa. Body sú v px výkresu (kríže po 50 m = 370 px), `hpkPt` ich prevedie do sveta; roh hradieb a busta Kittenbergera z výkresu vychádzajú do 2 m od polohy v hre.
+- **Cesta:** OSM way 155885766 dostane os jazdného pruhu z výkresu (`hpkPatchRoads`, pred `buildWorld`) a šírku 6 m bez krajnice (`r.noEdge`, scene.js); posledných ~13 m k rotunde už nevedie (na fotke je tam tráva a kamene). Terén pod plochou vyrovnáva `hpkLevel` (mriežka DMR 8 m).
+- **Státia:** 37 v oblúku; `WORLD.paved` môže mať vlastné `bays`, `stParkTile` ich potom len prevezme. Čiary sú rady žulových kociek (`hpkBuild`), 6 lámp cez `dnInitLamps`, 2 lavičky, záhon s trvalkami (v zime skryté, `hpkSeason` zo `zimSet`), kamene pri rotunde.
+- **Štart „Levice“** je na náhodnom z 37 státí, predkom do uličky (`hpkSpawn`); dlhé a široké vozidlá stoja v uličke. Kamera je v rade státí bližšie (`hpkCam`), inak by bola v korunách aleje.
+- **Odhad:** šírka záhonu a rastliny, tvar lavičiek, výška lámp (tvar pouličných lámp hry), obsadenosť 40 %, vyrovnanie terénu.
+- **Overené (GPU, `/tmp/levice/park/`):** pohľad zhora, od vjazdu, v noci, v zime; prejazd autom od Kittenbergerovej k rotunde bez skokov výšky a chýb. **Neoverené:** mobil, historické misie v tomto mieste.
+
+**2026-12-29 – Claude (Opus 5.6): nový model sanitky**
+- Nový súbor `src/ambulance.js` (pred `rescue.js`): `ambGeo()` pripraví tvar a textúry raz, `ambModel()` z nich poskladá vozidlo. Bok, strecha, nos a zadok sú plochy z profilov `AMB_TOP`, `AMB_CR`, `ambX`, `ambRoof`, `ambNose`, `ambBack`. Polep kreslí `ambSide(g,s)` (každý bok zvlášť, aby text nebol zrkadlový) a `ambMisc` (zadok, kapota, šrafy, svetelný nápis). Asi 19 500 trojuholníkov, na dotykových zariadeniach menej.
+- `src/rescue.js`: `rescueModel('med')` používa `ambModel`, spoločné časti sú v `rescueGlow` a `rescueModelEnd`; hasiči majú pôvodný tvar. `RES_DEF.med` má nové rozmery (hl 3,0, hw 1,02, ht 2,75). Sanitka vracia aj `tail` a `head`.
+- Podľa dvoch fotiek používateľa. Vynechaná značka výrobcu, webová adresa, znak Bratislavy; v okrúhlom znaku je „LEVICE“ (doplnené, nie z fotky) a ŠPZ LV155ZS je vymyslená. Rozmery sú odhad podľa bežnej dodávky.
+- Overené: `node --check`, pohľady zo všetkých strán, náraz a vysypané okná, menu, jazda s majákmi, noc, výjazd k zranenému od príchodu po odchod, bez chýb v konzole. Neoverené: telefón, zima, misie so sanitkou.

@@ -2,8 +2,16 @@
 // Levice 3D – NPC autá: civilné Škody Felicie v náhodných farbách (model policajnej Felicie bez majáka a polepu)
 // jazdia po cestách (graf bez poľných a servisných ciest), v pravom pruhu, náhodne odbočujú; je ich len pár
 const TRAFFIC={ cars:[], G:null, N:6, spawnT:0, ok:false };
-// farby Felicií (sRGB – hra kreslí bez prevodu)
-const TRAFFIC_COLORS=[0xf2f2ee,0xb5161b,0x1d3f8a,0x2a5a35,0xa9adb2,0x1b1c1f,0xd8c23a,0x6a1f2b,0x3c6f9e,0x7d8a5a,0xc8641d,0x4a4f55];
+// laky áut v premávke aj na parkoviskách (sRGB – hra kreslí bez prevodu); bežné farby sú v zozname viackrát, aby boli ulice pestré, ale nie gýčové
+const CAR_PAINTS=[
+  0xf2f2ee,0xf2f2ee,0xe9e6da,0xd8d4c4,0xc9ccd0,0xc9ccd0,0xa9adb2,0xa9adb2,0x8d9299,0x6c7178,0x4a4f55,0x4a4f55,0x2c2f34,0x1b1c1f,0x1b1c1f,      // biela, slonová kosť, strieborná, sivá, čierna
+  0xb5161b,0xd22a22,0x8c1a1f,0x6a1f2b,0x4a1722,0xa8452f,0xc8641d,0xe07a1c,                                // červená, vínová, tehlová, oranžová
+  0xd8c23a,0xe8b820,0xefdf8a,0xb08a3c,0x8a6a45,0x5a4030,0xc4ad86,                                             // žltá, zlatá, hnedá, béžová
+  0x2a5a35,0x1f3f2c,0x3f8a4a,0x7d8a5a,0x9bbf3f,0x8fb8a0,0x1f7a78,0x3fa7a3,                                // zelená, olivová, limetková, mätová, tyrkysová
+  0x1d3f8a,0x14254f,0x2f62c4,0x3c6f9e,0x6f9cc4,0xa9c6dc,                                                      // modrá od tmavej po bledú
+  0x4b2f6b,0x7a4a86,0xc06a86 ];                                                                           // fialová, ružová
+const PHANTOM_PAINTS=[0x0c0c0f,0x0c0c0f,0x6b6f66,0xe6e5df,0x8f979e,0x15254a,0x4a1420,0x16352a,0x5a4636,0x3a2348];
+function carPaintPick(L){ return L[(Math.random()*L.length)|0]; }
 const TRAFFIC_HIDE=new Set(['beaconL','beaconR','lightbar']);
 const TRAFFIC_HL=2.0, TRAFFIC_HW=.85;   // polovica dĺžky / šírky Felicie (kolízie)
 
@@ -13,9 +21,9 @@ function trafficInit(){
   TRAFFIC.G=buildRoadGraph(r=>(RANK[r.hw]??9)<=6, typeof busOneway==='function'? busOneway : null);
   TRAFFIC.N=IS_TOUCH? 7 : 14;   // viac áut, menej autobusov
   for(let i=0;i<TRAFFIC.N;i++) TRAFFIC.cars.push(trafficMakeCar(K, i));
-  // Hummery H2: jazdia len zriedka (biely s orlom, žltý), jeden parkuje pred Deska barom
+  // Hummery H2: jazdia len zriedka (biely s orlom a jednofarebný), jeden parkuje pred Deska barom
   for(const sc of IS_TOUCH? ['eagle'] : ['eagle','yellow']) TRAFFIC.cars.push(trafficMakeHummer(sc));
-  TRAFFIC.cars.push(trafficMakePhantom());   // čierny Rolls-Royce Phantom – najvzácnejší, jediný
+  TRAFFIC.cars.push(trafficMakePhantom());   // Rolls-Royce Phantom – najvzácnejší, jediný
   const sp=hummerDeskaSpot();
   if(sp){ const C=trafficMakeHummer('eagle'); C.park=true; TRAFFIC.cars.push(C);
     Object.assign(C,{ x:sp.x, z:sp.z, h:sp.h, v:0, active:true }); C.y=surfaceH(C.x,C.z,groundH(C.x,C.z)).h; C.g.visible=true; }
@@ -107,7 +115,7 @@ function trafficSpawn(C){
   C.pts.shift(); C.pts[0].c=0; for(let k=1;k<C.pts.length;k++) C.pts[k].c=C.pts[k-1].c+Math.hypot(C.pts[k].x-C.pts[k-1].x,C.pts[k].z-C.pts[k-1].z);
   const P=C.pts[0], Q=C.pts[1]; C.x=P.x; C.z=P.z; C.h=Math.atan2(Q.z-P.z,Q.x-P.x); C.v=C.pts[1].v*.7;
   C.y=roadTopH(C.x,C.z);
-  if(!C.fixed) C.paint.color.setHex(TRAFFIC_COLORS[(Math.random()*TRAFFIC_COLORS.length)|0]);
+  if(C.recolor) C.recolor(carPaintPick(C.phantom? PHANTOM_PAINTS : CAR_PAINTS)); else if(!C.fixed) C.paint.color.setHex(carPaintPick(CAR_PAINTS));      // biely Hummer s orlom ostáva
   dmgRepair(C.g); C.active=true; C.g.visible=true; return true;
 }
 function trafficDespawn(C){ if(C.pkd){ pkdGone(C); return; } mpnDrop(C); C.flat=null; C.crashV=0; C.yo=0; C.active=false; C.g.visible=false; C.pts=null; }

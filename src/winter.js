@@ -13,7 +13,7 @@ const ZIM_NAMES=[['leto','Leto','zelené stromy a tráva'],['zima','Zima','sneh,
 function zimSet(on){
   ZIM.on=LV.zima=!!on; menuMusicSeason(); musicSeason(); try{ localStorage.setItem('levice3dSezona',on? 'zima' : 'leto'); }catch(e){}
   for(const o of ZIM.only) o.visible=ZIM.on;
-  zimTrees(); zimPickSync();
+  zimTrees(); hpkSeason(); zimPickSync();
 }
 function zimPickSync(){ for(const b of document.querySelectorAll('.zimPick button')) b.classList.toggle('sel',(b.dataset.s==='zima')===ZIM.on); }
 function buildZimPick(){   // tlačidlá v hlavnom menu aj pri výbere miesta

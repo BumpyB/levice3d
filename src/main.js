@@ -171,7 +171,7 @@ document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state===
 // (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), letisko pri lietadlách; lietadlá na prahu
 // dráhy v Tekovskom Hrádku. Vozidlo sa presunie hneď – menu ukazuje náhľad okolia.
 const START_PLACES=[
-  { key:'levice', veh:'car', label:'Levice', info:'pri Levickom hrade', at:()=>WORLD.spawn },
+  { key:'levice', veh:'car', label:'Levice', info:'pri Levickom hrade', at:()=>hpkSpawn()||WORLD.spawn },
   { key:'pribeh', veh:'car', label:'Príbeh', info:'misie, postavy a voľby', at:()=>stiSpawn() },   // stanica pri prvom štarte, inak dom hrdinu (story-intro.js)
   { key:'klacany', veh:'car', label:'Hronské Kľačany', info:'pred kostolom', at:()=>klacanySpawn() },
   { key:'starytekov', veh:'car', label:'Starý Tekov', info:'na námestí', at:()=>roadSpawnAt(48.2451624,18.5356582) },
@@ -212,7 +212,7 @@ function setStartPlace(key){
   // na letisku sedíš hneď v lietadle – MiG-29, alebo L-39 Albatros (zdieľajú JET, src/l39.js)
   if(!l39p){ JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG; }
   if(l39p){ if(!l39Start()) placeCar(s.x,s.z,s.h); }   // sedíš v L-39 (auto odloží jetReset); keby stroj nie je, aspoň auto na ploche
-  else { placeCar(s.x,s.z,s.h);
+  else { placeCar(s.x,s.z,s.h); pkdClear(s.x,s.z,5.5);      // zaparkované auto na mieste štartu by hráča vytlačilo – hneď, fyzika beží skôr ako pkdStep
     jetEnable(migp);   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
     // inde sa nelieta: L-39 späť na stojan (inak by ostalo, kde pristálo, alebo schované) – až po
     // vypnutí lietadla, aby l39Pose (píše zdieľané JET.pos) nepresunulo práve lietaný stroj
@@ -369,7 +369,7 @@ function updateCamera(dt){
     if(look.idle>1.1){ look.yaw=((look.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;   // najkratšou cestou späť
       const kk=1-Math.exp(-dt*2.5); look.yaw-=look.yaw*kk; look.pitch-=look.pitch*kk; } }
   // poloha na guli okolo auta (bez rozhliadania presne za autom ako predtým)
-  const R=Math.hypot(dist,hgt)*look.zoom, el=Math.max(.05,Math.min(1.35,Math.atan2(hgt,dist)+look.pitch)), ang=car.h+Math.PI+look.yaw;
+  const R=Math.hypot(dist,hgt)*look.zoom*hpkCam(), el=Math.max(.05,Math.min(1.35,Math.atan2(hgt,dist)+look.pitch)), ang=car.h+Math.PI+look.yaw;
   const tx=car.x+Math.cos(ang)*R*Math.cos(el), ty=cy+R*Math.sin(el), tz=car.z+Math.sin(ang)*R*Math.cos(el);
   const k= look.drag? 1-Math.pow(1e-6,dt) : 1-Math.pow(.0018,dt);   // pri rozhliadaní hneď, inak hladké dobiehanie
   camPos.x+=(tx-camPos.x)*k; camPos.y+=(ty-camPos.y)*k; camPos.z+=(tz-camPos.z)*k;
@@ -708,13 +708,14 @@ async function boot(){
       const all=mergeRegionOsm(got.data);
       const {roadsData,restData}=splitOsm(all);
       mcdPatchRoads(roadsData);      // cesty okolo McDonald's (mcdonald.js)
+      hpkPatchRoads(roadsData);      // parkovisko pri hrade (hrad-park.js)
       WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm');
     }
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     memReleaseData('dem');
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
-    biedLevel(); vinLevel(); hbLevel(); siklosLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
+    biedLevel(); vinLevel(); hbLevel(); siklosLevel(); hpkLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
     roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
     prkPrepare();            // jazierko v Mestskom parku: obrys a hladina (park.js) – po úpravách terénu
@@ -733,6 +734,7 @@ async function boot(){
     kasMark();             // Duklianske kasárne: farby striech z ortofota (barracks.js)
     sportsMark();          // zimný štadión, tribúna, gymnázium A. Vrábla, učiteľský ústav – vlastný model (sports.js)
     namMark();             // Námestie hrdinov: mestský úrad, hotely, Kleinov dom, Ditúria, Kanárik, pošta – vlastný model (namestie.js)
+    hpkMark();             // parkovisko pri Levickom hrade (hrad-park.js)
     mcdMark();             // McDonald's pri pumpe Tesco (mcdonald.js)
     shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotel Rozkvet – vlastný model (shops.js)
     hatMark();             // komplex hotela Atóm pred rekonštrukciou – vlastný model (atom.js)
@@ -768,7 +770,7 @@ async function boot(){
     artStefanikClearTrees();  // čistina okolo sochy M. R. Štefánika v parku (public-art.js)
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
-    varClear(); biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    varClear(); biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); hpkClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     prkClear();                 // Mestský park: jazierko a altánok bez stromov (park.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
@@ -844,6 +846,7 @@ async function boot(){
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
     staticBuild(fntBuild);            // fontána so súsoším anjelov v Kozárovciach (fountain.js)
+    staticBuild(hpkBuild);            // parkovisko pri Levickom hrade: žulové kocky, záhon, lavičky (hrad-park.js)
     staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
     staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)
     staticBuild(grfBuild);            // graffiti (dosa, dyspo, sahr) na panelákoch Vinohrady (graffiti.js)
@@ -900,6 +903,7 @@ async function boot(){
     await bootYield();
     initPower();               // elektrické vedenia (stavajú ich dlaždice)
     setLoad(96,'Staviam mesto okolo auta…');
+    WORLD.spawn=hpkSpawn()||WORLD.spawn;      // parkovisko pri hrade (hrad-park.js)
     await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
     spawnAllPeds();

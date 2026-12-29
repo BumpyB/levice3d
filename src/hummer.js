@@ -1,16 +1,23 @@
 'use strict';
 // Levice 3D – Hummer H2 (procedurálny model): biely s airbrushom (orol, šachovnica, zasnežené hory – podľa fotky)
-// alebo celý žltý. Jeden parkuje pred Deska barom, zopár jazdí ako NPC (src/traffic.js).
+// alebo jednofarebný (žltý, v príbehu tmavý). Jeden parkuje pred Deska barom, zopár jazdí ako NPC (src/traffic.js).
 // Rozmery H2: dĺžka 4,82 m, šírka 2,06 m, výška 2,01 m, rázvor 3,12 m, kolesá ~0,9 m. Predok +z, zem y = 0.
 const HUMMER_L=4.82, HUMMER_W=1.98, HUMMER_WR=.45;
 const HUMMER_AX=[1.6,-1.52];   // nápravy (z)
-// bočný profil karosérie (x = dĺžka od zadku k predku, y = výška), podbehy kolies vyrezané
-function hummerProfile(){
-  const pts=[[-2.40,.62]], arch=(cx)=>{ const r=.6, cy=.45, a0=Math.asin((.62-cy)/r);
-    for(let k=0;k<=14;k++){ const a=Math.PI-a0-(Math.PI-2*a0)*k/14; pts.push([cx+Math.cos(a)*r, cy+Math.sin(a)*r]); } };
-  arch(HUMMER_AX[1]); arch(HUMMER_AX[0]);
-  pts.push([2.38,.62],[2.41,.95],[2.40,1.29],[1.18,1.37],[.80,1.98],[-2.31,2.0],[-2.40,1.94]);
-  return new THREE.Shape(pts.map(p=>new THREE.Vector2(p[0],p[1])));
+// obrys podbehu (z, y) zozadu dopredu: hranatejší oblúk, d = o koľko je väčší ako otvor (lem blatníka)
+function hummerArch(cx, d){
+  const P=[], w=.6+d, h=.6+d*.9; for(let k=0;k<=16;k++){ const a=Math.PI*(1-k/16), c=Math.cos(a), n=Math.sin(a); P.push([cx+Math.sign(c)*Math.pow(Math.abs(c),.72)*w, .42+Math.pow(Math.max(0,n),.72)*h]); }
+  P[0][1]=P[16][1]=.58; return P;
+}
+const HUMMER_BELT=1.40, HUMMER_TOP=1.94;     // pás pod oknami a hrana strechy; nad pásom sa boky skláňajú dnu
+function hummerX(y){ return HUMMER_W/2-Math.max(0,y-HUMMER_BELT)/(HUMMER_TOP-HUMMER_BELT)*.1; }
+const HUMMER_HOOD=[[2.36,1.2],[2.31,1.262],[2.0,1.305],[1.2,HUMMER_BELT]];   // horná hrana blatníka (z, y)
+// bočné okná (z, y); na bielom aute s orlom je zadné zalepené fóliou a z okna zadných dverí ostáva voľné len to pred zobákom
+function hummerWin(scheme){
+  const W=[[[.08,1.46],[1.03,1.46],[.85,1.86],[.08,1.86]]];
+  if(scheme==='eagle') W.push([[-.11,1.49],[-.07,1.49],[-.07,1.86],[-.62,1.86],[-.52,1.8],[-.37,1.745],[-.22,1.69],[-.12,1.6]]);
+  else W.push([[-.92,1.46],[-.08,1.46],[-.08,1.86],[-.92,1.86]],[[-2.22,1.46],[-1.08,1.46],[-1.08,1.86],[-2.22,1.86]]);
+  return W;
 }
 // bok auta na plátne: u = (x+2.45)/4,9, v = y/2,1
 function hummerLiveryTex(scheme){
@@ -18,19 +25,16 @@ function hummerLiveryTex(scheme){
   const cv=texCanvas(W,H,g=>{
     let sd=scheme==='eagle'? 7 : 3; const r=()=>{ sd=(sd*16807)%2147483647; return sd/2147483647; };
     const poly=(P,fill)=>{ g.beginPath(); P.forEach(([x,y],i)=>i? g.lineTo(X(x),Y(y)) : g.moveTo(X(x),Y(y))); g.closePath(); g.fillStyle=fill; g.fill(); };
-    const base=scheme==='yellow'? '#f2c311' : '#f3f3f1';
-    g.fillStyle=base; g.fillRect(0,0,W,H);
-    // okná dverí a zadné bočné okno (tmavé sklo s odleskom)
-    const glass=P=>{ const gr=g.createLinearGradient(0,Y(1.95),0,Y(1.5)); gr.addColorStop(0,'#2b363e'); gr.addColorStop(1,'#11171b'); poly(P,gr);
-      g.save(); g.globalAlpha=.12; poly([[P[0][0]+.1,P[0][1]+.05],[P[0][0]+.3,P[0][1]+.05],[P[0][0]+.55,P[3][1]-.03],[P[0][0]+.35,P[3][1]-.03]],'#fff'); g.restore(); };
-    glass([[.06,1.5],[1.0,1.5],[.74,1.92],[.06,1.92]]);
-    glass([[-.92,1.5],[-.08,1.5],[-.08,1.92],[-.92,1.92]]);
-    if(scheme!=='eagle') glass([[-2.22,1.5],[-1.06,1.5],[-1.06,1.92],[-2.22,1.92]]);
+    g.fillStyle=scheme==='eagle'? '#f3f3f1' : '#fff'; g.fillRect(0,0,W,H);      // bez polepu dá farbu materiál
     // škáry dverí a kľučky
-    g.strokeStyle='rgba(0,0,0,.35)'; g.lineWidth=2;
-    for(const x of [1.04,.0,-.98]){ g.beginPath(); g.moveTo(X(x),Y(1.96)); g.lineTo(X(x),Y(.66)); g.stroke(); }
-    g.fillStyle='rgba(30,30,30,.8)'; for(const x of [.12,-.86]) g.fillRect(X(x),Y(1.4),.2*S,.045*S);
-    if(scheme!=='eagle') return;
+    const seams=()=>{ const line=(P,w,c)=>{ g.strokeStyle=c; g.lineWidth=w; g.beginPath(); P.forEach(([x,y],i)=>i? g.lineTo(X(x),Y(y)) : g.moveTo(X(x),Y(y))); g.stroke(); };
+      const A=hummerArch(HUMMER_AX[1],.15).filter(q=>q[0]>HUMMER_AX[1]+.3);                // zadné dvere sú dole vykrojené okolo blatníka
+      for(const [w,c,o] of [[2.5,'rgba(0,0,0,.5)',0],[1.5,'rgba(255,255,255,.35)',.008]]){
+        line([[1.19+o,1.38],[1.17+o,.66],[.03+o,.66],[.0+o,1.9],[.9+o,1.9],[1.19+o,1.38]],w,c); line([[.0+o,1.9],[-1.0+o,1.9],[-1.0+o,1.12],...A.map(q=>[q[0]+o,q[1]]),[-.72+o,.66],[.03+o,.66]],w,c); }
+      line([[-2.36,1.395],[1.18,1.395]],2,'rgba(0,0,0,.16)'); line([[-.7,.76],[1.16,.76]],2,'rgba(0,0,0,.14)');
+      g.strokeStyle='#101214'; g.lineWidth=7; g.lineJoin='round'; hummerWin(scheme).forEach((P,k)=>{ if(scheme==='eagle' && k) return; g.beginPath(); P.forEach(([x,y],i)=>i? g.lineTo(X(x),Y(y)) : g.moveTo(X(x),Y(y))); g.closePath(); g.stroke(); });   // tesnenie okien
+      if(scheme==='eagle') line([[-.62,1.87],[-.06,1.87],[-.06,1.48]],7,'#101214'); };
+    if(scheme!=='eagle'){ seams(); return; }
     // --- airbrush: zasnežené hory pozdĺž spodku ---
     const ridge=[[-2.41,1.02],[-2.25,1.12],[-2.05,1.0],[-1.8,1.24],[-1.55,1.08],[-1.3,1.16],[-1.0,.98],[-.7,1.02],[-.4,.86],[-.15,.82],[.15,.76],[.5,.94],[.72,.78],[.98,.66]];
     const mg=g.createLinearGradient(0,Y(1.25),0,Y(.62)); mg.addColorStop(0,'#8796b4'); mg.addColorStop(.5,'#5f7196'); mg.addColorStop(1,'#a8b6cf');
@@ -87,84 +91,122 @@ function hummerLiveryTex(scheme){
     g.fillStyle='#111'; g.beginPath(); g.arc(X(-.595),Y(1.655),.019*S,0,Math.PI*2); g.fill();
     g.fillStyle='#fff'; g.beginPath(); g.arc(X(-.585),Y(1.666),.006*S,0,Math.PI*2); g.fill();
     g.fillStyle='#2e1d10'; g.beginPath(); g.moveTo(X(-.72),Y(1.73)); g.quadraticCurveTo(X(-.6),Y(1.735),X(-.5),Y(1.69)); g.lineTo(X(-.55),Y(1.695)); g.quadraticCurveTo(X(-.62),Y(1.71),X(-.72),Y(1.7)); g.closePath(); g.fill();
+    seams();
   });
   const t=new THREE.CanvasTexture(cv); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   t.repeat.set(1/4.9,1/2.1); t.offset.set(2.45/4.9,0);   // UV bočnice = súradnice tvaru v metroch
   return t;
 }
-// bok kolesa (veko valca): vysoká pneumatika (off-road) a malý disk s 8 otvormi podľa fotky – disk ~56 % priemeru
-function hummerRimTex(col){
-  const cv=texCanvas(128,128,g=>{ g.fillStyle='#161617'; g.fillRect(0,0,128,128);
-    g.fillStyle='#202123'; g.beginPath(); g.arc(64,64,63,0,Math.PI*2); g.fill();   // bok pneumatiky
-    g.strokeStyle='rgba(255,255,255,.05)'; g.lineWidth=2; for(const r of [56,47,41]){ g.beginPath(); g.arc(64,64,r,0,Math.PI*2); g.stroke(); }
-    g.fillStyle='#0e0e0f'; g.beginPath(); g.arc(64,64,37.5,0,Math.PI*2); g.fill();   // tieň pri ráfiku
-    g.fillStyle=col; g.beginPath(); g.arc(64,64,36,0,Math.PI*2); g.fill();
-    g.strokeStyle='rgba(0,0,0,.22)'; g.lineWidth=1.5; g.beginPath(); g.arc(64,64,32,0,Math.PI*2); g.stroke();
-    g.fillStyle='#242424'; for(let k=0;k<8;k++){ const a=(k+.5)/8*Math.PI*2; g.save(); g.translate(64+Math.cos(a)*23,64+Math.sin(a)*23); g.rotate(a);
-      g.beginPath(); g.moveTo(-4,-4.5); g.lineTo(4,-6); g.lineTo(4,6); g.lineTo(-4,4.5); g.closePath(); g.fill(); g.restore(); }
-    g.fillStyle='rgba(0,0,0,.18)'; g.beginPath(); g.arc(64,64,14,0,Math.PI*2); g.fill();
-    g.fillStyle=col; g.beginPath(); g.arc(64,64,12.5,0,Math.PI*2); g.fill();   // stredové veko s logom
-    g.strokeStyle='rgba(0,0,0,.3)'; g.lineWidth=2; g.beginPath(); g.arc(64,64,6,.6,Math.PI*2-.2); g.stroke(); });
-  return new THREE.CanvasTexture(cv);
-}
-function buildHummerModel(scheme){
-  const yellow=scheme==='yellow', bodyHex=yellow? 0xf2c311 : 0xf3f3f1;
-  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
-  const paint=new THREE.MeshPhongMaterial({ color:bodyHex, specular:0x555555, shininess:60 });
-  const side=new THREE.MeshPhongMaterial({ map:hummerLiveryTex(scheme), specular:0x555555, shininess:60 });
-  const black=new THREE.MeshLambertMaterial({ color:0x1c1d1f }), dark=new THREE.MeshLambertMaterial({ color:0x2c2e31 });
-  const chrome=new THREE.MeshPhongMaterial({ color:0xc9ced4, specular:0xffffff, shininess:110 });
-  const glassM=new THREE.MeshPhongMaterial({ color:0x162026, specular:0xaab4bc, shininess:120 }); glassM.name='glass';
-  const head=new THREE.MeshPhongMaterial({ color:0xeef3f6, specular:0xffffff, shininess:120, emissive:0xfff4d8, emissiveIntensity:0 });
-  const tail=new THREE.MeshPhongMaterial({ color:0xb3121c, specular:0xff9a9a, shininess:90, emissive:0xff1010, emissiveIntensity:.12 });
-  const amber=new THREE.MeshPhongMaterial({ color:0xff8a00, emissive:0xff7a00, emissiveIntensity:.25 });
-  const box=(w,h,d,mat,x,y,z,par)=>{ const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat); m.position.set(x,y,z); (par||body).add(m); return m; };
-  // karoséria: profil vytiahnutý na šírku, bočnice s polepom (skupina 0), ostatné plochy lak (skupina 1)
-  const geo=new THREE.ExtrudeGeometry(hummerProfile(), { depth:HUMMER_W, bevelEnabled:false, curveSegments:4 });
-  geo.rotateY(-Math.PI/2); geo.translate(HUMMER_W/2,0,0);   // x tvaru → z modelu (predok +z), šírka v x
-  const shell=new THREE.Mesh(geo,[side,paint]); body.add(shell);
-  // čelné a zadné sklo (H2 má takmer zvislé čelné sklo)
-  { const a={y:1.37,z:1.15}, b={y:1.96,z:.82}, len=Math.hypot(b.y-a.y,b.z-a.z);
-    const ws=new THREE.Mesh(new THREE.PlaneGeometry(1.78,len-.06),glassM); ws.position.set(0,(a.y+b.y)/2,(a.z+b.z)/2+.012);
-    ws.rotation.x=-Math.atan2(a.z-b.z,b.y-a.y); body.add(ws); }
-  box(1.62,.46,.02,glassM,0,1.68,-2.405);
-  // predná maska: mriežka so zvislými priečkami, hranaté svetlomety s okrúhlymi svetlami, smerovky
-  box(1.1,.3,.03,black,0,1.12,2.405);
-  for(let k=-3;k<=3;k++) box(.07,.3,.04,yellow? paint : chrome,k*.15,1.12,2.415);
-  for(const s of [-1,1]){ box(.36,.26,.04,black,s*.76,1.12,2.405);
-    const hl=new THREE.Mesh(new THREE.CircleGeometry(.09,16),head); hl.position.set(s*.7,1.12,2.428); body.add(hl);
-    const hl2=new THREE.Mesh(new THREE.CircleGeometry(.06,14),head); hl2.position.set(s*.86,1.12,2.428); body.add(hl2);
-    box(.14,.06,.03,amber,s*.78,.97,2.41);
-    box(.1,.36,.05,tail,s*.93,1.18,-2.415);                                   // zvislé koncové svetlá
-    box(.06,.2,.24,black,s*1.07,1.55,.72);                                    // spätné zrkadlá
-    box(.16,.04,.04,black,s*1.0,1.55,.8);
-    // nášľapné rúry (chróm) medzi kolesami
-    for(const [y,dz] of [[.5,1.05],[.43,.92]]){ const t=new THREE.Mesh(new THREE.CylinderGeometry(.04,.04,2.3,10),chrome); t.rotation.x=Math.PI/2; t.position.set(s*dz,y,.04); body.add(t); }
-    box(.16,.03,2.2,dark,s*.98,.47,.04);
-    // strešné nosiče
-    box(.05,.05,3.0,dark,s*.78,2.03,-.75);
+// tvary sa počítajú raz pre každú schému, všetky Hummery ich zdieľajú
+const HUMMER_GEO=new Map();
+function hummerGeo(scheme){
+  let G=HUMMER_GEO.get(scheme); if(G) return G;
+  const L={}, I=new THREE.Matrix4(), V=THREE.Vector3, put=(k,g,m)=>{ (L[k]=L[k]||[]).push([g,m||I]); };
+  const at=(x,y,z,rx,ry,rz)=>new THREE.Matrix4().compose(new V(x,y,z),new THREE.Quaternion().setFromEuler(new THREE.Euler(rx||0,ry||0,rz||0)),new V(1,1,1));
+  const box=(k,w,h,d,x,y,z,rx,ry,rz)=>put(k,new THREE.BoxGeometry(w,h,d),at(x,y,z,rx,ry,rz));
+  // hranol so skosenými hranami (nárazníky, zrkadlá, maska)
+  const rbox=(k,w,h,d,b,x,y,z,rx,ry,rz)=>{ const a=w/2-b, c=h/2-b, S=new THREE.Shape([[-a,-c],[a,-c],[a,c],[-a,c]].map(p=>new THREE.Vector2(p[0],p[1])));
+    const g=new THREE.ExtrudeGeometry(S,{ depth:d-2*b, bevelEnabled:true, bevelThickness:b, bevelSize:b, bevelSegments:1 }); g.translate(0,0,b-d/2); put(k,g,at(x,y,z,rx,ry,rz)); };
+  const cyl=(k,r,len,x,y,z,rx,rz,n,r2)=>put(k,new THREE.CylinderGeometry(r2===undefined? r : r2,r,len,n||12),at(x,y,z,rx,0,rz));
+  // trojuholníky z bodov natočené lícom k smeru out; uv = (z, y) pre polep
+  const tris=(k,T,out)=>{ const P=[], N=[], U=[], a=new V(), b=new V(), o=new V(...out);
+    for(let i=0;i<T.length;i+=3){ let t=[T[i],T[i+1],T[i+2]]; a.set(...t[1]).sub(b.set(...t[0])); const n=new V(...t[2]).sub(b); n.crossVectors(a,n); if(n.lengthSq()<1e-12) continue; n.normalize(); if(n.dot(o)<0){ n.negate(); t=[t[0],t[2],t[1]]; }
+      for(const v of t){ P.push(...v); N.push(n.x,n.y,n.z); U.push(v[2],v[1]); } }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('normal',new THREE.Float32BufferAttribute(N,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); put(k,g); };
+  const quad=(k,a,b,c,d,out)=>tris(k,[a,b,c,a,c,d],out);
+  const v2=P=>P.map(p=>new THREE.Vector2(p[0],p[1]));
+  const flat=(P,H)=>{ const S=new THREE.Shape(v2(P)); for(const h of H||[]) S.holes.push(new THREE.Path(v2(h))); const g=new THREE.ShapeGeometry(S), p=g.attributes.position, T=[]; for(let i=0;i<g.index.count;i++){ const q=g.index.getX(i); T.push([p.getX(q),p.getY(q)]); } return T; };
+  const win=hummerWin(scheme), W=HUMMER_W/2, B=HUMMER_BELT, TP=HUMMER_TOP, xt=hummerX(TP);
+  // boky: plech po pás, nad ním sklonený rám s vyrezanými oknami, blatníky s vystúpeným lemom
+  const low=flat([[-2.38,.58],...hummerArch(HUMMER_AX[1],0),...hummerArch(HUMMER_AX[0],0),[2.3,.58],...HUMMER_HOOD,[-2.4,B]]), up=flat([[-2.4,B],[1.2,B],[.92,TP],[-2.34,TP]],win);
+  for(const s of [-1,1]){ const o=[s,0,0], on=(q,d)=>[s*(hummerX(q[1])+(d||0)),q[1],q[0]];
+    tris('side',low.map(q=>on(q)),o); tris('side',up.map(q=>on(q)),o);
+    for(const P of win){ tris('glass',flat(P).map(q=>on(q,-.02)),o); const cz=P.reduce((a,q)=>a+q[0],0)/P.length, cy=P.reduce((a,q)=>a+q[1],0)/P.length;
+      P.forEach((q,i)=>{ const n=P[(i+1)%P.length]; quad('black',on(q),on(n),on(n,-.03),on(q,-.03),[0,cy-(q[1]+n[1])/2,cz-(q[0]+n[0])/2]); }); }
+    for(const c of HUMMER_AX){ const a=hummerArch(c,0), m=hummerArch(c,.09), e=hummerArch(c,.13);
+      for(let i=0;i<a.length-1;i++){ const f=(q,x)=>[s*x,q[1],q[0]], j=i+1, dn=[0,.5-(a[i][1]+a[j][1])/2,c-(a[i][0]+a[j][0])/2];
+        quad('side',f(a[i],W+.06),f(a[j],W+.06),f(m[j],W+.06),f(m[i],W+.06),o); quad('side',f(m[i],W+.06),f(m[j],W+.06),f(e[j],W),f(e[i],W),[s*.7,-dn[1],-dn[2]]);
+        quad('black',f(a[i],W+.06),f(a[j],W+.06),f(a[j],.5),f(a[i],.5),dn); }
+      for(const i of [0,16]) quad('black',[s*(W+.06),.58,a[i][0]],[s*(W+.06),.58,m[i][0]],[s*W,.58,e[i][0]],[s*W,.58,a[i][0]],[0,-1,0]); }
+    box('black',.05,.05,3.24,s*(xt+.005),TP+.012,-.71);                                              // čierna odkvapová lišta
+    // kľučky, mriežka za kapotou, háčik kapoty, bočné obrysové svetlo
+    for(const z of [.17,-.84]){ rbox('black',.02,.1,.2,.006,s*W,1.28,z); rbox(scheme==='eagle'? 'black' : 'paint',.03,.045,.16,.008,s*(W+.008),1.285,z); }
+    box('black',.02,.17,.15,s*W,1.26,1.34); for(let k=0;k<4;k++) box('paint',.03,.014,.15,s*W,1.2+k*.04,1.34,s*0,0,s*.4);
+    rbox('black',.05,.13,.045,.01,s*(W+.012),1.23,1.5,.5); rbox('amber',.03,.08,.16,.008,s*(W+.006),1.12,2.2);
+    // zrkadlo na čiernom ramene
+    rbox('black',.05,.2,.05,.01,s*(W+.05),1.42,1.0); box('black',.2,.04,.05,s*(W+.1),1.5,1.0); rbox('chrome',.24,.21,.1,.025,s*(W+.2),1.6,1.0); box('glassS',.19,.16,.01,s*(W+.2),1.6,.947);
+    // dvojité nášľapné rúry s gumou a držiakmi
+    cyl('chrome',.04,1.96,s*1.06,.43,.04,Math.PI/2); cyl('chrome',.032,1.9,s*.95,.5,.04,Math.PI/2); for(const z of [-.45,.52]){ box('chrome',.13,.02,.5,s*1.01,.478,z); box('black',.09,.012,.42,s*1.02,.49,z); }
+    for(const z of [-.8,.04,.88]) box('black',.3,.04,.05,s*.92,.45,z,0,0,s*-.3);
+    // zvislé koncové svetlá: červené, oranžové a biele pole v čiernom ráme
+    rbox('black',.13,.44,.03,.008,s*.88,1.13,-2.405); rbox('tail',.1,.23,.035,.01,s*.88,1.22,-2.42); box('amber',.1,.08,.03,s*.88,1.055,-2.418); box('lens',.1,.07,.03,s*.88,.965,-2.418);
   }
-  // nárazníky, spodok, oranžové obrysové svetlá na streche (vpredu 5, vzadu 3)
-  box(2.0,.3,.16,paint,0,.74,2.45); box(1.9,.14,.14,black,0,.55,2.44);
-  box(2.0,.32,.14,paint,0,.74,-2.44); box(1.9,.12,.12,black,0,.55,-2.43);
-  box(1.6,.3,4.3,black,0,.5,0);
-  for(let k=-2;k<=2;k++) box(.1,.05,.06,amber,k*.22,2.025,.74);
-  for(let k=-1;k<=1;k++) box(.1,.05,.06,amber,k*.22,2.025,-2.28);
-  // rezervné koleso na zadných dverách
-  const tireM=new THREE.MeshLambertMaterial({ color:0x1d1e20 }), rimM=new THREE.MeshLambertMaterial({ map:hummerRimTex(yellow? '#2a2a2a' : '#f2f2f0') });
-  { const sp=new THREE.Mesh(new THREE.CylinderGeometry(.42,.42,.28,22),[tireM,tireM,rimM]); sp.rotation.x=Math.PI/2; sp.position.set(.28,1.12,-2.6); body.add(sp); }
+  // kapota: vyvýšený stred so skosením k blatníkom, vpredu klesá k maske
+  { const X=[[W,0],[.94,.025],[.66,.03],[.58,.08],[0,.095]], K=[.35,1,1,1], p=(i,j,s)=>[s*X[j][0],HUMMER_HOOD[i][1]+X[j][1]*K[i],HUMMER_HOOD[i][0]];
+    for(const s of [-1,1]) for(let i=0;i<3;i++) for(let j=0;j<4;j++) quad('paint',p(i,j,s),p(i+1,j,s),p(i+1,j+1,s),p(i,j+1,s),[0,1,0]);
+    const a=.119; box('black',.56,.03,.3,0,1.415,1.86,a); for(let k=0;k<5;k++) box('chrome',.5,.016,.028,0,1.432-(k-2)*.0066,1.86+(k-2)*.055,a+.35); for(const s of [-1,1]) box('chrome',.025,.03,.3,s*.27,1.425,1.86,a);
+    for(const s of [-1,1]) rbox('paint',.24,.09,.28,.025,s*.76,1.45,1.31,.1); box('black',1.3,.03,.12,0,1.475,1.2); cyl('black',.005,.62,-.84,1.74,1.3,-.25,0,5); }
+  // čelné sklo v čiernom ráme, stierače
+  { const q=(x,t,o)=>[x,B+(TP+.02-B)*t+o*.46,1.2-.28*t+o*.89], n=[0,.46,.89]; quad('black',q(-W,0,0),q(W,0,0),q(xt,1,0),q(-xt,1,0),n); quad('glass',q(-.885,.15,.012),q(.885,.15,.012),q(.82,.93,.012),q(-.82,.93,.012),n);
+    for(const [x,r] of [[.42,.95],[-.3,.95]]) put('black',new THREE.BoxGeometry(.018,.52,.014),new THREE.Matrix4().makeTranslation(x,1.6,1.128).multiply(new THREE.Matrix4().makeRotationX(-.479)).multiply(new THREE.Matrix4().makeRotationZ(r))); }
+  // strecha: mierne klenutá, vpredu čierne strešné okno, oranžové obrysové svetlá
+  { const X=[[xt,TP],[.85,1.985],[.76,2.005],[0,2.025]]; for(const s of [-1,1]) for(let j=0;j<3;j++) quad('paint',[s*X[j][0],X[j][1],.9],[s*X[j+1][0],X[j+1][1],.9],[s*X[j+1][0],X[j+1][1],-2.33],[s*X[j][0],X[j][1],-2.33],[s*.2,1,0]);
+    rbox('black',1.74,.1,.16,.02,0,1.965,.87); rbox('black',1.74,.1,.08,.02,0,1.965,-2.32); box('black',1.1,.02,.78,0,2.022,.28); box('glassS',1.0,.012,.66,0,2.031,.28);
+    for(const x of [-.78,-.24,0,.24,.78]) rbox('amber',.12,.045,.09,.012,x,2.025,.88); for(const x of [-.78,-.16,0,.16,.78]) rbox('amber',.1,.04,.07,.01,x,2.02,-2.31); }
+  // predok: chrómová maska so siedmimi otvormi, svetlomety v chrómových rámoch, spodná mriežka
+  rbox('paint',1.94,.54,.1,.02,0,.965,2.32); rbox('chrome',1.86,.27,.06,.02,0,1.09,2.375); box('black',.93,.19,.02,0,1.09,2.4);
+  for(let k=0;k<8;k++) rbox('chrome',.052,.23,.05,.012,(k-3.5)*.13,1.09,2.41);
+  for(const s of [-1,1]){ box('black',.23,.21,.02,s*.63,1.09,2.4); put('chrome',new THREE.TorusGeometry(.094,.013,6,20),at(s*.63,1.09,2.415)); put('head',new THREE.SphereGeometry(.09,16,4,0,Math.PI*2,0,.7),new THREE.Matrix4().compose(new V(s*.63,1.09,2.35),new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI/2,0,0)),new V(1.5,1,1.5)));
+    rbox('amber',.14,.13,.05,.012,s*.835,1.09,2.395); }
+  box('black',1.04,.14,.05,0,.875,2.375); for(let k=0;k<4;k++) box('chrome',1.0,.01,.02,0,.825+k*.033,2.405);
+  // nárazník: rohové diely s hmlovkami, spodný nosník s ťažnými otvormi, kryt spodku
+  for(const s of [-1,1]){ rbox('paint',.48,.21,.24,.04,s*.77,.845,2.42); cyl('black',.062,.02,s*.68,.845,2.538,Math.PI/2,0,16); cyl('lens',.048,.03,s*.68,.845,2.54,Math.PI/2,0,16);
+    rbox('paint',.12,.2,.36,.03,s*.97,.7,2.36); box('black',.2,.06,.02,s*.46,.66,2.572); rbox('dark',.05,.045,.05,.01,s*.46,.66,2.585); box('black',.3,.08,.3,s*.84,.6,2.28); }
+  rbox('paint',2.02,.2,.2,.045,0,.65,2.475); quad('dark',[-.7,.56,2.54],[.7,.56,2.54],[.55,.4,2.2],[-.55,.4,2.2],[0,-.5,1]); put('plate',new THREE.PlaneGeometry(.52,.112),at(0,.65,2.577));
+  // zadok: dvere so sklom, rezerva na držiaku, nárazník so schodíkom
+  { const n=[0,0,-1]; quad('paint',[-W,.58,-2.38],[W,.58,-2.38],[W,B,-2.4],[-W,B,-2.4],n); quad('paint',[-W,B,-2.4],[W,B,-2.4],[xt,TP,-2.34],[-xt,TP,-2.34],n);
+    const q=(x,y,o)=>[x,y,-2.4+(y-B)*.111-o]; quad('black',q(-.8,1.45,.006),q(.8,1.45,.006),q(.75,1.89,.006),q(-.75,1.89,.006),n); quad('glass',q(-.76,1.48,.014),q(.76,1.48,.014),q(.72,1.86,.014),q(-.72,1.86,.014),n);
+    for(const s of [-1,1]) box('black',.012,.72,.01,s*.79,1.09,-2.397); box('black',1.58,.012,.01,0,1.42,-2.402); rbox('chrome',.05,.14,.04,.01,-.66,1.2,-2.42);
+    rbox('paint',2.04,.26,.26,.045,0,.7,-2.47); box('black',1.3,.02,.18,0,.835,-2.48); box('black',.34,.07,.1,0,.54,-2.5); rbox('dark',.09,.09,.12,.01,0,.5,-2.56); put('plate',new THREE.PlaneGeometry(.52,.112),at(-.47,.98,-2.425,0,Math.PI)); rbox('black',.56,.15,.02,.006,-.47,.98,-2.412);
+    box('black',.1,.5,.12,.28,1.12,-2.45); }
+  // spodok: vnútorné steny podbehov, rám, nápravy, výfuk
+  box('black',1.02,.72,4.7,0,.86,-.02); box('black',1.88,.12,1.86,0,.56,.04); for(const z of [-2.28,2.26]) box('black',1.86,.05,.16,0,.6,z);
+  for(const z of HUMMER_AX){ cyl('black',.05,1.5,0,HUMMER_WR,z,0,Math.PI/2,8); put('black',new THREE.SphereGeometry(.15,10,8),at(z>0? .2 : 0,HUMMER_WR,z)); } cyl('chrome',.035,.3,-.72,.48,-2.5,Math.PI/2,0,10);
+  // koleso (os x, líce +x): vysoká terénna pneumatika s hranatým dezénom, disk s 8 otvormi a veľkou stredovou krytkou
+  const TW=[], RW=[], Q=new THREE.Matrix4().makeRotationZ(-Math.PI/2);
+  { const R=HUMMER_WR-.012, prof=[[.24,-.12],[.262,-.155],[.33,-.168],[.4,-.16],[R-.012,-.14],[R,-.11],[R,.11],[R-.012,.14],[.4,.16],[.33,.168],[.262,.155],[.24,.12]];
+    TW.push([new THREE.LatheGeometry(v2(prof),IS_TOUCH? 20 : 28),Q]); const dk=new THREE.CircleGeometry(.25,20); TW.push([dk,at(.05,0,0,0,Math.PI/2)]);
+    if(!IS_TOUCH) for(let k=0;k<44;k++){ const s=k%2? 1 : -1, a=k/44*Math.PI*2; TW.push([new THREE.BoxGeometry(.13,.03,.036),new THREE.Matrix4().makeRotationX(a).multiply(at(s*.09,HUMMER_WR-.014,0,0,s*.25))]); }
+    RW.push([new THREE.LatheGeometry(v2([[.225,.07],[.24,.15],[.256,.158],[.264,.15],[.262,.12]]),24),Q]);
+    const D=new THREE.Shape(); D.absarc(0,0,.236,0,Math.PI*2); for(let k=0;k<8;k++){ const a=(k+.5)/8*Math.PI*2, f=(r,w)=>new THREE.Vector2(Math.cos(a)*r-Math.sin(a)*w,Math.sin(a)*r+Math.cos(a)*w); D.holes.push(new THREE.Path([f(.125,-.026),f(.195,-.042),f(.195,.042),f(.125,.026)])); }
+    const dg=new THREE.ExtrudeGeometry(D,{ depth:.035, bevelEnabled:false, curveSegments:24 }); RW.push([dg,at(.085,0,0,0,Math.PI/2)]);
+    RW.push([new THREE.CylinderGeometry(.075,.1,.05,20),new THREE.Matrix4().makeTranslation(.142,0,0).multiply(Q)]); RW.push([new THREE.TorusGeometry(.045,.007,5,16,5.2),at(.168,0,0,.55,Math.PI/2)]); }
+  { const m=at(.28,1.12,-2.62,0,Math.PI/2); for(const [g,k] of TW) put('tire',g,m.clone().multiply(k)); for(const [g,k] of RW) put('rim',g,m.clone().multiply(k)); }
+  G={ body:{}, tire:sesMergeGeo(TW), rim:sesMergeGeo(RW) }; for(const k in L) G.body[k]=sesMergeGeo(L[k]);
+  for(const g of [G.tire,G.rim,...Object.values(G.body)]) g.userData.shared=true;
+  HUMMER_GEO.set(scheme,G); return G;
+}
+// scheme: 'eagle' = biely s polepom, 'yellow' = žltý, 'plain' = farbu nastaví paint.color (autá príbehu)
+const HUMMER_TEX=new Map();
+function buildHummerModel(scheme){
+  const eagle=scheme==='eagle', G=hummerGeo(eagle? 'eagle' : 'plain'), tex=(k,f)=>{ let t=HUMMER_TEX.get(k); if(!t) HUMMER_TEX.set(k,t=f()); return t; };
+  const g=new THREE.Group(), body=new THREE.Group(); g.add(body);
+  const P=(c,sp,sh,o)=>new THREE.MeshPhongMaterial(Object.assign({ color:c, specular:sp, shininess:sh },o)), F=c=>new THREE.MeshLambertMaterial({ color:c });
+  const paint=P(scheme==='yellow'? 0xf2c311 : 0xf3f3f1,0x4a4a4a,60), side=P(0xffffff,0x4a4a4a,60,{ map:tex(eagle? 'eagle' : 'plain',()=>hummerLiveryTex(eagle? 'eagle' : 'plain')) }); if(!eagle) side.color=paint.color;   // jedna farba pre celé auto
+  const M={ paint, side, black:F(0x17181a), dark:F(0x3a3d41), chrome:P(0xc6cbd1,0xffffff,110), glass:P(0x1a252c,0xaab4bc,120), glassS:P(0x141b20,0xaab4bc,120), lens:P(0xe4e8ea,0xffffff,110),
+    head:P(0xeef3f6,0xffffff,120,{ emissive:0xfff4d8, emissiveIntensity:0 }), tail:P(0xb3121c,0xff9a9a,90,{ emissive:0xff1010, emissiveIntensity:.12 }), amber:P(0xff8a00,0xffd0a0,80,{ emissive:0xff7a00, emissiveIntensity:.25 }),
+    tire:F(0x1d1e20), rim:P(eagle? 0xf1f1ef : 0xb4b9bf,0x888888,60), plate:new THREE.MeshLambertMaterial({ map:tex('plate',()=>plateTexture('LV207HM')) }) };
+  M.glass.name='glass';
+  for(const k in G.body) body.add(new THREE.Mesh(G.body[k],M[k]));
   // kolesá: uzol natáčania (y) → otáčanie (x), ako modely áut
   const wheels=[], steer=[];
   for(const z of HUMMER_AX) for(const s of [-1,1]){
     const node=new THREE.Group(), spin=new THREE.Group(); node.position.set(s*.86,HUMMER_WR,z); node.add(spin); g.add(node);
-    const t=new THREE.Mesh(new THREE.CylinderGeometry(HUMMER_WR,HUMMER_WR,.33,22),[tireM, s<0? rimM : tireM, s>0? rimM : tireM]); t.rotation.z=Math.PI/2; spin.add(t);
+    for(const k of ['tire','rim']){ const m=new THREE.Mesh(G[k],M[k]); if(s<0) m.rotation.y=Math.PI; spin.add(m); }
     wheels.push(spin); if(z>0) steer.push(node); }
   g.traverse(o=>{ if(o.isMesh) o.castShadow=true; });
-  // bočné okná sú namaľované v polepe (hummerLiveryTex) – pri náraze ich nahradia skryté tabule skla
-  const win=[[[.06,1.5],[1.0,1.5],[.74,1.92],[.06,1.92]],[[-.92,1.5],[-.08,1.5],[-.08,1.92],[-.92,1.92]]]; if(scheme!=='eagle') win.push([[-2.22,1.5],[-1.06,1.5],[-1.06,1.92],[-2.22,1.92]]);
-  for(const s of [-1,1]) dmgPane(body,dmgPaneGeo(win.map(q=>q.map(([z,y])=>[s*(HUMMER_W/2+.012),y,z]))),0x1a2329);
   dmgMark(g,'m',false,wheels);
-  return { g, wheels, steer, paint, tail, head, wr:HUMMER_WR, hl:HUMMER_L/2+.08, hw:1.02 };
+  return { g, wheels, steer, paint, recolor:eagle? null : hex=>paint.color.setHex(hex), tail:M.tail, head:M.head, wr:HUMMER_WR, hl:HUMMER_L/2+.08, hw:1.02 };
 }
 // parkovacie miesto pred Deska barom: okraj cesty pred terasou, auto pozdĺž cesty
 function hummerDeskaSpot(){

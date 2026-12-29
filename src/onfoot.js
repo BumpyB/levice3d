@@ -203,7 +203,7 @@ function footCollide(){
   car.vx*=k; car.vz*=k; physBldCollide(FOOT_R); physTreeCollide(FOOT_R); car.vx/=k; car.vz/=k;
   // NPC vozidlá: postava je ľahká – auto ju odhodí, ona ho zastaví len dotykom
   const ph=CAR.phys, vx0=car.vx, vz0=car.vz; CAR.phys={ mass:.15 };
-  try{ physNpcCollide(); } finally { CAR.phys=ph; }
+  try{ physNpcCollide(); mpCollide(); } finally { CAR.phys=ph; }
   const dv=Math.hypot(car.vx-vx0,car.vz-vz0);
   if(dv>4.5 && F.downT<=0){ F.downT=1.8; F.air=true; F.vy=Math.min(6,dv*.35); const s=Math.min(14,dv)/dv; car.vx=vx0+(car.vx-vx0)*s; car.vz=vz0+(car.vz-vz0)*s;
     showMsg('Zrazilo ťa auto',1200); look.shake=Math.max(look.shake||0,.6); }

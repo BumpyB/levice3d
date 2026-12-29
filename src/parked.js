@@ -6,7 +6,6 @@
    vždy rovnaké (odhad, nie skutočné autá). Scény a vozidlá príbehu si miesto okolo seba uvoľnia cez pkdClear. */
 const PKD_NEAR=70, PKD_LIVE=12, PKD_LIVE_R=26, PKD_CAP=[60,170];      // m: podrobný tvar a tieň; najviac skutočných prekážok a ako ďaleko; miesta v InstancedMesh (blízke, vzdialené)
 const PKD_PICK=[['felicia',.42],['p307',.72],['e46',.94],['m5',1]];    // podiely modelov (súčtovo)
-const PKD_COLORS=[0xf2f2ee,0xa9adb2,0x1b1c1f,0x4a4f55,0xc9ccd0,0x1d3f8a,0xb5161b,0x6a1f2b,0x3c6f9e,0x2a5a35,0x8d9299,0xd8d4c4];
 const PKD={ ok:false, M:{}, cars:new Map(), live:[], shown:[], keep:[], hurt:[], det:{}, gen:0, x:1e9, z:1e9, px:1e9, pz:1e9, lx:1e9, lz:1e9, built:-1, t:0, more:false, draw:false, off:true };
 const _pkM=new THREE.Matrix4(), _pkE=new THREE.Euler(0,0,0,'YXZ'), _pkQ=new THREE.Quaternion(), _pkP=new THREE.Vector3(), _pkS=new THREE.Vector3(1,1,1), _pkC=new THREE.Color();
 
@@ -81,7 +80,7 @@ function pkdPose(C){
 // auto pre státie b = { x, z, nx, nz (od okraja do uličky), d (obsadenosť parkoviska) }; null = státie je prázdne
 function pkdMake(b){
   const id=Math.round(b.x*2)+'_'+Math.round(b.z*2), old=PKD.cars.get(id); if(old) return old; if(pkdRnd(b.x,b.z,1)>b.d) return null;
-  const u=pkdRnd(b.x,b.z,2), key=PKD_PICK.find(p=>u<p[1])[0], hex=PKD_COLORS[pkdRnd(b.x,b.z,3)*PKD_COLORS.length|0], C=new PkdCar(id,key,hex), side=(pkdRnd(b.x,b.z,4)-.5)*.34, deep=(pkdRnd(b.x,b.z,5)-.5)*.3, out=pkdRnd(b.x,b.z,6)<.3? 1 : -1;      // väčšina stojí predkom k okraju
+  const u=pkdRnd(b.x,b.z,2), key=PKD_PICK.find(p=>u<p[1])[0], hex=CAR_PAINTS[pkdRnd(b.x,b.z,3)*CAR_PAINTS.length|0], C=new PkdCar(id,key,hex), side=(pkdRnd(b.x,b.z,4)-.5)*.34, deep=(pkdRnd(b.x,b.z,5)-.5)*.3, out=pkdRnd(b.x,b.z,6)<.3? 1 : -1;      // väčšina stojí predkom k okraju
   C.x=b.x+b.nx*deep-b.nz*side; C.z=b.z+b.nz*deep+b.nx*side; C.h=Math.atan2(b.nz*out,b.nx*out)+(pkdRnd(b.x,b.z,7)-.5)*.07;
   if(!pkdGround(C) || !pkdFree(C.x,C.z,C.h,C.hl,C.hw)) return null; pkdPose(C); PKD.cars.set(id,C); return C;
 }

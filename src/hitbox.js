@@ -91,7 +91,7 @@ function hbxBldName(x,z){
 }
 function hbxVehName(kinds,x,z){ let best=null, bd=1e9; for(const b of hbxVehicles()){ if(!kinds.includes(b.kind)) continue; const d=Math.hypot(b.x-x,b.z-z); if(d<bd){ bd=d; best=b; } } return best? best.kind+(best.vis? '' : ' (NEVIDITEĽNÉ)')+' ['+best.x.toFixed(1)+', '+best.z.toFixed(1)+', y '+best.y.toFixed(1)+']' : kinds[0]; }
 const HBX_FN={ physBldCollide:(x,z)=>hbxBldName(x,z), physTreeCollide:()=>'strom', fntCollide:()=>'fontána', trafficCollide:(x,z)=>hbxVehName(['auto'],x,z), farmCollide:(x,z)=>hbxVehName(['poľný stroj'],x,z),
-  truckCollide:(x,z)=>hbxVehName(['kamión'],x,z), busCollide:(x,z)=>hbxVehName(['autobus'],x,z), trainCollide:(x,z)=>hbxVehName(['vlak'],x,z), rescueCollide:(x,z)=>hbxVehName(['záchranári','vrak'],x,z), footLeftCollide:()=>'opustené auto',
+  truckCollide:(x,z)=>hbxVehName(['kamión'],x,z), busCollide:(x,z)=>hbxVehName(['autobus'],x,z), mpCollide:()=>'iný hráč', trainCollide:(x,z)=>hbxVehName(['vlak'],x,z), rescueCollide:(x,z)=>hbxVehName(['záchranári','vrak'],x,z), footLeftCollide:()=>'opustené auto',
   policeBump:(x,z)=>hbxVehName(['polícia'],x,z), updateParkedPolice:()=>'odstavená polícia', raceTrapsUpdate:()=>'radar (preteky)', knockHit:()=>'zrazená lampa / tabuľa / strom', carKerbs:()=>'obrubník', waterCarTick:()=>'voda' };
 function hbxWrap(){
   const W=HBX.wrap={};

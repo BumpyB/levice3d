@@ -39,14 +39,13 @@ function vehPoliceKit(){
 }
 // limuzína z príbehu: strieborná, v streche diery po brokoch a guľkách (strieľalo sa z nej na pytlačke)
 function vehLimoKit(){
-  const M=buildPhantomModel(); M.paint.color.setHex(0x8f979e); M.g.traverse(o=>{ if(o.isMesh && Array.isArray(o.material)) o.material=o.material.map(m=>{ if(!m.map) return m; const n=m.clone(); n.color.setHex(0xdfe6ec); return n; }); });
+  const M=buildPhantomModel(); M.paint.color.setHex(0x8f979e);
   const tex=new THREE.CanvasTexture(texCanvas(256,256,(g,w,h)=>{ g.clearRect(0,0,w,h); let seed=7; const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
     const hole=(x,y,r)=>{ const gr=g.createRadialGradient(x,y,r*.5,x,y,r*2.1); gr.addColorStop(0,'rgba(30,30,32,.95)'); gr.addColorStop(.35,'rgba(225,228,230,.95)'); gr.addColorStop(.7,'rgba(120,124,128,.65)'); gr.addColorStop(1,'rgba(120,124,128,0)'); g.fillStyle=gr; g.beginPath(); g.arc(x,y,r*2.1,0,7); g.fill();
       g.fillStyle='#050506'; g.beginPath(); for(let i=0;i<9;i++){ const a=i/9*2*Math.PI, q=r*(.72+rnd()*.5); g.lineTo(x+Math.cos(a)*q,y+Math.sin(a)*q); } g.fill(); g.strokeStyle='rgba(60,62,64,.8)'; g.lineWidth=1.6; for(let i=0;i<4;i++){ const a=rnd()*7; g.beginPath(); g.moveTo(x+Math.cos(a)*r,y+Math.sin(a)*r); g.lineTo(x+Math.cos(a)*r*(2+rnd()*1.6),y+Math.sin(a)*r*(2+rnd()*1.6)); g.stroke(); } };
     for(const [x,y,r] of [[70,60,11],[118,96,9],[160,70,12],[92,150,10],[178,168,11],[134,196,8],[205,112,9],[52,206,10]]) hole(x,y,r); for(let i=0;i<34;i++) hole(150+(rnd()-.5)*110,130+(rnd()-.5)*110,2.2+rnd()*1.6); }));
-  const d=new THREE.Mesh(new THREE.PlaneGeometry(1.35,1.35),new THREE.MeshLambertMaterial({ map:tex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4 })); d.rotation.x=-Math.PI/2; d.rotation.z=.2; d.renderOrder=2;
-  // výška strechy podľa modelu (najvyšší bod karosérie nad stredom auta)
-  M.g.updateMatrixWorld(true); const rc=new THREE.Raycaster(new THREE.Vector3(M.g.position.x,M.g.position.y+4,M.g.position.z-.45),new THREE.Vector3(0,-1,0)), hit=rc.intersectObject(M.g,true)[0]; d.position.set(0,(hit? hit.point.y-M.g.position.y : 1.66)+.012,-.45); M.g.add(d);
+  const dg=new THREE.PlaneGeometry(1.25,1.35,12,12); dg.rotateX(-Math.PI/2); { const p=dg.attributes.position; for(let i=0;i<p.count;i++){ const x=p.getX(i), z=p.getZ(i)-.45; p.setXYZ(i,x,phantomRoofY(x,z)+.006,z); } dg.computeVertexNormals(); }      // diery kopírujú oblúk strechy
+  const d=new THREE.Mesh(dg,new THREE.MeshLambertMaterial({ map:tex, transparent:true, depthWrite:false, polygonOffset:true, polygonOffsetFactor:-4, polygonOffsetUnits:-4 })); d.renderOrder=2; M.g.add(d);
   const K=vehPlainKit(M,{ cam:1.1 }); K.group.name='limo'; return K;
 }
 
