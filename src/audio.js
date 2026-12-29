@@ -7,11 +7,11 @@ class EngineGen{
   constructor(sr){ this.sr=sr; this.ph=0; this.rpm=800; this.load=0; this.tr=800; this.tl=0; this.seed=987654321;
     this.nz=0; this.nzLp=0; this.dcx=0; this.dcy=0; this.lp=0; this.boost=0; this.tph=0; this.bov=0; this.p=null; this.res=[]; this.banks={}; this.W=null; }
   rnd(){ this.seed=(this.seed*1664525+1013904223)>>>0; return this.seed/4294967296; }
-  set(rpm,load){ const p=this.p; this.tr= p && p.rpmScale && !(p.sample && this.W)? (p.sIdle||p.idle)+(rpm-p.idle)*p.rpmScale : rpm; this.tl=load; }
+  set(rpm,load,trk){ this.tkT=trk||0; const p=this.p; this.tr= p && p.rpmScale && !(p.sample && this.W)? (p.sIdle||p.idle)+(rpm-p.idle)*p.rpmScale : rpm; this.tl=load; }
   // tabuľky pracovného cyklu (720° kľuky = 2 otáčky, L vzoriek) podľa otáčok, vyrezané z nahrávky v uhle kľuky
   // a spriemerované (LEVICE_ENGINE_M5 / LEVICE_ENGINE_P307); prehráva ich virtuálna kľuka – susedné tabuľky sú
   // zarovnané v uhle, takže prelínanie podľa otáčok je plynulé; navyše kolísanie zážihov, hukot sania, prskanie po pustení plynu
-  setTables(d){ const tb={ L:d.L, rpm:d.rpm, tab:d.tab, N:d.rpm.length }; this.banks[d.name||'m5']=tb;
+  setTables(d){ const tb={ L:d.L, rpm:d.rpm, tab:d.tab, N:d.rpm.length, nz:d.nz||null }; this.banks[d.name||'m5']=tb;
     if(this.p && this.p.sample===(d.name||'m5')) this.W=tb;
     if(this.th==null){ this.th=0; this.jg=1; this.jt=1; this.fi=0;
       this.y1=0; this.y2=0; this.h1=0; this.h2=0; this.n1=0; this.n2=0; this.pop=0; this.popT=0; this.popLp=0; this.hiLoad=0; } }
@@ -25,6 +25,7 @@ class EngineGen{
     const soft=Math.max(0,Math.min(1,(r0-5500)/2800)), kh=1-Math.exp(-2*Math.PI*(7000-5100*soft)/sr);   // nad 5500 ot.: tlmí ostré pásmo, hlasitosť už nerastie
     const roar=(p.roar||0)*ld*Math.min(1,r0/(p.max||7000))*(1-.5*soft), gOut=(p.wOut||1)*(.5+.5*wet)*(.8+.2*Math.min(1,r0/(p.max||7000)))*(1-.22*soft);
     this.hiLoad= ld>.6 && r0>3500? 1.2 : Math.max(0,this.hiLoad-n/sr);
+    const bed= p.bed? W.nz : null;
     for(let i=0;i<n;i++){
       this.rpm+=(this.tr-this.rpm)*this.kS; this.load+=(this.tl-this.load)*this.kL;
       this.th+=this.rpm/60/sr; if(this.th>=2) this.th-=2;
@@ -46,8 +47,22 @@ class EngineGen{
       if(p.tw){ this.boost+=(ld*Math.min(1,r0/(p.max*.7))-this.boost)*this.kB; if(this.load<.25 && this.boost>.45){ this.bov=this.boost; this.boost=0; }
         this.tph+=(2600+5200*this.boost)/sr; if(this.tph>1) this.tph-=1; s+=Math.sin(this.tph*6.2832)*p.tw*this.boost*this.boost;
         if(this.bov>.002){ s+=this.n2*this.bov*(p.bov||0); this.bov*=this.kV; } }
+      if(bed) s+=this.bedStep(bed,p,ld,r0);
       out[i]=s*gOut;
     }
+  }
+  // hlukové lôžko (slučka šumu s nameranou farbou, pulzuje so zážihmi V6) a rachot pásov: články dopadajú na kladky podľa rýchlosti tk (m/s)
+  bedStep(B,p,ld,r0){
+    if(this.bp==null){ this.bp=0; this.bw=0; this.bwT=0; this.tk=0; this.tp=0; this.tx=0; this.t1=0; this.t2=0; this.t3=0; this.t4=0; }
+    const sr=this.sr, n=B.length; this.bp+=.8+.25*r0/(p.max||2400); if(this.bp>=n) this.bp-=n; const k=this.bp|0, v=B[k]+(B[k+1<n? k+1 : 0]-B[k])*(this.bp-k);
+    if(this.rnd()<14/sr) this.bwT=this.rnd()*2-1; this.bw+=(this.bwT-this.bw)*20/sr;
+    const z0=.5+.5*Math.cos(18.849556*this.th);   // hluk zaznie hlavne pri zážihu, medzi zážihmi skoro stíchne
+    let s=v*p.bed*(.4+.6*ld)*(.45+.55*Math.min(1,r0/(p.max||2400)))*(1+.15*this.bw)*(.18+1.9*z0*z0*z0*(1+.25*Math.cos(9.424778*this.th)));
+    this.tk+=((this.tkT||0)-this.tk)*8/sr;
+    if(p.trk && this.tk>.3){ this.tp+=this.tk/.15/sr; let x=0; if(this.tp>=1){ this.tp-=1; const a=this.rnd(); x=.25+.75*a*a*a; }
+      const y=1.86*this.t1-.93*this.t2+x, z=1.72*this.t3-.86*this.t4+x*.8; this.t2=this.t1; this.t1=y; this.t4=this.t3; this.t3=z;
+      s+=((y-this.tx)*.6+z*.25)*p.trk*Math.min(1,this.tk/9); this.tx=y; }
+    return s;
   }
   setProfile(p){
     this.p=p; const sr=this.sr;
@@ -118,7 +133,7 @@ async function initEngineSound(){
     const src=EngineGen.toString()+`
 class EngineProc extends AudioWorkletProcessor{
   constructor(){ super(); this.g=new EngineGen(sampleRate);
-    this.port.onmessage=e=>{ const d=e.data; if(d.tables) this.g.setTables(d.tables); if(d.profile) this.g.setProfile(d.profile); if(d.rpm!=null) this.g.set(d.rpm,d.load); }; }
+    this.port.onmessage=e=>{ const d=e.data; if(d.tables) this.g.setTables(d.tables); if(d.profile) this.g.setProfile(d.profile); if(d.rpm!=null) this.g.set(d.rpm,d.load,d.trk); }; }
   process(inp,out){ const ch=out[0][0]; if(ch) this.g.render(ch,ch.length); return true; }
 }
 registerProcessor('engine-gen',EngineProc);`;
@@ -136,7 +151,7 @@ registerProcessor('engine-gen',EngineProc);`;
     const g=new EngineGen(c.sampleRate), sp=c.createScriptProcessor(1024,1,1);
     sp.onaudioprocess=ev=>{ const o=ev.outputBuffer.getChannelData(0); g.render(o,o.length); };
     sp.connect(engineEq(c));
-    audio.eng={ send:m=>{ if(m.tables) g.setTables(m.tables); if(m.profile) g.setProfile(m.profile); if(m.rpm!=null) g.set(m.rpm,m.load); }, profile:null };
+    audio.eng={ send:m=>{ if(m.tables) g.setTables(m.tables); if(m.profile) g.setProfile(m.profile); if(m.rpm!=null) g.set(m.rpm,m.load,m.trk); }, profile:null };
     for(const [nm,srcObj] of ENGINE_BANKS()){
       const tb=engineTables(nm,srcObj); if(tb) g.setTables(tb);
     }
@@ -326,7 +341,7 @@ function updateEngine(){
   const load= state!=='drive'? 0 : NITRO.active? 1 : up? .85-.45*TRANS.cruise : down&&fwd<.5? .55 : 0;   // ustálená rýchlosť = polovičný plyn
   if(audio.eng){
     if(audio.eng.profile!==P){ audio.eng.profile=P; evcReady(P); audio.eng.send({ profile:P }); if(audio.engEq) audio.engEq.gain.value=P.bassDb||0; }
-    audio.eng.send({ rpm, load:Math.max(load, P.minLoad||0) });
+    audio.eng.send({ rpm, load:Math.max(load, P.minLoad||0), trk: P.trk && !car.swim? Math.hypot(car.vx,car.vz) : 0 });   // trk: rýchlosť pásov, na vode nerachocú
   }
   const g= state==='drive'&&!audio.muted&&!mute? P.vol*(.7+.3*Math.max(load, P.minLoad||0)) : 0;
   audio.engGain.gain.setTargetAtTime(g,audio.ctx.currentTime,.08);

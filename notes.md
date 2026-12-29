@@ -2576,3 +2576,10 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 ### 2026-12-29 – Claude Code (postava Magián)
 - `HERO_LOOKS` má šiestu postavu `magian` (`ACT_MAGI`, `actMagi`, `actCamoLeg` v `src/actors.js`): olivové tričko, široké mestské maskáče (farby vrcholov, bez textúry), vysoké topánky s bielymi šnúrkami, holá hlava bez okuliarov, svetlá pokožka, hodinky. Z fotky je len štýl oblečenia; tvár a tetovanie nie, na tričku je dvojkríž v kruhu v tvare zo štátneho znaku, nápis z fotky je vynechaný.
 - Overené (GPU): menu a hráč pešo spredu, zboku a zblízka. Online ho hráč so staršou verziou uvidí ako Beťára.
+
+### 2026-12-29 – Claude Code (nový zvuk motora BVP)
+- Motor `bv6` už nie je odvodený zo Zetora. Sila tónov podľa otáčok (`EVC_ORD`) a farba hluku (`EVC_BED`) v `src/engine-voices.js` sú zmerané z videa „That Sound! BWP Roaring Like a Beast“ (Sounds of Engines, YouTube, bez uvedenej licencie); samotná nahrávka v hre ani v repozitári nie je. Tabuľky počíta `evcOrdTables` pri prvom použití (~0,1 s).
+- `EngineGen.bedStep` v `src/audio.js`: hlukové lôžko (`bed`) a rachot pásov podľa rýchlosti (`trk`, na vode ticho). Ostatné motory tieto polia nemajú, ich zvuk sa nemenil.
+- Odhad: voľnobeh (video ho nemá, najnižšie asi 1100 ot.), rád 1,5 pod 1900 ot. a celý rachot pásov.
+- Po pripomienke používateľa („je tam šum“) je hluk nad 1 kHz stíšený (vo videu ide o vietor a šum mikrofónu) a pulzuje so zážihmi; stredy nesú vyššie rády motora (od 9 vyššie odhad). Farba nad 1 kHz sa preto od videa zámerne líši.
+- Overené: v hre jazda s BVP a prepnutie vozidiel bez chýb. Sluchom posúdi používateľ.

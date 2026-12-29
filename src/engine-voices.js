@@ -17,10 +17,14 @@ const EVC={
   d6:{ src:'p307', cyl:[1,.93,.98,.9,1,.92], form:.42, tilt:1, L:2048, p:{ idle:550, max:2200, vol:.19, wOut:1.15, roar:.06, pops:0, tw:.03, bov:.4, minLoad:.3 } },     // ťahač
   d6b:{ src:'p307', cyl:[1,.97,.99,.96,1,.97], form:.55, tilt:-2, L:2048, p:{ idle:600, max:2300, vol:.17, wOut:1.1, roar:.08, pops:0, tw:.016, bov:.25, minLoad:.25 } },   // autobus: motor vzadu, tlmenejší
   d6f:{ src:'zet', cyl:[1,.84,.95,.8,1,.86], form:.66, tilt:1.5, L:2048, p:{ idle:600, max:2400, vol:.18, wOut:1.2, roar:.07, pops:0, minLoad:.4, bassDb:-5 } },       // hasičská cisterna
-  bv6:{ src:'zet', cyl:[1,.62,.9,.7,1,.58], form:.52, tilt:3, L:2048, p:{ idle:700, max:2400, vol:.21, wOut:1.3, roar:.16, pops:0, tw:.02, minLoad:.45, bassDb:-3 } },   // BVP: hrubý V6 takmer bez tlmiča
+  bv6:{ ord:'BVP', L:2048, cyl:[1,1,1,1,1,1], p:{ idle:700, max:2400, vol:.17, wOut:1.25, roar:0, pops:0, minLoad:.45, bed:.1, trk:.05 } },   // BVP: namerané z nahrávky BVP v teréne (EVC_ORD, EVC_BED)
   k6:{ src:'zet', cyl:[1,.94,.98,.92,1,.95], form:1.08, tilt:0, L:2048, p:{ idle:900, max:2300, vol:.18, wOut:1.4, roar:.1, pops:0, minLoad:.5, bassDb:-8 } }            // kombajn
 };
 for(const k in EVC) ENGINE_PROFILES[k]=Object.assign({ cyl:EVC[k].cyl.length, sample:k, voice:k, res:[], noiseT:.01, noiseLp:1500, pops:0 }, EVC[k].p);
+/* Sila tónov motora BVP v dB podľa otáčok a rádu kľuky (1,5 = jeden rad valcov V6, 3 = zážihy) a farba hluku po oktávach od 63 Hz. Zmerané z videa
+   „That Sound! BWP Roaring Like a Beast“ (Sounds of Engines, YouTube); samotná nahrávka v hre nie je. Voľnobeh (pod 1100 ot.) a rád 1,5 pod 1900 ot. aj rády od 9 vyššie sú odhad. */
+const EVC_ORD={ BVP:{ o:[1.5,3,4.5,6,7.5,9,12,15,18,24,30,36], r:[[700,-13,-7,-13,-6,-16,-12,-16,-19,-20,-22,-24,-26],[1200,-14,-6,-15,-8,-20,-16,-20,-22,-23,-25,-27,-30],[1850,-13,-2,-11,-15,-19,-20,-23,-25,-26,-28,-31,-34],[2100,-12,-2,-14,-17,-22,-21,-24,-26,-27,-30,-33,-36],[2560,-7,-5,-14,-20,-24,-23,-26,-28,-30,-33,-36,-39]] } };
+const EVC_BED={ BVP:[-15,-15,-12,-12,-17,-24,-34,-46] };   // nad 1 kHz stíšené oproti videu: tam je to vietor, prach a šum mikrofónu, nie motor
 const EVC_SRC={ env:{}, F0:20, N:112 };                 // obálky nahrávok: 112 pásiem po 1/12 oktávy od 20 Hz (do ~12 kHz)
 
 // rýchla Fourierova transformácia na mieste, dĺžka mocnina dvoch
@@ -37,9 +41,22 @@ function evcEnvelope(name){
     E.push(e); });
   return EVC_SRC.env[name]={ rpm:d.rpm, E };
 }
+// tabuľky motora z nameraných rádov a slučka hluku s nameranou farbou (dĺžka mocnina dvoch, preto na seba nadväzuje bez cvaknutia)
+function evcOrdTables(key){
+  const V=EVC[key], D=EVC_ORD[V.ord], L=V.L, P=V.p, n=12, rpm=Array.from({length:n},(_,i)=>P.idle+(P.max-P.idle)*i/(n-1)), tab=new Float32Array(n*L);
+  rpm.forEach((r,i)=>{
+    let j=0; while(j<D.r.length-2 && D.r[j+1][0]<r) j++; const a=D.r[j], b=D.r[j+1], w=(r-a[0])/(b[0]-a[0]); let s2=0;
+    D.o.forEach((o,q)=>{ const A=Math.pow(10,(a[q+1]+(b[q+1]-a[q+1])*w)/20), k=o*2, ph=.05*k*k; for(let m=0;m<L;m++) tab[i*L+m]+=A*Math.cos(2*Math.PI*k*m/L-ph); });
+    for(let m=0;m<L;m++) s2+=tab[i*L+m]**2; const g=.27*(.75+.25*i/(n-1))/Math.sqrt(s2/L); for(let m=0;m<L;m++) tab[i*L+m]=Math.tanh(tab[i*L+m]*g*1.3);
+  });
+  const N=131072, sr=audio.ctx? audio.ctx.sampleRate : 48000, B=EVC_BED[V.ord], re=new Float64Array(N), im=new Float64Array(N), nz=new Float32Array(N); let s2=0;
+  for(let k=1;k<N/2;k++){ const f=k*sr/N; if(f<40||f>14000) continue; const x=Math.max(0,Math.min(B.length-1.001,Math.log2(f/63))), q=x|0, A=Math.pow(10,(B[q]+(B[q+1]-B[q])*(x-q))/20)/Math.sqrt(f), p=Math.random()*6.283185; re[k]=re[N-k]=A*Math.cos(p); im[k]=A*Math.sin(p); im[N-k]=-im[k]; }
+  evcFft(re,im); for(let k=0;k<N;k++) s2+=re[k]*re[k]; const g=1/Math.sqrt(s2/N); for(let k=0;k<N;k++) nz[k]=re[k]*g;
+  return { name:key, L, rpm, tab, nz };
+}
 // tabuľky odvodeného motora v rovnakom tvare ako z nahrávky
 function evcTables(key){
-  const V=EVC[key], S=evcEnvelope(V.src); if(!S) return null;
+  const V=EVC[key]; if(V.ord) return evcOrdTables(key); const S=evcEnvelope(V.src); if(!S) return null;
   const L=V.L||1024, P=V.p, N=V.cyl.length, n=Math.min(34,Math.max(12,Math.round((P.max-P.idle)/160))), rpm=Array.from({length:n},(_,i)=>P.idle+(P.max-P.idle)*i/(n-1)), tab=new Float32Array(n*L), nb=EVC_SRC.N, H=L/2;
   // budenie: každý valec zapáli vo svojom uhle svojou silou
   const xr=new Float64Array(H), xi=new Float64Array(H); for(let k=1;k<H;k++) for(let c=0;c<N;c++){ const a=-2*Math.PI*k*c/N; xr[k]+=V.cyl[c]*Math.cos(a)/N; xi[k]+=V.cyl[c]*Math.sin(a)/N; }
