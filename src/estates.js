@@ -7,7 +7,7 @@
 //  • Schodiskové veže: výstupky na pôdoryse OSM (3 × 2 m), podľa fotiek prečnievajú asi 2,6 m nad strechu.
 //  • Varadero (Hlboká 34): pôdorys OSM, výška LLS, strecha, terasa so stolmi a živý plot z ortofota; fasáda a nápis sú ODHAD.
 const EST={ D:null, gone:null, add:0, groups:0, towers:0, top:2.6, c:new THREE.Color(), c2:new THREE.Color() };
-function estData(){ if(!EST.D){ EST.D=window.LEVICE_ESTATES||{ gone:[], lv:{}, kind:{}, add:[] }; EST.gone=new Set(EST.D.gone.map(String)); } return EST.D; }
+function estData(){ if(!EST.D){ EST.D=window.LEVICE_ESTATES||{ gone:[], lv:{}, kind:{}, add:[] }; EST.gone=new Set(EST.D.gone.map(String).concat(KPX_LLS)); } return EST.D; }
 function estGone(id){ estData(); return EST.gone.has(String(id)); }
 // pred priradením LLS (buildWorld): vyhodí zbúrané budovy, opraví typy, pridá budovy s átriom
 function estPatchOsm(L){ const D=estData();

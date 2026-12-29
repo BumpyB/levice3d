@@ -109,8 +109,8 @@ function bvpFire(W, onAim){
   else{ armsFire({ x:_bvB.x, y:_bvB.y, z:_bvB.z, d:_bvC, v:W.v, dmg:W.dmg, blast:W.blast, spr:W.spr, life:2.6, col:B.w? 0xffe0a0 : 0xff9a50, len:B.w? 9 : 16 }); armsSound(B.w? 'mg' : 'cannon',car.x,car.z,1); if(!B.w){ B.rec=1; look.shake=Math.max(look.shake||0,.12); } }
   armsFlash(_bvB.x,_bvB.y,_bvB.z,B.w===1? .8 : 2,.05); footPanic(car.x,car.z,60); armsAlarm(B.w===1? .12 : 1);
 }
-// ozbrojená výtržnosť v meste: po chvíli príde polícia (mimo misií, ktoré si políciu riadia samy)
-function armsAlarm(k){ if(POLICE.on || ARMS.noAlarm || HIST_ON()) return; BVP.alarm+=k; if(BVP.alarm>6){ BVP.alarm=0; startPolice(); } }
+// ozbrojená výtržnosť: v meste ju po piatich výstreloch ohlási vysielačka (police-radio.js), inde po chvíli príde polícia (mimo misií, ktoré si políciu riadia samy)
+function armsAlarm(k){ if(prdShot()) return; if(POLICE.on || ARMS.noAlarm || HIST_ON()) return; BVP.alarm+=k; if(BVP.alarm>6){ BVP.alarm=0; startPolice(); } }
 function bvpWeapon(d){ const B=BVP; B.w= typeof d==='string'? Math.max(0,Math.min(2,+d)) : (B.w+d+3)%3; B.rel=B.am[B.w]>0? 0 : B.relT[B.w]; showMsg(BVP_W[B.w].i+' '+BVP_W[B.w].n,900); }
 
 /* ---------- mierenie myšou vo vozidle so zbraňou (BVP, vrtuľník) ---------- */

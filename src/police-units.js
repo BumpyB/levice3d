@@ -2,7 +2,7 @@
 // Levice 3D – policajné hliadky: vznik, jazda, siréna, prepustenie pri kostole
 // hráč na ceste pri Kostole sv. Michala, za ním odstavená policajná Felicia s majákom
 function releaseAtChurch(){
-  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
+  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0';
   // slepý koniec ulice Sv. Michala (obratisko pri stanici, pod kostolom); auto otočené von z obratiska
   let ex, ez, h;
   const ch=(WORLD.buildings||[]).find(b=>/Michala/.test(b.name||'')), ref=ch? {x:ch.cx,z:ch.cz} : project(48.21880,18.60490);

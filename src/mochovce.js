@@ -300,7 +300,7 @@ function buildMochSite(){
   const fTex=mochFenceTex(), fMat=new THREE.MeshLambertMaterial({ map:fTex, transparent:true, alphaTest:.08, side:THREE.DoubleSide, depthWrite:false });
   // nízky prah: zmenšená textúra (mipmapa) má priehľadnosť pletiva ~0,28 – pri vyššom prahu by plot zďaleka zmizol, takto je z diaľky ako sivý závoj
   const wallMat=new THREE.MeshLambertMaterial({ map:mochTex('concrete',1,1), vertexColors:true });
-  const FB=mochMeshBuf(), WB=mochMeshBuf(), posts=[], one=new THREE.Color(1,1,1), wallC=new THREE.Color(0xd4d1c8);
+  const FK={}, FB=mochMeshBuf(), WB=mochMeshBuf(), posts=[], one=new THREE.Color(1,1,1), wallC=new THREE.Color(0xd4d1c8);
   const FH=3, WH=2.6, PIECE=3;
   for(const f of D.barriers){
     const wall=f[0]===1, pts=[]; for(let i=1;i<f.length;i+=2) pts.push(P(f[i],f[i+1]));
@@ -308,24 +308,24 @@ function buildMochSite(){
       const n=Math.max(1,Math.ceil(len/PIECE)), ux=dx/len, uz=dz/len, nn=[uz,0,-ux];
       for(let k=0;k<n;k++){ const t0=k/n, t1=(k+1)/n, A={ x:a.x+dx*t0, z:a.z+dz*t0 }, C={ x:a.x+dx*t1, z:a.z+dz*t1 }, mx=(A.x+C.x)/2, mz=(A.z+C.z)/2;
         if(nearGate(mx,mz,3.4) || roadDist(mx,mz).d<.6) continue;                // otvor: brána alebo cesta
-        const ga=groundH(A.x,A.z), gc=groundH(C.x,C.z), pl=len/n;
+        const ga=groundH(A.x,A.z), gc=groundH(C.x,C.z), pl=len/n; let kn=null;
         if(wall){ for(const sd of [-1,1]){ const o=.13*sd, A2={ x:A.x+uz*o, z:A.z-ux*o }, C2={ x:C.x+uz*o, z:C.z-ux*o }, nv=[uz*sd,0,-ux*sd];
             mochQuad(WB,A2,C2,Math.min(ga,gc)-.4,Math.min(ga,gc)+WH,nv,0,pl/3,0,(WH+.4)/3,wallC); } }
         else { // pletivo sleduje terén: dva trojuholníky medzi spodnou a hornou hranou
           const v=[[A.x,ga-.05,A.z],[C.x,gc-.05,C.z],[C.x,gc+FH,C.z],[A.x,ga+FH,A.z]], U=[[0,0],[pl/2,0],[pl/2,1],[0,1]];
           for(const j of [0,1,2,0,2,3]){ FB.pos.push(...v[j]); FB.uv.push(...U[j]); FB.nrm.push(...nn); FB.col.push(1,1,1); }
-          posts.push(A.x,ga,A.z); }
+          posts.push(A.x,ga,A.z); kn=knockFence(FK,FB.pos.length/3-6,posts.length/3-1,mx,mz,uz,-ux); }      // auto pletivo prerazí (knock.js), múr nie
         MOCH.fenceLen+=pl;
         const hw=.15, pb={ pts:[{x:A.x+uz*hw,z:A.z-ux*hw},{x:C.x+uz*hw,z:C.z-ux*hw},{x:C.x-uz*hw,z:C.z+ux*hw},{x:A.x-uz*hw,z:A.z+ux*hw}],
-          cx:mx, cz:mz, area:pl*.3, levels:0, type:'barrier', noRender:true, id:'mplot'+Math.round(mx)+'_'+Math.round(mz), rad:pl/2+1 };
+          cx:mx, cz:mz, area:pl*.3, levels:0, type:'barrier', noRender:true, id:'mplot'+Math.round(mx)+'_'+Math.round(mz), rad:pl/2+1 }; if(kn){ pb.knock=kn; pb.knockKind='fence'; }
         WORLD.bldGrid.add(mx,mz,pb);
       } } }
-  if(FB.pos.length){ const m=mochBufMesh(FB,fMat); m.castShadow=false; site.add(m); }
+  if(FB.pos.length){ const m=FK.mesh=mochBufMesh(FB,fMat); m.castShadow=false; m.userData.noBatch=true; site.add(m); }
   if(WB.pos.length) site.add(mochBufMesh(WB,wallMat));
   // stĺpiky plotu
   const postM=new THREE.MeshLambertMaterial({ color:0x7d817f }), pg=new THREE.BoxGeometry(.09,FH+.35,.09); pg.translate(0,(FH+.35)/2-.2,0);
   const PI=new THREE.InstancedMesh(pg,postM,Math.max(1,posts.length/3)), m4=new THREE.Matrix4();
-  for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } imCullOn(PI); site.add(PI);   // za hmlou sa nekreslí (7 tis. stĺpikov aj z Levíc)
+  for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } imCullOn(PI); FK.im=PI; site.add(PI);   // za hmlou sa nekreslí (7 tis. stĺpikov aj z Levíc)
   // brány na plote: dva stĺpy a posuvné krídlo odsunuté vedľa otvoru; závory: stĺpik a červeno-biele rameno zdvihnuté (otvorené)
   const gateM=new THREE.MeshLambertMaterial({ color:0x5f6764 }), gTex=new THREE.CanvasTexture(texCanvas(64,8,(g,w,h)=>{ for(let i=0;i<8;i++){ g.fillStyle=i%2?'#f4f4f0':'#d21f26'; g.fillRect(i*w/8,0,w/8,h); } }));
   const armM=new THREE.MeshLambertMaterial({ map:gTex }), boxM=new THREE.MeshLambertMaterial({ color:0xe9e9e4 });

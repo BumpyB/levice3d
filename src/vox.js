@@ -35,9 +35,9 @@ function voxRadio(c, s, from, to, D){
   for(let t=a+.6+Math.random();t<e-.3;t+=.9+Math.random()*1.6){ const w=.025+Math.random()*.035; h.setTargetAtTime(.4,t,.006); h.setTargetAtTime(1,t+w,.008); g.setTargetAtTime(N*4,t,.006); g.setTargetAtTime(N,t+w,.012); }
   g.setValueAtTime(N,e); g.linearRampToValueAtTime(3.1,e+.006); g.setValueAtTime(3.1,z-.05); g.linearRampToValueAtTime(0,z); nz.start(t0,Math.random()*1.5); nz.stop(z+.02); s.start(a); return nz;
 }
-/* fx: null (priamo), 'tel' (telefón), 'vys' (vysielačka), 'amp' (policajný amplión s ozvenou); at: { x,z } – hlasitosť a smer podľa polohy */
+/* buf: hotová nahrávka (poskladané hlásenie, police-radio.js); fx: null (priamo), 'tel' (telefón), 'vys' (vysielačka), 'amp' (policajný amplión s ozvenou); at: { x,z } – hlasitosť a smer podľa polohy */
 async function voxPlay(who, text, o){
-  o=o||{}; if(!audio.ctx || audio.muted) return 0; const b=await voxBuf(who,text); if(!b) return 0; const c=audio.ctx, s=c.createBufferSource(), g=c.createGain(); s.buffer=b; if(o.rate) s.playbackRate.value=o.rate;
+  o=o||{}; if(!audio.ctx || audio.muted) return 0; const b=o.buf||await voxBuf(who,text); if(!b) return 0; const c=audio.ctx, s=c.createBufferSource(), g=c.createGain(); s.buffer=b; if(o.rate) s.playbackRate.value=o.rate;
   let v=(o.vol||1)*.95, out=s, nz=null; const D=b.duration/(o.rate||1); const link=n=>{ out.connect(n); out=n; };
   if(o.at){ const dx=o.at.x-camera.position.x, dz=o.at.z-camera.position.z, d=Math.hypot(dx,dz), R=o.ref||9; v*=Math.min(1,R/(d+R*.45)); if(d>R*14) return 0; if(c.createStereoPanner){ const p=c.createStereoPanner(), e=camera.matrixWorld.elements; p.pan.value=Math.max(-.8,Math.min(.8,(dx*e[0]+dz*e[2])/(d+2))); link(p); } }
   if(o.fx && o.fx!=='vys'){ const hp=c.createBiquadFilter(), lp=c.createBiquadFilter(), ws=c.createWaveShaper(); hp.type='highpass'; lp.type='lowpass'; hp.frequency.value=o.fx==='amp'? 420 : 480; lp.frequency.value=o.fx==='amp'? 3300 : 2900;

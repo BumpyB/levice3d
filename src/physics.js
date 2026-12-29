@@ -218,7 +218,7 @@ function physBldCollide(R) {
       if (q.d < md) { md = q.d; mx = q.x; mz = q.z; }
     }
     const inside = pointInPoly(car.x, car.z, b.pts);
-    if ((inside || md < R) && b.knock && b.knock._kn && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
+    if ((inside || md < R) && b.knock && (b.knock._kn || b.knock.F) && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
     if (inside || md < R) {
       let nx = car.x - mx, nz = car.z - mz; const L = Math.hypot(nx, nz);
       if (L > 1e-6) { nx /= L; nz /= L; } else { nx = 0; nz = 1; }

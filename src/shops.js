@@ -54,6 +54,7 @@ function shopsMark() {
     b.shW = shopWalls(pts); b.shF = shopFront(b, b.shW, S.front);
     SHOP.b[k] = b;
   }
+  pokMark();                                            // podjazd OD Pokrok (pokrok.js)
 }
 
 // zjednodušený pôdorys – LLS má zubatý obrys (±1 m), zhlukne kolmé hrany a zmiznú drobné zúbky,
@@ -316,62 +317,6 @@ function buildPerec() {
     const a = new THREE.Mesh(new THREE.CylinderGeometry(.05, .07, 6.5, 6), shopMats().metalDark);
     a.position.set(f.mx - f.ux * t * cw * .48, yE + 3.2, f.mz - f.uz * t * cw * .48); a.castShadow = true; scene.add(a);
   }
-}
-
-// =============================== Obchodný dom Pokrok ===============================
-
-// ODHAD (fotku nemáme): nízka trojpodlažná predajňová bloka – granitový sokel, pasáž výkladov
-// so vstupom a strieškou, dve poschodia s okenným pásom, rímsa a veľká tabuľa s názvom.
-function buildPokrok() {
-  const b = SHOP.b.pokrok; if (!b) return;
-  const M = shopMats(), y0 = b.shY0, yE = b.shYE, GF = y0 + 4.3, P1 = y0 + 4.9, P2 = y0 + 6.9;
-  const pois = shopNearPois(b, 22);
-  for (const e of b.shW) {
-    const front = e === b.shF, side = shopFrontSide(e);
-    facadeWall(e.a, e.c, y0, yE, SHOP_SPEC.pokrok.px, (g, W, H, sx, R, sy, L) => {
-      const at = shMeter(g, R, sx, sy);
-      facPlaster(g, W, H, '#eae6dc'); namNoise(g, W, H, 90);
-      at(0, y0, L, .8, '#8f8981');                                          // granitový sokel
-      g.fillStyle = 'rgba(120,112,100,.45)';
-      for (let y = .8; y < GF; y += .6) g.fillRect(0, R(y), W, 2);           // pásovanie sokla
-      at(0, GF - .35, L, .35, '#d8d3c6');                                   // rímsa nad prízemím
-      at(0, yE - 1.35, L, 1.35, '#e3ded2');                                 // vysoká atika s názvom
-      g.fillStyle = 'rgba(0,0,0,.18)'; g.fillRect(0, R(yE - 1.35), W, Math.max(2, .2 * sy));
-      if (side) {
-        for (let u = 1.0; u < L - 1.6; u += 3.4) {                          // výklady prízemia
-          const w = Math.min(3.4, L - u - 1.0) - .7; if (w < 1) continue;
-          const door = front && Math.abs(u - L * .5) < 2.0;
-          glassRect(g, u * sx, R(GF - .45), w * sx, (GF - .45 - 1.1) * sy, '#4a4c50', door ? 2 : 3);
-          if (door) at(u - .35, GF - .45, w + .7, .3, '#c9ccce');
-        }
-      } else for (let u = 1.6; u < L - 1.6; u += 4.2) at(u, y0 + 1.6, 2.0, 1.7, '#5b6670');
-      for (const yB of [P1, P2]) for (let u = 1.6; u < L - 1.4; u += 3.4) {  // okná poschodí
-        const w = Math.min(2.1, L - u - 1.2); if (w < 1) continue;
-        namWin(g, u * sx, R(yB + 1.95), w * sx, 1.6 * sy, '#f4f1ea');
-      }
-      at(0, P1 - .34, L, .16, '#d5cfc2');
-      if (!front) return;
-      shFascia(g, R, sx, sy, L, yE - 1.2, 1.05, 'POKROK', '#f4f1e9', '#243447');   // názov v atike
-      const list = pois.filter(p => p.name).slice(0, 6);
-      for (let i = 0; i < list.length; i++) {
-        const p = list[i], u = (p.x - e.a.x) * e.ux + (p.z - e.a.z) * e.uz; if (u < 1.5 || u > L - 1.5) continue;
-        const w = Math.min(4.2, Math.max(2.2, p.name.length * .32));
-        at(u - w / 2, GF - 1.2, w, .66, i % 2 ? '#c9ccd1' : '#d8a12a');      // malé vývesy nad výkladmi
-      }
-    });
-    if (front) {
-      const gy = groundH(e.mx, e.mz);
-      shEdgeBox(e, gy + 3.3, .35, 2.6, 1.4, M.concrete, .4);                // strieška nad vchodom
-      for (let i = 0; i < 3; i++) shEdgeBox(e, gy - .3 + i * .18, .19, .6 + i * .55, .35 + i * .3, M.granite, .36);
-      for (const s of [-1, 1]) {                                            // krídla vstupu
-        const q = new THREE.Mesh(new THREE.BoxGeometry(.5, 4.0, 1.1), M.granite);
-        q.position.set(e.mx + e.nx * 1.0 - e.ux * s * 6.2, gy + 2, e.mz + e.nz * 1.0 - e.uz * s * 6.2);
-        q.rotation.y = Math.atan2(e.nx, e.nz); q.castShadow = true; q.receiveShadow = true; scene.add(q);
-      }
-    }
-  }
-  flatRoof(b.shopPts, yE - .45, 0x4c5055);
-  shRoofGear(b, yE - .45, 5);
 }
 
 // =============================== OC City Park ===============================

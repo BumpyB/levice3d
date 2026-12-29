@@ -2220,3 +2220,35 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 1146 · **Návštevník trhov:** Vylial si mi punč!
 - 1147 · **Návštevník trhov:** Tu sú trhy, nie cesta!
 - 1148 · **Návštevník trhov:** Ani na Vianoce nie je pokoj!
+
+### Policajná vysielačka <!-- @radio -->
+
+- 1149 · **Dispečer:** Voláký ďásko nám tu striela
+- 1150 · **Dispečer:** Voláký kárenko nám tu striela
+- 1151 · **Dispečer:** Voláký káresko nám tu striela
+- 1152 · **Dispečer:** Voláký špekulant nám tu striela
+- 1153 · **Dispečer:** Voláký beťár nám tu striela
+- 1154 · **Dispečer:** Voláký degeš nám tu striela
+- 1155 · **Dispečer:** Voláký dilino kár striela
+- 1156 · **Dispečer:** Daký ďásko nám tu striela
+- 1157 · **Dispečer:** Daký kárenko nám tu striela
+- 1158 · **Dispečer:** Daký káresko nám tu striela
+- 1159 · **Dispečer:** Daký špekulant nám tu striela
+- 1160 · **Dispečer:** Daký beťár nám tu striela
+- 1161 · **Dispečer:** Daký degeš nám tu striela
+- 1162 · **Dispečer:** Daký dilino kár striela
+- 1163 · **Dispečer:** Neaký ďásko nám tu striela
+- 1164 · **Dispečer:** Neaký kárenko nám tu striela
+- 1165 · **Dispečer:** Neaký káresko nám tu striela
+- 1166 · **Dispečer:** Neaký špekulant nám tu striela
+- 1167 · **Dispečer:** Neaký beťár nám tu striela
+- 1168 · **Dispečer:** Neaký degeš nám tu striela
+- 1169 · **Dispečer:** Neaký dilino kár striela
+- 1170 · **Dispečer:** Akýsi ďásko nám tu striela
+- 1171 · **Dispečer:** Akýsi kárenko nám tu striela
+- 1172 · **Dispečer:** Akýsi káresko nám tu striela
+- 1173 · **Dispečer:** Akýsi špekulant nám tu striela
+- 1174 · **Dispečer:** Akýsi beťár nám tu striela
+- 1175 · **Dispečer:** Akýsi degeš nám tu striela
+- 1176 · **Dispečer:** Akýsi dilino kár striela
+- 1177 · **Dispečer:** choďte to checknúť!

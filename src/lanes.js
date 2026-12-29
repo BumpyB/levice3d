@@ -10,6 +10,7 @@ const LANE_W=3.3, LANE_CYC=1.8;
 // { n, f, b, w šírka pruhu, half polovica jazdných pruhov, hw polovica vozovky, ow, cyc, rb, nomark, tf, tb } alebo null (bežná cesta podľa triedy)
 function laneInfo(r){
   if(r._ln!==undefined) return r._ln;
+  if(r.id===POK.ID) return r._ln={ n:2, f:1, b:1, w:LANE_W, half:LANE_W, hw:POK.HW, ow:false, cyc:false, rb:false, nomark:false, side:true };   // pozdĺžne státie po oboch stranách (pokrok.js)
   const D=window.LEVICE_LANES && LEVICE_LANES[r.id]; if(!D || r.hw==='track' || r.hw==='busway') return r._ln=null;
   const [n,f,b,tf,tb,fl]=D, cls=HW_CLASS[r.hw]||3, ow=!b && f===n, cyc=!!(fl&1), rb=!!(fl&2), mw=r.hw==='motorway', w=mw? 3.75 : LANE_W;
   let half=n*w/2, hw;
@@ -22,7 +23,7 @@ function laneInfo(r){
 // polovičná šírka vozovky – používajú ju všetky moduly namiesto HW_CLASS[r.hw]
 function roadHW(r){ const L=laneInfo(r); return L? L.hw : HW_CLASS[r.hw]; }
 // odsadenie stredu pravého pruhu od osi cesty v smere jazdy; null = odhad podľa šírky ako doteraz
-function roadLane(r){ const L=r && laneInfo(r); if(!L) return null; if(L.ow) return L.n>1? L.half-L.w/2 : 0; return L.n>=3? L.half-L.w/2 : null; }
+function roadLane(r){ const L=r && laneInfo(r); if(!L) return null; if(L.side) return L.w/2; if(L.ow) return L.n>1? L.half-L.w/2 : 0; return L.n>=3? L.half-L.w/2 : null; }
 
 // koniec cesty, na ktorý priamo nadväzuje širšia (viac pruhov): posledných 16 m sa plynule rozšíri, inak by mala vozovka schod
 function laneTaper(r,hw,ew,B,E,inT,hf){
@@ -47,6 +48,7 @@ function laneArrow(B,x,z,dx,dz,kind,hf){
 // čiary, šípky a cyklopruhy jednej cesty; false = cesta nemá údaje (stredovú čiaru kreslí scene.js podľa triedy)
 function laneMarks(r, marks, green, inT, nearXing, hf){
   const L=laneInfo(r), rank=RANK[r.hw]??5; if(!L) return false;
+  if(L.side){ pokMarks(marks,inT,(x,z)=>nearXing(x,z,4),hf); return true; }
   if(L.nomark || L.rb && L.n<2 || L.n<2) return true;                        // jeden pruh: žiadna čiara v strede
   if(!L.ow && L.n===2 && !L.cyc) return false;
   const q=[], crossed=(x,z,dx,dz)=>{ q.length=0; WORLD.roadGrid.query(x,z,q); return q.some(s=>{ if(s.road===r || s.rank>7) return false; const l=Math.hypot(s.bx-s.ax,s.bz-s.az)||1;

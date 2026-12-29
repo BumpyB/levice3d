@@ -6,9 +6,9 @@ let odo=0, driveT=0, hits=0;
 // počítadlo zrazených chodcov (HUD: riadok v paneli, na mobile 💥 vedľa rýchlosti)
 function addHit(){
   hits++;
-  const t=String(hits); document.getElementById('hits').textContent=t; document.getElementById('hitsT').textContent=t;
+  const t=String(hits); document.getElementById('hits').textContent=t;
   showMsg('Zrazený chodec – spolu '+hits, 1300);
-  if(hits>=POLICE.next && !POLICE.on && !STO.on) startPolice();
+  if(hits>=POLICE.next && !STO.on){ if(!POLICE.on) startPolice(); else if(POLICE.MAX<3) POLICE.MAX=3; }      // jediná hliadka k streľbe: po piatich obetiach dostane posily
 }
 const keys={};
 // dotykové ovládanie: joystick (plyn/brzda + plynulé riadenie) a tlačidlá, ktoré „stláčajú“ klávesy
@@ -145,7 +145,7 @@ function gameToMenu(){
   raceStop(); misStop(); HIST.toMenu=true; try{ stoStop(); }finally{ HIST.toMenu=false; } if(STO.mode) stoMode(false);
   if(typeof l39TutEnd==='function') l39TutEnd();   // tutoriál autopilota L-39 (src/l39.js)
   if(POLICE.on){ sirenStop(); POLICE.on=false; hidePoliceUnits(); removeHelicopter(); document.getElementById('chase').classList.remove('on'); chaseMusic(false); }
-  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';   // nová hra = nový počet
+  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0';   // nová hra = nový počet
   hornOff(); HELP_OPEN=false; for(const k in keys) keys[k]=false;
   car.vx=car.vz=0; look.yaw=look.pitch=0; look.drag=false;
   state='menu';
@@ -527,6 +527,7 @@ function lookBackCamera(){
 }
 function hudText(el,s){ s=String(s); if(el._t!==s) el.textContent=el._t=s; }   // zápis do DOM len pri zmene (inak prepočet rozloženia každý snímok)
 function updateHUD(){
+  gaugePlace();
   const sp=JET.on? JET.V : FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz);
   hudText(elKm,Math.round(sp*3.6));
   hudText(elOdo,(odo/1000).toFixed(2).replace('.',',')+' km');
@@ -631,6 +632,7 @@ function loopStep(tms){
   updateMissions(dt);   // misie s lietadlami (missions.js)
   updateKnock(dt);   // padajúce zrazené lampy, tabule a stromy (knock.js)
   prkUpdate(state==='paused'? 0 : dt);   // fontána v Mestskom parku (park.js)
+  pkaUpdate(dt);                          // tráva a kvety v parkoch (parks.js)
   sqrUpdate(state==='paused'? 0 : dt);   // fontány na Námestí hrdinov (square.js)
   fogCullUpdate();
 
@@ -738,6 +740,7 @@ async function boot(){
     mcdMark();             // McDonald's pri pumpe Tesco (mcdonald.js)
     shopsMark();           // Perec, OD Pokrok, OC City Park, Lidl, Billa, MKS, hotel Rozkvet – vlastný model (shops.js)
     hatMark();             // komplex hotela Atóm pred rekonštrukciou – vlastný model (atom.js)
+    kpxMark();             // obchodný komplex s dvoma vežiakmi pri COOP Jednota (complex.js)
     mzdMark();             // nízka budova s mozaikou na Štefánikovej (mosaic-house.js)
     upsMark();             // úrad práce na Štúrovej – vlastný model (upsvar.js)
     spoMark();             // budova Slovenskej sporiteľne a pavilóny na Mlynskej (sporitelna.js)
@@ -772,6 +775,8 @@ async function boot(){
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
     varClear(); biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); hpkClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
     prkClear();                 // Mestský park: jazierko a altánok bez stromov (park.js)
+    pokPrepare(); pokClear();   // ulica pri OD Pokrok (pokrok.js)
+    pkaPrepare();               // lavičky, lampy a ihriská parkov (parks.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
     vdClear();              // ESt Veľký Ďur: areál bez stromov (seps-dur.js)
@@ -832,6 +837,7 @@ async function boot(){
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)
     staticBuild(buildShops);          // Perec, Pokrok, City Park, Lidl, 2× Billa, MKS, hotel Rozkvet (shops.js)
     staticBuild(buildAtom);           // komplex hotela Atóm (atom.js)
+    staticBuild(kpxBuild);            // komplex pri COOP Jednota na Štefánikovej (complex.js)
     staticBuild(mzdBuild);            // budova s mozaikou na Štefánikovej (mosaic-house.js)
     staticBuild(buildUpsvar);         // úrad práce na Štúrovej (upsvar.js)
     staticBuild(biedBuild);           // Biedronka: priečelie, logo, dlažba, vozíky (biedronka.js)
@@ -847,6 +853,8 @@ async function boot(){
     staticBuild(rgBuild);             // kaštiele, hvezdáreň, kúpalisko, vysielače (region-marks.js)
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
     staticBuild(fntBuild);            // fontána so súsoším anjelov v Kozárovciach (fountain.js)
+    staticBuild(pokBuild);            // živé ploty pri OD Pokrok (pokrok.js)
+    staticBuild(pkaBuild);            // vybavenie parkov (parks.js)
     staticBuild(hpkBuild);            // parkovisko pri Levickom hrade: žulové kocky, záhon, lavičky (hrad-park.js)
     staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
     staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)

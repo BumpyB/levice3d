@@ -4,7 +4,7 @@
 // (ďalej ako 150 m a mimo záberu) – alebo pri novej stavbe dlaždice. Dlaždice ich registrujú (knockRegister) pri stavbe:
 // časti = inštancie v InstancedMesh (lampy, stromy) alebo samostatný objekt (tabuľa).
 const KNOCK_MIN=15/3.6;   // pod ~15 km/h len náraz bez zlomenia
-const KNOCK_LOSS={ sign:.1, lamp:.3, tree:.6 };
+const KNOCK_LOSS={ fence:.12, sign:.1, lamp:.3, tree:.6 };
 const KNOCK={ anim:[], fallen:[], fr:new THREE.Frustum(), pm:new THREE.Matrix4(), v:new THREE.Vector3() };
 const _knM=new THREE.Matrix4(), _knR=new THREE.Matrix4(), _knT=new THREE.Matrix4(), _knA=new THREE.Vector3(), _knS=new THREE.Vector3();
 
@@ -17,6 +17,14 @@ function knockRegister(o, kind, parts, pivot, hide, halo){
   o._kn=R;
   if(o.fallen) knockPose(o, 1);   // dlaždica postavená znova, kým objekt ležal – ostane ležať (obnoví ho až pravidlo návratu)
 }
+/* pletivový plot: každé 3 m pole je samostatný kus. F = spoločné { mesh, im } (pletivo v jednej sieti, stĺpiky ako inštancie), v = prvý zo šiestich
+   vrcholov poľa, i = jeho stĺpik, (nx, nz) = kolmica na plot. Záznam o póze vznikne až pri náraze, polí sú tisíce. */
+function knockFence(F, v, i, x, z, nx, nz){ return { F, v, i, x, z, nx, nz }; }
+function knockFenceInit(o){
+  const a=o.F.mesh.geometry.attributes.position, m0=[]; for(let k=0;k<6;k++) m0.push(new THREE.Vector3(a.getX(o.v+k),a.getY(o.v+k),a.getZ(o.v+k)));
+  knockRegister(o,'fence',o.F.im? [{ im:o.F.im, i:o.i }] : [],{ x:o.x, y:(m0[0].y+m0[1].y)/2+.05, z:o.z }); o._kn.v0=m0;
+}
+function knockFencePose(o, M){ const a=o.F.mesh.geometry.attributes.position; o._kn.v0.forEach((p,k)=>{ KNOCK.v.copy(p); if(M) KNOCK.v.applyMatrix4(M); a.setXYZ(o.v+k,KNOCK.v.x,KNOCK.v.y,KNOCK.v.z); }); a.needsUpdate=true; }
 // natočenie dielov pri páde: k = 0 (stojí) … 1 (leží)
 function knockPose(o, k){
   const R=o._kn; if(!R) return;
@@ -26,24 +34,26 @@ function knockPose(o, k){
   _knR.makeRotationAxis(_knA,ang); _knT.makeTranslation(R.pivot.x,R.pivot.y,R.pivot.z); _knR.premultiply(_knT); _knT.makeTranslation(-R.pivot.x,-R.pivot.y,-R.pivot.z); _knR.multiply(_knT);
   R.parts.forEach((p,j)=>{ if(p.im){ _knM.multiplyMatrices(_knR,R.m0[j]); p.im.setMatrixAt(p.i,_knM); p.im.instanceMatrix.needsUpdate=true; }
     else { p.obj.quaternion.setFromAxisAngle(_knA,ang).multiply(R.m0[j]); } });
+  if(R.v0) knockFencePose(o,_knR);
   if(k>0){ for(const h of R.hide) if(!h.off){ h.off=true; h.o.hide(h.i,true); }
     if(R.halo){ const a=R.halo.pts.geometry.attributes.position; a.setXYZ(R.halo.i,0,-1e4,0); a.needsUpdate=true; } }
 }
 function knockRestore(o){
   const R=o._kn; o.fallen=null; o._fallDir=null; if(!R) return;
   R.parts.forEach((p,j)=>{ if(p.im){ p.im.setMatrixAt(p.i,R.m0[j]); p.im.instanceMatrix.needsUpdate=true; } else p.obj.quaternion.copy(R.m0[j]); });
+  if(R.v0) knockFencePose(o,null);
   for(const h of R.hide) if(h.off){ h.off=false; h.o.hide(h.i,false); }
   if(R.halo){ const a=R.halo.pts.geometry.attributes.position; a.setXYZ(R.halo.i,...R.h0); a.needsUpdate=true; }
 }
 // náraz auta: objekt spadne v smere jazdy, auto stratí časť rýchlosti (vráti true = prejde cez neho)
 function knockHit(o, kind, x, z){
   if(o.fallen || o._fallDir) return true;   // padá alebo leží
-  const sp=Math.hypot(car.vx,car.vz); if(sp<KNOCK_MIN) return false;
+  const sp=Math.hypot(car.vx,car.vz); if(sp<KNOCK_MIN) return false; const fence=kind==='fence'; if(fence && (FOOT.on || CAR.light)) return false;      // pletivo neprerazí chodec ani bicykel
   let loss=KNOCK_LOSS[kind]; if(kind==='tree') loss=Math.min(.85,loss+(o.r||0)*.25);   // hrubší kmeň zastaví viac
-  const dir={ x:car.vx/sp, z:car.vz/sp };
+  let dir={ x:car.vx/sp, z:car.vz/sp }; if(fence){ const vn=dir.x*o.nx+dir.z*o.nz; if(Math.abs(vn)*sp<KNOCK_MIN*.7) return false; const s=Math.sign(vn); dir={ x:o.nx*s, z:o.nz*s }; if(!o._kn) knockFenceInit(o); }      // popri plote sa auto len šúcha; pole padá kolmo od auta
   car.vx*=1-loss; car.vz*=1-loss;
   o._fallDir=dir; o.fallen=null;
-  KNOCK.anim.push({ o, t:0, dur:kind==='tree'? 1.1 : kind==='lamp'? .8 : .55 });
+  KNOCK.anim.push({ o, t:0, dur:kind==='tree'? 1.1 : kind==='lamp'? .8 : fence? .4 : .55 });
   knockSound(kind, Math.min(1,sp/20));
   if(typeof look!=='undefined') look.shake=Math.max(look.shake||0, kind==='tree'? .5 : .25);
   const t=tileAt(o.x,o.z); KNOCK.fallen.push({ o, tile:t, left:false });

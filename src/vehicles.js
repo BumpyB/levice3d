@@ -118,6 +118,6 @@ const VEH_HINT={
   vlak:'<b>W</b> – pridať · <b>S</b> – brzda, z miesta cúvanie · <b>medzerník</b> – brzda do zastavenia · <b>K</b> – húkačka<br><b>A / D</b> – smer na najbližšom rozvetvení trate<br><b>E</b> – vystúpiť · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu' };
 function vehHint(){
   const h=document.getElementById('hint'); if(!h) return; if(VEH.hint0===undefined) VEH.hint0=h.innerHTML; if(FOOT.on || JET.on) return; let t=VEH_HINT[carKey]||VEH.hint0; if(carKey==='bmx' && !footArmed()) t=t.replace(/<b>Pravé tlačidlo myši<\/b>.*?<br>/,''); if(h.innerHTML!==t) h.innerHTML=t;
-  const nt=document.querySelector('.nitro'); if(nt) nt.style.visibility= CAR.light || (CAR.phys && !CAR.phys.nitro)? 'hidden' : '';   // bicykel ani vrtuľník nitro nemajú
+  const nt=document.querySelector('.nitro'); if(nt) nt.style.display= CAR.light || (CAR.phys && !CAR.phys.nitro)? 'none' : '';   // bicykel ani vrtuľník nitro nemajú
   const nb=document.getElementById('tNitro'), hb=document.getElementById('tHand'), m={ bmx:['bike','Šliapať','jump','Skok'], mi8:['down','Klesať','up','Stúpať'], b534:['flame','Naplno','bomb','Bomba'], bf109:['flame','Naplno','bomb','Bomba'] }[carKey]||['flame','Nitro','brake','Ručná']; if(nb) nb.innerHTML=uiBtn(m[0],m[1]); if(hb) hb.innerHTML=uiBtn(m[2],m[3]);
 }

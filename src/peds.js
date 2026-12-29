@@ -92,6 +92,7 @@ function buildWalkways(){
       flush();
     }
   }
+  walkZone(ok);
   // prepojenia koncov (cez cestu alebo za roh) – vopred, aby chodci nechodili cez budovy
   for(const w of WALKS) for(const end of [0,1]){
     const a=w.pts[end?w.pts.length-1:0]; w.links[end]=[];
@@ -119,13 +120,27 @@ function buildWalkways(){
   }
   console.log('Chodníky: '+WALKS.length+' úsekov, '+Math.round(WALKS.reduce((s,w)=>s+w.pts.length,0)*WALK_STEP/1000)+' km, priechodov '+nx+'/'+(W.xings||[]).length);
 }
+// pešia zóna (OSM highway=pedestrian, dlažbu kreslí buildPedestrianZone) nie je medzi cestami: chodí sa po celej šírke v 2–3 pásoch, stromom, stánkom a bazénom sa pás vyhne
+function walkZone(ok){
+  const D=window.LEVICE_PEDESTRIAN; if(!D) return; const tg=makeGrid(20), q=[]; for(const t of WORLD.trees) if(inCity(t.x,t.z)) tg.add(t.x,t.z,t);
+  const free=(x,z)=>ok(x,z,false) && !XMS.solids.some(b=>pointInPoly(x,z,b.pts)) && !tg.query(x,z,q).some(t=>Math.hypot(t.x-x,t.z-z)<.8);      // vianočné stánky v lete nestoja, pásy sú však na celý rok rovnaké
+  const corner=(a,X,Z)=>a && [.25,.5,.75].some(k=>inBuilding(a.x+(X-a.x)*k,a.z+(Z-a.z)*k));      // medzi dvoma bodmi trčí roh domu
+  for(const [, w, f] of D.l){
+    const P=[]; for(let i=0;i<f.length;i+=2) P.push(project(f[i],f[i+1])); if(P.length<2) continue;
+    for(const off of w>=7? [-.3*w,0,.3*w] : [-.25*w,.25*w]){
+      let run=[]; const flush=()=>{ if(run.length>=4) addWalk(run,null,false).busy=true; run=[]; };
+      walkPolyline(offsetLine(P,off),WALK_STEP,0,(x,z,dx,dz)=>{ for(const k of [0,.6,-.6,1.2,-1.2,1.8,-1.8]){ if(Math.abs(off+k)>w/2-.3) continue; const X=x-dz*k, Z=z+dx*k; if(free(X,Z) && !corner(run[run.length-1],X,Z)){ run.push({ x:X, z:Z }); return; } } flush(); });
+      flush(); } }
+  // cestičky v parkoch (parks.js): po jednej strane tam, po druhej späť
+  for(const P of pkaWalks()) for(const off of [-.35,.35]){ let run=[]; const flush=()=>{ if(run.length>=4) addWalk(run,null,false); run=[]; }; walkPolyline(offsetLine(P,off),WALK_STEP,0,(x,z)=>{ if(ok(x,z,false) && !prkIn(x,z)) run.push({ x, z }); else flush(); }); flush(); }
+}
 function addWalk(pts, deckRoad, rural){
   const w={ id:WALKS.length, pts, links:[[],[]], deck:deckRoad||null, rural:!!rural };
   WALKS.push(w);
   for(let i=0;i<pts.length;i+=3) walkGrid.add(pts[i].x, pts[i].z, w);
   walkGrid.add(pts[pts.length-1].x, pts[pts.length-1].z, w);
   walkEnds.add(pts[0].x, pts[0].z, { w, end:0 });
-  walkEnds.add(pts[pts.length-1].x, pts[pts.length-1].z, { w, end:1 });
+  walkEnds.add(pts[pts.length-1].x, pts[pts.length-1].z, { w, end:1 }); return w;
 }
 
 /* --- vzhľad --- */
@@ -219,13 +234,20 @@ function colorPed(p){
 
 /* --- rozmiestnenie --- */
 function spawnPed(p, rMin, rMax){
+  const zone=pedTarget.zone && Math.random()<pedTarget.zk;
   for(let t=0;t<14;t++){
+    if(zone){ const w=pick(pedTarget.zone); if(Math.random()*40<w.pts.length && pedPut(p,w,rMin,rMax)) return true; continue; }      // dlhší pás dostane viac ľudí
     const a=Math.random()*Math.PI*2, r=Math.sqrt(rnd(rMin*rMin, rMax*rMax));
     const x=car.x+Math.cos(a)*r, z=car.z+Math.sin(a)*r;
     if(Math.random() > .3+.7*Math.exp(-Math.hypot(x,z)/800)) continue;   // v centre mesta viac ľudí
     walkGrid.query(x,z,_qw); if(!_qw.length) continue;
-    const w=_qw[(Math.random()*_qw.length)|0], i=(Math.random()*w.pts.length)|0, q=w.pts[i];
-    const d=Math.hypot(q.x-car.x,q.z-car.z); if(d<rMin*.8 || d>rMax*1.1) continue;
+    const w=_qw[(Math.random()*_qw.length)|0]; if(!w.busy && pedPut(p,w,rMin,rMax)) return true;
+  }
+  return false;
+}
+// chodca postaví na náhodné miesto chodníka w, ak je v správnej vzdialenosti od hráča
+function pedPut(p, w, rMin, rMax){
+    const i=(Math.random()*w.pts.length)|0, q=w.pts[i], d=Math.hypot(q.x-car.x,q.z-car.z); if(d<rMin*.8 || d>rMax*1.1) return false;
     Object.assign(p,{ active:true, x:q.x, z:q.z, y:0, vy:0, vx:0, vz:0, w, i, dir:Math.random()<.5?1:-1,
       gy:w.deck&&w.deck.deckH? deckAtRoad(w.deck,q.x,q.z) : groundH(q.x,q.z),
       h:Math.random()*7, spd:rnd(1.05,1.55), st:'walk', t:0, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0,
@@ -233,8 +255,6 @@ function spawnPed(p, rMin, rMax){
     p.lang= p.village? 'sk' : pick(SAY_LANGS);
     colorPed(p);
     return true;
-  }
-  return false;
 }
 // ulica mimo mesta, popri ktorej stoja domy (aspoň tretina bodov má budovu do 35 m)
 function villageRoad(r){
@@ -247,13 +267,14 @@ function villageRoad(r){
 const PED_PER_M=18;
 function pedTarget(){
   const t=performance.now(); if(pedTarget.at && t-pedTarget.at<1000) return pedTarget.n; pedTarget.at=t;
-  let len=0; const R2=PED_R*PED_R;
+  let len=0, zl=0; const R2=PED_R*PED_R, Z=pedTarget.zone=[];
   for(const w of WALKS){
     if(!w.bb){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of w.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); } w.bb=[x0,x1,z0,z1]; }
     const b=w.bb; if(b[1]<car.x-PED_R || b[0]>car.x+PED_R || b[3]<car.z-PED_R || b[2]>car.z+PED_R) continue;
     let k=0; for(const p of w.pts){ const dx=p.x-car.x, dz=p.z-car.z; if(dx*dx+dz*dz<R2) k++; }
-    len+=k*WALK_STEP*(w.rural? .1 : 1);
+    len+=k*WALK_STEP*(w.rural? .1 : 1); if(w.busy && k){ zl+=k*WALK_STEP; Z.push(w); }
   }
+  pedTarget.zk=len? Math.min(.5,zl/len) : 0;      // podiel chodcov na pešej zóne; najviac polovica, aby sa nevyprázdnili ulice okolo
   return pedTarget.n=Math.min(PED_N, qual().peds, Math.round(len/PED_PER_M));   // počet podľa kvality obrazu (procesor)
 }
 function spawnAllPeds(){   // len toľko, koľko patrí k okoliu auta (pedTarget), ostatní sa skryjú

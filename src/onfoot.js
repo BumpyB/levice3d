@@ -305,7 +305,7 @@ function footShoot(){
   const W=FOOT_WPN[F.wpn];
   F.ammo--; F.cd=W.cd/prvFoot(); F.aimT=1.6; F.recoil=1; F.flashT=.05; footAmmoHud();
   const fs=.7+Math.random()*.5; F.flash.scale.set(fs,fs,1);
-  footShotSound(W);
+  footShotSound(W); prdShot();      // streľba v meste privolá hliadku (police-radio.js)
   // pri mierení presnejšie, v behu horšie
   camera.getWorldDirection(_fsD);
   const spr=(F.aimHeld? W.sprAim : W.spr)+Math.min(.03,Math.hypot(F.vx,F.vz)*.004);

@@ -159,7 +159,7 @@ function devLoop(dt){
     if(typeof updateTrucks==='function') updateTrucks(dt,true);   // kamióny (trucks.js)
   }
   updateProtesters(dt,false); updateCrossings(dt); sigUpdate(dt); updateHelicopter(dt,false);
-  updateMochovce(dt); updateKnock(dt); sqrUpdate(dt); if(HIST.on) histUpdate(dt);
+  updateMochovce(dt); updateKnock(dt); sqrUpdate(dt); pkaUpdate(dt); if(HIST.on) histUpdate(dt);
   fogCullUpdate();
   updateTiles(DEV.x, DEV.z, 4);
   updateHorizon(dt);

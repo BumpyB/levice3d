@@ -49,7 +49,7 @@ function buildBarracks(){
   // --- ploty (OSM barrier=fence): pletivo s ostnatým drôtom, stĺpiky, kolízia; pri bránach otvor ---
   const gates=KAS_GATES.map(g=>P(g[0],g[1])), nearGate=(x,z)=>gates.some(g=>Math.hypot(g.x-x,g.z-z)<3.2);
   const fTex=mochFenceTex(), fMat=new THREE.MeshLambertMaterial({ map:fTex, transparent:true, alphaTest:.08, side:THREE.DoubleSide, depthWrite:false });
-  const FB=mochMeshBuf(), posts=[], FH=2.4, PIECE=3;
+  const FK={}, FB=mochMeshBuf(), posts=[], FH=2.4, PIECE=3;
   for(const f of KAS_FENCES){ const pts=f.map(q=>P(q[0],q[1]));
     for(let i=0;i+1<pts.length;i++){ const a=pts[i], c=pts[i+1], dx=c.x-a.x, dz=c.z-a.z, len=Math.hypot(dx,dz); if(len<.1) continue;
       const n=Math.max(1,Math.ceil(len/PIECE)), ux=dx/len, uz=dz/len, nn=[uz,0,-ux];
@@ -58,14 +58,14 @@ function buildBarracks(){
         const ga=groundH(A.x,A.z), gc=groundH(C.x,C.z), pl=len/n;
         const v=[[A.x,ga-.05,A.z],[C.x,gc-.05,C.z],[C.x,gc+FH,C.z],[A.x,ga+FH,A.z]], U=[[0,0],[pl/2,0],[pl/2,1],[0,1]];
         for(const j of [0,1,2,0,2,3]){ FB.pos.push(...v[j]); FB.uv.push(...U[j]); FB.nrm.push(...nn); FB.col.push(1,1,1); }
-        posts.push(A.x,ga,A.z);
+        posts.push(A.x,ga,A.z); const kn=knockFence(FK,FB.pos.length/3-6,posts.length/3-1,mx,mz,uz,-ux);      // auto ho prerazí (knock.js)
         const hw=.15, pb={ pts:[{x:A.x+uz*hw,z:A.z-ux*hw},{x:C.x+uz*hw,z:C.z-ux*hw},{x:C.x-uz*hw,z:C.z+ux*hw},{x:A.x-uz*hw,z:A.z+ux*hw}],
-          cx:mx, cz:mz, area:pl*.3, levels:0, type:'barrier', noRender:true, id:'kplot'+Math.round(mx)+'_'+Math.round(mz), rad:pl/2+1 };
+          cx:mx, cz:mz, area:pl*.3, levels:0, type:'barrier', noRender:true, id:'kplot'+Math.round(mx)+'_'+Math.round(mz), rad:pl/2+1, knock:kn, knockKind:'fence' };
         WORLD.bldGrid.add(mx,mz,pb); } } }
-  if(FB.pos.length){ const m=mochBufMesh(FB,fMat); m.castShadow=false; scene.add(m); }
+  if(FB.pos.length){ const m=FK.mesh=mochBufMesh(FB,fMat); m.castShadow=false; m.userData.noBatch=true; scene.add(m); }
   const postM=new THREE.MeshLambertMaterial({ color:0x5d6460 }), pg=new THREE.BoxGeometry(.08,FH+.3,.08); pg.translate(0,(FH+.3)/2-.2,0);
   if(posts.length){ const PI=new THREE.InstancedMesh(pg,postM,posts.length/3), m4=new THREE.Matrix4();
-    for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } scene.add(PI); }
+    for(let i=0;i<posts.length;i+=3){ m4.makeTranslation(posts[i],posts[i+1],posts[i+2]); PI.setMatrixAt(i/3,m4); } FK.im=PI; scene.add(PI); }
   // brány: dva stĺpy pri otvore (otvorené – krídlo odsunuté)
   const gM=new THREE.MeshLambertMaterial({ color:0x3f4a3a });
   for(const G of gates){ const nr=nearestRoad(G.x,G.z); if(!nr || nr.d>6) continue;

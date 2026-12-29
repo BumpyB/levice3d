@@ -237,22 +237,19 @@ function sepsGates(fence){
   return out; }
 // pletivový plot po lomenej čiare: pletivo + stĺpiky + kolízia; medzery pri bránach
 function sepsFenceRun(K,pts,closed,gates,H){
-  const B=K.F, P=K.M, piece=3, n=pts.length, lim=closed? n : n-1;
+  const B=K.F, piece=3, n=pts.length, lim=closed? n : n-1;
   for(let k=0;k<lim;k++){ const a=pts[k], c=pts[(k+1)%n];
     let dx=c.x-a.x, dz=c.z-a.z; const L=Math.hypot(dx,dz); if(L<0.3) continue;
     dx/=L; dz/=L; const ox=dz*0.16, oz=-dx*0.16;
     const m=Math.max(1,Math.round(L/piece)), pl=L/m, open=i=>{ const t=(i+.5)*pl; return gates.some(g=>Math.hypot(g.x-a.x-dx*t,g.z-a.z-dz*t)<5.4); };
-    for(let i=0, run=0;i<m;i++){ const t0=i*pl, t1=(i+1)*pl;
+    for(let i=0;i<m;i++){ const t0=i*pl, t1=(i+1)*pl;
       const ax=a.x+dx*t0, az=a.z+dz*t0, cx=a.x+dx*t1, cz=a.z+dz*t1;
-      if(open(i)){ run=0; continue; }
+      if(open(i)) continue;
       const ga=groundH(ax,az), gc=groundH(cx,cz), v=[[ax,ga-0.06,az],[cx,gc-0.06,cz],[cx,gc+H,cz],[ax,ga+H,az]], U=[[0,0],[pl/2,0],[pl/2,1],[0,1]];
       for(const j of [0,1,2,0,2,3]){ B.pos.push(v[j][0],v[j][1],v[j][2]); B.uv.push(U[j][0],U[j][1]); B.nrm.push(dz,0,-dx); B.col.push(1,1,1); }
-      sepsBox(P,(ax+cx)/2,(ga+gc)/2+(H+0.3)/2-0.15,(az+cz)/2,0.055,(H+0.3)/2,0.055,dx,dz,SEPS_COL.steelD);
-      if(run++%3) continue;                               // kolízia po ~9 m úsekoch (plot je dlhý, stačí riedko), nikdy nie cez bránu
-      let w=1; while(w<3 && i+w<m && !open(i+w)) w++;
-      const e=Math.min(L,t0+pl*w), ex=a.x+dx*e, ez=a.z+dz*e, mlx=(ax+ex)/2, mlz=(az+ez)/2;
-      WORLD.bldGrid.add(mlx,mlz,{ pts:[{x:ax+ox,z:az+oz},{x:ex+ox,z:ez+oz},{x:ex-ox,z:ez-oz},{x:ax-ox,z:az-oz}],
-        cx:mlx, cz:mlz, area:(e-t0)*0.3, levels:0, type:'barrier', noRender:true, id:'sepf'+Math.round(mlx)+'_'+Math.round(mlz), rad:(e-t0)/2+1 }); } } }
+      const mlx=(ax+cx)/2, mlz=(az+cz)/2, FK=K.fk||(K.fk={ posts:[] }); FK.posts.push([mlx,(ga+gc)/2,mlz,H]);
+      WORLD.bldGrid.add(mlx,mlz,{ pts:[{x:ax+ox,z:az+oz},{x:cx+ox,z:cz+oz},{x:cx-ox,z:cz-oz},{x:ax-ox,z:az-oz}],      // každé pole zvlášť, auto ich prerazí (knock.js)
+        cx:mlx, cz:mlz, area:pl*0.3, levels:0, type:'barrier', noRender:true, id:'sepf'+Math.round(mlx)+'_'+Math.round(mlz), rad:pl/2+1, knock:knockFence(FK,B.pos.length/3-6,FK.posts.length-1,mlx,mlz,dz,-dx), knockKind:'fence' }); } } }
 // múr (OSM barrier=wall): betónová stena s povrchovou úpravou
 function sepsWallRun(K,pts){
   const B=K.M, n=pts.length;
@@ -564,7 +561,9 @@ function sepsMeshes(K){
   fm.userData.shared=true;
   for(const l of K.leaf){   // krídla brán (nezlučujú sa – priehľadné)
     const m=new THREE.Mesh(new THREE.PlaneGeometry(l.w,2.5),fm); m.position.set(l.x,l.y,l.z); m.rotation.y=l.a; grp.add(m); }
-  if(K.F.pos.length){ const m=mochBufMesh(K.F,fm); m.castShadow=false; m.receiveShadow=false; grp.add(m); }
+  if(K.F.pos.length){ const m=mochBufMesh(K.F,fm); m.castShadow=false; m.receiveShadow=false; m.userData.noBatch=true; grp.add(m);
+    if(K.fk){ const L=K.fk.posts, pg=new THREE.BoxGeometry(.11,1,.11), I=new THREE.InstancedMesh(pg,new THREE.MeshLambertMaterial({ color:SEPS_COL.steelD }),L.length), M=new THREE.Matrix4(); pg.translate(0,.5,0);
+      L.forEach((p,i)=>{ M.makeScale(1,p[3]+.3,1); M.setPosition(p[0],p[1]-.15,p[2]); I.setMatrixAt(i,M); }); imCullOn(I); K.fk.mesh=m; K.fk.im=I; grp.add(I); } }
   if(K.lamp.length){ const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(K.lamp,3));
     const p=new THREE.Points(g,sepsHaloMat()); p.userData.cullR=430; grp.add(p); }
   scene.add(grp);

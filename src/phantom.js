@@ -145,7 +145,7 @@ function phantomHit(){
 }
 // po zatknutí za Phantom: hráč sa preberie pred nemocnicou (najväčšia budova nemocnice v meste – poliklinika, na ceste pri nej)
 function phantomHospitalRelease(){
-  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0'; document.getElementById('hitsT').textContent='0';
+  hits=0; POLICE.next=5; document.getElementById('hits').textContent='0';
   let H=null; for(const b of WORLD.buildings){ if(b.kind!=='hospital' || !inCity(b.cx,b.cz)) continue; if(!H || (b.poli && !H.poli) || (b.poli===H.poli && b.area>H.area)) H=b; }
   const ref=H? { x:H.cx, z:H.cz } : project(48.2165,18.6125);
   let best=null, bd=1e9;
