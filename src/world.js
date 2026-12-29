@@ -3,7 +3,7 @@
 /* ---------------- 3. spracovanie dát do sveta ---------------- */
 const WATER_HW = { river:14, canal:5, moat:6, stream:3 };   // polovičná šírka v metroch
 const WATER_HW_NAME = { Sikenica:4 };   // užšie rieky (OSM waterway=river) – Sikenica má ~8 m, nie 28 m ako Hron
-const waterHW = w => WATER_HW_NAME[w.name] || WATER_HW[w.kind] || 4;
+const waterHW = w => w.hw || WATER_HW_NAME[w.name] || WATER_HW[w.kind] || 4;
 const HW_CLASS = { motorway:7, trunk:6, primary:5, secondary:4.5, tertiary:4,
                    residential:3.2, unclassified:3, living_street:2.8, service:2,
                    motorway_link:4.5, trunk_link:4.5, primary_link:4, secondary_link:3.6, tertiary_link:3.4, busway:3.2, track:2.2 };   // nájazdy križovatiek, zastávkový záliv

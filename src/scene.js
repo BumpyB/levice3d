@@ -222,11 +222,13 @@ function* groundTileTexture(t){
   for(const wtr of G.waters){
     const hw=waterHW(wtr)+4; if(!hit(wtr,hw)) continue;
     const wd=waterHW(wtr)*2*ppm;
+    g.lineCap=wtr.butt? 'butt' : 'round';      // pred zhybkou (castle-park.js) sa koryto končí rovno
     g.strokeStyle='#6b9a6a'; g.lineWidth=wd+5*ppm; path(wtr.pts); g.stroke();
     g.strokeStyle=wtr.wmesh && !t.lite? '#6f7352' : '#5f9fc6'; g.lineWidth=wd; path(wtr.pts); g.stroke();   // pod hladinou (water.js) breh
   }
+  g.lineCap='round';
   if(!t.lite && typeof waterGroundCut==='function') waterGroundCut(g,t,X,Z,ppm);   // koryto potokov: otvor v teréne (alphaTest)
-  if(!t.lite && !hist && G.waterAreas.some(a=>a.own)) prkGroundCut(g,X,Z);   // jazierko v Mestskom parku (park.js)
+  if(!t.lite && !hist && G.waterAreas.some(a=>a.own)){ prkGroundCut(g,X,Z); cpkGroundCut(g,X,Z); }   // jazierko v Mestskom parku (park.js)
   // štrkové lôžko železnice
   for(const r of G.rails){ if(!hit(r,4)) continue; g.strokeStyle='#8d8780'; g.lineWidth=Math.max(2,3.6*ppm); path(r.pts); g.stroke(); }
   if(hist){ yield; histGround(g,t,X,Z,ppm,path,1); }

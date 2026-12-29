@@ -4,7 +4,7 @@
    2992823795), cvičisko (13672108712) a všetky lavičky a koše v parčíku 222380278. Odhad: lavičky, koše a lampy inde (popri skutočných cestičkách),
    tvar náradia na ihriskách, druhy kvetov, kríky. Jazierko, altánok a ryba sú v park.js. */
 const PKA={ P:null, paths:[], bench:[], bin:[], lamp:[], bush:[], cells:[], t:0 };
-const PKA_IDS={ 109089084:1, 295552480:1, 270449485:2, 309271495:2, 295552475:2, 222380278:3, 222380335:2 };      // 1 = Mestský park, 2 = menšia zeleň, 3 = parčík so zmapovanými lavičkami
+const PKA_IDS={ 109089084:1, 295552480:1, 270449485:1, 309271495:2, 295552475:2, 222380278:3, 222380335:2 };      // 1 = Mestský park, 2 = menšia zeleň, 3 = parčík so zmapovanými lavičkami
 const PKA_BED=[{ x:288.3, z:90.1, r0:1.1, r:1.85 },{ x:348.8, z:-340.2, r0:.9, r:1.9 }];                       // v strede stojí socha alebo tabuľa
 const PKA_PLAY=[{ x:155.2, z:117, r:6 },{ x:73.8, z:-523, r:7 }], PKA_FIT={ x:336.9, z:142.9, r:5 };
 const PKA_BENCH=[[643.4,153.2],[628.7,140.1],[644.7,161.2],[635.5,172.5],[628,182.6],[623,189.4],[610.9,186.4],[615.3,199.2],[605,190.1],[605.9,205.1],[593.1,200.4],[599.7,202.6]];
@@ -14,7 +14,7 @@ const PKA_BIN=[[642.4,152.1],[645.4,160.1],[636.3,171.4],[625.7,185.5],[615.9,19
 function pkaPark(x, z){ for(const p of PKA.P) if(x>p.bb[0] && x<p.bb[1] && z>p.bb[2] && z<p.bb[3] && pointInPoly(x,z,p.pts)) return p; return null; }
 function pkaPathD(x, z, skip){ let d=1e9; for(const F of PKA.paths){ if(F===skip) continue; for(let i=1;i<F.pts.length;i++){ const a=F.pts[i-1], b=F.pts[i]; d=Math.min(d,pointSegDist(x,z,a.x,a.z,b.x,b.z)-F.hw); } } return d; }
 function pkaFree(x, z, r){      // voľná tráva: nie voda, dom, cesta, ihrisko ani záhon
-  for(const k of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]) if(inBuilding(x+k[0],z+k[1]) || prkIn(x+k[0],z+k[1])) return false; if(prkDeckY(x,z)!==null || onCarriageway(x,z,r+.3)) return false; if(PRK.pond && prkEdge(x,z)<1.6+r) return false;
+  for(const k of [[0,0],[r,0],[-r,0],[0,r],[0,-r]]) if(inBuilding(x+k[0],z+k[1]) || prkIn(x+k[0],z+k[1])) return false; if(cpkBusy(x,z,r) || prkDeckY(x,z)!==null || onCarriageway(x,z,r+.3)) return false; if(PRK.pond && prkEdge(x,z)<1.6+r) return false;
   return ![...PKA_PLAY,PKA_FIT,...PKA_BED].some(c=>Math.hypot(c.x-x,c.z-z)<c.r+r) && Math.hypot(PRK_FISH.x-x,PRK_FISH.z-z)>9+r;
 }
 function pkaPrepare(){
@@ -33,7 +33,7 @@ function pkaPrepare(){
 }
 function pkaLamps(){ return PKA.lamp; }
 // cestičky parku pre chodcov (peds.js)
-function pkaWalks(){ return PKA.paths.filter(F=>F.foot).map(F=>F.pts); }
+function pkaWalks(){ return PKA.paths.filter(F=>F.foot).map(F=>F.pts).concat(cpkWalks(),pkyWalks()); }
 
 /* ---------- ihriská a cvičisko ---------- */
 function pkaTube(G, a, b, r, m){ const A=new THREE.Vector3(...a), B=new THREE.Vector3(...b), l=A.distanceTo(B), o=new THREE.Mesh(new THREE.CylinderGeometry(r,r,l,8),m); o.position.copy(A).add(B).multiplyScalar(.5); o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),B.sub(A).normalize()); o.castShadow=true; G.add(o); return o; }

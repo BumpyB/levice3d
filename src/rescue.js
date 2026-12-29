@@ -91,7 +91,7 @@ function rescueReset(){ for(const k in RESCUE.U) rescueOff(RESCUE.U[k]); for(con
 // vrak = kópia práve zobrazeného vozidla s vlastnými materiálmi, ktoré ohňom sčernejú
 function rescueWreck(groups,B,fire){
   if(!RESCUE.ok || rescueBusy()) return null;
-  if(RESCUE.wrecks.length>=RES_WRECK_MAX){ const old=RESCUE.wrecks.filter(W=>W.fire<=0).sort((a,b)=>Math.hypot(b.x-car.x,b.z-car.z)-Math.hypot(a.x-car.x,a.z-car.z))[0]; if(!old) return null; rescueWreckRemove(old); }
+  const same=RESCUE.wrecks.filter(W=>!!W.flat===!!B.flat); if(same.length>=(B.flat? 12 : RES_WRECK_MAX)){ const old=same.filter(W=>W.fire<=0).sort((a,b)=>Math.hypot(b.x-car.x,b.z-car.z)-Math.hypot(a.x-car.x,a.z-car.z))[0]; if(!old) return null; rescueWreckRemove(old); }
   const g=new THREE.Group(), mats=new Map();
   for(const s of groups){ const c=s.clone(true); c.visible=true; g.add(c); }
   const del=[]; g.traverse(o=>{ if(o.isSprite || (o!==g && !o.visible)){ del.push(o); return; } if(!o.isMesh) return;
@@ -101,7 +101,7 @@ function rescueWreck(groups,B,fire){
   scene.add(g);
   const M=[...mats.values()].map(m=>({ m, c:m.color? m.color.clone() : null, e:m.emissiveIntensity, v:m.envMapIntensity }));
   for(const q of M) if(q.e!==undefined) q.m.emissiveIntensity=0;
-  const W={ g, M, x:B.x, z:B.z, y:B.y, h:B.h, hl:B.hl, hw:B.hw, ht:B.ht||1.5, fire, burn:0, t:0, steam:0 };
+  const W={ g, M, x:B.x, z:B.z, y:B.y, h:B.h, hl:B.hl, hw:B.hw, ht:B.ht||1.5, flat:!!B.flat, fire, burn:0, t:0, steam:0 };
   W.fx=RESCUE.fx.find(F=>!F.W)||rescueFireFx(); W.fx.W=W;
   RESCUE.wrecks.push(W); if(!(STO.on && STO.M && STO.M.noRescue)) rescueCall('fire',W); return W;
 }

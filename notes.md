@@ -2494,7 +2494,7 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 
 ### 2026-12-29 – Claude Code (ukazovateľ pri vozidle, OD Pokrok a jeho ulica, komplex pri COOP-e, parky, ploty, pešia zóna)
 
-- **Rýchlosť a nitro** sú v `#gauge` vpravo vedľa vozidla (`gaugePlace` v `hud.js` premieta stred vozidla na obrazovku); v lietadle vľavo dole, na dotyku hore v strede, pešo skryté. Vlak má v ňom najbližšiu zastávku. **Panel `#panel`** (ulica, km, čas, výška, zrazení) sa ukáže len pri veľkej mape (`body.mapOn`), leží mimo `#hud` nad mapou. Počítadlo `#hitsT` zrušené.
+- **Rýchlosť a nitro** sú v `#gauge` dole v strede (pri vozidle ich používateľ nechcel); titulky sú v aute nad ním (`#voxSub`), v lietadle vľavo dole, na dotyku hore v strede, pešo skryté. Vlak má v ňom najbližšiu zastávku. **Panel `#panel`** (ulica, km, čas, výška, zrazení) sa ukáže len pri veľkej mape (`body.mapOn`), leží mimo `#hud` nad mapou. Počítadlo `#hitsT` zrušené.
 - **`src/pokrok.js`** (nahradil `buildPokrok` v `shops.js`): podľa dvoch fotiek používateľa. Ulica (way 238134331) má polovičnú šírku 6,6 m cez `laneInfo` (`side:true`, pruh 1,65 m od osi), státia sú `WORLD.paved` s hotovými `bays`, OSM pásy státí pri nej sa vyhodia. Lampa s `dbl:true` má druhé rameno (`buildLampsTile`). Pokrok: `b.pts` je len prízemie (prekážka), `b.shopPts` celý pôdorys, medzi nimi podjazd. Nápis ROZKROK chcel používateľ. Odhad: rozstup rebier, východná a severná strana, šírka vozovky.
 - **`src/complex.js`**: vežiaky 58382311 a 58396232, obchody 58397648, 58380566, 58396702, 58381307; prístrešky `lls2865` a `lls2872` sa vyhodia cez `estGone`. Opravená chyba: nízka 58396702 mala podľa LLS 14 podlaží. Balkóny, piliere a stĺpiky sú jeden InstancedMesh (`kpxBox`, `kpxFlush`). Odhad: 14 podlaží, 10 balkónových radov, strany mimo fotiek; nápis baru na fotke prekrýva značka mapy, preto chýba.
 - **`src/parks.js`**: 7 parkov, 74 lavičiek, 39 košov, 44 nízkych lámp, 163 kríkov, 22 tisíc trsov trávy a kvetov (len do 90 m od kamery, v zime nie). Z OSM sú hranice, cestičky, záhony a ihriská, ostatné rozmiestnenie je odhad.
@@ -2502,3 +2502,40 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Pešia zóna** (`walkZone` v `peds.js`): chodci chodia aj po plochách z `LEVICE_PEDESTRIAN` a po cestičkách parkov, najviac polovica davu.
 - **Vysielačka:** `PRD_WHO` má štyri prvé slová (Voláký, Daký, Neaký, Akýsi) × sedem mien, 22 nových nahrávok; po sebe sa nezopakuje slovo ani meno.
 - **Overené (GPU):** hra v zime aj v lete bez chýb v konzole, prejazd podjazdom, NPC v pravom pruhu, ukazovateľ v aute, kamióne, na BMX, v Mi-8, MiG-u a na dotyku, 28 nahrávok sa dekóduje a sedí s prepisom. **Neoverené:** zastávka v ukazovateli vlaku, výkon na skutočnom telefóne, nahrávky nikto nepočul.
+
+### 2026-12-29 – Claude Code: BVP prejde autám cez strechu
+
+- **`src/bvp.js`**: `bvpClimb` v `bvpDrive` zmení auto v ceste na plochý vrak (`bvpSquash` → `rescueWreck(…,{flat:true})`), z výšok `bvpWreckH` (kapota 0,82 m, strecha +0,6 m) vráti zdvih štyroch rohov vane `BVP.ov` a sklon. Vrak pod váhou postupne klesá na `BVP_MINK` = 42 % výšky, BVP pritom spomalí. `bvpCrush` rieši už len políciu a autá misií.
+- **`CAR.over(i)`** (nepovinný háčik kitu, zdvih rohu nad terén) číta `main.js`; `useCar` kopíruje len vymenované polia, preto je doplnený aj tam.
+- **`src/rescue.js`**: ploché vraky majú vlastný limit 12, ostatné ďalej 3.
+- **`#gauge`** je dole v strede; v ozbrojenom vozidle je nad ním počítadlo nábojov `#footAmmo`.
+- **Overené (GPU, zima):** jazda pozdĺž radu zaparkovaných áut (zdvih do 0,77 m, 6 vrakov) aj naprieč (0,61 m), BVP sa neuviazlo; ukazovateľ v aute, BVP, MiG-u a na dotyku. **Neoverené:** idúce autá NPC, preteky, online, skutočný telefón.
+
+### 2026-12-29 – Claude Code: Park pri hrade a lávka pri križovaní Pereca s Podlužiankou
+
+- **Nový modul `src/castle-park.js`** (`cpk*`). `cpkPatch()` (hneď po `buildWorld`) upraví toky: Perec v skutočnosti ide popod Podlužianku zhybkou (OSM 288708202, `tunnel=culvert`), preto ten kúsok na povrchu vodu nemá; pred ním je murovaný úsek so stavidlom a prepadom do Podlužianky. `cpkPrepare()` nájde obrys jazierka z jamy v DMR (vrstevnica 4,02 m) a pridá chodníky do `LEVICE_FOOTWAYS`.
+- **Lávky** (`CPK.decks`): cez Podlužianku (OSM 155885706), mostík cez Perec (288708231, unesie auto) a drevená cez jazierko (19,3 m). Výšku dáva `cpkH(x,z,refY)` v `surfaceH`; kto je v koryte pod mostovkou, ostane dole. Zábradlia majú `yB`, popod lávku sa dá prejsť.
+- **Voda:** tok môže mať vlastnú šírku `w.hw`, otvor `w.hr` (murovaná stena), `w.butt` (rovný koniec v textúre) a `w.rip(p)` (kamenný zához).
+- **Park:** typ 1 v `PKA_IDS` (kríky, lavičky, lampy, chodci), voľné miesto stráži `cpkBusy`; záhony pribudnú do `PKA_BED`. Pódium je v `SURF_PADS`.
+- **Podklady:** OSM, ortofoto ZBGIS, DMR, správy mesta a TASR (jazierko, 20 m lávka, pódium, plot a brána na východe). Pozor: export ZBGIS v EPSG:4326 má štvorcové pixely v stupňoch, výrez sa vo výške roztiahne.
+- **Odhad:** hladina a presný obrys jazierka, smer a vzhľad jeho lávky, miesto a tvar pódia, plot, brána, zábradlia, stavidlo, záhony. Či je obnova parku v skutočnosti dokončená, sa nepodarilo overiť.
+- **Overené (GPU):** leto, zima aj noc bez chýb v konzole, chôdza po oboch lávkach, cez bránu a na pódium, BVP potokom popod lávku, auto cez mostík, chodci na lávkach. **Neoverené:** telefón, online, historické misie.
+
+### 2026-12-29 – Claude: priestranstvo za OD Pokrok a priechod popod budovu
+
+- **Nový modul `src/pokrok-yard.js` (`pky*`)** za `pokrok.js`. `pkyMark` (z `pokMark`) rozdelí prízemie na južnú časť (`b.pts`), dve severné (`PKY.N`, `PKY.N2`, vlastné pevné telesá) a priechod `PKY.mid`; steny dáva `pkyWalls()` do `buildPokrok`. Markíza na východe zmizla, stála v mieste priechodu.
+- **`b.passages=null`:** prejazd z OSM držal hráča v úzkom páse ako v tuneli a pešo sa tam zasekol.
+- **Priestranstvo:** dlažba s kruhom, pásmi a rámami, lavičky, kôš, guľové lampy, múriky, plošina so schodmi (`SURF_PADS`), Tilia (id 295552498, `custom='tilia'`), upravené parkovisko, chodci (`pkyWalks`). Chodník OSM cez dlažbu vynecháva `pkyFootSkip`.
+- **Lampy s vlastným modelom:** v `dnInitLamps` príznak `fix` = výška svetla (stĺp kreslí modul, lampa sa nedá zraziť), `np` = bez kruhu svetla na zemi. Gule majú `PKY.ballM`.
+- **Bez snehu pod strechou:** materiál sa pridá do `ZIM.seen` skôr, než naň príde `zimPatchTree`.
+- **Perec** pod zhybkou má `hw:2.6, hr:3.4` (`cpkPatch`), predtým zasahoval do cyklochodníka; výtokové čelo je užšie.
+- **Odhad:** rozmery priechodu, počet stĺpov, poloha druhého schodiska, výšky múrikov a Tilie, výklady na východe. Text informačnej tabule nie je z fotky čitateľný, sú na nej len riadky. Palety s dlažbou sú vynechané. Schodiská sú len prekážka, hore sa nedá.
+- **Overené (GPU):** leto, zima a noc na snímkach, chôdza cez priechod v oboch smeroch, trasy chodcov bez prekážok a chodci na nich, auto v západnom podjazde. **Neoverené:** telefón, online, historické misie.
+
+### 2026-12-29 – Claude: Android appka
+
+- **`android/` a `tools/apk.py`:** celá hra je v APK (51 MB, Android 8 a novší), zostavuje sa bez Gradle (aapt2, javac 21, d8, zipalign, apksigner). Súbory hry sa berú z pracovného stromu, `app.js` sa vloží len do kópie HTML.
+- **Pôvod stránky** je `https://bumpyb.github.io/levice3d/`, každú požiadavku naň však vybaví `shouldInterceptRequest` z balíka, zo siete nejde nič. Dôvod: bezpečný pôvod pre AudioWorklet a server Online ho má v `ORIGINS`.
+- **Reštarty:** otočenie ani tmavý režim aktivitu nevytvoria znova, proces s hrou má prioritu `IMPORTANT`. Keď ho systém pre pamäť aj tak ukončí, `onRenderProcessGone` hru načíta znova a `memCrashInit` zníži kvalitu.
+- **`app.js`:** `appBack()` (Späť: otázka, mapa, menu, pokračovanie z pauzy; z hlavného menu na pozadie), `AudioContext` sa na pozadí uspí, po návrate sa pokračuje ťuknutím.
+- **Overené:** podpis APK; hra spustená z obsahu APK v dotykovom Chromiu (GPU) z rovnakej adresy: video, menu, jazda, Späť, pozadie, 0 požiadaviek na sieť. **Neoverené:** skutočný telefón (emulátor tu nejde, chýba KVM) – teda Java časť, výkon, pamäť, Online.

@@ -3,7 +3,7 @@
 /* Predloha: dve fotky používateľa z ulice. Podľa nich: široká vozovka s jedným pruhom v každom smere a pozdĺžnym státím po oboch stranách, biele rohy státí,
    obrubník, úzky pás trávy a živé ploty, na severnej strane dvojramenné a na južnej jednoramenné lampy, pri rozdvojení ulice šrafovaný klin. Pokrok: biele prízemie,
    nad ním broskyňové zvislé rebrá a medzi nimi modré pásy s oknami, pri západnej stene podjazd (vedie ním aj cesta z OSM), na okraji strechy svetlá tabuľa.
-   Z OSM: pôdorys, pásy státí, os podjazdu, názov. ODHAD: rozstup rebier a okien, východná a severná strana, vstup, stĺpy podjazdu, tabuľa (na fotke nečitateľná;
+   Z OSM: pôdorys, pásy státí, os podjazdu, názov. ODHAD: rozstup rebier a okien, severná strana, výklady na východe, stĺpy podjazdu, tabuľa (na fotke nečitateľná;
    ROZKROK je zámerný vtip na želanie používateľa), presná šírka vozovky (13,2 m), výška plotov. */
 const POK = { ID: 238134331, A: { x: 208, z: -173 }, B: { x: 0, z: -139 }, HW: 6.6, OFF: 5.35, BAY: 6, in: null };
 const POK_BAYS = [[1, 38, 113], [1, 124, 189], [-1, 38, 114]];      // [strana (1 = juh), x od, x do]; pri križovatke na západe sa nestojí
@@ -71,22 +71,22 @@ const POK_GF = 3.9;      // výška prízemia a podjazdu
 function pokMark() {
   const b = SHOP.b.pokrok; if (!b) return; const a = { x: 132, z: -179 }, c = { x: 123, z: -240 }, L = Math.hypot(c.x - a.x, c.z - a.z), nx = -(c.z - a.z) / L, nz = (c.x - a.x) / L, d = p => (p.x - a.x) * nx + (p.z - a.z) * nz - 2.9, P = b.shopPts, cut = f => { const o = []; P.forEach((p, i) => { const q = P[(i + 1) % P.length], u = f * d(p), v = f * d(q); if (u >= 0) o.push(p); if (u * v < 0) { const t = u / (u - v); o.push({ x: p.x + (q.x - p.x) * t, z: p.z + (q.z - p.z) * t }); } }); return o; };
   POK.in = cut(1); POK.pass = cut(-1); if (POK.in.length < 3) return; b.pts = POK.in;
-  POK.west = b.shW.filter(e => d(e.a) < 0 && d(e.c) < 0);
+  POK.west = b.shW.filter(e => d(e.a) < 0 && d(e.c) < 0); pkyMark(b);
 }
 function buildPokrok() {
   const b = SHOP.b.pokrok; if (!b || !POK.in) return;
   const M = shopMats(), y0 = b.shY0, yE = b.shYE, yG = b.shG0, GF = yG + POK_GF, mat = c => new THREE.MeshLambertMaterial({ color: c }), rib = mat(0xf2c795), white = mat(0xf0eee8), pois = shopNearPois(b, 22).filter(p => !/pokrok/i.test(p.name));
   // prízemie: biela omietka, výklady tam, kde sa chodí
-  for (const e of shopWalls(POK.in)) {
-    const pass = POK.west.length && !b.shW.some(w => Math.abs(w.nx * e.nx + w.nz * e.nz) > .999 && Math.hypot(w.mx - e.mx, w.mz - e.mz) < w.L / 2 && Math.abs((e.mx - w.mx) * w.nx + (e.mz - w.mz) * w.nz) < .3), front = e.L > 40 && !pass, north = e.nz < -.7;
+  for (const { e, k } of pkyWalls()) {
+    if (k) { facadeWall(e.a, e.c, y0, GF, 34, (g, W, H, sx, R, sy, L) => { const door = k === 'door'; facPlaster(g, W, H, door ? '#dedcd2' : '#a9a69c'); namNoise(g, W, H, door ? 110 : 420); if (door) for (let u = 1.9; u < L - 2; u += 3) glassRect(g, u * sx, R(yG + 2.7), 2.4 * sx, 2.65 * sy, '#efeee8', 2, 2); }); continue; }      // steny priechodu (pokrok-yard.js)
+    const pass = POK.west.length && !b.shW.some(w => Math.abs(w.nx * e.nx + w.nz * e.nz) > .999 && Math.hypot(w.mx - e.mx, w.mz - e.mz) < w.L / 2 && Math.abs((e.mx - w.mx) * w.nx + (e.mz - w.mz) * w.nz) < .3), front = e.nx > .7 && !pass, north = e.nz < -.7;
     facadeWall(e.a, e.c, y0, GF, 30, (g, W, H, sx, R, sy, L) => {
       const at = shMeter(g, R, sx, sy); facPlaster(g, W, H, pass ? '#dcd9d1' : '#efede7'); namNoise(g, W, H, 110); at(0, y0, L, .85, '#a9a59c');
       if (north) { for (let u = 2; u < L - 3; u += 5.4) at(u, yG + .1, 2.4, 2.6, '#7d838a'); return; }      // zásobovacie brány
-      for (let u = .9; u < L - 2; u += 4.6) { const w = Math.min(3.7, L - u - .9), door = front && Math.abs(u + w / 2 - L / 2) < 2.4; if (w < 1.2) continue;
+      for (let u = .9; u < L - 2; u += 4.6) { const w = Math.min(3.7, L - u - .9), door = front && u > L / 2 - 2.3 && u <= L / 2 + 2.3; if (w < 1.2) continue;
         glassRect(g, u * sx, R(yG + 3.1), w * sx, (door ? 3 : 2.3) * sy, door ? '#c9ccce' : '#eceae4', door ? 2 : 3); }
       if (front) pois.slice(0, 6).forEach(p => { const u = L - ((p.x - e.a.x) * e.ux + (p.z - e.a.z) * e.uz); if (u > 3 && u < L - 3) shFascia(g, R, sx, sy, L, yG + 3.25, .5, p.name, '#f7f5ef', '#4b5560', u); });
     });
-    if (front) { const h = hatEdge(e.a, e.c), m = e.L / 2; hatBox(h, m - 6, m + 6, yG + 3.3, yG + 3.6, 0, 2.6, white); for (const s of [-5.6, 5.6]) hatBox(h, m + s - .12, m + s + .12, yG - .4, yG + 3.3, 2.2, 2.44, M.metalDark); for (let i = 0; i < 2; i++) hatBox(h, m - 4 - i * .4, m + 4 + i * .4, yG - .4, yG + .3 - i * .15, 0, 1.4 + i * .4, M.granite); }
   }
   // poschodia: modré pásy s oknami medzi rebrami
   for (const e of b.shW) {

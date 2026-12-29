@@ -453,7 +453,7 @@ function updateCarMesh(dt){
   const gh=(lx,lz)=>carSurfH(car.x+ch*lz+sh*lx, car.z+sh*lz-ch*lx, car.y, 3.6);   // terén alebo mostovka; širší pás – šikmo pri zábradlí sú rohy auta nad parapetom a inak by kolesá „videli“ zem pod mostom a auto sa prepadlo
   const wx=CAR.wx, wf=CAR.wz[0], wr=CAR.wz[1];
   const F=car.flat||PHYS_NO_FLAT, fd=.11;   // prestrelená pneumatika: roh auta klesne na disk
-  const fl=gh(wx,wf)-F[0]*fd, fr=gh(-wx,wf)-F[1]*fd, rl=gh(wx,wr)-F[2]*fd, rr=gh(-wx,wr)-F[3]*fd;
+  const O=CAR.over||(()=>0), fl=gh(wx,wf)-F[0]*fd+O(0), fr=gh(-wx,wf)-F[1]*fd+O(1), rl=gh(wx,wr)-F[2]*fd+O(2), rr=gh(-wx,wr)-F[3]*fd+O(3);   // over: BVP na streche auta (bvp.js)
   const kt=Math.min(1,dt*12), yG=(fl+fr+rl+rr)/4, onTrk=car.onTruck; car.onTruck=carSurfH.hit;   // rampa kamióna (trucks.js)
   // výskok: na ostrove kruhového objazdu (roundabouts.js) a na priecestí (rail-humps.js) auto stúpa s terénom; keď terén za vrcholom klesá rýchlejšie, ako by auto
   // padalo, letí po balistickej dráhe a pri dopade otrasie kamerou. Inde sa výška prilepí na terén ako doteraz
@@ -527,7 +527,7 @@ function lookBackCamera(){
 }
 function hudText(el,s){ s=String(s); if(el._t!==s) el.textContent=el._t=s; }   // zápis do DOM len pri zmene (inak prepočet rozloženia každý snímok)
 function updateHUD(){
-  gaugePlace();
+  gaugeUpdate();
   const sp=JET.on? JET.V : FOOT.on? Math.hypot(FOOT.vx,FOOT.vz) : Math.hypot(car.vx,car.vz);
   hudText(elKm,Math.round(sp*3.6));
   hudText(elOdo,(odo/1000).toFixed(2).replace('.',',')+' km');
@@ -711,7 +711,7 @@ async function boot(){
       const {roadsData,restData}=splitOsm(all);
       mcdPatchRoads(roadsData);      // cesty okolo McDonald's (mcdonald.js)
       hpkPatchRoads(roadsData);      // parkovisko pri hrade (hrad-park.js)
-      WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm');
+      WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm'); cpkPatch();      // Perec ide pri hrade popod Podlužianku (castle-park.js)
     }
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
@@ -720,6 +720,7 @@ async function boot(){
     biedLevel(); vinLevel(); hbLevel(); siklosLevel(); hpkLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
     roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     prepareBridges();
+    cpkPrepare();            // jazierko, lávky a chodníky v parku pri hrade (castle-park.js)
     prkPrepare();            // jazierko v Mestskom parku: obrys a hladina (park.js) – po úpravách terénu
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
     setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
@@ -774,8 +775,10 @@ async function boot(){
     fuelClear();                // benzínky bez stromov pod prístreškom (fuel.js)
     vmClear();                  // čistiny na Kalvárii, pri sochách a krížoch (village-marks.js)
     varClear(); biedClear(); vinClear(); junClear(); mcdClear(); hbClear(); wtClear(); memClear(); siloClear(); rgClear(); rwClear(); fntClear(); kozClear(); hpkClear(); stnClear();      // vodojemy a vojnové pomníky bez stromov (water-towers.js, memorials.js)
+    cpkClear();
     prkClear();                 // Mestský park: jazierko a altánok bez stromov (park.js)
     pokPrepare(); pokClear();   // ulica pri OD Pokrok (pokrok.js)
+    pkyPrepare(); pkyClear();   // priestranstvo za OD Pokrok (pokrok-yard.js)
     pkaPrepare();               // lavičky, lampy a ihriská parkov (parks.js)
     artClearAll();              // čistiny okolo umeleckých diel v meste a v Tlmačoch (public-art.js)
     sepsPrepare();          // ESt Levice: areál bez stromov, budovy v ňom sa kreslia ako haly (pred stavbou dlaždíc)
@@ -854,7 +857,9 @@ async function boot(){
     staticBuild(rwBuild);             // priehrada, hať, čističky, solárne parky, komíny, amfiteáter Tlmače (region-works.js)
     staticBuild(fntBuild);            // fontána so súsoším anjelov v Kozárovciach (fountain.js)
     staticBuild(pokBuild);            // živé ploty pri OD Pokrok (pokrok.js)
+    staticBuild(pkyBuild);            // priestranstvo za ním a priechod popod budovu (pokrok-yard.js)
     staticBuild(pkaBuild);            // vybavenie parkov (parks.js)
+    staticBuild(cpkBuild);            // park pri hrade (castle-park.js)
     staticBuild(hpkBuild);            // parkovisko pri Levickom hrade: žulové kocky, záhon, lavičky (hrad-park.js)
     staticBuild(kozBuild);            // námestie v Kozárovciach: dlažba, parkovacie čiary, kvetináče (kozarovce.js)
     staticBuild(stnBuild);            // železničné stanice a zastávky okolia (stations.js)

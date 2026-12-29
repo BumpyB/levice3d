@@ -182,7 +182,7 @@ function waterLinesInit(){
   for(const w of W.waters){
     w.wmesh=true;   // textúra úplnej dlaždice tu kreslí breh (zjednodušená vzdialená dlaždica ostáva modrá – koryto nemá)
     if(w.kind==='river' && /Hron/.test(w.name||'')) continue;   // Hron má plochy
-    const hw=waterHW(w), D=hw<WATER_HW.river? Math.min(WATER_DEPTH[w.kind]||.8, 1.1) : WATER_DEPTH[w.kind]||.8, R=hw+1.4*D;   // R = polovičná šírka otvoru (svah 1 : 1,4); užšia rieka plytšia
+    const hw=waterHW(w), D=hw<WATER_HW.river? Math.min(WATER_DEPTH[w.kind]||.8, 1.1) : WATER_DEPTH[w.kind]||.8, R=w.hr||hw+1.4*D;   // w.hr = murované koryto s takmer zvislou stenou (castle-park.js); R = polovičná šírka otvoru (svah 1 : 1,4); užšia rieka plytšia
     const rec={ w, hw, D, R, dp:null, free:[ends.get(key(w.pts[0]))===1, ends.get(key(w.pts[w.pts.length-1]))===1] };   // sútok cez spoločný bod
     const [x0,x1,z0,z1]=waterBBox(w.pts), m=R+WATER_LIP+2;
     tilesInRect(x0-m,x1+m,z0-m,z1+m,t=>(t.wlines||(t.wlines=[])).push(rec));
@@ -295,7 +295,7 @@ function waterGroundCut(g,t,X,Z,ppm){
 function buildWaterTile(t){
   if(!t.wlines || !WATER.matLine) return;
   const pos=[], flow=[], idx=[], bp=[], bc=[], bi=[], ep=[], ei=[];   // ep/ei = dno pod celou šírkou otvoru
-  const cTop=new THREE.Color(0x66804a), cBot=new THREE.Color(0x4f4a36);   // tráva na hrane, bahno pri vode
+  const cTop=new THREE.Color(0x66804a), cBot=new THREE.Color(0x4f4a36), cRip=[new THREE.Color(0x8f8b7b),new THREE.Color(0x77745f)];   // tráva na hrane, bahno pri vode
   for(const rec of t.wlines){
     const { dp, runs }=waterRuns(rec,t), hw=rec.hw, R=rec.R;
     for(const Rn of runs){ const base=pos.length/3, bbase=bp.length/3, ebase=ep.length/3;
@@ -313,7 +313,7 @@ function buildWaterTile(t){
           for(const v of sec) v[1]=low(v[0],v[2],v[1],.1);
           { const x=p.x+nx*(R+WATER_LIP)*s, z=p.z+nz*(R+WATER_LIP)*s; ep.push(x, low(x,z,yW-1.2,1.2), z); }   // dno: na sútoku s inou hladinou by inak pod medzerami bolo prázdno
           if(s<0) sec.reverse();
-          sec.forEach((v,k)=>{ bp.push(v[0],v[1],v[2]); const cc=(s>0? k : 2-k)===2? cBot : cTop; bc.push(cc.r,cc.g,cc.b); }); } }
+          sec.forEach((v,k)=>{ bp.push(v[0],v[1],v[2]); const e=(s>0? k : 2-k)===2, cc=rec.w.rip && rec.w.rip(p)? cRip[+e] : e? cBot : cTop; bc.push(cc.r,cc.g,cc.b); }); } }
       // koniec toku pri sútoku (hladiny sa líšia): stena z profilu brehu 3 m nadol, inak by pod koncom koryta bolo vidieť prázdno
       for(const i of [Rn.i0,Rn.i1]) if((i===0 || i===dp.length-1) && !dp[i].end){ const b=bbase+(i-Rn.i0)*6, w0=bp.length/3;
         for(let k=0;k<6;k++){ const x=bp[3*(b+k)], y=bp[3*(b+k)+1], z=bp[3*(b+k)+2]; bp.push(x,y,z, x,y-3,z); bc.push(cBot.r,cBot.g,cBot.b, cBot.r,cBot.g,cBot.b); }

@@ -216,24 +216,11 @@ function miniFarMarks(mctx, s, rot, R){
 const BIGMAP={ cv:null, g:null, touchOn:false };
 const MINI_MID={ s:.12, ch:2000, cache:new Map(), far:false, max:70 };
 function bigMapOpen(){ return (state==='drive'||state==='paused') && (keys['Tab'] || BIGMAP.touchOn); }
-// Rýchlosť a nitro sa držia vpravo vedľa vozidla: stred vozidla premietnutý na obrazovku + polovica jeho viditeľnej šírky.
-// V lietadle a na dotyku má ukazovateľ pevné miesto (CSS). Tu sa prepína aj panel so štatistikami pri veľkej mape.
-const GAUGE={ el:document.getElementById('gauge'), info:document.getElementById('gInfo'), v:new THREE.Vector3(), off:0, tf:'', map:false, w:0, h:0, n:0 };
-function gaugePlace(){
+// Rýchlosť a nitro majú pevné miesto dole v strede (CSS #gauge). Tu sa dopĺňa riadok vlaku a prepína panel so štatistikami pri veľkej mape.
+const GAUGE={ info:document.getElementById('gInfo'), map:false };
+function gaugeUpdate(){
   const G=GAUGE, map=!!bigMapOpen(); if(map!==G.map) document.body.classList.toggle('mapOn',G.map=map);
-  if(FOOT.on || (state!=='drive' && state!=='paused')) return;
-  hudText(G.info, CAR.train && !JET.on? TRD.info||'' : '');   // vlak: najbližšia zastávka a vzdialenosť
-  let tf='';
-  if(!JET.on && !IS_TOUCH && carGroup){
-    if(G.n--<=0){ G.n=30; G.w=G.el.offsetWidth; G.h=G.el.offsetHeight; }   // rozmery stačí zmerať občas (vynucujú prepočet rozloženia)
-    const p=carGroup.position, W=innerWidth, H=innerHeight, c=camera.position, dx=p.x-c.x, dz=p.z-c.z, d=Math.hypot(dx,p.y-c.y,dz)||1, a=Math.atan2(dz,dx)-car.h;
-    const half=Math.abs(Math.sin(a))*CAR_HL+Math.abs(Math.cos(a))*CAR_HW, f=H/2/Math.tan(camera.fov*Math.PI/360);
-    G.v.set(p.x,p.y+.7,p.z).project(camera);
-    const o=Math.min(W*.3,half*f/d)+24; G.off= Math.abs(o-G.off)>160? o : G.off+(o-G.off)*.12;   // šírka sa v zákrute mení plynulo
-    const front=G.v.z<1, x= front? (G.v.x+1)/2*W+G.off : 16, y= front? (1-G.v.y)/2*H-G.h/2 : H-G.h-16;
-    tf='translate('+Math.round(Math.max(16,Math.min(W-G.w-16,x)))+'px,'+Math.round(Math.max(16,Math.min(H-G.h-16,y)))+'px)';
-  }
-  if(tf!==G.tf) G.el.style.transform=G.tf=tf;
+  if(!FOOT.on && (state==='drive' || state==='paused')) hudText(G.info, CAR.train && !JET.on? TRD.info||'' : '');   // vlak: najbližšia zastávka a vzdialenosť
 }
 function renderBigMap(){
   const open=bigMapOpen();

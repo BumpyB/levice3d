@@ -112,7 +112,7 @@ function stFootInit(){
   const D=window.LEVICE_FOOTWAYS||[], W=WORLD, G=STREETS.footGrid=makeGrid(20), out=STREETS.foot=[];
   for(const r of D){ const pts=[{ x:r[2]/10, z:r[3]/10 }]; let x=r[2], z=r[3]; for(let i=4;i<r.length;i+=2){ x+=r[i]; z+=r[i+1]; pts.push({ x:x/10, z:z/10 }); }
     if(pts.some(p=>p.x<W.minX||p.x>W.maxX||p.z<W.minZ||p.z>W.maxZ)) continue;
-    if(skFootSkip(pts) || hbFootSkip(pts) || sqrFootSkip(pts)) continue;                                              // cvičisko a bazén skateparku majú vlastnú plochu (vinohrady.js)
+    if(skFootSkip(pts) || hbFootSkip(pts) || sqrFootSkip(pts) || pkyFootSkip(pts)) continue;                                              // cvičisko a bazén skateparku majú vlastnú plochu (vinohrady.js)
     const F={ pts, kind:r[0], sf:r[1], hw:ST_FW_HW[r[0]], h:(Math.imul(r[2],7919)^r[3])>>>0 }; out.push(F);
     const bb=bboxOf(F,2); tilesInRect(bb[0],bb[1],bb[2],bb[3],t=>{ (t.foot||(t.foot=[])).push(F); });
     if(F.kind!==0 && F.kind!==1 && F.kind!==5) continue;                       // pri ceste sa hľadajú len súbežné chodníky

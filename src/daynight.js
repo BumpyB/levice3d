@@ -269,9 +269,10 @@ function dnInitLamps(){
       acc=(acc+L)%step; } }
   out.push(...hpkLamps());                                          // parkovisko pri hrade (hrad-park.js)
   out.push(...pokLamps());                                          // dvojramenné a jednoramenné lampy pri OD Pokrok (pokrok.js)
+  out.push(...pkyLamps());                                          // guľové lampy za OD Pokrok (pokrok-yard.js)
   out.push(...pkaLamps());                                          // nízke lampy v parkoch (parks.js)
   out.push(...sqrLamps());                                          // lampy na Námestí hrdinov (square.js)
-  for(const l of out){ const t=tileAt(l.x,l.z); if(!t) continue; (t.lamps||(t.lamps=[])).push(l); n++;
+  for(const l of out){ const t=tileAt(l.x,l.z); if(!t) continue; (t.lamps||(t.lamps=[])).push(l); n++; if(l.fix) continue;      // stojí napevno, prekážku má vlastnú
     // stĺp – kolízia ako stĺpik závory
     const pb={ pts:[0,1,2,3].map(k=>({ x:l.x+Math.cos(k*Math.PI/2)*.22, z:l.z+Math.sin(k*Math.PI/2)*.22 })), cx:l.x, cz:l.z, area:.2, levels:0, type:'barrier', noRender:true, id:'lamp'+Math.round(l.x)+'_'+Math.round(l.z), rad:1.5, knock:l, knockKind:'lamp' };
     W.bldGrid.add(l.x,l.z,pb); }
@@ -304,7 +305,7 @@ function groundPieces(C, fn){
 }
 function lampPools(pts, S, mat){
   const P=[], U=[], I=[], R=[], h=S/2;
-  for(const [x,z] of pts){ const i0=I.length; groundPieces([[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]],L=>{ const b=P.length/3;
+  for(const [x,z,np] of pts){ const i0=I.length; if(!np) groundPieces([[x-h,z-h],[x+h,z-h],[x+h,z+h],[x-h,z+h]],L=>{ const b=P.length/3;
       for(const q of L){ P.push(q[0],groundH(q[0],q[1])+POOL_Y,q[1]); U.push((q[0]-x)/S+.5,(q[1]-z)/S+.5); } for(let k=1;k<L.length-1;k++) I.push(b,b+k,b+k+1); });
     R.push([i0,I.length]); }
   const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(P,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(U,2)); g.setIndex(P.length/3>65535? new THREE.Uint32BufferAttribute(I,1) : new THREE.Uint16BufferAttribute(I,1)); g.computeBoundingSphere();
@@ -313,10 +314,11 @@ function lampPools(pts, S, mat){
 function buildLampsTile(t){
   const Ls=t.lamps, K=DN.lampKit; if(!Ls || !Ls.length || !K) return;
   const n=Ls.length, tw=Ls.filter(l=>l.dbl), mk=(g,m,k)=>{ const IM=new THREE.InstancedMesh(g,m,n+(k||0)); IM.frustumCulled=true; return IM; };
-  const P=mk(K.pole,K.poleM), A=mk(K.arm,K.poleM,tw.length), H=mk(K.head,K.headM,tw.length), Q=lampPools(Ls.map(l=>[l.x+l.ax*2.6,l.z+l.az*2.6]),17,K.poolM);
+  const P=mk(K.pole,K.poleM), A=mk(K.arm,K.poleM,tw.length), H=mk(K.head,K.headM,tw.length), Q=lampPools(Ls.map(l=>[l.x+l.ax*2.6,l.z+l.az*2.6,l.np]),17,K.poolM);
   P.castShadow=true; const halo=new Float32Array(n*3);
   const m=new THREE.Matrix4(), qt=new THREE.Quaternion(), up=new THREE.Vector3(0,1,0), one=new THREE.Vector3(1,1,1), v=new THREE.Vector3();
   Ls.forEach((l,i)=>{ const gy=groundH(l.x,l.z), rot=Math.atan2(l.ax,l.az); qt.setFromAxisAngle(up,rot);
+    if(l.fix){ m.makeScale(0,0,0); for(const I of [P,A,H]) I.setMatrixAt(i,m); halo[i*3]=l.x; halo[i*3+1]=gy+l.fix; halo[i*3+2]=l.z; return; }      // stĺp a guľu kreslí jej modul, tu je len svetlo
     if(l.low){ const s=new THREE.Vector3(.8,.5,.8); m.compose(v.set(l.x,gy+1.9,l.z),qt,s); P.setMatrixAt(i,m); m.compose(v.set(l.x,gy+3.78,l.z),qt,s.set(6,.6,.28)); A.setMatrixAt(i,m); m.compose(v.set(l.x,gy+3.98,l.z),qt,s.set(1,2.7,.53)); H.setMatrixAt(i,m); halo[i*3]=l.x; halo[i*3+1]=gy+4; halo[i*3+2]=l.z; return; }      // parková: 4 m stĺp, lampáš na vrchu
     m.compose(v.set(l.x,gy+3.8,l.z),qt,one); P.setMatrixAt(i,m);
     m.compose(v.set(l.x+l.ax*.72,gy+7.5,l.z+l.az*.72),qt,one); A.setMatrixAt(i,m);
@@ -328,7 +330,7 @@ function buildLampsTile(t){
   for(const o of [P,A,H,Q]){ sceneAdd(o); (t.lod||(t.lod=[])).push(o); }
   const hg=new THREE.BufferGeometry(); hg.setAttribute('position',new THREE.BufferAttribute(halo,3));
   const pts=new THREE.Points(hg,K.haloM); sceneAdd(pts); (t.lod||(t.lod=[])).push(pts);
-  if(typeof knockRegister==='function') Ls.forEach((l,i)=>knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i },...(l.dbl? [{ im:A, i:l._tw },{ im:H, i:l._tw }] : []),...xmsLampParts(l)],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ o:Q, i }],{ pts, i }));   // zraziteľná lampa
+  if(typeof knockRegister==='function') Ls.forEach((l,i)=>l.fix || knockRegister(l,'lamp',[{ im:P, i },{ im:A, i },{ im:H, i },...(l.dbl? [{ im:A, i:l._tw },{ im:H, i:l._tw }] : []),...xmsLampParts(l)],{ x:l.x, y:groundH(l.x,l.z), z:l.z },[{ o:Q, i }],{ pts, i }));   // zraziteľná lampa
 }
 
 /* ---------- autobusy: svetlá vpredu a vzadu (sprity), okná cez emisnú masku textúry ---------- */
@@ -414,7 +416,8 @@ function dnUpdate(dt, run){
   if(DN.lampKit){ const K=DN.lampKit, lo=Math.max(0,Math.min(1,(N-.3)/.45));
     K.poolM.visible=K.haloM.visible=lo>.01; K.poolM.opacity=lo*.8; K.haloM.opacity=lo;
     if(typeof fuelNight==='function') fuelNight(lo);          // osvetlené prístrešky benzínok (fuel.js)
-    K.headM.color.setRGB(.6+.4*lo, .63+.3*lo, .64+.0*lo); }
+    K.headM.color.setRGB(.6+.4*lo, .63+.3*lo, .64+.0*lo);
+    if(PKY.ballM) PKY.ballM.color.setRGB(.25+.65*L+.75*lo*(1-L), .25+.65*L+.68*lo*(1-L), .25+.62*L+.5*lo*(1-L)); }      // biele gule: cez deň biele, v noci svietia
   // autobusy: okná a svetlá
   if(typeof busGeo!=='undefined' && busGeo){ const bo=Math.max(0,Math.min(1,(N-.25)/.4));
     for(const k in busGeo.schemes) for(const m of busGeo.schemes[k].body) if(m.emissiveMap) m.emissive.setRGB(bo*.75,bo*.68,bo*.48);

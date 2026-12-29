@@ -1074,7 +1074,7 @@ function useCar(key, quiet){
   if(CAR.pops) CAR.pops.visible=false;
   CAR_WHEELIE.a=CAR_WHEELIE.v=0;
   car.flat=[0,0,0,0];   // iné vozidlo = celé pneumatiky
-  Object.assign(CAR, { tick:k.tick||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, light:!!k.light, drive:k.drive||null, mesh:k.mesh||null, camera:k.camera||null, off:k.off||null, spawn:k.spawn||null, reset:k.reset||null, canLeave:k.canLeave||null, leave:k.leave||null, enter:k.enter||null, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
+  Object.assign(CAR, { tick:k.tick||null, over:k.over||null, grind:k.grind||null, extra:k.extra||null, cam:k.cam||1, colR:k.colR||1.35, colOffs:k.colOffs||[0], smoke:k.smoke||null, wheelie:!!k.wheelie, light:!!k.light, drive:k.drive||null, mesh:k.mesh||null, camera:k.camera||null, off:k.off||null, spawn:k.spawn||null, reset:k.reset||null, canLeave:k.canLeave||null, leave:k.leave||null, enter:k.enter||null, wr:k.wr, wx:k.wx, wz:k.wz, wb:k.wz[0]-k.wz[1], phys:M, modelFlame:k.modelFlame||null, pops:k.pops||null });
   BACKFIRE.gear=-1; BACKFIRE.t=0;
   CAR_HL=k.hl; CAR_HW=k.hw;
   carGroup.visible=true;

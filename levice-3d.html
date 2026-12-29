@@ -139,11 +139,12 @@
       display: block;
     }
 
-    /* rýchlosť a nitro pri vozidle: polohu vedľa neho určuje gaugePlace (hud.js), v lietadle a na dotyku má pevné miesto */
+    /* rýchlosť a nitro dole v strede; pod nimi ostáva miesto na pásik stavu vozidla (#vehHp), v lietadle sú vľavo, na dotyku hore */
     #gauge {
       position: absolute;
-      left: 0;
-      top: 0;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%);
       min-width: 192px;
       background: var(--panel);
       border: 1px solid var(--line);
@@ -152,9 +153,9 @@
     }
 
     body.jet #gauge {
-      top: auto;
       left: 16px;
       bottom: 16px;
+      transform: none;
       min-width: 240px;
       padding: 12px 16px 16px;
     }
@@ -2197,6 +2198,11 @@
     body.armedVeh #footAmmo,
     body.foot #footAmmo {
       display: block;
+    }
+
+    /* ozbrojené vozidlo: náboje nad ukazovateľom rýchlosti (#gauge) */
+    body.armedVeh:not(.touch):not(.foot):not(.jet) #footAmmo {
+      bottom: 104px;
     }
 
     body.wbdfly #footAim,   /* dobové lietadlo má vlastný zameriavač podľa nosa (warbirds.js) */
@@ -5990,6 +5996,7 @@
   <script src="src/xmas.js"></script>
   <script src="src/shops.js"></script>
   <script src="src/pokrok.js"></script>
+  <script src="src/pokrok-yard.js"></script>
   <script src="src/atom.js"></script>
 <script src="src/atom-side.js"></script>
   <script src="src/mosaic-house.js"></script>
@@ -6013,6 +6020,7 @@
   <script src="src/fountain.js"></script>
   <script src="src/kozarovce.js"></script>
   <script src="src/hrad-park.js"></script>
+  <script src="src/castle-park.js"></script>
   <script src="src/stations.js"></script>
   <script src="src/graffiti.js"></script>
   <script src="src/police.js"></script>

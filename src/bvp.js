@@ -2,8 +2,8 @@
 // Levice 3D – BVP-2: pásové bojové vozidlo, na ktorom sa dá jazdiť aj strieľať (kanón 30 mm, guľomet, riadená strela)
 /* Rozmery podľa verejných údajov (6,74 × 3,15 × 2,45 m, 65 km/h, na vode 7 km/h), detaily karosérie sú zjednodušené.
    Riadenie: A/D otáča pásmi aj na mieste. Myš (klik zamkne kurzor) mieri vežou, ľavé tlačidlo / J strieľa, pravé priblíži,
-   Q alebo 1–3 mení zbraň. Vozidlo pláva, pneumatiky nemá a bežné autá odtlačí alebo rozdrví. */
-const BVP={ K:null, park:[], ty:0, gp:0, w:0, cd:0, rel:0, am:[120,600,4], max:[120,600,4], relT:[5,6,9], track:[0,0], v:[0,0], rec:0, alarm:0, crushT:0, spd:0, loop:null };
+   Q alebo 1–3 mení zbraň. Vozidlo pláva, pneumatiky nemá a cez bežné autá prejde po streche a zošliape ich. */
+const BVP={ K:null, park:[], ty:0, gp:0, w:0, cd:0, rel:0, am:[120,600,4], max:[120,600,4], relT:[5,6,9], track:[0,0], v:[0,0], rec:0, alarm:0, crushT:0, spd:0, ov:[0,0,0,0], loop:null };
 const BVP_W=[{ n:'Kanón 30 mm', rate:5, v:960, dmg:7, blast:2.6, spr:.003 },{ n:'Guľomet 7,62', rate:12, v:855, dmg:1.5, blast:0, spr:.006 },{ n:'Riadená strela', rate:.4, v:95, dmg:70, blast:8, spr:0 }];
 CAR_MODELS.bvp={ name:'BVP-2', label:'BVP-2', tag:'BVP', kitFn:()=>bvpCarKit(), maxSpeed:18, power:3.4, nitro:3, grassK:.05, mass:13, armor:7, ht:2.2, amph:true, armed:'bvp', rpmMax:2400, engine:'truck', info:'pásové vozidlo s kanónom 30 mm · myš mieri, ľavé tlačidlo strieľa, Q mení zbraň · pláva' };
 
@@ -61,7 +61,7 @@ function bvpCarKit(){
   const M=bvpModel(), group=new THREE.Group(), body=new THREE.Group(); group.name='bvp'; body.position.y=.8; M.g.position.y=-.8; body.add(M.g); group.add(body); group.visible=false; scene.add(group); BVP.K=M;
   const lights=brake=>{ const on=bigNightOn(), k=(brake?1:0)+on*2; if(lights.last===k) return; lights.last=k; M.lampM.emissiveIntensity=on*2.2; M.tailM.emissiveIntensity=brake? 2 : .1+on*.7; };
   return { group, body, wheels:[], steer:[], mats:{}, flame:null, modelFlame:null, pops:null, lights, tick:bvpTick, drive:bvpDrive, camera:bvpCamera, wr:.36, wx:1.33, wz:[2.0,-1.95], hl:3.4, hw:1.58, cam:1.35, colR:1.6, colOffs:[-1.8,0,1.8],
-    enter(){ BVP.ty=0; AIM.y=car.h; AIM.p=-.06; armsAimOn(true); }, leave(){ armsAimOn(false); } };
+    over:i=>BVP.ov[i], enter(){ BVP.ov.fill(0); BVP.ty=0; AIM.y=car.h; AIM.p=-.06; armsAimOn(true); }, leave(){ armsAimOn(false); } };
 }
 
 /* ---------- jazda ---------- */
@@ -72,6 +72,7 @@ function bvpDrive(dt){
   const vm=swim? 2.2 : CP.maxSpeed*(NITRO.active? 1.25 : 1)*(offRoad? .86 : 1), sl=(carSurfH(car.x+ux*1.8,car.z+uz*1.8,car.y)-carSurfH(car.x-ux*1.8,car.z-uz*1.8,car.y))/3.6; f-=9.81*Math.max(-.7,Math.min(.55,sl))*.55*dt;
   let a=0; const brake=(dn && f>.6) || (up && f<-.6) || hb; if(brake) a=-Math.sign(f)*Math.min(Math.abs(f)/dt,7.5); else if(up) a=(CP.power+(NITRO.active? CP.nitro : 0))*(1-Math.max(0,f)/vm)+.2; else if(dn && f>-6) a=-2.6;
   NITRO.active=!!keys['ShiftLeft'] && !NITRO.locked && NITRO.tank>0 && up; if(NITRO.active){ NITRO.tank=Math.max(0,NITRO.tank-dt/NITRO.dur); if(NITRO.tank<=0) NITRO.locked=true; } else { NITRO.tank=Math.min(1,NITRO.tank+dt/NITRO.recharge); if(NITRO.tank>=1) NITRO.locked=false; }
+  f-=9.81*Math.max(-.5,Math.min(.4,swim? 0 : bvpClimb(dt,f,up||dn)))*.55*dt;
   if(!up && !dn) a-=Math.sign(f)*Math.min(Math.abs(f)/dt,1.7); if(f>vm) a-=Math.min((f-vm)/dt,4); f+=a*dt; q*=Math.exp(-(swim? 1.4 : 9)*dt);
   car.steer+=(st*.5-car.steer)*Math.min(1,dt*7); const w=car.steer*2*(swim? .5 : 1.25-.7*Math.min(1,Math.abs(f)/CP.maxSpeed))*(f<-.5? -1 : 1); car.h+=w*dt; if(Math.abs(st)>.1 && !swim) f-=Math.sign(f)*Math.min(Math.abs(f)/dt,1.1*Math.abs(st))*dt;
   ux=Math.cos(car.h); uz=Math.sin(car.h); car.vx=ux*f-uz*q; car.vz=uz*f+ux*q; car.x+=car.vx*dt; car.z+=car.vz*dt; car.fwd=f; car.yaw=w; car.acc=a*.5; car.braking=brake; car.hb=hb;
@@ -79,16 +80,41 @@ function bvpDrive(dt){
   if(Math.abs(w)>.35 && !swim && Math.abs(f)<9 && Math.random()<.4) for(const s of [-1,1]){ SKIDS.push({ x:car.x+uz*s*1.33-ux*1.5, z:car.z-ux*s*1.33-uz*1.5, y:car.y, a:.24 }); if(SKIDS.length>MAX_SKIDS) SKIDS.shift(); }
   physWorld(dt,!offRoad);
 }
-// auto z premávky pod pásmi: ostane sploštený vrak, cez ktorý BVP prejde (rescueCollide ho vynechá)
-function bvpSquash(b){
-  const C=b.o, W=C.g && !C.kit && rescueWreck([C.g],{ x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl||2, hw:C.hw||.85, ht:.7 },0); if(!W) return false;
-  for(const c of W.g.children) c.scale.y*=.4; W.flat=true; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); thud(1,'heavy'); look.shake=Math.max(look.shake||0,.35); showMsg('Auto ostalo pod pásmi',1500); return true;
+/* prejazd cez autá: auto, ktorého sa BVP dotkne, sa stane vrakom v plnej výške (W.flat = BVP doň nenaráža, rescueCollide). Pásy naň vylezú (B.ov = zdvih štyroch
+   rohov nad zemou, pripočíta ho main.js cez CAR.over) a vrak pod váhou klesá (W.k = podiel pôvodnej výšky) */
+const BVP_MINK=.42;
+function bvpSquash(C){
+  dmgNpc(C,-Math.cos(car.h),-Math.sin(car.h),9,0,0); const W=C.g && !C.kit && rescueWreck([C.g],{ x:C.x, z:C.z, y:C.y, h:C.h, hl:C.hl||2, hw:C.hw||.85, ht:.7, flat:true },0); if(!W) return false;
+  W.k=1; W.steam=5; trafficDespawn(C); FOOT.hits.delete(C); return true;
+}
+// dotýka sa vaňa (tri kruhy pozdĺž osi) obdĺžnika auta o?
+function bvpTouch(o){
+  const fx=Math.cos(o.h), fz=Math.sin(o.h), ux=Math.cos(car.h), uz=Math.sin(car.h); if(Math.abs(o.y-car.y)>2 || Math.hypot(o.x-car.x,o.z-car.z)>9) return false;
+  return [-2.2,0,2.2].some(s=>{ const dx=car.x+ux*s-o.x, dz=car.z+uz*s-o.z; return Math.hypot(Math.max(0,Math.abs(dx*fx+dz*fz)-(o.hl||2)),Math.max(0,Math.abs(dz*fx-dx*fz)-(o.hw||.85)))<1.45; });
+}
+// výška vraku nad zemou v bode x,z: kapota, strecha, kufor; po krajoch krátky nábeh
+function bvpWreckH(W, x, z){
+  const fx=Math.cos(W.h), fz=Math.sin(W.h), dx=x-W.x, dz=z-W.z, u=dx*fx+dz*fz, q=Math.abs(dz*fx-dx*fz), l=W.hl, e=Math.min((l-Math.abs(u))/.45,(W.hw+.15-q)/.3); if(e<=0) return 0;
+  const S=(a,b,v)=>{ const t=Math.max(0,Math.min(1,(v-a)/(b-a))); return t*t*(3-2*t); }, roof=S(l*.6,l*.12,u)*S(-l*.88,-l*.5,u); return (.82+.6*roof)*W.k*Math.min(1,e);
+}
+function bvpClimb(dt, f, gas){
+  const B=BVP, ux=Math.cos(car.h), uz=Math.sin(car.h), hit=()=>{ thud(1,'heavy'); look.shake=Math.max(look.shake||0,.35); };
+  if(Math.abs(f)>.6 || gas){ for(const C of TRAFFIC.cars.slice()) if(C.active && !C.sto && !C.rival && bvpTouch(C) && bvpSquash(C)) hit();
+    for(const W of RESCUE.wrecks) if(!W.flat && W.hl<3 && W.ht<2 && bvpTouch(W)){ W.flat=true; W.k=1; hit(); } }      // aj skôr rozbité auto
+  const L=RESCUE.wrecks.filter(W=>W.flat && Math.hypot(W.x-car.x,W.z-car.z)<8 && Math.abs(W.y-groundH(W.x,W.z))<9);
+  for(let i=0;i<4;i++){ const e=i<2? 1 : -1, lx=i%2? -1.33 : 1.33; let h=0;      // rohy v poradí ako v main.js: predný +x, predný −x, zadný +x, zadný −x
+    if(L.length) for(let s=-1.2;s<=3.4;s+=.23){ const w=s<0? 1+s/1.2 : s>2.2? 1-(s-2.2)/1.2 : 1, x=car.x+ux*s*e+uz*lx, z=car.z+uz*s*e-ux*lx;      // pás unesie prekážku pod celou svojou polovicou, za stredom sa BVP preklopí
+      for(const W of L){ const v=bvpWreckH(W,x,z); if(v<=0) continue; if(w>.7) W.press=true; if(v*w>h) h=v*w; } }
+    B.ov[i]+=(h-B.ov[i])*Math.min(1,dt*15); if(B.ov[i]<.002) B.ov[i]=0; }
+  for(const W of L) if(W.press){ W.press=false; if(W.k>BVP_MINK){ W.k=Math.max(BVP_MINK,W.k-dt*(.22+Math.min(.55,Math.abs(f)*.08))); for(const c of W.g.children) c.scale.y=W.k; } }
+  return (B.ov[0]+B.ov[1]-B.ov[2]-B.ov[3])/2/3.95;      // sklon – do kopca z plechu ide ťažšie
 }
 // drvenie áut, ktorým sa dostane pred vaňu
 function bvpCrush(dt){
   BVP.crushT-=dt; const v0=BVP.spd=Math.max(Math.hypot(car.vx,car.vz),BVP.spd-dt*7), push=v0<2.5 && !car.braking && car.acc>.8; if(BVP.crushT>0 || v0<2.5 && !push) return;   // spd: rýchlosť tesne pred nárazom (náraz vozidlo hneď pribrzdí); push: zápcha z áut príbehu alebo polície povolí aj pri tlačení z miesta
   BVP.crushT=push? .35 : .12; const ux=Math.cos(car.h), uz=Math.sin(car.h);
-  for(const b of armsVeh()){ if(b.kind!=='traffic' && b.kind!=='police' || push && b.kind==='traffic' && !b.o.sto) continue; const dx=b.x-car.x, dz=b.z-car.z, a=dx*ux+dz*uz, c=-dx*uz+dz*ux; if((!push || a>0) && Math.abs(a)<6.1 && Math.abs(c)<2.4 && Math.abs(b.y-car.y)<2){ if(b.kind==='traffic' && !b.o.sto && !b.o.rival && v0>4 && bvpSquash(b)) continue; armsVehHit(b,3,new THREE.Vector3(b.x,b.y+.8,b.z)); thud(.6); armsPuff(b.x,b.y+.8,b.z,0x8a8a88,.6,2.2,.6,1,.6); } }
+  for(const b of armsVeh()){ if(b.kind!=='traffic' && b.kind!=='police' || b.kind==='traffic' && !b.o.sto && (push || !b.o.rival && !rescueBusy())) continue;      // bežné autá rieši bvpClimb
+    const dx=b.x-car.x, dz=b.z-car.z, a=dx*ux+dz*uz, c=-dx*uz+dz*ux; if((!push || a>0) && Math.abs(a)<6.1 && Math.abs(c)<2.4 && Math.abs(b.y-car.y)<2){ armsVehHit(b,3,new THREE.Vector3(b.x,b.y+.8,b.z)); thud(.6); armsPuff(b.x,b.y+.8,b.z,0x8a8a88,.6,2.2,.6,1,.6); } }
 }
 
 /* ---------- veža a streľba ---------- */
