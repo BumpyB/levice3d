@@ -110,9 +110,22 @@ function fxRadialTex(S, r0, r1, stops){
 function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCodeAt(i); h=Math.imul(h,16777619);} return h>>>0; }
 
 /* ---------------- 2. mapové dáta (vložené v tomto súbore, nič sa nesťahuje) ---------------- */
-// na načítavacej obrazovke je len priebeh a „Načítavam…“ – podrobný krok ide do konzoly
-function setLoad(pct,txt){ document.getElementById('loadfill').style.width=pct+'%';
-  if(txt) console.debug('načítavanie '+pct+' %: '+txt); }
+/* Načítavacia lišta ukazuje podiel času, nie počet krokov: LDP.T = čas (ms) od štartu po každý krok. Po prvom načítaní sa použijú časy
+   namerané na tomto zariadení. Krok často zamestná celé vlákno na sekundy, preto lišta dostane vopred cieľ aj odhad trvania a posúva ju
+   kompozítor (len transform). Pribudne alebo ubudne bootYield: tabuľku zmerať znova (LDP.rec po načítaní), inak bude len o kúsok menej presná. */
+const LDP={ i:0, t0:0, pos:0, rec:[0], hid:false, el:null, 
+  T:[0,349,461,2597,2731,3013,11897,14432,14458,15535,15549,16061,16073,16571,16576,16821,16825,17054,17059,17281,17286,17571,17576,17816,17821,18026,18030,18270,18275,18445,18450,18639,18644,18820,18824,19816,19818,20259,21104,22836,22851,24278,26015,26103,26270,28291,32441,33910,34209,34823,35671,36288,36927,37083,37105,38909,38929,39269,39285,41184,41524,41606,44591,44604,44811,44825,44861,44880,45199,45214,45521,45538,45677,47973,48005,48590,48605,48611,50570,51057,51107] };
+function ldpStart(){ LDP.el=document.getElementById('loadfill'); LDP.t0=performance.now(); LDP.hid=document.hidden;
+  document.addEventListener('visibilitychange',()=>{ LDP.hid=true; });      // na pozadí prehliadač spomaľuje, také časy sa neukladajú
+  try{ const t=JSON.parse(localStorage.getItem('levice3dNacitanie')); if(Array.isArray(t) && t.length>9 && t.every((v,i)=>Number.isFinite(v) && (!i || v>=t[i-1])) && t[t.length-1]>0) LDP.T=t; }catch(e){}
+  ldpTo(0,1); }
+function ldpSpeed(){ const e=performance.now()-LDP.t0, t=LDP.T[Math.min(LDP.i,LDP.T.length-1)]; return t>200 && e>200? Math.max(.1,Math.min(20,e/t)) : 1; }      // koľkokrát pomalšie to ide oproti tabuľke
+function ldpBar(p, ms){ LDP.pos=Math.max(LDP.pos,Math.min(.99,p)); LDP.el.style.transition='transform '+Math.round(ms)+'ms linear'; LDP.el.style.transform='scaleX('+LDP.pos.toFixed(4)+')'; }
+// f = podiel práve bežiaceho kroku, ku ktorému má lišta dôjsť
+function ldpTo(f0, f1){ const T=LDP.T, n=T.length-1, a=T[Math.min(LDP.i,n)], d=T[Math.min(LDP.i+1,n)]-a; ldpBar((a+d*f1)/T[n],Math.max(150,d*(f1-f0)*ldpSpeed())); return d*ldpSpeed(); }
+// krok skončil, začína sa ďalší; pri dlhom najprv počká na snímku, aby sa pohyb lišty stihol spustiť
+async function ldpStep(){ LDP.i++; LDP.rec.push(Math.round(performance.now()-LDP.t0)); const ms=ldpTo(0,1); if(ms>250 && !document.hidden) await new Promise(r=>{ const t=setTimeout(r,60); requestAnimationFrame(()=>requestAnimationFrame(()=>{ clearTimeout(t); r(); })); }); else await new Promise(r=>setTimeout(r,0)); }
+function ldpDone(){ LDP.i++; LDP.rec.push(Math.round(performance.now()-LDP.t0)); LDP.el.style.transition='transform .15s'; LDP.el.style.transform='none'; if(!LDP.hid) try{ localStorage.setItem('levice3dNacitanie',JSON.stringify(LDP.rec)); }catch(e){} }
 
 // rozdelí spoločnú odpoveď na cesty a zvyšok
 function splitOsm(data){
@@ -156,7 +169,6 @@ function showLoadErr(t){ const err=document.getElementById('loaderr'); err.style
 
 // --- mapa Levíc je vložená v tomto súbore; ak by bola poškodená, spustí sa náhradný svet ---
 function getOsmData(){
-  setLoad(5,'Načítavam mapu…');
   if(validOsm(window.LEVICE_OSM)) return Promise.resolve({ data:window.LEVICE_OSM, src:'vstavaná mapa' });
   showLoadErr('Vložená mapa je poškodená – spúšťam náhradný svet.');
   return Promise.resolve({ offline:true });

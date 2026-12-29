@@ -700,11 +700,12 @@ function updateSkids(){
 
 /* ---------------- 11. štart aplikácie ---------------- */
 // krátka prestávka počas načítania: prehliadač spracuje kliky a klávesy (zapnutie zvuku) a animácie
-async function bootYield(){ await new Promise(r=>setTimeout(r,0)); await texMemBoot(); }   // pustí prehliadač k slovu; na mobile zabalí textúry práve postavených stavieb
+async function bootYield(){ await ldpStep(); await texMemBoot(); await ldpStep(); }   // pustí prehliadač k slovu, posunie lištu (util.js); na mobile zabalí textúry práve postavených stavieb
 async function boot(){
   document.body.classList.add('loading');   // načítavacia obrazovka: bez tlačidla retro
   loadVideoPlay();  // zábery z hry na načítavacej obrazovke (load-video.js)
   ldSoundStart();   // zvuková slučka scén načítavania (load-sound.js) – hrá aj popod hudbu úvodu
+  ldpStart();    // načítavacia lišta (util.js)
   retroInit();   // retro filter „pohľadnica zo socializmu“ (retro.js) – F / tlačidlo vľavo hore
   try{
     if(typeof THREE==='undefined') throw new Error('Three.js sa nepodarilo načítať.');
@@ -713,30 +714,34 @@ async function boot(){
     memDropScripts();          // text vykonaných dátových skriptov (texmem.js)
     initThree();
     initSoundtrack();   // beží na pozadí
+    await ldpStep();
     const got=await getOsmData();
     if(got.offline){
       WORLD=fallbackWorld();
     }else{
-      setLoad(80,'Spracúvam ulice…');
-      await new Promise(r=>setTimeout(r,30));
       const all=mergeRegionOsm(got.data);
+      await ldpStep();
       const {roadsData,restData}=splitOsm(all);
       mcdPatchRoads(roadsData);      // cesty okolo McDonald's (mcdonald.js)
       hpkPatchRoads(roadsData);      // parkovisko pri hrade (hrad-park.js)
       WORLD=buildWorld(roadsData,restData,all.bounds); got.data=null; memReleaseData('osm'); cpkPatch();      // Perec ide pri hrade popod Podlužianku (castle-park.js)
     }
+    await ldpStep();
     initDEM();
     await initRegionDEM();   // terén okolia (25 m) + prelínanie okraja mestského DMR
     memReleaseData('dem');
+    await ldpStep();
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
     biedLevel(); vinLevel(); hbLevel(); siklosLevel(); hpkLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
+    await ldpStep();
     roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
+    await ldpStep();
     prepareBridges();
+    await ldpStep();
     cpkPrepare();            // jazierko, lávky a chodníky v parku pri hrade (castle-park.js)
     prkPrepare();            // jazierko v Mestskom parku: obrys a hladina (park.js) – po úpravách terénu
     document.getElementById('altRow').style.display=DEM.ok?'':'none';
-    setLoad(90, DEM.ok? 'Staviam 3D mesto na skutočnom teréne (DMR 5.0)…' : 'Staviam 3D mesto…');
-    await new Promise(r=>requestAnimationFrame(()=>r()));
+    await ldpStep();
     bldInit();
     varMark(); estatesMark();   // sídliská: farby blokov, schodiskové veže, krčma Varadero (estates.js)
     fuelMark();            // benzínky: prístrešky a predajne podľa ortofota, doplnené stanice v okolí (fuel.js)
@@ -911,10 +916,9 @@ async function boot(){
     buildKlcParkedCar();       // zaparkovaný Peugeot pri ŽST Kľačany (kópia modelu)
     buildKlcParkedCombine();   // zaparkovaný kombajn pri zastávke ul. M. Kukučína (klacany.js)
     initSkids();
-    setLoad(95,'Púšťam chodcov na chodníky…');
-    await new Promise(r=>requestAnimationFrame(()=>r()));
     await bootYield();
     createSafeHouseMarkers();   // garáže – úkryty pred políciou (safehouses.js); pred chodníkmi, nech cez ne nevedú
+    await ldpStep();
     buildWalkways(); sigInit();
     await bootYield();
     initPeds();
@@ -928,22 +932,29 @@ async function boot(){
     tsgInit();                 // dopravné značky (traffic-signs.js); po lampách a semaforoch, nech do nich nevrazia
     await bootYield();
     initPower();               // elektrické vedenia (stavajú ich dlaždice)
-    setLoad(96,'Staviam mesto okolo auta…');
+    await ldpStep();
     WORLD.spawn=hpkSpawn()||WORLD.spawn;      // parkovisko pri hrade (hrad-park.js)
-    await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>setLoad(96+Math.round(3*k/n),'Staviam mesto okolo auta… '+k+'/'+n));
+    await tilesBoot(WORLD.spawn.x, WORLD.spawn.z, (k,n)=>ldpTo(k/n,Math.min(1,(k+2)/n)));
+    await ldpStep();
     placeCar(WORLD.spawn.x, WORLD.spawn.z, WORLD.spawn.h);
     spawnAllPeds();
+    await ldpStep();
     initBuses();
+    await ldpStep();
     buildMiniMap();
+    await ldpStep();
     buildPlacePick();
     const signPre=new THREE.Mesh(new THREE.PlaneGeometry(1,1), citySignMat('Levice','','',false)); signPre.receiveShadow=true; scene.add(signPre);   // tabuľa obce vznikne až s dlaždicou – shader vopred
+    await ldpStep();
     jetPrecompile();           // shadery stíhačky, rakiet a výbuchov vopred (bez zaseknutia pri prvom použití)
     scene.remove(signPre); signPre.geometry.dispose(); memKeepPrograms();
+    await ldpStep();
     buildTimePick(); buildQualPick(); buildFilmPick(); buildZimPick(); mpMenuInit();
     menuInit();                // výber vozidla s točiacimi sa modelmi (menu.js)
+    await ldpStep();
     memFreeBldTex(); texMemInit();   // pustiť zdrojové dáta mapy, na mobile zabaliť textúry (texmem.js)
-    setLoad(100,'Hotovo!');
-    await new Promise(r=>setTimeout(r,50));
+    ldpDone();
+    await new Promise(r=>setTimeout(r,170));
     ldSoundStop();
     document.getElementById('overlayLoad').style.display='none'; loadVideoStop();
     document.body.classList.remove('loading');

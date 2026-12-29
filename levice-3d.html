@@ -2063,10 +2063,11 @@
 
     #loadfill {
       height: 100%;
-      width: 5%;
+      width: 100%;
       background: var(--acc);
-      transition: width .4s;
-      border-radius: 2px;
+      transform: scaleX(0);
+      transform-origin: 0 50%;
+      will-change: transform;
     }
 
     #ldSndHint {

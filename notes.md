@@ -2568,3 +2568,11 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 ### 2026-12-29 – Claude Code (dôvod naháňačky)
 - `startPolice({ why, crime })`: hláška pri začiatku naháňačky a text pri zatknutí uvádzajú skutočný dôvod (krádež BVP alebo policajného auta, streľba, radar). Predtým stačil jeden zrazený chodec a hra ako dôvod uviedla jeho. O chodcoch sa píše len od limitu `POLICE.next` (5). Hliadka po krádeži BVP vyráža po 9 s ako doteraz.
 - `addHit(kind, msg)` rozlišuje zrazených (`car`), zastrelených (`shot`, aj výbuchy) a zbitých (`fist`); `hitsWhy()` z toho skladá dôvod naháňačky a zatknutia, zmiešané = „obete“. Počítadlo v paneli sa volá „Obete“. Limit 5 platí pre všetkých spolu ako predtým.
+
+### 2026-12-29 – Claude Code (načítavacia lišta podľa času)
+- Lišta bola na 90 % už po štvrtine času. `LDP` v `src/util.js`: tabuľka časov krokov (`T`), krok = `ldpStep()` (aj v `bootYield`), dlaždice `ldpTo`, koniec `ldpDone`. Časy z posledného načítania sa ukladajú do `localStorage` (`levice3dNacitanie`), ďalšie načítanie je teda presné pre dané zariadenie. Pohyb robí kompozítor (`transform`), ide aj počas dlhých krokov. `setLoad` zrušený.
+- Overené (GPU, napodobený telefón so spomaleným procesorom, zo záznamu obrazovky): odchýlka lišty od skutočného podielu času do 5 %. Samotné načítanie nie je kratšie. Neoverené na skutočnom telefóne.
+
+### 2026-12-29 – Claude Code (postava Magián)
+- `HERO_LOOKS` má šiestu postavu `magian` (`ACT_MAGI`, `actMagi`, `actCamoLeg` v `src/actors.js`): olivové tričko, široké mestské maskáče (farby vrcholov, bez textúry), vysoké topánky s bielymi šnúrkami, holá hlava bez okuliarov, svetlá pokožka, hodinky. Z fotky je len štýl oblečenia; tvár a tetovanie nie, na tričku je dvojkríž v kruhu v tvare zo štátneho znaku, nápis z fotky je vynechaný.
+- Overené (GPU): menu a hráč pešo spredu, zboku a zblízka. Online ho hráč so staršou verziou uvidí ako Beťára.

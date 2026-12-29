@@ -201,8 +201,37 @@ function actHoodie(add, L, col){
   const wh=new THREE.Color(0xe6e8ec); for(const [a,b,s] of [[2,4,1],[3,5,-1]]) for(const z of [-.012,.012]){ add(a,actRibbon([[-.44,.09],[-.34,.0915],[-.2,.0955],[-.06,.0945],[0,.086]].map(([y,x])=>[s*x,y,z,s,0,0]),.011,.004,10),wh); add(b,actRibbon([[-.36,.088],[-.285,.0865],[-.13,.0865],[-.02,.0835]].map(([y,x])=>[s*x,y,z,s,0,0]),.011,.004,10),wh); }
 }
 
+/* ---------- Magián: zelené tričko, široké mestské maskáče, vysoké topánky s bielymi šnúrkami, vyholená hlava, bez okuliarov ---------- */
+// vymyslená postava; z fotky je len štýl oblečenia, nie tvár ani tetovanie; na tričku je dvojkríž v kruhu bez nápisu (želanie používateľa)
+const ACT_MAGI={ shirt:0x586a42, pants:0xffffff, skin:0xf2d6c6, hair:0x6a5a4e, hs:null, shoe:0x17181a, short:true, belly:.22, wd:1.06, stub:true, magi:true, sub:{ thigh:'-', shin:'-', upArm:'upArmB' } };
+// nohavica z prierezov R zahustená, aby maskáčové škvrny (farby vrcholov) mali ostrejší okraj; k = iná vzorka pre každý diel
+function actCamoLeg(R, k){
+  const N=26, S=30, Q=[], P=[], U=[], C=[], col=[0xe2e4e6,0x8e9298,0x54585f,0x2b2d32].map(actRGB), y0=R[0][0], y1=R[R.length-1][0];
+  for(let j=0;j<=N;j++){ const y=y0+(y1-y0)*j/N; let i=1; while(i<R.length-1 && R[i][0]<y) i++; const a=R[i-1], b=R[i], t=(y-a[0])/(b[0]-a[0]); Q.push([y,a[1]+(b[1]-a[1])*t,a[2]+(b[2]-a[2])*t,(a[3]||0)+((b[3]||0)-(a[3]||0))*t]); }
+  const g=prsLoft(Q,S).toNonIndexed(), p=g.attributes.position, c=g.attributes.color, w=(x,y,z,f,h)=>Math.sin(x*f+h+1.7*Math.sin(y*f*.8+h*2))+Math.sin(y*f*.9+h*3+1.5*Math.sin(z*f+h))+Math.sin(z*f*1.1-h+1.3*Math.sin(x*f*.9));
+  for(let i=0;i<p.count;i+=3){ let x=0,y=0,z=0; for(let q=0;q<3;q++){ x+=p.getX(i+q)/3; y+=p.getY(i+q)/3; z+=p.getZ(i+q)/3; } const m= w(x,y,z,34,k)>.95? 0 : w(x,y,z,27,k+4)>.8? 1 : w(x,y,z,30,k+9)>.55? 3 : 2; for(let q=0;q<3;q++) c.setXYZ(i+q,col[m][0],col[m][1],col[m][2]); }
+  g.setIndex([...Array(p.count).keys()]); return g;
+}
+function actMagi(add, L, bl){
+  const TH=[[-.47,.05,.055],[-.45,.082,.092],[-.34,.088,.099],[-.2,.092,.106],[-.06,.091,.104],[.02,.08,.09],[.055,.045,.05]], SH=[[-.315,.05,.055],[-.3,.074,.084,.004],[-.27,.09,.102,.004],[-.2,.088,.1],[-.1,.086,.097],[-.02,.082,.093],[.03,.06,.066],[.045,.02,.02]];
+  for(const [i,R,k] of [[2,TH,1],[3,TH,2.3],[4,SH,3.1],[5,SH,5.2]]) add(i,actCamoLeg(R,k));
+  // vysoké topánky: sára, hrubá podrážka, biele šnúrky krížom
+  for(const i of [11,12]){ add(i,prsLoft([[-.4,.044,.06,.004],[-.35,.047,.056,-.002],[-.29,.05,.056,-.004],[-.285,.044,.05,-.004,.7]],14),L.shoe); add(i,prsLoft([[-.442,.049,.137,.042,.7],[-.424,.049,.137,.042,.8]],14,2.5),L.shoe);
+    for(const [y,z] of [[-.383,.106],[-.369,.085],[-.354,.066],[-.335,.0575],[-.316,.0545]]) for(const e of [-1,1]){ const g=prsBox(.046,.0055,.005,0,0,0,[1,1,1]); g.rotateZ(e*.24); g.rotateX(y<-.35? -.85 : -.1); g.translate(0,y,z); add(i,g,new THREE.Color(0xe9e9e6)); } }
+  // hodinky na pravej ruke
+  add(9,prsLoft([[-.222,.036,.038],[-.219,.039,.041],[-.201,.039,.041],[-.198,.036,.038]],14),new THREE.Color(0x26211e)); add(9,prsBox(.008,.026,.026,-.04,-.21,0,[1,1,1]),new THREE.Color(0x3a3c40));
+  // okrúhly znak na ľavej strane hrude s dvojkrížom, bez nápisu
+  const R=PRS.tor.torsoM[0], z=(x,y)=>{ let i=1; while(i<R.length-1 && R[i][0]<y) i++; const a=R[i-1], b=R[i], t=(y-a[0])/(b[0]-a[0]), m=q=>(a[q]||0)+((b[q]||0)-(a[q]||0))*t; return m(3)+m(2)*Math.pow(1-Math.pow(Math.min(.97,Math.abs(x)/m(1)),2.35),1/2.35); };
+  const disc=(r,o,c)=>{ const P=[], C=[], U=[], I=[], n=22; for(let i=0;i<=n;i++){ const x=.078+(i? Math.cos(i/n*Math.PI*2)*r : 0), y=.405+(i? Math.sin(i/n*Math.PI*2)*r : 0); P.push(x,y,z(x,y)+o); C.push(...c); U.push(0,0); if(i) I.push(0,i,i%n+1); } add(0,prsGeom(P,C,U,I),null,bl); };
+  disc(.037,.003,actRGB(0xe6e8e2)); disc(.031,.0042,actRGB(ACT_MAGI.shirt)); disc(.0285,.0054,actRGB(0xe6e8e2));
+  // dvojkríž v tvare zo štátneho znaku (horné rameno kratšie, konce rozšírené); [x0, y0, x1, y1, polovičná šírka v strede, na konci]
+  const G=actRGB(ACT_MAGI.shirt); for(const [x0,y0,x1,y1,a,b] of [[0,-.024,0,.024,.0028,.0042],[-.0125,.0095,.0125,.0095,.0027,.004],[-.0175,-.0035,.0175,-.0035,.0027,.004]]){ const P=[], C=[], U=[], I=[], n=8, v=x0===x1;
+    for(let i=0;i<=n;i++){ const t=i/n, w=a+(b-a)*Math.pow(Math.abs(t*2-1),2.5); for(const s of [-1,1]){ const x=.078+x0+(x1-x0)*t+(v? -s*w : 0), y=.405+y0+(y1-y0)*t+(v? 0 : s*w); P.push(x,y,z(x,y)+.0068); C.push(...G); U.push(0,0); } if(i){ const q=i*2; I.push(q-2,q,q+1, q-2,q+1,q-1); } }
+    add(0,prsGeom(P,C,U,I),null,bl); }
+}
+
 /* o: vzhľad ako prsLook + doplnky { glasses, shades, stache, beard, tie, white, belly, chain, epaul, pcap, bald, sc, wd, dreads,
-   varsity: rozopnutá bunda s nášivkami a tričkom s lebkou, fcap: farba šiltovky nakrivo, band: farba čelenky, mane: vlasy po krk sčesané dozadu, stub: strnisko, eyes: farba očí, sleepy: privreté oči, num: číslo na drese, trim: farba lemu a čísla, mati: hlava, vlasy a kabelka Máti (actMati), neck: o koľko je hlava vyššie, track: farba pásikov na teplákovej súprave a účes Kála (actTrack, actKaloHair), hoodie: farba trička pod rozopnutou mikinou s kapucňou (actHoodie) } */
+   varsity: rozopnutá bunda s nášivkami a tričkom s lebkou, fcap: farba šiltovky nakrivo, band: farba čelenky, mane: vlasy po krk sčesané dozadu, stub: strnisko, eyes: farba očí, sleepy: privreté oči, num: číslo na drese, trim: farba lemu a čísla, mati: hlava, vlasy a kabelka Máti (actMati), neck: o koľko je hlava vyššie, track: farba pásikov na teplákovej súprave a účes Kála (actTrack, actKaloHair), hoodie: farba trička pod rozopnutou mikinou s kapucňou (actHoodie), magi: maskáče, topánky a znak Magiána (actMagi) } */
 function actMake(o){
   const L=prsLook(o), K=prsKit(2), by=Array.from({ length:15 },()=>[]), W=new THREE.Color(0xffffff), H=new THREE.Color(o.hair||0x2a1d14);
   const add=(i,g,c,m)=>by[i].push({ g, c:c||W, m });
@@ -213,7 +242,7 @@ function actMake(o){
   else if(L.hs) add(1,K[L.hs],L.hair);
   if(o.dreads) add(1,actDreads(),L.hair);
   if(o.mane) add(1,actMane(),L.hair);
-  if(o.track!==undefined) { actTrack(add,L,o.track); actKaloHair(add,L); } if(o.hoodie!==undefined) actHoodie(add,L,o.hoodie); if(o.mati){ actMati(add,L,o); L.bag=true; } if(o.varsity) actVarsity(add,L.skin); if(o.fcap!==undefined) actFlatCap(add,o.fcap,L.hair);
+  if(o.track!==undefined) { actTrack(add,L,o.track); actKaloHair(add,L); } if(o.hoodie!==undefined) actHoodie(add,L,o.hoodie); if(o.magi) actMagi(add,L,bl); if(o.mati){ actMati(add,L,o); L.bag=true; } if(o.varsity) actVarsity(add,L.skin); if(o.fcap!==undefined) actFlatCap(add,o.fcap,L.hair);
   if(o.band!==undefined){ const g=new THREE.TorusGeometry(.095,.0052,6,30); g.rotateX(Math.PI/2); g.scale(1,1.5,1.16); g.rotateX(-.56); g.translate(0,.178,-.014); add(1,prsTint(g,[1,1,1]),new THREE.Color(o.band)); }      // tenká čelenka: vpredu nad čelom, vzadu pod vlasmi
   if(o.stub) add(1,prsLoft([[.004,.029,.031,.0455],[.014,.0425,.046,.037],[.04,.0595,.0665,.0245],[.062,.0668,.079,.0156],[.074,.0672,.077,.0105]],18),L.skin.clone().lerp(H,.3));
   if(o.eyes!==undefined) for(const e of [-1,1]) add(1,prsBox(.0125,.0126,.01,e*.0305,.137,.0889,[1,1,1],e*.2),new THREE.Color(o.eyes));
@@ -382,7 +411,8 @@ const ACT_HERO={ shirt:0x2b2f36, pants:0x31476e, skin:0xe3b48c, hair:0x2a1d14, s
 // ďalšia postava = ďalší riadok; vzhľady sú z obsadenia príbehu (STO_CAST), preto funkcia – story-missions.js sa načíta neskôr
 const HERO_LOOKS=[{ key:'hero', label:'Beťár', info:'predvolený', look:()=>ACT_HERO }, { key:'dodo', label:'Joško', info:'bunda a šiltovka', look:()=>STO_CAST.dodo.look },
   { key:'mati', label:'Máti', info:'čelenka a kabelka', look:()=>ACT_MATI }, { key:'kalo', label:'Kálo', info:'súprava a okuliare', look:()=>ACT_KALO },
-  { key:'scarface', label:'Scarface', info:'mikina s kapucňou', look:()=>ACT_SCAR }];
+  { key:'scarface', label:'Scarface', info:'mikina s kapucňou', look:()=>ACT_SCAR },
+  { key:'magian', label:'Magián', info:'maskáče a dvojkríž', look:()=>ACT_MAGI }];
 let heroKey='hero'; try{ const k=localStorage.getItem('levice3dPostava'); if(HERO_LOOKS.some(H=>H.key===k)) heroKey=k; }catch(e){}
 function heroLookNow(){ return HERO_LOOKS.find(H=>H.key===(startPlace==='pribeh'? 'hero' : heroKey)); }      // v príbehu je hráč vždy Beťár
 function heroMake(o){ const H=heroLookNow(), A=actMake(Object.assign({},o,H.look())); A.wear=H.key;
