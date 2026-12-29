@@ -49,5 +49,5 @@ function uiHelpHtml(html){
     h+= m? '<div><span>'+kb(m[1]).replace(/<\/kbd> \/ <kbd>/g,'</kbd> <kbd>')+'</span><p>'+m[2].replace(/^\((.*?)\) – (.*)$/,'$2 ($1)')+'</p></div>' : '<div class="w"><p>'+kb(t)+'</p></div>'; }
   return h;
 }
-function uiHelpShow(){ document.getElementById('helpKeys').innerHTML=uiHelpHtml(document.getElementById('hint').innerHTML); }
+function uiHelpShow(){ document.getElementById('helpKeys').innerHTML=uiHelpHtml(document.getElementById('hint').innerHTML.replace(mpNoPause()? /(\s*·\s*)?<b>P<\/b>\s*(–\s*)?pauza/ : /$^/,'')); }      // online pauza nie je
 for(const e of document.querySelectorAll('[data-ic]')) e.innerHTML=uiIcon(e.dataset.ic);

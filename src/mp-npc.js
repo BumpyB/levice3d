@@ -3,12 +3,12 @@
 /* Každé NPC počíta práve jeden hráč (majiteľ) tak ako v hre bez siete; ostatným hráčom v jeho okolí posiela polohu v spoločnej správe so svojou.
    U nich je NPC „cudzie“: stojí v tých istých zoznamoch (TRAFFIC.cars, BUSES, TRUCKS.list, TRAINS.moving) s príznakom o.mpg, takže ho vidia
    kolízie, mapa, zvuk aj ostatná premávka, len ho nehýbe jazdný model, ale mpnCar / mpnBus / mpnTruck / mpnTrain.
-   Majiteľ sa mení: do cudzieho auta narazím → prevezmem ho; majiteľ odíde alebo dá pauzu → prevezme ho najbližší hráč. Každé prevzatie zvýši
+   Majiteľ sa mení: do cudzieho auta narazím → prevezmem ho; majiteľ odíde alebo prepne kartu → prevezme ho najbližší hráč. Každé prevzatie zvýši
    číslo mpE; platí vyššie, pri zhode hráč s menším id. Zničené alebo ukradnuté cudzie NPC sa ohlási položkou druhu 9.
    Trasy autobusov a vlakov aj graf ciest vznikajú z tých istých dát, majú teda u všetkých rovnaké poradie – posiela sa len číslo trasy a dĺžka na nej.
    Chodci, cyklisti, poľné stroje a zrazené veci ostávajú každému vlastné.
    Položka: [gid, mpE, druh, x, z, …] – auto 0: y,h,v,volant,brzda,typ,farba · autobus 1: linka,s,v · kamión 2: y,h,hT,v,volant,brzda,náves,farba ·
-   vlak 3: trasa,s,v,príznaky,druh,súprava · hliadka 4: y,h,v,volant · náraz do hráča 5 (mp-hit.js) · zrušené 9 */
+   vlak 3: trasa,s,v,príznaky,druh,súprava · hliadka 4: y,h,v,volant · náraz do hráča 5 (mp-hit.js) · strela 6 a raketa 7 (mp-shots.js) · zrušené 9 */
 const MPN={ seq:0, obj:new Map(), rec:new Map(), dead:new Map(), pol:[], sent:new Set(), pruneT:0, sweepT:0 };
 const MPN_R=700, MPN_AIR=1400, MPN_TR=4000;      // dosah posielania (m): premávka, hráč v lietadle, vlaky
 const mpnR=(v,k)=>Math.round(v*k)/k, mpnLerpA=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*Math.min(1,k);
@@ -45,7 +45,7 @@ const mpnTypes=()=>MPN.types||(MPN.types=Object.keys(TRAIN_TYPES));      // voze
 function mpnCons(T){ const L=mpnTypes(); return T.cars.map(c=>{ const s=String.fromCharCode(97+L.indexOf(c.type)); return c.flip? s.toUpperCase() : s; }).join(''); }
 // moje NPC, ktoré má vidieť niekto iný; null = žiadne
 function mpnItems(){
-  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); if(state==='paused') return 0; const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now);
+  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now); mpsItems(out,now);
   for(const [g,D] of MPN.dead){ if(now-D.t>3000) MPN.dead.delete(g); else out.push([g,D.e,9,mpnR(D.x||0,10),mpnR(D.z||0,10)]); }
   if(!O.length){ S.clear(); return out.length? out : 0; }
   // kto už položku dostáva, dostáva ju o 100 m ďalej – na hranici by vozidlo blikalo
@@ -64,7 +64,7 @@ function mpnItems(){
 // hneď po doručení sa rozhodne, komu NPC patrí; kreslí sa až mpnApply s oneskorením
 function mpnRecv(R, s){
   s.nm=new Map(); if(!Array.isArray(s.npc)) return; const now=performance.now();
-  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } let r=MPN.rec.get(g);
+  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } if(k===6 || k===7){ mpsRecv(R,q,s); continue; } let r=MPN.rec.get(g);
     if(!r || e>r.ep || e===r.ep && r.own!==R.id && R.id<r.own){ const o=MPN.obj.get(g); MPN.rec.set(g,r={ ep:e, own:R.id, dead:k===9, t:now }); if(o){ if(k===9) mpnRemove(o); else{ if(!o.mpg) mpnLose(o); o.mpE=e; } } }
     if(r.own!==R.id || r.ep!==e || r.dead) continue; r.t=now; s.nm.set(g,q); }
 }
@@ -155,7 +155,7 @@ function mpnUpdate(dt){
     const G=o.mpg; if(!G || now-G.at<400) continue;
     const r=MPN.rec.get(g), P=r && MP.P.get(r.own); if(P && !P.pause){ mpnRemove(o); continue; }      // majiteľ ho už neposiela
     if(o.pol || mpnKind(o)===2){ if(now-G.at>1200) mpnRemove(o); continue; }      // kamión má trasu len u majiteľa, hliadka patrí k nemu
-    const x=o.cars? o.cars[0].cx : o.x, z=o.cars? o.cars[0].cz : o.z, me=Math.hypot(car.x-x,car.z-z); let mine=state!=='paused' && me<(o.cars? MPN_TR : MPN_R);
+    const x=o.cars? o.cars[0].cx : o.x, z=o.cars? o.cars[0].cz : o.z, me=Math.hypot(car.x-x,car.z-z); let mine=me<(o.cars? MPN_TR : MPN_R);
     if(mine) for(const Q of MP.P.values()) if(Q.has && !Q.pause){ const d=Math.hypot(Q.x-x,Q.z-z); if(d<me-.01 || Math.abs(d-me)<=.01 && Q.id<MP.id){ mine=false; break; } }
     if(mine) mpnTake(o); else if(now-G.at>2500) mpnRemove(o); }
   if(now>MPN.sweepT){ MPN.sweepT=now+5000; for(const [g,r] of MPN.rec) if(now-r.t>30000 && !MPN.obj.has(g)) MPN.rec.delete(g); }

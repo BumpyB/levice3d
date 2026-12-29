@@ -2549,3 +2549,11 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 ### 2026-12-29 – Claude Code (ukazovateľ ostatných hráčov na mape)
 - `mpMapDraw(g, s, rot, B, k)` v `src/multiplayer.js` (volá ho `hud.js` pre minimapu aj veľkú mapu): hráč vo výreze = šípka v smere jazdy s menom, mimo výrezu = ukazovateľ na okraji s menom a vzdialenosťou. Okraj je obdĺžnik `B` podľa výrezu (predtým kruh, na minimape bol dole mimo obrazu). Prekryté mená sa posunú na druhú stranu značky alebo vynechajú, bližší hráč má prednosť.
 - Overené (GPU) s vymyslenými hráčmi na oboch mapách. Neoverené: skutočné pripojenie viacerých hráčov, telefón.
+
+### 2026-12-29 – Claude Code (online bez pauzy, viditeľné strely ostatných hráčov)
+- **Pauza online nie je** (`mpNoPause()` v `src/multiplayer.js`): P len vypíše správu, H ukáže klávesy a hra beží ďalej (zatvorí H, P alebo Esc), zoznamy J (skoky, misie) sa otvoria bez zastavenia, dotykové tlačidlo pauzy je skryté (`body.mpOnline`), z nápovedy zmizne riadok „pauza“. Mimo online a v príbehu bez zmeny.
+- **Prepnutá karta:** prehliadač skrytú kartu nekreslí, hra teda nebeží. `mpAway()` hneď pošle stav „preč“ s rýchlosťou 0 (príznak `MP_F.pause` ostal len na toto), premávku prevezmú ostatní, zvuk stíchne; po návrate hra pokračuje sama.
+- **Strely (`src/mp-shots.js`):** položky druhu 6 (strela alebo dávka) a 7 (riadená raketa s priebežnou polohou a výbuchom) medzi položkami premávky; server ani `MP_VER` sa nemenili. Háčiky: `armsFire` → `mpsShot`, `footShoot` → `mpsFoot`, `l39GunShot` → `mpsGun`, `jetFire` → `mpsLaunch`, výbuch → `mpsEnd`. U ostatných letí strela s `R.vis` (`arms.js`): zastaví ju zem, dom, auto alebo hráč, nič nepoškodí.
+- `armsFire` pri plnom zozname najstaršiu strelu aj odstráni zo scény (predtým by v nej ostal model rakety).
+- **Overené (GPU):** dve hry cez miestny server – BVP kanón a guľomet 10 z 10 výstrelov, riadená strela s jedným výbuchom, H bez pauzy, prepnutie karty a návrat. Napodobený druhý hráč: pištoľ, samopal, Mi-8, Bf 109, MiG-29 (kanón, raketa), L-39 – počty sedia, správy do 1,2 kB. Pauza mimo online funguje. **Neoverené:** telefón, zvuky cudzích striel, viac hráčov strieľajúcich naraz.
+- Zostáva: hráči si navzájom neuberajú zdravie; svetlice a návnady lietadiel ostatní nevidia; zatknutie políciou hráča nakrátko odpojí (`mpWant` platí len v jazde, bolo to tak aj predtým).

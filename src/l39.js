@@ -1902,7 +1902,7 @@ function l39GunShot(age,S){
   l39GunMuzzle(R.pos,G.barrel);
   _lgF.set((Math.random()-.5)*S.disp,(Math.random()-.5)*S.disp,1).normalize().applyQuaternion(JET.q);
   l39GunVel(R.vel).addScaledVector(_lgF,S.v0); R.pos.addScaledVector(R.vel,age); R.t=age;
-  R.tracer=(G[S.k]%2)===0; R.on=true; R.S=S;                          // každá druhá strela je svetlica (odhad)
+  R.tracer=(G[S.k]%2)===0; R.on=true; R.S=S; mpsGun(S.k==='nMig',R.pos,R.vel,age);                          // každá druhá strela je svetlica (odhad)
 }
 // zásah strely v bode: zem, budova, chladiaca veža alebo komín (vozidlá rieši l39GunSegBox po celej úsečke)
 function l39GunHitAt(x,y,z){

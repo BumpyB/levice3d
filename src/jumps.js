@@ -120,7 +120,7 @@ function jumpGo(S){
 /* ---------- zoznam (J) ---------- */
 function jumpPanel(on){
   if(on===JUMP.open) return;
-  if(on){ if(state!=='drive' || JET.on || FOOT.on || !JUMP.spots) return; state='paused'; hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; }
+  if(on){ if(state!=='drive' || JET.on || FOOT.on || !JUMP.spots) return; if(!mpNoPause()) state='paused'; hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; }
   else if(state==='paused'){ state='drive'; if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); }
   JUMP.open=on; document.body.classList.toggle('jumpOpen',on);
   let el=document.getElementById('jumpPanel');

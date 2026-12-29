@@ -339,7 +339,7 @@ function footShoot(){
   // stopovka z ústia hlavne do miesta zásahu
   (F.muzO || (F.wpn==='smg'? F.P.muzS : F.P.muz)).getWorldPosition(_fsM);   // muzO: zbraň v ruke jazdca na BMX (bmx.js)
   const A=F.tr.geometry.attributes.position.array; A[0]=_fsM.x; A[1]=_fsM.y; A[2]=_fsM.z; A[3]=_fsH.x; A[4]=_fsH.y; A[5]=_fsH.z;
-  F.tr.geometry.attributes.position.needsUpdate=true; F.tr.visible=true; F.trT=.045;
+  F.tr.geometry.attributes.position.needsUpdate=true; F.tr.visible=true; F.trT=.045; mpsFoot(F.wpn,_fsM,_fsH);
   footPanic(car.x,car.z,32);                                                   // výstrel vystraší ľudí naokolo
   if(!hit) return;
   if(hit.kind==='tg'){ F.hitT=.18; hit.T.hit(1,_fsH.clone(),_fsD.clone(),{ own:'player' }); footImpact(_fsH,_fsD,0x7a1612); return; }

@@ -1035,6 +1035,11 @@
       display: none;
     }
 
+    /* online sa hra pozastaviť nedá */
+    body.mpOnline .tbtn[data-key="KeyP"] {
+      display: none;
+    }
+
     #miniWrap {
       position: absolute;
       right: 16px;
@@ -6086,6 +6091,7 @@
   <script src="src/multiplayer.js"></script>
   <script src="src/mp-npc.js"></script>
   <script src="src/mp-hit.js"></script>
+  <script src="src/mp-shots.js"></script>
   <script src="src/main.js"></script>
 </body>
 

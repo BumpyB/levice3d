@@ -581,7 +581,7 @@ function misMapDraw(g,s,rot,R){
 /* ---------- zoznam (J) a klávesy ---------- */
 function misPanel(on){
   if(on===MIS.open) return;
-  if(on){ if(state!=='drive' || !JET.on || JET.crashT>0) return; state='paused'; hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; }
+  if(on){ if(state!=='drive' || !JET.on || JET.crashT>0) return; if(!mpNoPause()) state='paused'; hornOff(); for(const k in keys) keys[k]=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; }
   else if(state==='paused'){ state='drive'; if(audio.ctx && audio.ctx.state==='suspended') audio.ctx.resume(); }
   MIS.open=on; document.body.classList.toggle('jumpOpen',on);
   let el=MIS.panel;

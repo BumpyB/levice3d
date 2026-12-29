@@ -27,6 +27,7 @@ function mpSync(){ document.getElementById('mpBox').style.display=MP.on? '' : 'n
 
 /* ---------- spojenie ---------- */
 function mpWant(){ return MP.on && !!MP.url && (state==='drive' || state==='paused') && !STO.mode && !STO.on && !HIST.on; }
+function mpNoPause(){ return mpWant() && !MP.stop; }      // svet ostatných beží ďalej, preto sa hra online pozastaviť nedá
 function mpConnect(){
   let ws; try{ ws=new WebSocket(MP.url); }catch(e){ mpRetry(); return; }
   MP.ws=ws; MP.ok=false;
@@ -40,7 +41,7 @@ function mpConnect(){
 }
 function mpRetry(){ MP.retry=Math.min(6,MP.retry+1); MP.retryAt=performance.now()+Math.min(60,2**MP.retry)*1000*(.8+Math.random()*.4); }
 // zahodí spojenie aj cudzích hráčov
-function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; mpnReset(); MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
+function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; mpnReset(); mpsReset(); MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
 function mpMsg(m){
   if(m.t==='w'){
     MP.ok=true; MP.id=m.id; MP.skew=m.now-Date.now(); MP.retry=0; mpSeason(true);
@@ -75,7 +76,7 @@ function mpVehKey(){
 }
 const _mpE=new THREE.Euler(), _mpQ=new THREE.Quaternion(), _mpQ2=new THREE.Quaternion(), _mpV=new THREE.Vector3(), _mpV2=new THREE.Vector3();
 function mpOwn(){
-  const r=(v,k)=>Math.round(v*k)/k, q4=q=>[r(q.x,1e4),r(q.y,1e4),r(q.z,1e4),r(q.w,1e4)], t=Math.round(performance.now()); let f=state==='paused'? MP_F.pause : 0;
+  const r=(v,k)=>Math.round(v*k)/k, q4=q=>[r(q.x,1e4),r(q.y,1e4),r(q.z,1e4),r(q.w,1e4)], t=Math.round(performance.now()); let f=0;
   if(FOOT.on){
     const W=FOOT_WPN[FOOT.wpn], aim=FOOT.aimHeld || FOOT.aimT>0; _mpQ.setFromEuler(_mpE.set(0,Math.PI/2-FOOT.body,0));
     if(FOOT.crK>.5) f|=MP_F.crouch; if(FOOT.downT>0) f|=MPH_DOWN; if(W && W.mag) f|=(FOOT.wpn==='smg'? MP_F.smg : MP_F.pistol)|(aim? MP_F.aim : 0);
@@ -93,8 +94,9 @@ function mpSend(now){
   const k=JSON.stringify(s.slice(1)), npc=mpnItems(); if(npc && k===MP.last && now-MP.sentAt<190) return; MP.rep= k===MP.last? MP.rep+1 : 0; if(!npc && MP.rep>2 && now-MP.sentAt<2000) return;      // po zastavení ešte dvakrát to isté, aby ostatní nedopočítavali pohyb ďalej
   MP.last=k; MP.sentAt=now; MP.st=s; MP.ws.send(JSON.stringify(['s',s,npc]));
 }
-// karta na pozadí nekreslí snímky (loop stojí) – spojenie drží časovač a ostatní vidia, že hráč má pauzu
-setInterval(()=>{ if(!MP.ok || !MP.st || MP.ws.readyState!==1 || performance.now()-MP.sentAt<5000) return; const s=MP.st.slice(); s[0]=Math.round(performance.now()); s[11]|=MP_F.pause; MP.st=s; MP.last=''; MP.sentAt=performance.now(); MP.ws.send(JSON.stringify(['s',s,0])); },5000);
+// karta na pozadí nekreslí snímky (loop stojí): stojím na mieste s príznakom „preč“, moju premávku hneď prevezmú ostatní; spojenie drží časovač
+function mpAway(){ if(!MP.ok || !MP.st || MP.ws.readyState!==1) return; const s=MP.st.slice(); s[0]=Math.round(performance.now()); s[9]=0; s[11]|=MP_F.pause; MP.st=s; MP.last=''; MP.sentAt=performance.now(); MP.ws.send(JSON.stringify(['s',s,0])); }
+setInterval(()=>{ if(performance.now()-MP.sentAt>=5000) mpAway(); },5000);
 
 /* ---------- modely ostatných ---------- */
 // kópia bez svetiel (počet svetiel v scéne sa nemení), bez žiar a bez userData (odkazy na objekty); map: pôvodný objekt → kópia
@@ -169,7 +171,7 @@ function mpUpdate(dt){
   else if(!MP.ws && !MP.stop && now>=MP.retryAt) mpConnect();
   if(MP.ok){
     if(SHD.dn0===undefined) DN.t=((Date.now()+MP.skew)/1000)%DN.T;      // spoločný deň a noc podľa hodín servera (nočný nálet má vlastnú tmu)
-    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now); mpnUpdate(dt);
+    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now); mpnUpdate(dt); mpsUpdate(dt,now);
   }
   const n=MP.ok? MP.P.size+1 : want? 0 : -1; if(n!==MP.n){ MP.n=n; const r=document.getElementById('mpRow'); if(r){ r.style.display=n<0? 'none' : ''; document.getElementById('mpN').textContent=n>0? n : 'pripájam…'; } }
 }

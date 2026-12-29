@@ -80,13 +80,16 @@ window.addEventListener('keydown', e=>{
     showMsg(audio.musicOff?'Hudba vypnutá ':'Hudba zapnutá ',1200);
   }
   if(e.code==='KeyP' && (state==='drive'||state==='paused')){
-    if(state==='drive'){ state='paused'; hornOff(); }
+    if(mpNoPause() && state==='drive'){ if(HELP_OPEN) HELP_OPEN=false; else if(!e.repeat) showMsg('Online sa hra pozastaviť nedá',1500); }
+    else if(state==='drive'){ state='paused'; hornOff(); }
     else gameResume();
   }
-  // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H, P alebo Esc pokračuje
+  // H = pauza s nápovedou kláves (inak je nápoveda skrytá); ďalšie H, P alebo Esc pokračuje; online sa nápoveda len ukáže a hra beží ďalej
+  if(e.code==='Escape' && !e.repeat && state==='drive' && HELP_OPEN){ HELP_OPEN=false; return; }
   if(e.code==='Escape' && !e.repeat && state==='paused' && HELP_OPEN){ gameResume(); return; }   // return: ten istý Esc by v stave drive hneď otvoril otázku „Späť do menu“
   if(e.code==='KeyH' && !e.repeat && (state==='drive'||state==='paused')){
-    if(state==='drive'){ state='paused'; HELP_OPEN=true; uiHelpShow(); hornOff(); }
+    if(mpNoPause() && state==='drive'){ HELP_OPEN=!HELP_OPEN; if(HELP_OPEN) uiHelpShow(); }
+    else if(state==='drive'){ state='paused'; HELP_OPEN=true; uiHelpShow(); hornOff(); }
     else gameResume();
   }
   if(e.code==='KeyE' && !e.repeat && state==='drive' && !JET.on && !(!IS_TOUCH && wbdOn() && !WBD.gnd)) footToggle();   // vystúpiť z auta / nastúpiť (src/onfoot.js); v lietajúcom dobovom lietadle je E smerovka
@@ -165,7 +168,12 @@ document.getElementById('menuBtn').addEventListener('click', e=>{ e.stopPropagat
 document.getElementById('storyBtn').addEventListener('click', e=>{ e.stopPropagation(); stoMenu(); });   // dotyk: klávesa U nie je
 document.getElementById('startbtn').addEventListener('click', ()=>{ if(state==='menu') startDrive(); });
 document.getElementById('devbtn').addEventListener('click', e=>{ e.stopPropagation(); if(state==='menu') devStart(); });   // režim vývojára (dev.js)
-document.addEventListener('visibilitychange', ()=>{ if(document.hidden&&state==='drive'){ state='paused'; hornOff(); showMsg('Pauza – P pokračuje',3000);} });
+// online sa prepnutím karty nepozastaví: prehliadač ju prestane kresliť, ostatným stojím na mieste a po návrate hra hneď pokračuje (zvuk motora by inak hučal ďalej)
+let HID_SND=false;
+document.addEventListener('visibilitychange', ()=>{
+  if(!document.hidden){ if(HID_SND){ HID_SND=false; audio.ctx.resume(); } return; }
+  if(state==='drive' && mpNoPause()){ for(const k in keys) keys[k]=false; hornOff(); mpAway(); if(audio.ctx && audio.ctx.state==='running'){ HID_SND=true; audio.ctx.suspend(); } return; }
+  if(state==='drive'){ state='paused'; hornOff(); showMsg('Pauza – P pokračuje',3000);} });
 
 // miesto štartu v menu podľa druhu vozidla (veh: 'car' | 'mig' | 'l39' | 'wbd' | 'mi8', menu.js): autom Levice (pri hrade), Hronské Kľačany
 // (pred kostolom), Starý Tekov (námestie), Tlmače (MsKS), Mochovce (elektráreň), letisko pri lietadlách; lietadlá na prahu
@@ -597,7 +605,7 @@ function loopStep(tms){
     for(let i=SKIDS.length-1;i>=0;i--){ SKIDS[i].a-=.05*dt*60/10; if(SKIDS[i].a<=0) SKIDS.splice(i,1); }
   }
   document.body.classList.toggle('paused', state==='paused');   // trvalý nápis PAUZA
-  if(state!=='paused') HELP_OPEN=false;
+  const online=mpNoPause(); document.body.classList.toggle('mpOnline',online); if(state!=='paused' && !(online && state==='drive')) HELP_OPEN=false;
   document.body.classList.toggle('helpOpen', HELP_OPEN);        // nápoveda kláves len počas pauzy cez H
   pkdStep(dt);                           // zaparkované autá (parked.js)
   if(HIST.on) histUpdate(dt);            // historická misia: dnešná premávka, chodci, vlaky a polícia stoja (history.js)

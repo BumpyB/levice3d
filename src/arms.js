@@ -17,9 +17,9 @@ function armsPuff(x, y, z, col, s0, s1, L, vy, a){ const A=ARMS; if(!A.tr) armsI
 function armsFlash(x, y, z, k, L){ const A=ARMS; if(!A.tr) armsInit(); const P=A.sm[A.si=(A.si+1)%A.sm.length]; P.s.position.set(x,y,z); P.s.scale.set(k,k,1); P.s.material.opacity=1; P.s.visible=true; P.t=0; P.L=L||.06; P.k=k; }
 /* o: { x,y,z, d:Vector3 (smer), v, g (tiaž, m/s²), dmg, blast (polomer výbuchu, 0 = nič), own:'player'|'enemy'|'friend', spr, life, col, len, vel (pridaná rýchlosť nosiča), kind, mesh, guide(R,dt) } */
 function armsFire(o){
-  const A=ARMS; if(!A.tr) armsInit(); if(A.R.length>=A.max) A.R.shift(); const s=o.spr||0; _arD.copy(o.d); if(s){ _arD.x+=(Math.random()-.5)*s; _arD.y+=(Math.random()-.5)*s; _arD.z+=(Math.random()-.5)*s; } _arD.normalize();
+  const A=ARMS; if(!A.tr) armsInit(); if(A.R.length>=A.max) armsKill(A.R.shift()); const s=o.spr||0; _arD.copy(o.d); if(s){ _arD.x+=(Math.random()-.5)*s; _arD.y+=(Math.random()-.5)*s; _arD.z+=(Math.random()-.5)*s; } _arD.normalize();
   const R={ p:new THREE.Vector3(o.x,o.y,o.z), v:_arD.clone().multiplyScalar(o.v), g:o.g===undefined? 9.81 : o.g, dmg:o.dmg||1, blast:o.blast||0, own:o.own||'player', t:0, life:o.life||3, col:o.col||0xffc870, len:o.len||10, kind:o.kind||'gun', mesh:o.mesh||null, guide:o.guide||null, who:o.who||null, trace:o.trace!==false, safe:o.safe||0 };
-  if(o.vel) R.v.add(o.vel); if(R.mesh) scene.add(R.mesh); A.R.push(R); return R;
+  if(o.vel) R.v.add(o.vel); if(R.mesh) scene.add(R.mesh); A.R.push(R); if(R.own==='player') mpsShot(R); return R;      // online ju uvidia aj ostatní (mp-shots.js)
 }
 function armsKill(R){ if(R.mesh){ scene.remove(R.mesh); R.mesh=null; } R.dead=true; }
 function armsClear(){ for(const R of ARMS.R) armsKill(R); ARMS.R.length=0; ARMS.targets.clear(); if(ARMS.tr) ARMS.tr.geometry.setDrawRange(0,0); }
@@ -44,12 +44,13 @@ function armsUpdate(dt, live){
 function armsTest(R, A){
   const B=R.p, len=A.distanceTo(B); let best=1.01, hit=null;
   const st=Math.max(1,Math.ceil(len/3)); for(let i=1;i<=st;i++){ const t=i/st, h=l39GunHitAt(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,A.z+(B.z-A.z)*t); if(h){ let lo=(i-1)/st, hi=t; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(l39GunHitAt(A.x+(B.x-A.x)*m,A.y+(B.y-A.y)*m,A.z+(B.z-A.z)*m)) hi=m; else lo=m; } best=hi; hit={ k:h.kind }; break; } }
-  for(const T of armsTargets()){ if(T.off || T.side===R.side || (R.own==='enemy' && T.side==='enemy') || (R.own!=='enemy' && T.side==='friend')) continue; const rr=(T.hl||1)+len+4, dx=T.x-B.x, dz=T.z-B.z; if(dx*dx+dz*dz>rr*rr) continue;
+  if(!R.vis) for(const T of armsTargets()){ if(T.off || T.side===R.side || (R.own==='enemy' && T.side==='enemy') || (R.own!=='enemy' && T.side==='friend')) continue; const rr=(T.hl||1)+len+4, dx=T.x-B.x, dz=T.z-B.z; if(dx*dx+dz*dz>rr*rr) continue;
     const t=l39GunSegBox(A,B,T.x,T.z,T.h||0,T.hl||.4,T.hw||.4,T.y,T.ht||1.8); if(t>=0 && t<best){ best=t; hit={ k:'target', T }; } }
-  if(R.own==='enemy'){ const Q=armsPlayerBox(), t=l39GunSegBox(A,B,Q.x,Q.z,Q.h,Q.hl,Q.hw,Q.y,Q.ht); if(t>=0 && t<best && state==='drive'){ best=t; hit={ k:'player' }; } }
+  if(R.own==='enemy' || R.vis){ const Q=armsPlayerBox(), t=l39GunSegBox(A,B,Q.x,Q.z,Q.h,Q.hl,Q.hw,Q.y,Q.ht); if(t>=0 && t<best && state==='drive'){ best=t; hit={ k:'player' }; } }
   if(!HIST_ON()){ for(const b of armsVeh()){ const dx=b.x-B.x, dz=b.z-B.z; if(dx*dx+dz*dz>(b.hl+len+3)**2) continue; const t=l39GunSegBox(A,B,b.x,b.z,b.h,b.hl+.1,b.hw+.1,b.y,b.ht); if(t>=0 && t<best){ best=t; hit={ k:'veh', V:b }; } }
     if(R.own==='player' && ARMS_HU){ const dx=B.x-A.x, dy=B.y-A.y, dz=B.z-A.z, L2=dx*dx+dz*dz||1e-9; for(const H of ARMS_HU){ const t=Math.max(0,Math.min(1,((H.x-A.x)*dx+(H.z-A.z)*dz)/L2)); if(t>=best) continue; const cx=A.x+dx*t-H.x, cz=A.z+dz*t-H.z; if(cx*cx+cz*cz>.2) continue; const y=A.y+dy*t; if(y<H.y-.05||y>H.y+H.ht) continue; best=t; hit={ k:'ped', H }; } } }
   if(!hit) return; _arH.lerpVectors(A,B,Math.min(1,best)); _arD.copy(R.v).normalize(); const at=_arH.clone(), d=_arD.clone(); armsKill(R);
+  if(R.vis){ if(R.blast) armsBlast(at,R); else{ const v=hit.k==='veh' || hit.k==='player'; armsPuff(at.x,at.y,at.z,hit.k==='ground'? 0x9a8a70 : 0x8b8a88,.25,1,.5,1.1,.7); if(v) armsFlash(at.x,at.y,at.z,.8,.05); } return; }      // strela iného hráča online: len obraz, zásah počíta strelec
   if(hit.k==='target'){ hit.T.hit(R.dmg,at,d,R); if(R.own==='player') ARMS.hitT=.15; }
   else if(hit.k==='player') armsPlayerHit(R,at,d);
   else if(hit.k==='veh') armsVehHit(hit.V,R.dmg,at,R.own);
@@ -65,6 +66,7 @@ function armsVehHit(b, dmg, at, own){
 // výbuch: ciele misií, vozidlá a ľudia v okruhu, hráč pri nepriateľskej strele
 function armsBlast(at, R){
   const r=R.blast, p=at.clone(); if(R.kind==='flak'){ armsFlash(p.x,p.y,p.z,3.4,.07); for(let i=0;i<2;i++) armsPuff(p.x+(Math.random()-.5)*1.5,p.y+(Math.random()-.5)*1.5,p.z+(Math.random()-.5)*1.5,0x1f1d1c,1.6,6.5,2.6+Math.random(),.2,.8); jetSfx('boom',Math.max(.03,.22-p.distanceTo(camera.position)/2200)); } else footBoomFx(p,Math.max(.35,r/9)); if(R.kind!=='flak') for(let i=0;i<3;i++) armsPuff(p.x+(Math.random()-.5)*r*.4,p.y+.5,p.z+(Math.random()-.5)*r*.4,0x6b6258,r*.25,r*.9,1.6+Math.random(),1.4,.55);
+  if(R.vis) return; if(R.kind==='atgm') mpsEnd(R,p);
   for(const T of armsTargets()){ if(T.off || (R.own==='enemy')===(T.side==='enemy')) continue; const d=Math.hypot(T.x-p.x,T.z-p.z,(T.y+(T.ht||1.8)*.4-p.y)*.7)-(T.hl||.4)*.6; if(d<r) T.hit(R.dmg*Math.max(.25,1-Math.max(0,d)/r),p,_arD.set(T.x-p.x,0,T.z-p.z).normalize().clone(),R); }
   if(R.own!=='enemy' && !HIST_ON()){ ARMS_VBT=-1; for(const b of armsVeh()){ const d=Math.hypot(b.x-p.x,b.z-p.z)-b.hl*.6; if(d<r*.8 && Math.abs(b.y-p.y)<r) armsVehHit(b,R.dmg*Math.max(.3,1-Math.max(0,d)/r),p); } }
   if(!HIST_ON()) for(const H of footHumans()){ const dx=H.x-p.x, dz=H.z-p.z, d=Math.hypot(dx,dz); if(d<r*.7 && Math.abs(H.y-p.y)<r) footHitHuman(H,_arD.set(d>.1? dx/d : 1,0,d>.1? dz/d : 0),2.4); }
