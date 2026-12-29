@@ -101,6 +101,7 @@ function armsAim(out){ return camera.getWorldDirection(out); }
 function armsAimPoint(out, max, skip, v){
   camera.getWorldDirection(_arD); const O=camera.position; let t=skip||6; for(;t<max;t+=t<60? 1.5 : t<250? 4 : 9) if(l39GunHitAt(O.x+_arD.x*t,O.y+_arD.y*t,O.z+_arD.z*t)) break;
   const T=heliTarget(); ARMS.lock=false; if(!T.off){ const y=T.y+T.ht*.5, dx=T.x-O.x, dy=y-O.y, dz=T.z-O.z, s=dx*_arD.x+dy*_arD.y+dz*_arD.z, m=Math.sqrt(Math.max(0,dx*dx+dy*dy+dz*dz-s*s)); if(s>0 && s<t && m<4+s*.04){ const k=v? s/v : 0; ARMS.lock=true; return out.set(T.x+HELI.vx*k,y,T.z+HELI.vz*k); } }
+  const P=mpdAim(O,_arD,t); if(P){ const k=v? P.s/v : 0; ARMS.lock=true; return out.set(P.x+P.v.x*k,P.y+P.ht*.5+P.v.y*k,P.z+P.v.z*k); }   // iný hráč online
   return out.set(O.x+_arD.x*t,O.y+_arD.y*t,O.z+_arD.z*t);
 }
 function HIST_ON(){ return typeof HIST!=='undefined' && HIST.on; }   // historická mapa: súčasné vozidlá a ľudia sa nekreslia ani netrafia

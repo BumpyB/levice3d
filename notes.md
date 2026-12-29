@@ -2583,3 +2583,18 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - Odhad: voľnobeh (video ho nemá, najnižšie asi 1100 ot.), rád 1,5 pod 1900 ot. a celý rachot pásov.
 - Po pripomienke používateľa („je tam šum“) je hluk nad 1 kHz stíšený (vo videu ide o vietor a šum mikrofónu) a pulzuje so zážihmi; stredy nesú vyššie rády motora (od 9 vyššie odhad). Farba nad 1 kHz sa preto od videa zámerne líši.
 - Overené: v hre jazda s BVP a prepnutie vozidiel bez chýb. Sluchom posúdi používateľ.
+
+### 2026-12-29 – Claude Code (zaseknutý zvuk vrtuľníka v MiGu)
+- Príčina: hlasitosť rotora riadi `hflSoundStep` z kroku vrtuľníka, ktorý po prestupe do lietadla nebeží. `jetEnable(true)` (`src/jet.js`) preto počas jazdy zavolá `CAR.leave()` opusteného vozidla (zvuk, zameriavač, dohľad) a `jetCarBack()` po vystúpení `CAR.enter()`.
+- Rovnaká chyba hrozila pri nitre a pri zvuku najbližšieho autobusu, vlaku, Felicie, traktora a kombajnu: tie sú teraz v `updateNpcAudio` (`src/audio.js`), ktorú volá `loopStep` každú snímku aj pešo a v lietadle. Pešo ich teda počuť podľa vzdialenosti, v lietadle mlčia.
+- Overené (GPU): Mi-8 → MiG-29 a L-39, BVP, M5 a BMX → MiG a späť, bez chýb. Neoverené: zvuk autobusu a vlaku pešo v ich blízkosti.
+
+### 2026-12-29 – Claude Code (BVP má späť pôvodný zvuk motora)
+- Zvuk podľa videa (`EVC_ORD`, `EVC_BED`, `evcOrdTables`, `EngineGen.bedStep`, rachot pásov) sa používateľovi nepáčil a je odstránený; `bv6` je znova odvodený z nahrávky Zetora. Nová verzia ostala v histórii gitu (commit 678daaa). Nemeniť bez požiadania.
+
+### 2026-12-29 – Claude Code (online sa dajú ničiť a zamerať ostatní hráči)
+- Nový modul `src/mp-damage.js` (`mpd*`, za `mp-shots.js`): zásah vyhodnotí strelec a pošle silu (položka druhu 8 medzi položkami premávky), výdrž odpočíta zasiahnutý podľa svojho panciera a zničenie oznámi všetkým. Server ani `MP_VER` sa nemenili; staršia verzia hry položku nepozná, taký hráč sa zničiť nedá.
+- Napojenie: `ARMS.targets` (BVP, Mi-8, dobové lietadlá, pištoľ, samopal, päste), `jetLockTargets`/`jetLockPos` druh `mp`, `jetWreckNear`, `misGunBoxes` (kanóny MiG-29 a L-39), `armsAimPoint` (mierenie BVP a Mi-8), `jetWarnings` (RADAR, RAKETA), `samFlareSalvo` (svetlice odlákajú raketu hráča s 50 % šancou na dávku).
+- MiG-29 a L-39 majú online výdrž (`VHP`, pancier `MPD_JET`); po zničení je hráč 5 s nezraniteľný a 3 s nie je cieľom. Hodnoty poškodenia sú odhad.
+- Prezývka ide aj do HTML obrazovky po zastrelení, `mpdHurt` z nej preto odstraňuje značky.
+- Overené (GPU, dvaja hráči, lokálny wrangler): guľomet a pištoľ na M5, hráč pešo, mierenie BVP, MiG proti MiGu (zámok, výstrahy, raketa, svetlice, kanón), bez chýb. Neoverené: ostrý server, skutočná vzdialená odozva, viac ako dvaja hráči, dobové lietadlá, Mi-8 a L-39 proti hráčovi, mobil.

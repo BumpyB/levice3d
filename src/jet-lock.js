@@ -17,10 +17,12 @@ function jetLockPos(T, out, from){
   if(T.kind==='spot') return out.copy(o);   // posledná známa poloha vypnutého radaru (missions.js)
   if(T.kind==='sam'){ if(!o.alive || (T.arm && o.quiet>0)) return null; return out.set(o.x,o.y+2.5,o.z); }
   if(T.kind==='air'){ return o.alive? out.copy(o.pos) : null; }   // neznáme lietadlo (missions.js)
+  if(T.kind==='mp') return o.off? null : out.set(o.x,o.y+o.ht/2,o.z);   // iný hráč online (mp-damage.js)
   if(T.kind==='flare'){ return o.on? out.copy(o.pos) : null; }   // raketa odlákaná svetlicou narušiteľa
   if(T.kind==='sun'){ if(!SKY.sunDir || !SKY.sun || !SKY.sun.visible) return null; const f=from||camera.position; return out.copy(f).addScaledVector(SKY.sunDir,3000); }
   return null;
 }
+function jetTgtAir(T){ return !!T && (T.kind==='air' || T.kind==='mp' && T.o.mk==='air'); }
 function jetLockRange(T){ return T.arm? 9000 : JET_LOCK_RANGE; }   // protiradarová raketa počuje vysielajúci radar z diaľky
 function jetLockSame(a,b){ return a && b && a.kind===b.kind && (a.kind==='train'? a.o.c===b.o.c : a.o===b.o); }
 // všetky možné ciele
@@ -33,6 +35,7 @@ function jetLockTargets(){
   if(typeof TRUCKS!=='undefined' && TRUCKS.ok) for(const T of TRUCKS.list) if(T.active) L.push({ kind:'truck', o:T });   // kamión s návesom
   if(typeof samLockTargets==='function') samLockTargets(L);   // batérie PVO Mochoviec
   if(typeof misLockTargets==='function') misLockTargets(L);   // lietadlo z misie (missions.js)
+  mpdLockTargets(L);   // ostatní hráči online
   if(SKY.sunDir && SKY.sun && SKY.sun.visible && SKY.sunDir.y>.02) L.unshift({ kind:'sun', o:SKY });   // slnko prvé (má prednosť)
   return L;
 }
@@ -68,7 +71,7 @@ function jetLockUpdate(dt){
   if(!best){ L.cand=null; L.t=0; return; }
   if(jetLockSame(best,L.cand)) L.t+=dt; else { L.cand=best; L.t=0; }
   if((L.beepT-=dt)<=0){ L.beepT=.22; jetLockTone('seek'); }
-  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? 'Zamknuté na slnko – tepelná hlavica ' : L.T.kind==='sam'? (L.T.arm? 'Zamknutý vysielajúci radar' : 'Zamknutá batéria PVO') : 'Cieľ zamknutý',1000); }
+  if(L.t>=JET_LOCK_TIME){ L.locked=true; L.T=L.cand; jetLockTone('lock'); showMsg(L.T.kind==='sun'? 'Zamknuté na slnko – tepelná hlavica ' : L.T.kind==='sam'? (L.T.arm? 'Zamknutý vysielajúci radar' : 'Zamknutá batéria PVO') : L.T.kind==='mp'? 'Zamknutý hráč '+L.T.o.name : 'Cieľ zamknutý',1000); }
 }
 // HUD: štvorec okolo cieľa (pri hľadaní sa sťahuje), pri zámku červený kosoštvorec; vráti true, ak je zamknuté (zameriavač sa sfarbí na červeno)
 function jetLockDraw(g, C){
@@ -76,7 +79,7 @@ function jetLockDraw(g, C){
   g.save(); g.setLineDash([]);
   if(L.locked){ const r=18*C; g.strokeStyle='rgba(255,40,30,.95)'; g.lineWidth=Math.max(1.5,2.2*C);
     g.beginPath(); g.moveTo(L.cx,L.cy-r); g.lineTo(L.cx+r,L.cy); g.lineTo(L.cx,L.cy+r); g.lineTo(L.cx-r,L.cy); g.closePath(); g.stroke();
-    g.font=`700 ${Math.round(11*C)}px Consolas,monospace`; g.fillStyle='rgba(255,40,30,.95)'; g.textAlign='center'; g.fillText(L.T.kind==='sun'? 'LOCK · SLNKO' : 'LOCK',L.cx,L.cy+r+12*C); }
+    g.font=`700 ${Math.round(11*C)}px Consolas,monospace`; g.fillStyle='rgba(255,40,30,.95)'; g.textAlign='center'; g.fillText(L.T.kind==='sun'? 'LOCK · SLNKO' : L.T.kind==='mp'? 'LOCK · '+L.T.o.name : 'LOCK',L.cx,L.cy+r+12*C); }
   else if(L.cand){ const k=1-Math.min(1,L.t/JET_LOCK_TIME), r=(14+30*k)*C; g.strokeStyle='rgba(255,220,60,.9)'; g.lineWidth=Math.max(1.2,1.6*C); g.strokeRect(L.cx-r,L.cy-r,2*r,2*r); }
   else { g.strokeStyle='rgba(130,255,90,.6)'; g.lineWidth=Math.max(1,1.2*C); g.beginPath(); g.arc(L.ax,L.ay,JET_LOCK_PX*C/.72*.95,0,Math.PI*2); g.stroke(); }
   g.restore(); return L.locked;
@@ -122,7 +125,8 @@ function jetWreckNear(x,y,z){
     jetDestroy(b); what=what||b.kind; }
   if(typeof farmWreckNear==='function' && farmWreckNear(x,z)) what=what||'farm';
   if(typeof samWreckNear==='function' && samWreckNear(x,y,z)) what=what||'sam';
+  if(mpdWreckNear(x,y,z)) what='mp';
   const mw=misWreckNear(x,y,z); if(mw) what=mw;   // lietadlo alebo dron z misie
   return what;
 }
-const JET_WRECK_MSG={ air:'Zásah – lietadlo zostrelené', rescue:'Zásah – vozidlo záchranárov zničené', police:'Zásah – policajné auto zničené', traffic:'🎯 Zásah – auto zničené', truck:'Zásah – kamión zničený', bus:'Zásah – autobus zničený', train:'Zásah – vlak zničený', farm:'Zásah stroja', sam:'Zásah – batéria PVO zničená' };
+const JET_WRECK_MSG={ mp:'Zásah hráča', air:'Zásah – lietadlo zostrelené', rescue:'Zásah – vozidlo záchranárov zničené', police:'Zásah – policajné auto zničené', traffic:'🎯 Zásah – auto zničené', truck:'Zásah – kamión zničený', bus:'Zásah – autobus zničený', train:'Zásah – vlak zničený', farm:'Zásah stroja', sam:'Zásah – batéria PVO zničená' };

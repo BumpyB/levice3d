@@ -1820,7 +1820,7 @@ function l39Exit(){
   l39GunClear();                                // strely a stopovky po vystúpení zmiznú
   jetEnable(false);                             // auto + pôvodná nápoveda a polomery dlaždíc
   JET.type='mig'; JET.lim=null; JET.gearH=L39_GEARH;          // lietanie MiGu vypnuté – výška patrí odstavenému L-39
-  const c=l39CarSpawn(); if(c) placeCar(c.x,c.z,c.h);   // auto odložíme 7 m nabok od stroja
+  const c=l39CarSpawn(); if(c) placeCar(c.x,c.z,c.h); jetCarBack();   // auto odložíme 7 m nabok od stroja
   showMsg(IS_TOUCH? 'Vystúpil si z L-39 – nastúpiš znova tlačidlom ' : 'Vystúpil si z L-39 – nastúpiš znova klávesom N',2500);
   return true;
 }

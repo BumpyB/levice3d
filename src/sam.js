@@ -329,7 +329,7 @@ function samFlareSalvo(){
   SAM.flareCD=SAM_SALVO_CD; SAM.flareReload=0;
   if(!f && !c){ if(!SAM.flareMsg){ SAM.flareMsg=true;
       showMsg(ir && !JET.flares? 'Svetlice minuté' : rad && !JET.chaff? 'Chaff minutý' : JET.arcade? 'Klamné ciele minuté – nové o chvíľu' : 'Klamné ciele minuté – doplnia sa na letisku',1600); } return; }
-  SAM.cmQ=[{ t:0, f, c }, { t:.15, f, c }]; SAM.cmT=0;
+  SAM.cmQ=[{ t:0, f, c }, { t:.15, f, c }]; SAM.cmT=0; mpdSalvo();
 }
 // jeden pár z výmetníc hore na trupe medzi kýlmi (BVP-30-26M): náboje letia nahor a mierne do strán, potom padajú za stíhačkou
 function samCmPair(wantF, wantC){

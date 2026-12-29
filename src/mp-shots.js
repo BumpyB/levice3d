@@ -1,7 +1,7 @@
 'use strict';
 // Levice 3D – strely, rakety a výbuchy ostatných hráčov v online voľnej jazde (mps*)
 /* Kto strieľa, pošle len odkiaľ, kam a čím; u ostatných letí čisto obrazová strela (R.vis v arms.js) – zastaví ju dom, zem aj auto,
-   ale nič nepoškodí, zásahy počíta len strelec. Riadené rakety majú dráhu podľa cieľa strelca, tie posielajú priebežne svoju polohu a na konci výbuch.
+   ale nič nepoškodí, zásahy počíta len strelec (hráčom ich posiela mp-damage.js). Riadené rakety majú dráhu podľa cieľa strelca, tie posielajú priebežne svoju polohu a na konci výbuch.
    Položky idú medzi položkami premávky (server ich len prepustí) a opakujú sa pol sekundy, lebo server z jedného hráča posiela ďalej len poslednú správu.
    Strela 6: [id, 1, 6, x, z, y, druh, smer, sklon, rýchlosť, počet, trvanie dávky, vek] · raketa 7: [id, 1, 7, x, z, y, druh, smer, sklon, rýchlosť, vek, koniec]
    koniec: 0 letí, 1 výbuch, 2 zmizla. Pri pištoli a samopale je „rýchlosť“ dĺžka letu po miesto zásahu. */

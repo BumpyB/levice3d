@@ -260,11 +260,13 @@ function misGunBoxes(){
   if(T && T.alive) L.push({ x:T.pos.x, z:T.pos.z, y:T.pos.y-1.6, h:T.h, hl:7.4, hw:4.5, ht:4.2, T });
   for(const S of SHD.list) if(S.alive) L.push({ x:S.pos.x, z:S.pos.z, y:S.pos.y-1.6, h:S.h, hl:3, hw:2.6, ht:3.2, S });   // väčší než dron, aby sa dal trafiť
   for(const G of MIS.targets) if(G.hp>0) L.push({ x:G.x, z:G.z, y:G.y, h:0, hl:.6, hw:4.8, ht:6.6, G });
+  mpdGunBoxes(L);   // ostatní hráči online (mp-damage.js)
   alnGunBoxes(L);   // dopravné lietadlá (airliners.js)
   return L;
 }
 function misGunHit(b){
-  if(b.S){ if(--b.S.hp<=0){ shdKill(b.S,'me'); showMsg(b.S.kal? 'Kalibr zostrelený' : JET_WRECK_MSG.drone,1200); } }
+  if(b.mp) b.mp.hit(15/l39GunSpec().veh);
+  else if(b.S){ if(--b.S.hp<=0){ shdKill(b.S,'me'); showMsg(b.S.kal? 'Kalibr zostrelený' : JET_WRECK_MSG.drone,1200); } }
   else if(b.T){ if(--b.T.hp<=0) misTargetKill(b.T); }
   else if(b.F) alnGunHit(b.F);
   else misTargetHit(b.G,2);

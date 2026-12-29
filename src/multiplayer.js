@@ -41,10 +41,10 @@ function mpConnect(){
 }
 function mpRetry(){ MP.retry=Math.min(6,MP.retry+1); MP.retryAt=performance.now()+Math.min(60,2**MP.retry)*1000*(.8+Math.random()*.4); }
 // zahodí spojenie aj cudzích hráčov
-function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; mpnReset(); mpsReset(); MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
+function mpDrop(){ const ws=MP.ws; MP.ws=null; MP.ok=false; mpnReset(); mpsReset(); mpdReset(); MP.last=''; MP.st=null; if(ws){ ws.onopen=ws.onmessage=ws.onclose=null; try{ ws.close(); }catch(e){} } for(const R of MP.P.values()) mpFree(R); MP.P.clear(); }
 function mpMsg(m){
   if(m.t==='w'){
-    MP.ok=true; MP.id=m.id; MP.skew=m.now-Date.now(); MP.retry=0; mpSeason(true);
+    MP.ok=true; MP.id=m.id; MP.skew=m.now-Date.now(); MP.retry=0; MPD.safe=performance.now()+MPD_SAFE; mpSeason(true);
     for(const [id,n,s] of m.p){ mpJoin(id,n); if(s) mpState(id,s); }
     showMsg(m.p.length? 'Online – '+mpCount(m.p.length)+' v hre s tebou' : 'Online – zatiaľ si tu sám',3000);
   }
@@ -130,7 +130,7 @@ function mpModelFree(R){
   if(R.mdl){ dmgRepair(R.mdl); R.mdl=null; }      // preliačené plechy majú vlastnú geometriu
   if(R.A){ actFree(R.A); R.A=null; } if(R.ex){ scene.remove(R.ex); R.ex=null; } if(R.tail){ R.tail.dispose(); R.tail=null; } if(R.g){ scene.remove(R.g); R.g=null; } R.key='';      // geometria a ostatné materiály patria vzoru
 }
-function mpFree(R){ mpModelFree(R); if(R.lab){ scene.remove(R.lab); R.lab.material.map.dispose(); R.lab.material.dispose(); R.lab=null; } }
+function mpFree(R){ mpModelFree(R); mpdFree(R); if(R.lab){ scene.remove(R.lab); R.lab.material.map.dispose(); R.lab.material.dispose(); R.lab=null; } }
 // menovka nad vozidlom: rovnako veľká na obrazovke v každej vzdialenosti
 function mpLabel(R){
   const c=document.createElement('canvas'), g=c.getContext('2d'), F='700 34px Barlow, Segoe UI, sans-serif'; g.font=F; const w=Math.ceil(g.measureText(R.name).width)+36; c.width=w; c.height=52;
@@ -171,7 +171,7 @@ function mpUpdate(dt){
   else if(!MP.ws && !MP.stop && now>=MP.retryAt) mpConnect();
   if(MP.ok){
     if(SHD.dn0===undefined) DN.t=((Date.now()+MP.skew)/1000)%DN.T;      // spoločný deň a noc podľa hodín servera (nočný nálet má vlastnú tmu)
-    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now); mpnUpdate(dt); mpsUpdate(dt,now);
+    mpSend(now); for(const R of MP.P.values()) mpRemote(R,dt,now); mpnUpdate(dt); mpsUpdate(dt,now); mpdUpdate(dt,now);
   }
   const n=MP.ok? MP.P.size+1 : want? 0 : -1; if(n!==MP.n){ MP.n=n; const r=document.getElementById('mpRow'); if(r){ r.style.display=n<0? 'none' : ''; document.getElementById('mpN').textContent=n>0? n : 'pripájam…'; } }
 }

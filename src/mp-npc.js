@@ -45,7 +45,7 @@ const mpnTypes=()=>MPN.types||(MPN.types=Object.keys(TRAIN_TYPES));      // voze
 function mpnCons(T){ const L=mpnTypes(); return T.cars.map(c=>{ const s=String.fromCharCode(97+L.indexOf(c.type)); return c.flip? s.toUpperCase() : s; }).join(''); }
 // moje NPC, ktoré má vidieť niekto iný; null = žiadne
 function mpnItems(){
-  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now); mpsItems(out,now);
+  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now); mpsItems(out,now); mpdItems(out,now);
   for(const [g,D] of MPN.dead){ if(now-D.t>3000) MPN.dead.delete(g); else out.push([g,D.e,9,mpnR(D.x||0,10),mpnR(D.z||0,10)]); }
   if(!O.length){ S.clear(); return out.length? out : 0; }
   // kto už položku dostáva, dostáva ju o 100 m ďalej – na hranici by vozidlo blikalo
@@ -64,7 +64,7 @@ function mpnItems(){
 // hneď po doručení sa rozhodne, komu NPC patrí; kreslí sa až mpnApply s oneskorením
 function mpnRecv(R, s){
   s.nm=new Map(); if(!Array.isArray(s.npc)) return; const now=performance.now();
-  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } if(k===6 || k===7){ mpsRecv(R,q,s); continue; } let r=MPN.rec.get(g);
+  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } if(k===6 || k===7){ mpsRecv(R,q,s); continue; } if(k===8){ mpdRecv(R,q); continue; } let r=MPN.rec.get(g);
     if(!r || e>r.ep || e===r.ep && r.own!==R.id && R.id<r.own){ const o=MPN.obj.get(g); MPN.rec.set(g,r={ ep:e, own:R.id, dead:k===9, t:now }); if(o){ if(k===9) mpnRemove(o); else{ if(!o.mpg) mpnLose(o); o.mpE=e; } } }
     if(r.own!==R.id || r.ep!==e || r.dead) continue; r.t=now; s.nm.set(g,q); }
 }

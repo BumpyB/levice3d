@@ -225,7 +225,7 @@ function setStartPlace(key){
   if(!l39p){ JET.type='mig'; JET.lim=null; JET.gearH=JET_GEARH_MIG; }
   if(l39p){ if(!l39Start()) placeCar(s.x,s.z,s.h); }   // sedíš v L-39 (auto odloží jetReset); keby stroj nie je, aspoň auto na ploche
   else { placeCar(s.x,s.z,s.h); pkdClear(s.x,s.z,5.5);      // zaparkované auto na mieste štartu by hráča vytlačilo – hneď, fyzika beží skôr ako pkdStep
-    jetEnable(migp);   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
+    jetEnable(migp); if(!migp) jetCarBack();   // pri MiGu postaví L-39 na stojan samo (l39HomeStand v jetEnable)
     // inde sa nelieta: L-39 späť na stojan (inak by ostalo, kde pristálo, alebo schované) – až po
     // vypnutí lietadla, aby l39Pose (píše zdieľané JET.pos) nepresunulo práve lietaný stroj
     if(!migp && L39.built) l39HomeStand(); }
@@ -651,6 +651,7 @@ function loopStep(tms){
   if(JET.on){ if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; jetCamera(dt); }
   else if(FOOT.on){ footMesh(dt); footCamera(dt); }   // auto stojí zaparkované, motor nebeží
   else { updateTransmission(dt); updateEngine(); (CAR.mesh||updateCarMesh)(dt); (CAR.camera||updateCamera)(dt); fuelCamera(); }
+  updateNpcAudio();   // autobusy, vlaky a motory NPC (audio.js)
   fuelFx(dt);   // výbuch benzínky (fuel.js)
   if(WBD.foes.length || WBD.chutes.length) wbdFoesUpdate(dt);   // cudzie dobové lietadlá (warbirds.js)
   if(HSM.on) hsmUpdate(dt);                                     // kolóny, mosty, dym (hist-missions.js)
