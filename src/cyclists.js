@@ -82,8 +82,9 @@ function cycInstanced(mesh){
   const mat=new THREE.MeshLambertMaterial({ vertexColors:true });
   mat.onBeforeCompile=sh=>{ sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nattribute float aPaint;')
     .replace('#include <color_vertex>','vColor=mix(color,instanceColor,aPaint);'); };
-  const im=new THREE.InstancedMesh(g,mat,CYC_N); im.frustumCulled=false; im.castShadow=true; im.count=0; im.visible=false;
+  const im=new THREE.InstancedMesh(g,mat,CYC_N); im.frustumCulled=false; im.castShadow=true; im.visible=false;
   for(let i=0;i<CYC_N;i++) im.setColorAt(i,new THREE.Color());
+  im.count=0;   // až po farbách: setColorAt si podľa count vytvorí ich pole – prázdne Chrome kreslí načierno, Safari nekreslí nič
   // tieňová mapa kreslí len prvých nS kópií (blízke), obrazovka všetky nA
   im.onBeforeRender=()=>{ im.count=im.userData.nA; }; im.onAfterRender=()=>{ im.count=im.userData.nS; };
   scene.add(im); return im;

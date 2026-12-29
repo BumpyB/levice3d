@@ -2598,3 +2598,7 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - MiG-29 a L-39 majú online výdrž (`VHP`, pancier `MPD_JET`); po zničení je hráč 5 s nezraniteľný a 3 s nie je cieľom. Hodnoty poškodenia sú odhad.
 - Prezývka ide aj do HTML obrazovky po zastrelení, `mpdHurt` z nej preto odstraňuje značky.
 - Overené (GPU, dvaja hráči, lokálny wrangler): guľomet a pištoľ na M5, hráč pešo, mierenie BVP, MiG proti MiGu (zámok, výstrahy, raketa, svetlice, kanón), bez chýb. Neoverené: ostrý server, skutočná vzdialená odozva, viac ako dvaja hráči, dobové lietadlá, Mi-8 a L-39 proti hráčovi, mobil.
+
+### 2026-12-29 – Claude Code (neviditeľné bicykle cyklistov v Safari)
+- Príčina: `cycInstanced` (`src/cyclists.js`) nastavil `im.count=0` pred `setColorAt`, ktorý si podľa `count` vytvára pole farieb – vzniklo prázdne. Chrome kreslil všetky rámy načierno, Safari podľa hlásenia používateľa bicykel nekreslil (prázdny buffer atribútu). `count=0` je teraz až po farbách; platí pre každú `InstancedMesh` s `setColorAt`.
+- Overené v Chrome (GPU): pole má 90 hodnôt, lak má svoju farbu, iná `InstancedMesh` v scéne prázdne farby nemá. V Safari neoverené.
