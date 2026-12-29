@@ -64,7 +64,7 @@ function voxPed(p, text){   // hlas k bubline chodca (peds.js say): jazyk + pohl
   const t=performance.now(); if(t-VOX.last<350 || !p) return; const w=(p.lang||'sk')+(VOX_FEM(p)? 'F' : 'M')+((p.k||0)%2); VOX.last=t; voxPlay(w,text,{ at:p, ref:11, rate:.96+((p.k||0)%5)*.022, vol:1.1 });
 }
 const VOX_HERO={ ow1:'Au!', ow2:'Do kelu!', ow3:'To bolelo.', ok1:'To je ono!', ok2:'Paráda!' };
-function voxSay(who, keys, o){ const k=keys[Math.random()*keys.length|0]; if(who==='hero') voxPlay('hero',VOX_HERO[k],{ vol:.9 }); }
+function voxSay(who, keys, o){ const k=keys[Math.random()*keys.length|0]; if(who==='hero' && heroLookNow().key!=='mati') voxPlay('hero',VOX_HERO[k],{ vol:.9 }); }
 
 /* ---------- policajný amplión pri naháňačke ---------- */
 const VOX_POL=['Stoj, polícia!','V mene zákona, stojte!','Zastavte vozidlo!','Zastavte vozidlo pri krajnici!','Okamžite zastavte!','Vypnite motor a vystúpte s rukami nad hlavou!','Polícia! Zastavte, lebo použijeme donucovacie prostriedky!','Vodič, zastavte! Nemáte kam ujsť!','Toto je posledná výzva, zastavte!','Uvoľnite cestu! Polícia!'];

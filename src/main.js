@@ -826,6 +826,7 @@ async function boot(){
     staticBuild(artBuildDinoJur);     // socha Dino – Jurský park, Jur nad Hronom
     await bootYield();
     staticBuild(buildBarracks);       // Duklianske kasárne: plac, ploty, brány, vystavená technika (barracks.js)
+    staticBuild(bbdBuild);            // dva bilbordy oproti Deska baru (billboards.js)
     staticBuild(buildSports);         // štadión FK Slovan, gymnázium A. Vrábla, učiteľský ústav (sports.js)
     await bootYield();
     staticBuild(buildNamestie);       // budovy okolo Námestia hrdinov (namestie.js)

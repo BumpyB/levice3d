@@ -2472,3 +2472,15 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `src/rescue.js`: `rescueModel('med')` používa `ambModel`, spoločné časti sú v `rescueGlow` a `rescueModelEnd`; hasiči majú pôvodný tvar. `RES_DEF.med` má nové rozmery (hl 3,0, hw 1,02, ht 2,75). Sanitka vracia aj `tail` a `head`.
 - Podľa dvoch fotiek používateľa. Vynechaná značka výrobcu, webová adresa, znak Bratislavy; v okrúhlom znaku je „LEVICE“ (doplnené, nie z fotky) a ŠPZ LV155ZS je vymyslená. Rozmery sú odhad podľa bežnej dodávky.
 - Overené: `node --check`, pohľady zo všetkých strán, náraz a vysypané okná, menu, jazda s majákmi, noc, výjazd k zranenému od príchodu po odchod, bez chýb v konzole. Neoverené: telefón, zima, misie so sanitkou.
+
+**2026-12-29 – Claude (Opus 5.6): postavy hráča Máti a Kálo**
+- `src/actors.js`: `HERO_LOOKS` má ďalšie dve položky. Máti (`ACT_MATI`, `actMati`, `actMatiHair`) je podľa komiksu od používateľa: vlastná hlava na dlhom krku (`neck`), čelenka, kabelka; sukňa pod pás, nohy, topánky a chrbát sú odhad. Kálo (`ACT_KALO`, `actTrack`) je vymyslená postava: z fotiek je len štýl (tepláková súprava, okuliare, krátke vlasy s vyholenými bokmi – `actKaloHair`), nie tvár, tetovanie ani nápisy skutočného človeka. Nové pomôcky `actRibbon` (popruh, pásiky) a `actFrontF` (predok ženského trupu).
+- **Prezliekanie:** `heroMake` dáva každému vzhľadu sieť č. 10 (sukňa, inak prázdna), aby `heroDress` menil len obsah sietí. `heroDress` po výmene počíta obálky (bez nich padlo orezávanie v `batch.js`) a zabudne uložené tvary sukne a chrbta.
+- `src/vox.js`: Máti pri páde mlčí, nahrávky „au“ sú len hlasom Beťára. `levice-3d.html`: výber postavy je mriežka 2 × 2.
+- Overené: pohľady zo všetkých strán, BMX, chôdza, skrčenie, mierenie, prezliekanie počas hry, menu v 5 veľkostiach, príbeh má stále Beťára. Neoverené: online s druhým hráčom (stará verzia hry ukáže namiesto nich Beťára), skutočný telefón.
+
+**2026-12-29 – Claude (Opus 5.6): bilbordy oproti Deska baru, úprava Kála**
+- `src/billboards.js` (`bbdBuild` v `boot()` cez `staticBuild`), plagáty `data/billboards.js` generuje `tools/billboards.py` z dvoch obrázkov používateľa (satira politikov, želanie používateľa). Miesto určil používateľ súradnicami 48.2181218, 18.5949323. Stoja na okraji ihriska za parkoviskom, plagátom k ulici Ľ. Podjavorinskej, pár metrov pred plotom kasární, aby ich nezakryli stromy. Rozmery a natočenie sú odhad.
+- Kálo nemá cop a má malé krúžky v ušiach (`actKaloHair`).
+- **Scarface** (`ACT_SCAR`, `actHoodie` v `src/actors.js`): piata postava hráča, vymyslená; z fotky je len štýl (zelená mikina s kapucňou, žlté okuliare), nie tvár, potlač trička je vzor bez nápisu. Voľnú kapucňu robí `actHood` (oblúky `ACT_HOOD` od okraja pred tvárou po šev vzadu, nazbieraná látka na pleciach). V menu sú postavy v dvoch stĺpcoch, na nízkej obrazovke v troch.
+- Overené: bilbordy cez deň aj v noci, náraz auta do stĺpa, Scarface pešo pri nich, prezliekanie, menu v 5 veľkostiach. Neoverené: telefón, zima, online s druhým hráčom.
