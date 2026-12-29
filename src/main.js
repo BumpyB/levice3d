@@ -4,10 +4,14 @@
 let state='loading';   // loading | menu | drive | paused
 let odo=0, driveT=0, hits=0;
 // počítadlo zrazených chodcov (HUD: riadok v paneli, na mobile 💥 vedľa rýchlosti)
-function addHit(){
-  hits++;
+// kind: 'car' zrazený, 'shot' zastrelený alebo výbuch, 'fist' zbitý; podľa toho polícia uvedie dôvod (hitsWhy)
+const HITS={ car:0, shot:0, fist:0 };
+function hitsWhy(arrest){ const k=['car','shot','fist'].find(q=>HITS[q]===hits), n=arrest? '<b>'+hits+'</b>' : hits;
+  return k==='car'? (arrest? 'zrazenie ' : 'Zrazil si ')+n+' chodcov' : k==='shot'? (arrest? 'zastrelenie ' : 'Zastrelil si ')+n+' ľudí' : k==='fist'? (arrest? 'zbitie ' : 'Zbil si ')+n+' ľudí' : (arrest? '' : 'Máš na svedomí ')+n+' obetí'; }
+function addHit(kind, msg){
+  if(!hits) HITS.car=HITS.shot=HITS.fist=0; hits++; HITS[kind||'car']++;
   const t=String(hits); document.getElementById('hits').textContent=t;
-  showMsg('Zrazený chodec – spolu '+hits, 1300);
+  showMsg((msg||'Zrazený chodec')+' – spolu '+hits, 1300);
   if(hits>=POLICE.next && !STO.on){ if(!POLICE.on) startPolice(); else if(POLICE.MAX<3) POLICE.MAX=3; }      // jediná hliadka k streľbe: po piatich obetiach dostane posily
 }
 const keys={};

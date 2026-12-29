@@ -205,7 +205,8 @@ function footCollide(){
   const ph=CAR.phys, vx0=car.vx, vz0=car.vz; CAR.phys={ mass:.15 };
   try{ physNpcCollide(); mpCollide(); } finally { CAR.phys=ph; }
   const dv=Math.hypot(car.vx-vx0,car.vz-vz0);
-  if(dv>4.5 && F.downT<=0){ F.downT=1.8; F.air=true; F.vy=Math.min(6,dv*.35); const s=Math.min(14,dv)/dv; car.vx=vx0+(car.vx-vx0)*s; car.vz=vz0+(car.vz-vz0)*s;
+  // zrazí ma len vozidlo, ktoré ma samo odhodí – vbehnúť do stojaceho je iba zastavenie
+  if(dv>4.5 && (car.vx*(car.vx-vx0)+car.vz*(car.vz-vz0))/dv>3 && F.downT<=0){ F.downT=1.8; F.air=true; F.vy=Math.min(6,dv*.35); const s=Math.min(14,dv)/dv; car.vx=vx0+(car.vx-vx0)*s; car.vz=vz0+(car.vz-vz0)*s;
     showMsg('Zrazilo ťa auto',1200); look.shake=Math.max(look.shake||0,.6); }
   // zaparkované auto a opustené auto (po krádeži iného)
   footBoxPush(F.park,FOOT_R,1); if(F.left) footBoxPush(F.left,FOOT_R,1);
@@ -417,9 +418,7 @@ function footKnockPed(p,dir,k){
   if(p.shot && p.k<PED_N) rescueCall('med',p);   // k postrelenému chodcovi príde sanitka (rescue.js)
 }
 function footHitHuman(H,dir,k){
-  H.hit(dir,k); addHit();
-  if(k<1) showMsg('Zbitý '+H.who+' – spolu '+hits,1100);
-  else if(k<=1) showMsg('Zasiahnutý '+H.who+' – spolu '+hits,1300);
+  H.hit(dir,k); addHit(k<1? 'fist' : 'shot',(k<1? 'Zbitý ' : 'Zasiahnutý ')+H.who);
 }
 function footHitVeh(b,at){
   if(b.o && b.o.sto){ stoCarHit(b.o,1,at); return; }                          // auto misie má vlastnú výdrž (story.js)
@@ -711,7 +710,7 @@ async function footDie(why){
   F.downT=0; F.tilt=0; F.dead=false; F.hp=100;
   footEnter(true,false); footMenuReset();                                   // späť do vlastného auta (ukradnuté sa vráti do premávky)
   phantomHospitalRelease();                                                 // auto pred nemocnicou, počítadlo chodcov vynulované
-  await arrestScene('s3','Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – lekári ťa zošili.<br>Polícia ťa už nehľadá, počítadlo zrazených chodcov je vynulované.',3800);
+  await arrestScene('s3','Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – lekári ťa zošili.<br>Polícia ťa už nehľadá, počítadlo obetí je vynulované.',3800);
   el.className=''; state='drive'; arrestBusy=false;
   showMsg('Jazdíme ďalej – od nemocnice',2500);
 }

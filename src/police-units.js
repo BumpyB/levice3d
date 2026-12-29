@@ -78,11 +78,11 @@ function startPolice(opt){
   trackPrep(ARREST_MUSIC);                 // hudbu zatknutia dekóduj vopred, nech hrá hneď
   if(!ROADG) buildRoadGraph();
   const P=POLICE, ph=!!(opt && opt.phantom); hidePoliceUnits(); K.group.visible=false;
-  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, met:0, start:hits, phantom:ph, MAX:ph? 5 : opt&&opt.max||3, hide:opt&&opt.hide||0, noGun:!!(opt&&opt.noGun), lines:opt&&opt.lines||null, bust:opt&&opt.bust||'', caught:opt&&opt.caught||null, seeR:opt&&opt.see||120, vk:opt&&opt.v||1, seen:true, got:false, noT:0, seeT:0, hidT:0, last:null });
+  Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, met:0, start:hits, phantom:ph, MAX:ph? 5 : opt&&opt.max||3, hide:opt&&opt.hide||0, noGun:!!(opt&&opt.noGun), lines:opt&&opt.lines||null, bust:opt&&opt.bust||'', crime:opt&&opt.crime||'', caught:opt&&opt.caught||null, seeR:opt&&opt.see||120, vk:opt&&opt.v||1, seen:true, got:false, noT:0, seeT:0, hidT:0, last:null });
   spawnPoliceUnit();
   if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
-  showMsg(ph? '„Ty vieš kto je môj otec???“' : opt&&opt.txt? ''+opt.txt : hits? 'Zrazil si '+hits+' chodcov – polícia ťa naháňa. Ujdi jej' : 'Polícia ťa naháňa. Ujdi jej', 3600);
+  showMsg(ph? '„Ty vieš kto je môj otec???“' : opt&&opt.txt? ''+opt.txt : opt&&opt.why? opt.why+' – polícia ťa naháňa. Ujdi jej' : hits>=POLICE.next? hitsWhy()+' – polícia ťa naháňa. Ujdi jej' : 'Polícia ťa naháňa. Ujdi jej', 3600);
 }
 function stopPolice(){
   const P=POLICE; P.on=false; P.hide=0; P.vk=1; P.yard=false; P.noGun=false; P.lines=null; P.caught=null; P.phantom=false; P.MAX=3; hidePoliceUnits(); sirenStop(); chaseMusic(false); removeHelicopter();
@@ -132,7 +132,7 @@ function updatePolice(dt, live){
     const heliSees=HELI.on && (HELI.dist===undefined || HELI.dist<=1000);
     // prvá hliadka sa objaví aj 300 m ďaleko: kým hráča nedobehne na 130 m, útek sa prvých 25 s neráta (inak sa naháňačka skončila skôr, než začala)
     if(P.met<25) P.met= dist<130? 99 : P.met+dt; if(dist>350 && !heliSees && P.met>=25) P.lostT+=dt; else P.lostT=0;
-    if(P.lostT>5 || (dist>1000 && !heliSees && P.met>=25) || (P.hide && policeSight(dt))){ P.next=hits+5; stopPolice(); showMsg('Ušiel si polícii'+(STO.on? '' : ' Ďalšia naháňačka po '+P.next+' zrazených.'), 3500); return; }
+    if(P.lostT>5 || (dist>1000 && !heliSees && P.met>=25) || (P.hide && policeSight(dt))){ P.next=hits+5; stopPolice(); showMsg('Ušiel si polícii'+(STO.on? '' : ' Ďalšia naháňačka po '+P.next+' obetiach.'), 3500); return; }
   }
   const el=document.getElementById('chase'), n=P.units.length; el.classList.add('on');
   el.textContent= P.caughtT>.3? 'Stoj, polícia ťa má – '+Math.max(0,3-P.caughtT).toFixed(1)+' s'

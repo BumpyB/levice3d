@@ -126,15 +126,15 @@ async function arrestSequence(){
     slapSound(); setTimeout(slapSound,260); setTimeout(slapSound,520);
     await arrestScene('s2','Plesk! Plesk! Plesk!', 'Policajti a šofér Phantomu ti vylepili toľko faciek,<br>že sa ti zatmelo pred očami…', 3600);
     phantomHospitalRelease();
-    await arrestScene('s3','Nemocnica Levice', 'Prebral si sa pred <b>nemocnicou</b> s obviazanou hlavou.<br>Počítadlo zrazených chodcov je vynulované. Phantomy obchádzaj!', 3800);
+    await arrestScene('s3','Nemocnica Levice', 'Prebral si sa pred <b>nemocnicou</b> s obviazanou hlavou.<br>Počítadlo obetí je vynulované. Phantomy obchádzaj!', 3800);
     el.className=''; state='drive'; arrestBusy=false; arrestMusicStop();
     showMsg('Jazdíme ďalej – od nemocnice', 2500); return;
   }
-  await arrestScene('s1','Zatknutý', 'Polícia ťa zadržala za zrazenie <b>'+n+'</b> chodcov.<br>Ruky na kapotu!', 3200);
+  await arrestScene('s1','Zatknutý', 'Polícia ťa zadržala'+(n<P.next && P.crime? ' za <b>'+P.crime+'</b>' : n>=P.next? ' za '+hitsWhy(true) : '')+'.<br>Ruky na kapotu!', 3200);
   slapSound();
   await arrestScene('s2','Plesk!', 'Pani podporučíčka ti na stanici vylepila poriadnu facku.<br><i>„Aby si si to zapamätal!“</i>', 3400);
   releaseAtChurch();
-  await arrestScene('s3','Prepustený', 'Pustili ťa pred policajnou stanicou na <b>ulici Sv. Michala</b> pri kostole.<br>Počítadlo zrazených chodcov je vynulované. Jazdi opatrne!', 3600);
+  await arrestScene('s3','Prepustený', 'Pustili ťa pred policajnou stanicou na <b>ulici Sv. Michala</b> pri kostole.<br>Počítadlo obetí je vynulované. Jazdi opatrne!', 3600);
   el.className=''; state='drive'; arrestBusy=false;
   arrestMusicStop();
   showMsg('Jazdíme ďalej – zo Sv. Michala', 2500);

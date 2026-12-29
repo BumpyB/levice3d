@@ -256,6 +256,7 @@ function trafficCollide(){
     const vn=(car.vx-nvx)*wx+(car.vz-nvz)*wz;
     if(vn>=0) continue;
     if(C.phantom && -vn>1) phantomHit();   // Rolls-Royce Phantom: naháňačka s 5 hliadkami a vrtuľníkom
+    if(FOOT.on && nvx*wx+nvz*wz<2.5){ car.vx-=vn*wx; car.vz-=vn*wz; if(C.v>.3 && !C.kn) C.shockT=Math.max(C.shockT||0,1.5); continue; }   // pešo do stojaceho alebo pomalého auta: len zastanem, auto sa nepohne ani nepoškodí
     if(-vn<2.5 && !C.kn && PM<=1.5){ car.vx-=vn*1.3*wx; car.vz-=vn*1.3*wz; C.v*=.6; C.shockT=Math.max(C.shockT,1.5); continue; }   // len dotyk – NPC stojí pevne
     const m=C.mass||1, j=-(1+.35)*vn/(1/PM+1/m);                  // hráč = 1 (kamión 10, autobus 8, kombajn 6), Felicia .8, Hummer 2
     car.vx+=j/PM*wx; car.vz+=j/PM*wz;

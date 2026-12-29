@@ -136,7 +136,7 @@ function bvpFire(W, onAim){
   armsFlash(_bvB.x,_bvB.y,_bvB.z,B.w===1? .8 : 2,.05); footPanic(car.x,car.z,60); armsAlarm(B.w===1? .12 : 1);
 }
 // ozbrojená výtržnosť: v meste ju po piatich výstreloch ohlási vysielačka (police-radio.js), inde po chvíli príde polícia (mimo misií, ktoré si políciu riadia samy)
-function armsAlarm(k){ if(prdShot()) return; if(POLICE.on || ARMS.noAlarm || HIST_ON()) return; BVP.alarm+=k; if(BVP.alarm>6){ BVP.alarm=0; startPolice(); } }
+function armsAlarm(k){ if(prdShot()) return; if(POLICE.on || ARMS.noAlarm || HIST_ON()) return; BVP.alarm+=k; if(BVP.alarm>6){ BVP.alarm=0; startPolice({ why:'Strieľaš z ťažkých zbraní', crime:'streľbu z ťažkých zbraní' }); } }
 function bvpWeapon(d){ const B=BVP; B.w= typeof d==='string'? Math.max(0,Math.min(2,+d)) : (B.w+d+3)%3; B.rel=B.am[B.w]>0? 0 : B.relT[B.w]; showMsg(BVP_W[B.w].i+' '+BVP_W[B.w].n,900); }
 
 /* ---------- mierenie myšou vo vozidle so zbraňou (BVP, vrtuľník) ---------- */
@@ -164,4 +164,4 @@ function bvpParkInit(){
   if(!WORLD.kasPlac) return; for(const [x,z,h] of WORLD.kasPlac){ const M=bvpModel(); M.g.position.set(x,groundH(x,z)+ROAD_Y,z); M.g.rotation.y=Math.PI/2-h; scene.add(M.g); const P={ M, x, z, h, hl:3.4, hw:1.58, on:true }; BVP.park.push(P); artBarrierDyn(P); }
 }
 function artBarrierDyn(P){ const b=artBarrier(P.x,P.z,P.hl*2,P.hw*2,P.h,'bvp-park'+Math.round(P.x),groundH(P.x,P.z)+2.2); P.b=b; }
-function bvpNear(){ for(const P of BVP.park) if(P.on && Math.hypot(P.x-car.x,P.z-car.z)<8) return Object.assign(P,{ take(){ P.on=false; P.M.g.visible=false; P.b.ghost=true; setTimeout(()=>{ if(!POLICE.on && state==='drive' && !ARMS.noAlarm) startPolice(); },9000); return 'bvp'; } }); return null; }
+function bvpNear(){ for(const P of BVP.park) if(P.on && Math.hypot(P.x-car.x,P.z-car.z)<8) return Object.assign(P,{ take(){ P.on=false; P.M.g.visible=false; P.b.ghost=true; setTimeout(()=>{ if(!POLICE.on && state==='drive' && !ARMS.noAlarm) startPolice({ why:'Ukradol si BVP', crime:'krádež BVP' }); },9000); return 'bvp'; } }); return null; }

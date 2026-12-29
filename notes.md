@@ -2560,3 +2560,11 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 
 ### 2026-12-29 – Claude Code (M5 Camo má späť pôvodný zvuk)
 - `CAR_MODELS.m5camo` má znova `engine:'v10'` (priama nahrávka M5), odvodený hlas `m5x` je z `src/engine-voices.js` odstránený – používateľovi sa nepáčil. Obe M5 teda znejú rovnako, nemeniť bez požiadania.
+
+### 2026-12-29 – Claude Code (zaparkované autá nezrážajú hráča pešo)
+- Beh (6,2 m/s) do stojaceho auta sa rátal ako zrážka: hráč spadol, auto odskočilo a poškodilo sa. `trafficCollide` (`src/traffic.js`): pešo do auta, ktoré samo ide k hráčovi pomalšie než 2,5 m/s, je len zastavenie. `footCollide` (`src/onfoot.js`): zrazí len vozidlo, ktoré hráča samo odhodí (rýchlosť po náraze v smere nárazu nad 3 m/s) – platí aj pre autobusy, kamióny, stroje a iných hráčov.
+- Overené (GPU): 6 behov do zaparkovaných áut bez pádu, posunu a poškodenia; auto rýchlosťou 8 a 15 m/s hráča ďalej zrazí.
+
+### 2026-12-29 – Claude Code (dôvod naháňačky)
+- `startPolice({ why, crime })`: hláška pri začiatku naháňačky a text pri zatknutí uvádzajú skutočný dôvod (krádež BVP alebo policajného auta, streľba, radar). Predtým stačil jeden zrazený chodec a hra ako dôvod uviedla jeho. O chodcoch sa píše len od limitu `POLICE.next` (5). Hliadka po krádeži BVP vyráža po 9 s ako doteraz.
+- `addHit(kind, msg)` rozlišuje zrazených (`car`), zastrelených (`shot`, aj výbuchy) a zbitých (`fist`); `hitsWhy()` z toho skladá dôvod naháňačky a zatknutia, zmiešané = „obete“. Počítadlo v paneli sa volá „Obete“. Limit 5 platí pre všetkých spolu ako predtým.

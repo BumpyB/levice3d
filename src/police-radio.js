@@ -59,7 +59,7 @@ function prdPlace(x, z) {
 function prdShot() {
   if (STO.on || ARMS.noAlarm || HIST_ON() || !inCity(car.x, car.z)) return false; if (POLICE.on || state !== 'drive') return true;
   const t = performance.now(); if (t - PRD.t > PRD.KEEP) PRD.n = 0; PRD.t = t; if (++PRD.n < PRD.SHOTS) return true;
-  PRD.n = 0; startPolice({ max: 1, txt: 'Niekto nahlásil streľbu – ide po tebe hliadka. Ujdi jej' }); if (POLICE.on) prdCall(car.x, car.z); return true;
+  PRD.n = 0; startPolice({ max: 1, crime: 'streľbu v meste', txt: 'Niekto nahlásil streľbu – ide po tebe hliadka. Ujdi jej' }); if (POLICE.on) prdCall(car.x, car.z); return true;
 }
 async function prdCall(x, z) {
   let w; const L = PRD.last.split(' '); do w = pick(PRD_WHO); while (L.includes(w.split(' ')[0]) || L.includes(w.split(' ')[1]));   // iné prvé slovo aj iná nadávka než naposledy

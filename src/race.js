@@ -443,7 +443,7 @@ function raceTrapsUpdate(dt){
 function raceTrapTrigger(t, kmh){
   if(RACE.trapKit) RACE.trapKit.group.visible=false;
   if(POLICE.on){ showMsg('Radar: '+Math.round(kmh)+' km/h',2000); return; }
-  startPolice();
+  startPolice({ why:'Radar ti nameral '+Math.round(kmh)+' km/h', crime:'rýchlu jazdu' });
   const U=POLICE.units[0]; if(U){                                         // prvá hliadka vyráža priamo z miesta radaru
     Object.assign(U,{ x:t.x, z:t.z, y:t.y, h:t.h, v:4, stuckT:0, revT:0 }); U.path=planPolice(U); U.pi=0;
     U.K.group.position.set(U.x,U.y,U.z); U.K.group.rotation.set(0,Math.PI/2-U.h,0); }

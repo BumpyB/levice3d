@@ -78,7 +78,7 @@ function vehBoardFind(bd){
   for(const t of TRUCKS.list) if(t.active) npc({ x:t.x, z:t.z, h:t.h, hl:3.2, hw:1.3 },t.v,()=>{ truckDespawn(t); return 'truck'; });
   for(const T of FARM.tractors) if(T.active) npc({ x:T.x, z:T.z, h:T.h, hl:2.4, hw:1.1 },T.v,()=>{ farmDespawnTractor(T); return 'zetor'; });
   for(const C of FARM.combines) if(C.active) npc({ x:C.x, z:C.z, h:C.h, hl:4.6, hw:2.1 },C.v,()=>{ farmCombineDespawn(C); return 'combine'; });
-  for(const U of POLICE.units.concat(POLICE.left)) npc({ x:U.x, z:U.z, h:U.h, hl:2.1, hw:.9 },U.v,()=>{ footPoliceWreck(U); if(!POLICE.on) setTimeout(()=>{ if(state==='drive' && !POLICE.on) startPolice(); },1500); return 'policia'; });
+  for(const U of POLICE.units.concat(POLICE.left)) npc({ x:U.x, z:U.z, h:U.h, hl:2.1, hw:.9 },U.v,()=>{ footPoliceWreck(U); if(!POLICE.on) setTimeout(()=>{ if(state==='drive' && !POLICE.on) startPolice({ why:'Ukradol si policajné auto', crime:'krádež policajného auta' }); },1500); return 'policia'; });
   for(const k in RESCUE.U){ const U=RESCUE.U[k]; if(U.st!=='off') npc({ x:U.x, z:U.z, h:U.h, hl:U.hl, hw:U.hw },U.v,()=>{ if(U.I) rescueDrop(U.I); rescueOff(U); return k==='med'? 'ambul' : 'hasici'; }); }
   for(const c of CYCLISTS){ if(!c.r || c.stolen || !c.mesh.visible) continue; const F=c.fall; add({ x:c.x+(F? F.x : 0), z:c.z+(F? F.z : 0), h:c.h, hl:.8, hw:.3 },0,()=>vehTakeBike(c),1.9); }
   if(HELI.group && HELI.group.visible && HELI.parked) if(stoLocked('mi8')){ if(footBoxDist({ x:HELI.x, z:HELI.z, h:HELI.h, hl:7, hw:1.7 })<2.5) VEH.lock='Vrtuľník je zamknutý – kľúče zatiaľ nemáš'; } else add({ x:HELI.x, z:HELI.z, h:HELI.h, hl:7, hw:1.7 },0,()=>{ HELI.group.visible=false; HELI.phase='none'; HELI.parked=false; return 'mi8'; });
@@ -100,7 +100,7 @@ function vehBoardTake(V){
 }
 // cyklista: bicykel mu vezmeš, on spadne, vstane a odíde pešo (cyclists.js, stav walk)
 function vehTakeBike(c){
-  if(!c.fall){ const hx=Math.cos(c.h+Math.PI/2), hz=Math.sin(c.h+Math.PI/2); cycKnock(c,2.4,{ vx:hx*2.4, vz:hz*2.4, x:c.x-hx, z:c.z-hz }); addHit(); }
+  if(!c.fall){ const hx=Math.cos(c.h+Math.PI/2), hz=Math.sin(c.h+Math.PI/2); cycKnock(c,2.4,{ vx:hx*2.4, vz:hz*2.4, x:c.x-hx, z:c.z-hz }); addHit('fist','Zhodený cyklista'); }
   c.stolen=true; c.mesh.visible=false;
   return 'bmx';
 }
