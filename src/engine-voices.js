@@ -7,7 +7,6 @@
 const EVC_V8=[1,.5,1,1,.5,1,.5,.5];                     // V8 s krížovým kľukovým hriadeľom: rady valcov strieľajú nepravidelne L P L L P L P P
 const EVC={
   // src = nahrávka, cyl = sila valcov v poradí zážihov, form = posun farby (menej = väčší a hlbší motor), tilt = sklon výšok (dB na oktávu nad 300 Hz)
-  m5x:{ src:'m5', cyl:[1,.8,1,.8,1,.8,1,.8,1,.8], form:.80, tilt:1.5, p:{ idle:900, max:8250, vol:.16, wOut:1.1, roar:.2, pops:.12, popVol:1.1 } },       // V10 s voľným výfukom
   r6:{ src:'m5', cyl:[1,.72,.96,.76,1,.7], form:1.22, tilt:1, p:{ idle:850, max:8000, vol:.15, wOut:1.1, roar:.14, pops:.07, popVol:.9 } },                // radový šesťvalec, dva zvody po troch valcoch
   v8:{ src:'m5', cyl:EVC_V8, form:.62, tilt:-1.5, p:{ idle:650, max:5200, vol:.17, wOut:1.1, roar:.07, pops:0 } },
   v12:{ src:'m5', cyl:[1,.95,1,.97,.99,.95,1,.96,1,.95,.98,.96], form:.70, tilt:-4, p:{ idle:600, max:5600, vol:.10, wOut:1, roar:.05, pops:0 } },          // tichý a hladký

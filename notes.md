@@ -2557,3 +2557,6 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `armsFire` pri plnom zozname najstaršiu strelu aj odstráni zo scény (predtým by v nej ostal model rakety).
 - **Overené (GPU):** dve hry cez miestny server – BVP kanón a guľomet 10 z 10 výstrelov, riadená strela s jedným výbuchom, H bez pauzy, prepnutie karty a návrat. Napodobený druhý hráč: pištoľ, samopal, Mi-8, Bf 109, MiG-29 (kanón, raketa), L-39 – počty sedia, správy do 1,2 kB. Pauza mimo online funguje. **Neoverené:** telefón, zvuky cudzích striel, viac hráčov strieľajúcich naraz.
 - Zostáva: hráči si navzájom neuberajú zdravie; svetlice a návnady lietadiel ostatní nevidia; zatknutie políciou hráča nakrátko odpojí (`mpWant` platí len v jazde, bolo to tak aj predtým).
+
+### 2026-12-29 – Claude Code (M5 Camo má späť pôvodný zvuk)
+- `CAR_MODELS.m5camo` má znova `engine:'v10'` (priama nahrávka M5), odvodený hlas `m5x` je z `src/engine-voices.js` odstránený – používateľovi sa nepáčil. Obe M5 teda znejú rovnako, nemeniť bez požiadania.

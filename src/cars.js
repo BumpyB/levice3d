@@ -307,7 +307,7 @@ const CAR_MODELS={
          debadge:{ wheelHide:['logoWhite','logoBlue','lensDark'] } },   // logo na stredoch kolies → kríž (carDebadge)
   // to isté BMW s maskáčovou fóliou (podľa fotky: khaki, piesková, tmavoolivová), ŠPZ z fotky
   m5camo:{ name:'EBND M5 Camo', label:'EBND M5 Camo', b64:()=>window.LEVICE_CAR_GLB_M5, maxSpeed:85, power:7.5, nitro:6,
-         rpmMax:8250, engine:'m5x', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
+         rpmMax:8250, engine:'v10', paintEnv:.3, backfire:true, plate:'LV002EO', camo:true,
          gears:[19.5,29.4,43,56,67,80,115],
          plates:[[0,.243,-2.326, 0,.447,-.894],[0,-.062,2.43, 0,0,1]],
          exhausts:[[.44,.28,-2.2],[.555,.28,-2.2],[-.44,.28,-2.2],[-.555,.28,-2.2]], info:'maskáčová fólia · V10 5.0 · 373 kW',
