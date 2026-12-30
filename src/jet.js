@@ -29,15 +29,70 @@ function jetAtm(y){ const h=Math.max(0,Math.min(y,11000)), T=288.15-.0065*h; let
 function jetMach(){ return JET.V/(JET.aS||JET_MACH); }
 function jetCL(a){ const s=Math.sign(a), x=Math.abs(a); return s*(x<=JET_AMAX? x : Math.max(JET_AMAX*.35, JET_AMAX-(x-JET_AMAX)*1.6)); }
 
-// digitálna kamufláž: štvorčeky 8 px v 3 odtieňoch na svetlosivom podklade (zhluky rastú náhodnou prechádzkou)
-function jetCamoTex(){
-  const N=64, cell=8, C=['#a7b1b6','#7f8a92','#56616a','#c2c8cb'], grid=new Uint8Array(N*N);
+// povrch MiG-29 v jednej textúre: hore pôdorys (17,6 × 11,4 m), pod ním bokorys (kýly, gondoly, boky trupu); m = vzdialenosť od hrotu sondy.
+// Digitálna kamufláž zo štvorčekov 12,5 cm, plechy, kryty a nity (rozmiestnenie krytov je odhad)
+const JET_SK={ W:17.6, H:17.6, lat:5.7, side:11.5, top:2.6 };
+function jetSkinTex(){
+  const N=IS_TOUCH? 1024 : 2048, k=N/JET_SK.W, cell=.125, C=['#a7b1b6','#7f8a92','#58636c','#c0c7ca'];
   let seed=921; const rnd=()=>{ seed=(seed*16807)%2147483647; return seed/2147483647; };
-  for(const [col,blobs,len] of [[1,26,60],[2,22,45],[3,10,25]]) for(let b=0;b<blobs;b++){
-    let x=rnd()*N|0, y=rnd()*N|0; for(let k=0;k<len;k++){ grid[((y+N)%N)*N+(x+N)%N]=col; const d=rnd()*4|0; x+=d===0?1:d===1?-1:0; y+=d===2?1:d===3?-1:0; } }
-  const t=new THREE.CanvasTexture(texCanvas(N*cell,N*cell,g=>{ for(let y=0;y<N;y++) for(let x=0;x<N;x++){ g.fillStyle=C[grid[y*N+x]]; g.fillRect(x*cell,y*cell,cell,cell); } }));
-  t.wrapS=t.wrapT=THREE.RepeatWrapping; t.magFilter=THREE.NearestFilter; t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
-  return t;
+  const lat=Array.from({ length:4096 },rnd), sm=t=>t*t*(3-2*t), at=(x,y,o)=>lat[(((x*157+y*311+o*71)%4096)+4096)%4096];
+  const noise=(x,y,o)=>{ const a=Math.floor(x), b=Math.floor(y), u=sm(x-a), v=sm(y-b); return (at(a,b,o)*(1-u)+at(a+1,b,o)*u)*(1-v)+(at(a,b+1,o)*(1-u)+at(a+1,b+1,o)*u)*v; };
+  const t=new THREE.CanvasTexture(texCanvas(N,N,g=>{
+    const n=Math.ceil(JET_SK.W/cell); for(let j=0;j<n;j++) for(let i=0;i<n;i++){ const x=i*cell, y=j*cell, r=(rnd()-.5)*.1, f=o=>noise(x/1.5,y/.95,o)*.7+noise(x/.5,y/.42,o+3)*.3+r;
+      g.fillStyle=C[f(9)>.675 && !(y>11.4 && y<13.8 && x>13)? 2 : f(1)>.55? 1 : f(5)>.6? 3 : 0];      // na kýloch bez najtmavšieho odtieňa, aby bolo číslo čitateľné
+      g.fillRect(Math.floor(x*k),Math.floor(y*k),Math.ceil(cell*k)+1,Math.ceil(cell*k)+1); }
+    g.setTransform(k,0,0,k,0,0); g.lineCap='round';
+    const st=(a,w)=>{ g.strokeStyle='rgba(30,37,43,'+a+')'; g.lineWidth=w; }, ln=(...p)=>{ g.beginPath(); p.forEach(([x,y],i)=>i? g.lineTo(x,y) : g.moveTo(x,y)); g.stroke(); };
+    // plech: tmavá škára so svetlou hranou a rad nitov popri nej
+    const seam=(...p)=>{ st(.5,.016); ln(...p); g.strokeStyle='rgba(235,240,243,.22)'; g.lineWidth=.012; ln(...p.map(([x,y])=>[x+.016,y+.014]));
+      g.fillStyle='rgba(30,37,43,.3)'; for(let i=0;i+1<p.length;i++){ const [a,b]=p[i], [c,d]=p[i+1], L=Math.hypot(c-a,d-b)||1; for(let q=.06;q<L;q+=.11) g.fillRect(a+(c-a)*q/L-(d-b)/L*.05-.006,b+(d-b)*q/L+(c-a)/L*.05-.006,.012,.012); } };
+    const hatch=(x,y,w,h)=>{ g.fillStyle='rgba(20,28,34,.07)'; g.fillRect(x,y,w,h); st(.45,.012); g.strokeRect(x,y,w,h); g.fillStyle='rgba(30,37,43,.55)'; for(const [a,b] of [[.03,.03],[w-.03,.03],[.03,h-.03],[w-.03,h-.03]]) g.fillRect(x+a-.008,y+b-.008,.016,.016); };
+    const soot=(x0,y0,x1,y1,a)=>{ const gr=g.createLinearGradient(x0,0,x1,0); gr.addColorStop(0,'rgba(40,38,36,0)'); gr.addColorStop(1,'rgba(40,38,36,'+a+')'); g.fillStyle=gr; g.fillRect(x0,y0,x1-x0,y1-y0); };
+    // pôdorys, zrkadlovo pre obe krídla
+    for(const m of [1,-1]){ const Y=a=>JET_SK.lat+m*a, S=(...p)=>seam(...p.map(([x,a])=>[x,Y(a)])), H=(x,a,w,h)=>hatch(x,Y(a)-(m<0? h : 0),w,h);
+      for(const [x,a] of [[3.25,.4],[4.12,.5],[6.62,1.15],[7.75,1.4],[8.75,1.6],[9.95,1.72],[11.2,1.72],[12.35,1.72],[13.5,1.72],[14.5,1.7]]) S([x,0],[x,a]);
+      S([6.6,.52],[14.5,.36]); S([8.75,1.1],[14.5,1.1]); S([8.7,1.5],[13,1.5]);
+      // krídlo: predná klapka, nosníky, rebrá, klapka pri trupe a krídelko
+      S([9.05,1.5],[12.62,5.3]); S([10.3,1.5],[12.72,4.6]); S([11.6,1.5],[12.95,4.3]); S([12.35,1.5],[12.66,3.2]); S([12.4,3.2],[13.2,3.2]);
+      for(const a of [2.35,3.2,4.1,4.95]) S([8.69+(a-1.5)*.9515+.35,a],[12.36+(a-1.5)*.177,a]);
+      S([14.35,1.5],[16.35,3.5]); S([14.95,1.9],[16.55,1.9+1.55]); for(const a of [2.2,2.95]) S([13.6+(a-1.5)*1.1+.25,a],[15.75+(a-1.5)*.58-.1,a]);      // stabilizátor
+      for(const q of [[7.0,.62,.5,.24],[8.0,.62,.42,.3],[9.15,.6,.6,.34],[10.2,.58,.62,.4],[11.45,.56,.62,.4],[12.55,.55,.65,.42],[13.65,.52,.55,.42],[10.15,1.18,.42,.22],[11.5,1.2,.5,.2],[12.6,1.2,.4,.2],[2.75,.08,.32,.18],[3.45,.1,.45,.16],[11.3,2.55,.34,.24],[11.9,3.45,.3,.2],[10.6,1.75,.34,.3]]) H(...q);
+      soot(13.6,Y(m>0? .35 : 1.4),15,Y(m>0? 1.4 : .35),.4); }
+    // bokorys
+    const Y=y=>JET_SK.side+JET_SK.top-y, S=(...p)=>seam(...p.map(([x,y])=>[x,Y(y)])), H=(x,y,w,h)=>hatch(x,Y(y),w,h);
+    for(const x of [3.25,4.12,4.7,5.6,6.62]) S([x,.55],[x,-.5]); S([2.5,-.1],[6.6,.02]); S([8.4,-.02],[8.4,-1.05]); for(const x of [9.6,10.9,12.1,13.2,14.1]) S([x,.1],[x,-1.05]); S([7.7,-.62],[14.4,-.62]);
+    for(const q of [[2.75,.12,.36,.2],[3.42,.2,.5,.26],[4.2,.3,.4,.24],[3.5,-.16,.42,.2],[5,-.05,.45,.22],[8.7,-.2,.6,.3],[9.8,-.7,.8,.24],[11.1,-.68,.7,.26],[12.3,-.2,.6,.3],[13.35,-.66,.55,.26]]) H(...q);
+    S([13.35,.62],[15.35,.62]); S([13.75,1.0],[15.3,1.0]); S([14.3,1.52],[15.24,1.52]); S([14.86,2.12],[15.72,2.12]); S([13.55,.3],[15.05,1.78],[15.2,2.12]); S([14.55,.3],[14.95,2.12]); H(13.9,.92,.4,.2); H(14.6,.55,.42,.2);      // kýl
+    g.fillStyle='#5f686e'; g.fillRect(14.7,Y(2.62),1.2,.5);      // rádiopriehľadná špička kýlu
+    soot(12.8,Y(-.1),14.9,Y(-1.05),.55); }));
+  t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); return t;
+}
+// uv do textúry povrchu: vodorovné plôšky berú pôdorys, zvislé bokorys. Geometria v súradniciach lietadla; vráti ju bez indexov
+function jetSkinUv(geo){
+  const g=geo.index? geo.toNonIndexed() : geo, p=g.attributes.position, uv=new Float32Array(p.count*2), A=new THREE.Vector3(), B=new THREE.Vector3(), C=new THREE.Vector3();
+  for(let i=0;i<p.count;i+=3){ A.fromBufferAttribute(p,i); B.fromBufferAttribute(p,i+1).sub(A); C.fromBufferAttribute(p,i+2).sub(A); B.cross(C); const flat=Math.abs(B.y)>.6*(B.length()||1);
+    for(let j=i;j<i+3;j++){ uv[j*2]=(11.22-p.getZ(j))/JET_SK.W; uv[j*2+1]=1-(flat? JET_SK.lat+p.getX(j) : JET_SK.side+JET_SK.top-p.getY(j))/JET_SK.H; } }
+  g.setAttribute('uv',new THREE.BufferAttribute(uv,2)); return g;
+}
+// viac geometrií do jednej (jedno kreslenie na materiál)
+function jetMerge(L){
+  L=L.map(g=>g.index? g.toNonIndexed() : g); const o=new THREE.BufferGeometry();
+  for(const [k,n] of [['position',3],['normal',3],['uv',2]]){ const a=new Float32Array(L.reduce((c,g)=>c+g.attributes.position.count*n,0)); let i=0; for(const g of L){ if(g.attributes[k]) a.set(g.attributes[k].array,i); i+=g.attributes.position.count*n; } o.setAttribute(k,new THREE.BufferAttribute(a,n)); }
+  return o;
+}
+// krídlo s profilom: S = [[rozpätie, nábeh, odtok, hrúbka, od, do]] (od–do = kreslená časť tetivy), map(a, x, c) → [x, y, z]
+function jetFoil(S, map){
+  const n=9, half=(x,[,a,b,t])=>{ const u=Math.max(0,Math.min(1,(x-a)/(b-a))); return t*5*(.2969*Math.sqrt(u)-.126*u-.3516*u*u+.2843*u*u*u-.1036*u**4); }, L=[];
+  const strip=rows=>{ const p=[], ix=[], w=rows[0].length; for(const r of rows) for(const v of r) p.push(...v); for(let i=0;i+1<rows.length;i++) for(let j=0;j+1<w;j++){ const a=i*w+j, c=a+w; ix.push(a,c,a+1, a+1,c,c+1); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(ix); g.computeVertexNormals(); L.push(g); };
+  const row=(s,d)=>{ const o=[], x0=s[4]??s[1], x1=s[5]??s[2]; for(let i=0;i<=n;i++){ const x=x0+(x1-x0)*(i/n)**1.7; o.push(map(s[0],x,d*half(x,s))); } return o; };
+  const up=S.map(s=>row(s,1)), lo=S.map(s=>row(s,-1)); strip(up); strip(lo); strip([up[0],lo[0]]); strip([up[S.length-1],lo[S.length-1]]); for(const e of [0,n]) strip([up.map(r=>r[e]),lo.map(r=>r[e])]);
+  const g=jetMerge(L); g.deleteAttribute('uv'); return g;
+}
+// valec medzi dvoma bodmi (vzpery podvozka)
+function jetRod(a, b, r, r2){
+  const A=new THREE.Vector3(...a), D=new THREE.Vector3(...b).sub(A), L=D.length(), g=new THREE.CylinderGeometry(r2||r,r,L,10); g.translate(0,L/2,0);
+  g.applyMatrix4(new THREE.Matrix4().makeRotationFromQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),D.normalize()))); g.translate(A.x,A.y,A.z); return g;
 }
 // trup z prierezov (superelipsa): S = [{ z, w, h, y }], uv = pozdĺž a okolo (kamufláž ~8 m na textúru)
 function jetLoft(S, n, ex){
@@ -79,9 +134,9 @@ function jetNozzleTex(){
     g.fillStyle='rgba(0,0,0,.4)'; for(const y of [.18,.55,.9]) g.fillRect(0,y*h,w,2); }));
   t.wrapS=THREE.RepeatWrapping; return t;
 }
-// pohyblivá plocha: geometria posunutá k závesu A, skupina v A, otáča sa okolo osi A→B (jetMesh)
-function jetHinged(parent, poly, t, map, A, B, mat, kind, sx, side){
-  const g=jetSlab(poly,t,map,side); g.translate(-A[0],-A[1],-A[2]);
+// pohyblivá plocha: geometria posunutá k závesu A, skupina v A, otáča sa okolo osi A→B (jetSurfaces)
+function jetHinged(parent, geo, A, B, mat, kind, sx){
+  const g=jetSkinUv(geo); g.translate(-A[0],-A[1],-A[2]);
   const grp=new THREE.Group(); grp.position.set(A[0],A[1],A[2]); const m=new THREE.Mesh(g,mat); m.castShadow=true; grp.add(m); parent.add(grp);
   return { g:grp, axis:new THREE.Vector3(B[0]-A[0],B[1]-A[1],B[2]-A[2]).normalize(), kind, sx, a:0 };
 }
@@ -99,13 +154,14 @@ function jetCoreTex(){
 // ústie kanóna GŠ-30-1 v modeli MiG-29 (ľavé = +x, z = 11,22 − vzdialenosť od hrotu sondy): ľavý koreň krídla ~5,25 m od hrotu
 const JET_GUN_MUZ={ x:.62, y:.03, z:11.22-5.25 };
 function buildJet(){
-  const camo=jetCamoTex(), M=new THREE.MeshLambertMaterial({ map:camo }), dark=new THREE.MeshLambertMaterial({ color:0x2c3237 }),
+  const M=new THREE.MeshLambertMaterial({ map:jetSkinTex() }), dark=new THREE.MeshLambertMaterial({ color:0x2c3237 }),
     nose=new THREE.MeshLambertMaterial({ color:0x5f686e }), metal=new THREE.MeshLambertMaterial({ color:0x55585a }),
-    glass=new THREE.MeshPhongMaterial({ color:0x24323c, shininess:80, specular:0x99aabb, transparent:true, opacity:.82 }), tyre=new THREE.MeshLambertMaterial({ color:0x1c1d1e });
+    glass=new THREE.MeshPhongMaterial({ color:0x4a626e, shininess:90, specular:0xb8c8d2, transparent:true, opacity:.34, depthWrite:false, side:THREE.DoubleSide }), tyre=new THREE.MeshLambertMaterial({ color:0x1c1d1e });
   const nozzleM=new THREE.MeshLambertMaterial({ map:jetNozzleTex() });
   // žeravé jadro motora vo vnútri dýzy (jas podľa plynu – jetNozzles); svieti aj v noci (glow)
   const coreM=new THREE.MeshBasicMaterial({ map:jetCoreTex(), color:0x202020, fog:false }); coreM.userData.glow=true; JET.coreM=coreM;
   for(const m of [M,dark,nose,metal,nozzleM]) m.side=THREE.DoubleSide;   // zrkadlené diely (−x) majú otočené trojuholníky
+  const skin=[], sk=geo=>skin.push(jetSkinUv(geo));      // diely povrchu sa na konci spoja do jednej siete
   const G=new THREE.Group(), add=(geo,m,o)=>{ const me=new THREE.Mesh(geo,m); if(o) o(me); me.castShadow=true; G.add(me); return me; };
   // tvar podľa trojpohľadu MiG-29 (pôdorys a bokorys odmerané po pixeloch, 174,4 px/m): x = vzdialenosť od hrotu sondy,
   // z = 11,22 − x (predok +z), y nad osou (zem y = −2), ľavé krídlo +x
@@ -118,76 +174,121 @@ function buildJet(){
     [8.5,.5,.69,-.24,1.55,0,.13],[9.0,.48,.63,-.22,1.72,0,.3],[10,.45,.48,-.2,1.72,0,.4],[11,.42,.39,-.2,1.72,0,.46],[12,.38,.33,-.2,1.72,0,.5],
     [13,.34,.29,-.2,1.72,0,.5],[14,.3,.27,-.2,1.74,0,.46],[14.6,.28,.25,-.2,1.5,0,.32],[15.0,.25,.22,-.2,1.05,0,.22],[15.4,.21,.17,-.18,.45,0,.16],[15.95,.09,.07,-.07,0,0,0]];
   // za krídlom sa ploché telo zužuje k motorom (medzi dýzami ostane úzky chvostový kužeľ), kýly a stabilizátory nesú samostatné nosníky
-  const sect=([x,wc,yt,yb,wb,yl,th])=>{   // 12 bodov sprava zhora dole
-    const ell=[]; for(let i=0;i<12;i++){ const t=Math.PI/2-Math.PI*i/11, c=Math.cos(t), sn=Math.sin(t);
-      ell.push([wc*Math.abs(c)**(2/2.3), (yt+yb)/2+(yt-yb)/2*Math.sign(sn)*Math.abs(sn)**(2/2.3)]); }
-    const f=Math.max(0,Math.min(1,(wb-wc)/.25)); if(!f) return ell;
-    const ys=Math.min(yt-.05,yl+th/2+.12), up=yl+th/2, lo=yl-th/2, W=Math.max(wb,wc+.02);
+  // medzi stanicami aj po obvode sa hodnoty dopočítajú hladkou krivkou bez prekmitov
+  const herm=(p0,p1,m0,m1,h,t)=>{ const a=t*t, b=a*t; return (2*b-3*a+1)*p0+(b-2*a+t)*h*m0+(3*a-2*b)*p1+(b-a)*h*m1; };
+  const stat=x=>{ let i=0; while(i<ST.length-2 && x>ST[i+1][0]) i++; const h=ST[i+1][0]-ST[i][0], t=(x-ST[i][0])/h;
+    const sl=(j,c)=>j<0 || j>ST.length-2? 0 : (ST[j+1][c]-ST[j][c])/(ST[j+1][0]-ST[j][0]), tan=(j,c)=>{ const a=sl(j-1,c), b=sl(j,c); return a*b<=0? 0 : 2*a*b/(a+b); };
+    return ST[i].map((v,c)=>c? herm(v,ST[i+1][c],tan(i,c),tan(i+1,c),h,t) : x); };
+  const Q=2, sect=([x,wc,yt,yb,wb,yl,th])=>{   // 11·Q+1 bodov sprava zhora dole, hrana LERX je v bode 7
+    const f=Math.max(0,Math.min(1,(wb-wc)/.25)), ys=Math.min(yt-.05,yl+th/2+.12), up=yl+th/2, lo=yl-th/2, W=Math.max(wb,wc+.02), o=[];
     const str=[[0,yt],[wc*.55,yt-(yt-ys)*.08],[wc*.92,ys+(yt-ys)*.45],[wc,ys],[wc+(W-wc)*.15,up+.03],[(wc+W)/2,up+.01],[W-th*.45,yl+th*.38],[W,yl],
       [W-th*.45,yl-th*.38],[(wc+W)/2,lo],[wc*.95,Math.min(lo-.02,yb+.08)],[0,yb]];
-    return ell.map((e,i)=>[e[0]+(str[i][0]-e[0])*f, e[1]+(str[i][1]-e[1])*f]); };
-  { const pos=[], uv=[], idx=[], R=22;
-    ST.forEach((S,k)=>{ const sc=sect(S), ring=sc.concat(sc.slice(1,11).reverse().map(([x,y])=>[-x,y])); let L=0;
-      ring.forEach(([x,y],i)=>{ if(i) L+=Math.hypot(x-ring[i-1][0],y-ring[i-1][1]); pos.push(x,y,Z(S[0])); uv.push(-S[0]/8, L/8); }); });
-    for(let k=0;k+1<ST.length;k++) for(let i=0;i<R;i++){ const a=k*R+i, b2=k*R+(i+1)%R, c=a+R, d=b2+R; idx.push(a,c,b2, b2,c,d); }
-    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));
-    g.setIndex(idx); g.computeVertexNormals(); add(g,M); }
+    for(let i=0;i<=11*Q;i++){ const t=Math.PI/2-Math.PI*i/(11*Q), c=Math.cos(t), sn=Math.sin(t), e=[wc*Math.abs(c)**(2/2.3), (yt+yb)/2+(yt-yb)/2*Math.sign(sn)*Math.abs(sn)**(2/2.3)];
+      const j=Math.min(10,Math.floor(i/Q)), u=i/Q-j, T=(k,c2)=>k===7 || k<=0 || k>=11? 0 : (str[k+1][c2]-str[k-1][c2])/2, q=k=>u? (str[j][k]+(str[j+1][k]-str[j][k])*u)*.5+.5*herm(str[j][k],str[j+1][k],T(j,k),T(j+1,k),1,u) : str[j][k];
+      o.push([e[0]+(q(0)-e[0])*f, e[1]+(q(1)-e[1])*f]); }
+    return o; };
+  const hull=xs=>{ const pos=[], idx=[], R=22*Q; for(const x of xs){ const sc=sect(stat(x)); for(const [a,y] of sc.concat(sc.slice(1,-1).reverse().map(([a,y])=>[-a,y]))) pos.push(a,y,Z(x)); }
+    for(let k=0;k+1<xs.length;k++) for(let i=0;i<R;i++){ const a=k*R+i, b2=k*R+(i+1)%R, c=a+R, d=b2+R; idx.push(a,c,b2, b2,c,d); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3)); g.setIndex(idx); g.computeVertexNormals(); return g; };
+  const span=(a,b,n)=>Array.from({ length:n+1 },(_,i)=>a+(b-a)*i/n), RAD=2.45;
+  sk(hull([...span(RAD,8.5,34),...span(8.6,9,4),...span(9.25,14,18),...span(14.15,15.95,13)]));
+  // plôška tesne nad vrchom trupu (dno kabíny, štrbiny v LERX)
+  const topY=(x,a)=>{ const sc=sect(stat(x)); a=Math.abs(a); for(let i=0;i<7*Q;i++) if(a<=sc[i+1][0]+1e-6){ const d=sc[i+1][0]-sc[i][0]; return sc[i][1]+(sc[i+1][1]-sc[i][1])*(d>1e-6? (a-sc[i][0])/d : 0); } return sc[7*Q][1]; };
+  const patch=(x0,x1,a0,a1,lift,nx=4,na=4)=>{ const p=[], ix=[]; for(let i=0;i<=nx;i++) for(let j=0;j<=na;j++){ const x=x0+(x1-x0)*i/nx, a=a0+(a1-a0)*j/na; p.push(a,topY(x,a)+lift,Z(x)); }
+    for(let i=0;i<nx;i++) for(let j=0;j<na;j++){ const a=i*(na+1)+j, c=a+na+1; ix.push(a,c,a+1, a+1,c,c+1); } const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  // prídavné nasávacie štrbiny motorov navrchu LERX (na zemi nimi motor nasáva, hlavné ústie je zakryté); počet je odhad
+  { const L=[]; for(const sx of [-1,1]) for(let i=0;i<6;i++){ const x=6.95+i*.17; L.push(patch(x,x+.075,sx*.66,sx*(.98+i*.03),.012,1,4)); } add(jetMerge(L),dark); }
   // kanón GŠ-30-1 v ľavom koreni krídla (LERX): krátka hlaveň s tmavým ústím pred otvorom (poloha odhad podľa fotiek)
   add(new THREE.CylinderGeometry(.045,.05,.38,10).rotateX(Math.PI/2),dark,m=>m.position.set(JET_GUN_MUZ.x,JET_GUN_MUZ.y,JET_GUN_MUZ.z-.17));
   add(new THREE.CylinderGeometry(.06,.06,.05,10).rotateX(Math.PI/2),metal,m=>m.position.set(JET_GUN_MUZ.x,JET_GUN_MUZ.y,JET_GUN_MUZ.z));
-  // radóm (tmavší) a sonda
-  add(jetLoft([{z:Z(1.4),w:.03,h:.03,y:-.25},{z:Z(1.7),w:.17,h:.175,y:-.225},{z:Z(2.0),w:.282,h:.287,y:-.175},{z:Z(2.45),w:.356,h:.36,y:-.12}],16,2.3),nose);
-  add(new THREE.CylinderGeometry(.02,.035,1.4,6).rotateX(Math.PI/2),metal,m=>m.position.set(0,-.25,Z(.7)));
-  // gondoly motorov pod telom (osi ±0,86 m) so šikmými nasávaniami (horná hrana vpredu), dýzy medzi nosníkmi
-  for(const sx of [-1,1]){ const X=sx*.86;
-    add(jetLoft([{z:Z(6.65),w:.44,h:.12,y:-.18},{z:Z(7.0),w:.46,h:.24,y:-.3},{z:Z(7.45),w:.48,h:.38,y:-.45},{z:Z(7.92),w:.5,h:.48,y:-.53},
-      {z:Z(10),w:.5,h:.48,y:-.55},{z:Z(12.5),w:.48,h:.46,y:-.52},{z:Z(14),w:.46,h:.44,y:-.46},{z:Z(14.9),w:.45,h:.43,y:-.42}],14,4),M,m=>m.position.x=X);
-    // ústie nasávania na šikmej ploche (od hornej prednej hrany k dolnej zadnej)
-    const ig=new THREE.PlaneGeometry(.86,1.32); ig.rotateX(-Math.PI/2+Math.atan2(.72,1.27)); add(ig,dark,m=>m.position.set(X,-.62,Z(7.28)+.04));
+  // radóm (tmavší, tvar pokračuje z trupu) a sonda s krídelkami snímačov uhla nábehu
+  add(hull(span(1.4,RAD,12)),nose);
+  add(jetMerge([jetRod([0,-.25,Z(1.45)],[0,-.25,Z(.5)],.034,.022),jetRod([0,-.25,Z(.5)],[0,-.25,Z(0)],.014,.008),...[0,1,2,3].map(i=>new THREE.BoxGeometry(.13,.006,.1).translate(.09,0,0).rotateZ(i*Math.PI/2+Math.PI/4).translate(0,-.25,Z(.95)))]),metal);
+  // optický zameriavač (guľa v puzdre) pred čelným sklom vpravo od osi
+  add(new THREE.SphereGeometry(.1,14,10),new THREE.MeshPhongMaterial({ color:0x15202a, shininess:120, specular:0xaabbcc }),m=>m.position.set(-.13,topY(4.02,.13)+.045,Z(4.02)));
+  sk(new THREE.CylinderGeometry(.125,.135,.1,16).translate(-.13,topY(4.02,.13)-.015,Z(4.02)));
+  // gondoly motorov pod telom (osi ±0,86 m): klinové nasávanie so šikmým ústím (horná hrana vpredu), za ním tmavý kanál
+  const nacRing=(X,[x,w,yt,yb,rk],ins,back)=>Array.from({ length:28 },(_,i)=>{ const a=i/28*Math.PI*2, c=Math.cos(a), si=Math.sin(a), ex=2/(rk>0? 6-Math.min(1,1-rk)*2 : 4), y=(yt+yb)/2+((yt-yb)/2-ins)*Math.sign(si)*Math.abs(si)**ex;
+    return [X+(w-ins)*Math.sign(c)*Math.abs(c)**ex, y, Z(x+rk*(yt-y)/(yt-yb)+back)]; });
+  const tube=R=>{ const p=[], ix=[], n=28; for(const r of R) for(const v of r) p.push(...v); for(let k=0;k+1<R.length;k++) for(let i=0;i<n;i++){ const a=k*n+i, b=k*n+(i+1)%n; ix.push(a,b,a+n, b,b+n,a+n); }
+    const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.setIndex(ix); g.computeVertexNormals(); return g; };
+  const NAC=[[6.72,.43,-.17,-1.0,1],[7.0,.445,-.15,-1.01,.95],[7.6,.47,-.12,-1.02,.75],[8.6,.49,-.09,-1.03,.35],[9.6,.5,-.07,-1.03,0],[11,.5,-.07,-1.02,0],[12.5,.48,-.06,-.98,0],[13.6,.465,-.03,-.92,0],[14.3,.455,-.02,-.88,0],[14.9,.45,.01,-.85,0]];
+  const duct=new THREE.MeshBasicMaterial({ color:0x0b0d0f });
+  for(const sx of [-1,1]){ const X=sx*.86, lip=NAC[0];
+    sk(tube(NAC.map(S=>nacRing(X,S,0,0))));
+    add(tube([nacRing(X,lip,0,0),nacRing(X,lip,.012,-.02),nacRing(X,lip,.03,.05)]),metal);      // nábežná hrana ústia
+    add(tube([nacRing(X,lip,.03,.05),nacRing(X,lip,.05,.55)]),dark);
+    { const r=nacRing(X,lip,.05,.55), p=[], c=[X,-.585,Z(7.77)]; r.forEach((v,i)=>p.push(...c,...v,...r[(i+1)%28])); const g=new THREE.BufferGeometry(); g.setAttribute('position',new THREE.Float32BufferAttribute(p,3)); g.computeVertexNormals(); duct.side=THREE.DoubleSide; add(g,duct,m=>m.castShadow=false); }
+    add(new THREE.BoxGeometry(.7,.012,1.0).translate(X,-.105,Z(7.25)),dark);      // medzera medzi nasávaním a trupom
     // dlhé tmavé dýzy (z lamiel) vysunuté za trup, vnútri čierny otvor s kužeľom turbíny
-    add(new THREE.CylinderGeometry(.5,.47,.5,20,1,true).rotateX(Math.PI/2),metal,m=>m.position.set(X,-.42,Z(14.75)));
+    add(new THREE.CylinderGeometry(.5,.47,.5,28,1,true).rotateX(Math.PI/2),metal,m=>m.position.set(X,-.42,Z(14.75)));
     // lamely dýzy: predný okraj pevný (0,47 m), zadný prstenec sa zviera a otvára podľa plynu (jetNozzles)
-    const nzG=new THREE.CylinderGeometry(.47,.5,1.05,20,1,true).rotateX(Math.PI/2), nz=add(nzG,nozzleM,m=>m.position.set(X,-.42,Z(15.5)));
+    const nzG=new THREE.CylinderGeometry(.47,.5,1.05,28,1,true).rotateX(Math.PI/2), nz=add(nzG,nozzleM,m=>m.position.set(X,-.42,Z(15.5)));
     nz.userData.p0=Float32Array.from(nzG.attributes.position.array);
-    const rim=add(new THREE.CylinderGeometry(.5,.5,.06,20,1,true).rotateX(Math.PI/2),dark,m=>m.position.set(X,-.42,Z(16.0)));   // okraj ústia
+    const rim=add(new THREE.CylinderGeometry(.5,.5,.06,28,1,true).rotateX(Math.PI/2),dark,m=>m.position.set(X,-.42,Z(16.0)));   // okraj ústia
     JET.nozzles.push({ m:nz, rim });
-    add(new THREE.CircleGeometry(.46,24).rotateY(Math.PI),coreM,m=>{ m.position.set(X,-.42,Z(15.7)); m.castShadow=false; });
+    add(new THREE.CircleGeometry(.46,28).rotateY(Math.PI),coreM,m=>{ m.position.set(X,-.42,Z(15.55)); m.castShadow=false; });
     const fl=new THREE.Group(); fl.position.set(X,-.42,Z(16.02)); G.add(fl); JET.flames.push(fl);
     for(const [r,l,c,o] of [[.38,3.4,0xff7a20,.75],[.24,2.1,0xffe9b0,.9]]){ const cg=new THREE.ConeGeometry(r,l,14,1,true); cg.rotateX(-Math.PI/2); cg.translate(0,0,-l/2);
       const fm=new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }); fm.userData.glow=true; fl.add(new THREE.Mesh(cg,fm)); }
   }
   // krídlo (šípový nábeh, takmer kolmá odtoková hrana, mierny záporný vzopär), stabilizátory, kýly na nosníkoch (vyklonené 6° von)
-  const P=pts=>pts.map(([lat,x])=>[lat,Z(x)]);
   for(const sx of [-1,1]){
-    add(jetLoft([{z:Z(12.4),w:.1,h:.12,y:.03},{z:Z(13.4),w:.2,h:.25,y:.03},{z:Z(15.7),w:.2,h:.25,y:.03},{z:Z(16.35),w:.05,h:.07,y:.03}],12,2.2),M,m=>m.position.x=sx*1.72);   // nosník
-    // krídlo s výrezom pre krídelko (vonkajšia časť odtokovej hrany, záves 0,55 m pred ňou)
-    const wy=(a,c)=>.02+c-(a-1.5)*.035;
-    add(jetSlab(P([[1.5,8.69],[5.42,12.42],[5.56,12.7],[5.56,13.07],[3.2,12.67],[3.2,13.22],[1.5,12.92]]),.12,(a,b,c)=>[sx*a,wy(a,c),b]),M);
-    JET.surf.push(jetHinged(G, P([[3.2,12.67],[5.45,13.07],[5.45,13.62],[3.2,13.22]]), .07, (a,b,c)=>[sx*a,wy(a,c),b], [sx*3.2,wy(3.2,0),Z(12.67)], [sx*5.45,wy(5.45,0),Z(13.07)], M, 'ail', sx));
+    sk(jetLoft([{z:Z(12.4),w:.1,h:.12,y:.03},{z:Z(13.4),w:.2,h:.25,y:.03},{z:Z(15.7),w:.2,h:.25,y:.03},{z:Z(16.35),w:.05,h:.07,y:.03}],16,2.2).translate(sx*1.72,0,0));   // nosník
+    // krídlo s profilom a výrezom pre krídelko (vonkajšia časť odtokovej hrany, záves 0,55 m pred ňou)
+    const wy=a=>.02-(a-1.5)*.035, LE=a=>8.69+(a-1.5)*.9515, TE=a=>12.92+(a-1.5)*.178, wm=(a,x,c)=>[sx*a,wy(a)+c,Z(x)], ws=(a,t,h,o)=>[a,LE(a),TE(a),t,o? TE(a)-.55 : undefined,h? TE(a)-.55 : undefined];
+    sk(jetFoil([ws(1.3,.2),ws(2.2,.165),ws(3.2,.13)],wm)); sk(jetFoil([ws(3.2,.13,1),ws(4.3,.095,1),ws(5.42,.065,1),[5.52,12.55,13.62,.045,undefined,13.08],[5.57,12.78,13.6,.02,undefined,13.05]],wm));
+    JET.surf.push(jetHinged(G, jetFoil([ws(3.215,.13,0,1),ws(4.3,.095,0,1),ws(5.44,.065,0,1)],wm), [sx*3.2,wy(3.2),Z(TE(3.2)-.55)], [sx*5.45,wy(5.45),Z(TE(5.45)-.55)], M, 'ail', sx));
     // celopohyblivý stabilizátor (os otáčania priečne, 15,1 m od hrotu)
-    JET.surf.push(jetHinged(G, P([[1.5,13.6],[3.7,16.02],[3.76,16.2],[3.76,16.9],[3.6,16.97],[1.5,15.75]]), .09, (a,b,c)=>[sx*a,-.12+c-(a-1.5)*.03,b], [sx*1.5,-.12,Z(15.1)], [sx*3.7,-.186,Z(15.1)], M, 'stab', sx));
+    JET.surf.push(jetHinged(G, jetFoil([[1.5,13.6,15.75,.13],[2.6,14.81,16.39,.09],[3.6,15.91,16.97,.055],[3.72,16.1,16.96,.04],[3.77,16.3,16.88,.015]],(a,x,c)=>[sx*a,-.12+c-(a-1.5)*.03,Z(x)]), [sx*1.5,-.12,Z(15.1)], [sx*3.7,-.186,Z(15.1)], M, 'stab', sx));
     // kýl so smerovkou (záves 0,55 m pred odtokovou hranou, od 0,45 m po 2,1 m výšky)
-    const fin=new THREE.Group(); fin.position.set(sx*1.72,0,0); fin.rotation.z=-sx*.105; G.add(fin);
-    const fm=new THREE.Mesh(jetSlab([[Z(12.75),.3],[Z(15.0),2.44],[Z(15.68),2.47],[Z(15.717),2.1],[Z(15.167),2.1],[Z(15.335),.45],[Z(15.885),.45],[Z(15.9),.3]],.12,(a,b,c)=>[c,b,a],true),M); fm.castShadow=true; fin.add(fm);
-    JET.surf.push(jetHinged(fin, [[Z(15.335),.45],[Z(15.167),2.1],[Z(15.717),2.1],[Z(15.885),.45]], .08, (a,b,c)=>[c,b,a], [0,.45,Z(15.335)], [0,2.1,Z(15.167)], M, 'rud', sx, true));
+    const fin=new THREE.Group(); fin.position.set(sx*1.72,0,0); fin.rotation.z=-sx*.105; G.add(fin); fin.updateMatrix();
+    const fL=h=>12.75+(h-.3)*1.051, fT=h=>15.9-(h-.3)*.101, fs=(h,t,cut,o)=>[h,fL(h),fT(h),t,o? fT(h)-.55 : undefined,cut? fT(h)-.55 : undefined], fm=(h,x,c)=>[c,h,Z(x)];
+    for(const L of [[fs(.12,.17),fs(.45,.16)],[fs(.45,.16,1),fs(1.3,.125,1),fs(2.1,.09,1)],[fs(2.1,.09),fs(2.38,.075),[2.45,15.08,15.68,.05],[2.48,15.25,15.66,.015]]]) sk(jetFoil(L,fm).applyMatrix4(fin.matrix));
+    JET.surf.push(jetHinged(fin, jetFoil([fs(.465,.16,0,1),fs(1.3,.125,0,1),fs(2.085,.09,0,1)],fm), [0,.45,Z(15.335)], [0,2.1,Z(15.167)], M, 'rud', sx));
+    // predĺžený koreň kýlu (výmetnice klamných cieľov) – nízky hrebeň na chrbte pred kýlom
+    sk(jetLoft([{z:Z(10.7),w:.02,h:.02,y:.2},{z:Z(11.1),w:.065,h:.1,y:.24},{z:Z(12.2),w:.075,h:.14,y:.27},{z:Z(13.3),w:.075,h:.17,y:.3}],12,3).translate(sx*1.72,0,0));
+    { const L=[]; for(let i=0;i<9;i++) for(const y of [.24,.33]) L.push(new THREE.BoxGeometry(.012,.055,.075).translate(sx*(1.72+.075),y-.005,Z(11.55+i*.125))); add(jetMerge(L),dark); }
   }
   // kabína ako na MiG-29 (bokorys z výkresu): nízky kryt na vyvýšenom trupe, zarámované čelné sklo, zadná časť krytu plynule
   // prechádza do chrbtového hrbu (nie samostatná bublina). Prierez = horná polovica superelipsy nad parapetom (y 0,5).
   const cs=(x,top,w)=>({ z:Z(x), w, h:top-.5, y:.5 });
   const nC=G.children.length;
+  // vnútro kabíny vidno cez sklo: dno, palubná doska s krytom, sedadlo K-36 a pilot v prilbe s maskou
+  const trim=new THREE.MeshLambertMaterial({ color:0x15191c, side:THREE.DoubleSide }), suit=new THREE.MeshLambertMaterial({ color:0x4c5a44 }), helm=new THREE.MeshLambertMaterial({ color:0xd8dcd8 }), seatM=new THREE.MeshLambertMaterial({ color:0x24292c });
+  add(patch(4.5,6.46,-.3,.3,.012,10,8),trim,m=>m.castShadow=false);
+  add(jetMerge([new THREE.CylinderGeometry(.27,.27,.34,14,1,false,-Math.PI/2,Math.PI).rotateX(Math.PI/2).rotateZ(0).scale(1,.72,1).translate(0,.58,Z(5.02)),new THREE.BoxGeometry(.13,.1,.06).translate(0,.82,Z(5.0))]),trim);
+  add(new THREE.PlaneGeometry(.14,.15).rotateX(-.55).translate(0,.9,Z(4.98)),glass,m=>m.castShadow=false);      // sklo zameriavača
+  add(jetMerge([new THREE.BoxGeometry(.4,.42,.12).rotateX(-.28).translate(0,.72,Z(6.14)),new THREE.BoxGeometry(.3,.2,.14).rotateX(-.2).translate(0,.97,Z(6.2)),new THREE.BoxGeometry(.07,.08,.16).translate(.13,1.02,Z(6.2)),new THREE.BoxGeometry(.07,.08,.16).translate(-.13,1.02,Z(6.2))]),seatM);
+  { const cap=new THREE.SphereGeometry(1,14,10); add(jetMerge([cap.clone().scale(.22,.2,.13).translate(0,.62,Z(5.92)),...[1,-1].map(q=>jetRod([q*.2,.66,Z(5.9)],[q*.17,.57,Z(5.5)],.055,.045))]),suit);
+    add(cap.clone().scale(.125,.135,.15).translate(0,.94,Z(5.86)),helm);
+    add(jetMerge([cap.clone().scale(.108,.062,.09).translate(0,.955,Z(5.785)),cap.clone().scale(.055,.055,.06).translate(0,.875,Z(5.73)),jetRod([0,.86,Z(5.7)],[.08,.66,Z(5.76)],.018)]),dark); }      // štít a maska s hadicou
   add(jetLoftTop([cs(4.22,.58,.3),cs(4.45,.74,.31),cs(4.7,.9,.32),cs(4.95,1.03,.33)],16,2.6),glass);                      // čelné sklo
   add(jetLoftTop([cs(4.95,1.03,.33),cs(5.3,1.14,.34),cs(5.7,1.18,.34),cs(6.1,1.12,.34),cs(6.5,1.01,.33)],16,2.6),glass); // kryt
-  add(jetLoftTop([cs(6.5,1.01,.33),cs(6.9,.9,.36),cs(7.4,.82,.4),cs(8.0,.75,.44),cs(8.6,.69,.46)],16,2.4),M);             // chrbtový hrb za krytom
+  sk(jetLoftTop([cs(6.5,1.01,.33),cs(6.7,.95,.345),cs(6.9,.9,.36),cs(7.4,.82,.4),cs(8.0,.75,.44),cs(8.6,.67,.46),cs(9.1,.56,.46)],16,2.4));             // chrbtový hrb za krytom
   for(const [x,top,w] of [[4.95,1.03,.33],[6.5,1.01,.33]])                                                                 // rámy (len oblúk nad parapetom)
     add(jetLoftTop([cs(x-.04,top+.012,w+.012),cs(x+.04,top+.012,w+.012)],16,2.6),dark);
-  add(new THREE.SphereGeometry(.17,10,8),dark,m=>m.position.set(0,.95,Z(5.75)));
+  add(jetMerge([1,-1].flatMap(q=>[[4.3,.31],[4.95,.335],[5.7,.345],[6.5,.335]].slice(0,-1).map(([x,w],i,L)=>{ const [x2,w2]=[[4.95,.335],[5.7,.345],[6.5,.335]][i]; return jetRod([q*w,.515,Z(x)],[q*w2,.515,Z(x2)],.022); }))),dark);      // parapet
+  add(jetMerge([1,-1].map(q=>new THREE.BoxGeometry(.1,.05,.02).translate(q*.17,1.02,Z(5.05)))),dark);      // spätné zrkadlá
   JET.ckpHide=G.children.slice(nC).filter(m=>m.material!==M);   // sklo, rámy a hlava – v pohľade z kabíny sa nekreslia (cockpit.js)
+  const pan=new THREE.MeshLambertMaterial({ color:0x98a3a9, side:THREE.DoubleSide });
   // podvozok: predné koleso (7,1 m od hrotu), hlavné (10,7 m, rozchod 3,1 m) – kolesá končia na y = −2
-  for(const [x,z,r,top] of [[0,Z(7.1),.27,-.42],[1.55,Z(10.7),.41,-.6],[-1.55,Z(10.7),.41,-.6]]){
-    const strut=top-(-2+r);
-    const s2=add(new THREE.CylinderGeometry(.07,.07,strut,6),metal,m=>m.position.set(x,top-strut/2,z));
-    const w=add(new THREE.CylinderGeometry(r,r,.26,14).rotateZ(Math.PI/2),tyre,m=>m.position.set(x,-2+r,z)); if(!x) JET.noseWheel=w;   // predné koleso sa natáča (jetUpdate)
-    JET.gearParts.push(s2,w); if(!x) JET.noseParts=[s2,w]; }
+  // predný podvozok má dve kolesá s blatníkom, hlavný po jednom; šikmé vzpery, disky a otvorené kryty šácht
+  const wheel=(x,y,z,r,w)=>[new THREE.LatheGeometry([[r*.62,-w/2],[r*.9,-w/2],[r,-w*.3],[r,w*.3],[r*.9,w/2],[r*.62,w/2]].map(q=>new THREE.Vector2(...q)),20).rotateZ(Math.PI/2).translate(x,y,z)],
+    disc=(x,y,z,r,w)=>[new THREE.CylinderGeometry(r*.63,r*.63,w*.8,16).rotateZ(Math.PI/2).translate(x,y,z),new THREE.CylinderGeometry(r*.2,r*.2,w*1.05,10).rotateZ(Math.PI/2).translate(x,y,z)];
+  tyre.side=THREE.DoubleSide; const hub=new THREE.MeshLambertMaterial({ color:0x3f6b4c }), leg=new THREE.MeshLambertMaterial({ color:0xa9afb2 });      // zelené disky ruských kolies
+  const gear=(...m)=>{ JET.gearParts.push(...m); return m; };
+  { const z=Z(7.1), r=.27, y=-2+r, n0=gear(add(jetMerge([jetRod([0,y+.32,z],[0,-.3,z+.05],.065,.075),jetRod([0,-.95,z],[0,-.3,z-.75],.032),jetRod([.1,-.72,z],[.1,-1.0,z],.03)]),leg));
+    const fork=new THREE.Group(); fork.position.set(0,y,z); G.add(fork); const fa=(g,m)=>{ const q=new THREE.Mesh(g,m); q.castShadow=true; fork.add(q); };      // natáča sa s kolesami (jetUpdate)
+    fa(jetMerge([-1,1].flatMap(q=>wheel(q*.15,0,0,r,.16))),tyre); fa(jetMerge([-1,1].flatMap(q=>disc(q*.15,0,0,r,.16))),hub);
+    fa(jetMerge([jetRod([0,0,0],[0,.36,0],.05,.06),jetRod([-.2,0,0],[.2,0,0],.03)]),leg);
+    fa(jetMerge([0,1,2].map(i=>new THREE.BoxGeometry(.48,.02,.2).translate(0,.31,0).rotateX(-.35-i*.55))),dark);
+    JET.noseWheel=fork; gear(fork); JET.noseParts=[...n0,fork]; }
+  for(const q of [-1,1]){ const x=q*1.55, z=Z(10.7), r=.41, y=-2+r, X=q*1.32;
+    gear(add(jetMerge([jetRod([X,y+.16,z],[q*1.45,-.12,z+.12],.085,.1),jetRod([X,y,z],[X,y+.2,z],.075),jetRod([X,y,z],[x+q*.16,y,z],.055),jetRod([q*1.38,-.9,z+.04],[q*1.2,-.2,z+.85],.04),jetRod([q*1.38,-.8,z+.05],[q*.95,-.85,z],.035)]),leg),
+      add(jetMerge(wheel(x,y,z,r,.24)),tyre), add(jetMerge(disc(x,y,z,r,.24)),hub),
+      add(jetMerge([new THREE.BoxGeometry(.025,.62,.95).rotateZ(q*.12).translate(q*1.84,-.42,z-.05),new THREE.BoxGeometry(.025,.42,.7).rotateZ(-q*.3).translate(q*1.02,-1.18,z+.55)]),pan)); }
+  gear(add(jetMerge([-1,1].map(q=>new THREE.BoxGeometry(.02,.34,.95).rotateZ(q*.2).translate(q*.27,-.55,Z(6.75)))),pan));
   // pristávacie svetlá na vnútorných krytoch hlavného podvozku (svietia v noci s vysunutým podvozkom – jetMesh)
   JET.landLights=[];
   { const lm=new THREE.SpriteMaterial({ map:new THREE.CanvasTexture(texCanvas(32,32,g=>{ const gr=g.createRadialGradient(16,16,1,16,16,15); gr.addColorStop(0,'rgba(255,255,255,1)'); gr.addColorStop(.35,'rgba(255,250,230,.8)'); gr.addColorStop(1,'rgba(255,240,200,0)'); g.fillStyle=gr; g.fillRect(0,0,32,32); })),
@@ -229,12 +330,15 @@ function buildJet(){
   // výzbroj: pod každým krídlom 3 rakety na pylónoch – pri trupe dlhšia a hrubšia (stredný dosah), vonku dve kratšie;
   // poradie odpaľovania: vonkajšie, stredné, vnútorné, striedavo vľavo / vpravo (jetFire)
   JET.stores=[];
-  const pylM=new THREE.MeshLambertMaterial({ color:0x6d7376 });
+  const pylM=new THREE.MeshLambertMaterial({ color:0x7d868b, side:THREE.DoubleSide }), pyl=[];
   for(const [a,zc,big] of [[4.45,12.2,false],[3.5,11.65,false],[2.45,11.0,true]]) for(const sx of [1,-1]){
     const wyB=.02-(a-1.5)*.035-.07, r=big? .12 : .085, pl=big? 1.6 : 1.1, ph=.12;
-    add(new THREE.BoxGeometry(.06,ph,pl),pylM,m=>m.position.set(sx*a,wyB-ph/2,Z(zc-.1)));
+    pyl.push(jetFoil([[0,zc-.1-pl*.5,zc-.1+pl*.5,.075],[1,zc-.1-pl*.38,zc-.1+pl*.42,.07]],(h,x,c)=>[sx*a+c,wyB+.05-h*(ph+.06),Z(x)]));
     const mg=jetMissileMesh(big,true); mg.position.set(sx*a,wyB-ph-r-.02,Z(zc)); G.add(mg);
     JET.stores.push({ g:mg, big, on:true }); }
+  add(jetMerge(pyl),pylM);
+  // povrch ide do skupiny ako prvý: policajné MiGy si podľa prvej textúry nájdu trup (police-migs.js)
+  { const m=add(jetMerge(skin),M); G.remove(m); G.children.unshift(m); m.parent=G; }
   G.visible=false; G.userData.sat=true; scene.add(G); JET.group=G; JET.built=true;
 }
 
@@ -653,12 +757,16 @@ const JET_MIS={ list:[], booms:[], puffs:[], sparks:[], si:0, pi:0, side:1, cd:0
 // raketa: big = dlhšia a hrubšia (pylón pri trupe, 4 m), inak 2,9 m; onJet = visí na stíhačke (bez plameňa, nepridáva sa do scény)
 function jetMissileMesh(big,onJet){
   const g=new THREE.Group(), body=new THREE.MeshLambertMaterial({ color:0xd9dbd6 }), dark=new THREE.MeshLambertMaterial({ color:0x3a3d40 });
-  const L=big? 4.0 : 2.9, r=big? .12 : .09, h=L/2, k=big? 1.3 : 1;
-  const tube=new THREE.CylinderGeometry(r,r,L,10); tube.rotateX(Math.PI/2); g.add(new THREE.Mesh(tube,body));
-  const nose=new THREE.ConeGeometry(r,r*4.4,10); nose.rotateX(Math.PI/2); nose.translate(0,0,h+r*2.2); g.add(new THREE.Mesh(nose,dark));
-  for(let i=0;i<4;i++){ const a=i*Math.PI/2+Math.PI/4;
-    for(const [z,sz,d] of [[-h+.25,1,.42],[h-.45,.6,.3]]){   // zadné stabilizátory a predné kormidlá (krížom do X)
-      const f=new THREE.Mesh(new THREE.BoxGeometry(.02,d*k*sz,.38*k*sz),dark); f.position.set(Math.sin(a)*(r+d*k*sz/2),Math.cos(a)*(r+d*k*sz/2),z); f.rotation.z=-a; g.add(f); } }
+  const L=big? 4.0 : 2.9, r=big? .12 : .09, h=L/2;
+  // plochá plôška krížom do X: P = [[od osi, pozdĺž]]
+  const X=P=>[0,1,2,3].map(i=>{ const q=new THREE.ExtrudeGeometry(new THREE.Shape(P.map(p=>new THREE.Vector2(p[0],p[1]))),{ depth:.014, bevelEnabled:false }); q.translate(0,0,-.007); q.rotateX(Math.PI/2); q.rotateZ(i*Math.PI/2+Math.PI/4); return q; });
+  const cyl=(a,b,z,l)=>new THREE.CylinderGeometry(a,b,l,14).rotateX(Math.PI/2).translate(0,0,z);
+  if(big){   // R-27: „motýlikové“ kormidlá v strede tela, vzadu krídla
+    g.add(new THREE.Mesh(jetMerge([cyl(r,r,0,L),...X([[r,-h+.5],[r+.27,-h+.32],[r+.27,-h+.06],[r,-h+.06]])]),body));
+    g.add(new THREE.Mesh(jetMerge([cyl(.015,r,h+.26,.52),cyl(r*1.02,r*1.02,h-.9,.05),cyl(r*1.02,r*1.02,-.35,.05),cyl(r*.8,r*.8,-h-.01,.04),...X([[r,.42],[r+.36,.62],[r+.36,.22],[r,.3]]),...X([[r,h-.25],[r+.1,h-.42],[r+.1,h-.5],[r,h-.5]])]),dark)); }
+  else {   // R-73: na nose dvojica malých plôšok, vzadu krátke krídla s krídelkami
+    g.add(new THREE.Mesh(jetMerge([cyl(r,r,0,L),...X([[r,-h+.62],[r+.17,-h+.3],[r+.17,-h+.06],[r,-h+.06]])]),body));
+    g.add(new THREE.Mesh(jetMerge([cyl(.035,r,h+.16,.32),new THREE.SphereGeometry(.036,8,6).translate(0,0,h+.32),cyl(r*1.02,r*1.02,h-.75,.04),cyl(r*.8,r*.8,-h-.01,.04),...X([[r,h-.12],[r+.07,h-.22],[r+.07,h-.28],[r,h-.28]]),...X([[r,h-.36],[r+.17,h-.55],[r+.17,h-.62],[r,h-.62]])]),dark)); }
   if(onJet){ g.traverse(o=>{ if(o.isMesh) o.castShadow=true; }); return g; }
   const fm=new THREE.SpriteMaterial({ map:jetPuffTex(), color:0xffb050, transparent:true, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); fm.userData.glow=true;
   const fl=new THREE.Sprite(fm); fl.position.z=-h-.25; fl.scale.set(2.6,2.6,1); g.add(fl);
