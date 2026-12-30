@@ -148,8 +148,29 @@ function bridgeRoadsKeepDir(W){
 //  - okolie (Terrarium, 25 m): ruralRoadFit() nižšie.
 // V meste sa uzol nemení, ak je pod ním iná cesta v inej výške (> 1,5 m; spojka do kopca medzi dvoma ulicami), vo vode, do 45 m od mosta
 // (nájazdy rieši shapeTerrain / ruralBridgeEmbankments). Prehľad v WORLD.shelves.
+// Výsledok je predpočítaný v data/terrain-fit.js (tools/terrain_fit.js, zmeny výšok uzlov v cm). fitKey() je odtlačok všetkého, z čoho sa ráta –
+// ciest, tratí, vôd, terénu aj zdrojového kódu; keď nesedí, dáta sú zastarané a hra si terén spočíta sama (len dlhšie načítanie).
+const FIT={ ok:false, d:null, key:'', rec:null };
+function fitKey(){
+  const W=WORLD; let a=2166136261, b=5381; const add=v=>{ v|=0; a=Math.imul(a^v,16777619); b=(Math.imul(b,33)+v)|0; }, str=s=>{ s=String(s??''); for(let i=0;i<s.length;i++) add(s.charCodeAt(i)); add(-7); };
+  const pts=P=>{ add(P.length); for(const p of P){ add(Math.round(p.x*100)); add(Math.round(p.z*100)); } };
+  for(const r of W.roads){ pts(r.pts); str(r.hw); add(r.bridge? 1 : 0); add(Math.round((roadHW(r)||0)*1000)); add(r.layer||0); } for(const r of W.rails){ pts(r.pts); add(r.bridge? 1 : 0); add(r.layer||0); }
+  for(const w of W.waters){ pts(w.pts); add(Math.round(waterHW(w)*1000)); } for(const w of W.waterAreas) pts(w.pts);
+  for(const H of [DEM.H,RDEM.H]) if(H){ add(H.length); for(let i=0;i<H.length;i++) add(Math.round(H[i]*100)); }
+  for(const f of [roadTerrainShape,ruralRoadFit,ruralBridgeEmbankments,prepareBridges,rampChains,ruralDeckProfile,bridgePath,groundH,regionH,inCity,nearestRoad,hbLevel2]) str(f); str(JSON.stringify(RFIT));
+  return (a>>>0).toString(16)+'-'+(b>>>0).toString(16);
+}
+async function fitPrepare(){
+  const D=window.LEVICE_TERRAIN_FIT; window.LEVICE_TERRAIN_FIT=null; FIT.ok=false; if(!DEM.ok || !RDEM.ok || (!D && !FIT.rec)) return;
+  FIT.key=fitKey(); if(!D || FIT.rec) return; if(D.key!==FIT.key){ console.warn('data/terrain-fit.js je zastaraný – terén pod cestami sa počíta pri štarte (tools/terrain_fit.js)'); return; }
+  try{ const u=new Uint8Array(await gunzipB64(D.b64)); let p=0; const num=()=>{ let v=0, m=1, c; do{ c=u[p++]; v+=(c&127)*m; m*=128; } while(c>127); return v; };
+    FIT.d=D.n.map(n=>{ const ix=new Int32Array(n), dh=new Int16Array(n); let i=0; for(let k=0;k<n;k++) ix[k]=i+=num(); for(let k=0;k<n;k++){ const v=num(); dh[k]=v&1? -(v+1)/2 : v/2; } return [ix,dh]; }); FIT.ok=true; }
+  catch(e){ console.warn('terrain-fit',e); }
+}
+function fitApply(k,H){ const [ix,dh]=FIT.d[k]; for(let i=0;i<ix.length;i++) H[ix[i]]+=dh[i]/100; }
 function roadTerrainShape(){
   const W=WORLD, t0=performance.now();
+  if(FIT.ok){ fitApply(0,DEM.H); fitApply(1,RDEM.H); W.shelves={ hotove:true, ms:Math.round(performance.now()-t0) }; return; }
   const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) { const a=w.pts[i-1], b=w.pts[i], r=waterHW(w)+1; wat.push({ a, b, r, x0:Math.min(a.x,b.x)-r, x1:Math.max(a.x,b.x)+r, z0:Math.min(a.z,b.z)-r, z1:Math.max(a.z,b.z)+r }); }
   const watGrid=makeGrid(60); for(const q of wat){ const n=Math.max(1,Math.ceil(Math.hypot(q.b.x-q.a.x,q.b.z-q.a.z)/30)); for(let k=0;k<=n;k++) watGrid.add(q.a.x+(q.b.x-q.a.x)*k/n, q.a.z+(q.b.z-q.a.z)*k/n, q); }
   const areaGrid=makeGrid(200); for(const a of W.waterAreas){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of a.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
@@ -262,6 +283,7 @@ function ruralRoadFit(lines, nearWater, br){
 }
 function ruralBridgeEmbankments(C){
   if(typeof RDEM==='undefined' || !RDEM.ok) return;
+  if(FIT.ok){ fitApply(2,RDEM.H); FIT.ok=false; FIT.d=null; for(const c of C) for(const e of c.ends) e.h=groundH(e.x,e.z); return; }
   const R=RDEM, S=R.step, W=WORLD, T=[], near=makeGrid(250), under=makeGrid(40), guard=new Set();
   // cesty a trate popod mosty (±60 m od kríženia): ich uzly násyp nadjazdu nesmie zdvihnúť, inak by mala cesta pod mostom hrb až po mostovku
   const cell=(x,z)=>{ const v=Math.floor((z-R.z0)/S)*R.nx+Math.floor((x-R.x0)/S); return [v,v+1,v+R.nx,v+R.nx+1]; };

@@ -735,7 +735,7 @@ async function boot(){
     waterPrepare();          // Hron: výška hladiny, vyhĺbené koryto v teréne (water.js) – pred mostmi
     biedLevel(); vinLevel(); hbLevel(); siklosLevel(); hpkLevel();   // zarovnané plochy pred predajňami (biedronka.js, vinohrady.js) – pred tvarovaním terénu pod cestami
     await ldpStep();
-    roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
+    await fitPrepare(); roadTerrainShape(); hbLevel2();      // terén pod cestami: v meste hladký (šum DMR), v okolí rovná polička na svahu (bridges.js) – pred mostmi
     await ldpStep();
     prepareBridges();
     await ldpStep();

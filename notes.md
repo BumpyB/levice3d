@@ -2626,3 +2626,8 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `src/bridges.js`: `nearWater` skúša len hrany v páse a obdĺžniku, `ruralRoadFit` nepoužíva Map a dočasné polia. `src/util.js`: `makeGrid.area` (zapamätané okolie bunky, len pre hotové mriežky), `query` nenapĺňa pole znova pre ten istý štvorec. **Kto mení bunky mriežky priamo cez `.m`, musí potom nastaviť `k=-1`.** `pointSegDist` bez `Math.hypot`; `ldpStep` čaká jednu snímku namiesto dvoch.
 - Skúsené a vrátené: zlučovanie riadkov sústavy v `ruralRoadFit` – riešenie po 70 krokoch vyjde inak (terén miestami až o 4 m).
 - Najväčšie zvyšky: shadery `jetPrecompile` 1,2 s, terén pod cestami 1,3 s, prvé dlaždice 0,7 s, chodníky 0,7 s, stromy 0,7 s.
+
+### 2026-12-30 – Claude Code (predpočítaný terén pod cestami)
+- `data/terrain-fit.js` (286 kB, `tools/terrain_fit.js`): zmeny výšok uzlov po `roadTerrainShape` (mesto, okolie) a po `ruralBridgeEmbankments`. Hra ich pri štarte len pripočíta (`fitPrepare`, `fitApply` v `src/bridges.js`), `WORLD.shelves` má potom iba `hotove:true`.
+- `fitKey()` je odtlačok ciest, tratí, vôd, výšok a zdrojového kódu výpočtu; pri nezhode sa dáta nepoužijú, terén sa spočíta ako doteraz a do konzoly ide varovanie. Skúsené s pokazeným kľúčom. Rovnaký kľúč vyšiel na PC v zime aj v mobilnom zobrazení v lete; Safari a Firefox neskúšané (pri inom kľúči by sa hra len načítala pomalšie).
+- Voči presnému výpočtu je rozdiel najviac 0,5 cm v teréne aj vo výške vozovky (21 294 bodov). Načítanie v mobilnom zobrazení 15,9 → asi 14,2 s, so spomaleným procesorom 52 → 46 s.
