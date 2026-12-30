@@ -2619,3 +2619,10 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - Povrch je jedna textúra `jetSkinTex` (2048 px, na mobile 1024): hore pôdorys, dole bokorys, `jetSkinUv` vyberie časť podľa sklonu plôšky. Kresliť sa do nej dá v metroch od hrotu sondy. Diely povrchu spája `jetMerge`; sieť povrchu musí byť v skupine prvá (farbenie policajných MiGov).
 - Odhad: rozmiestnenie plechov a krytov, tvar škvŕn kamufláže, počet štrbín a výmetníc, vzpery a kryty podvozka, farba diskov.
 - 122 → 86 sietí, 4,5 → 20 tis. trojuholníkov. Overené (GPU): stojan, dráha, let bez podvozka, forsáž, raketa, kabína, policajný MiG, kópia pre online a misie, noc. Neoverené: mobil, výkon na slabom telefóne.
+
+### 2026-12-30 – Claude Code (rýchlejšie načítanie)
+- Merané v headless Chromium s mobilným zobrazením (GTX 1060): 21,0 → 15,9 s, so štvornásobne spomaleným procesorom 72,8 → 52,1 s (vlákna Chrome možno nespomaľuje, na telefóne môže byť úspora menšia). Terén, chodníky a stromy vyšli zhodne s predošlou verziou (porovnané všetky uzly mriežok, `Math.random` nahradený pevným radom).
+- `src/texmem.js`: textúry pamätihodností balia do PNG pracovné vlákna (`texMemPool`, `texMemPng`, OffscreenCanvas), predtým `toBlob` na hlavnom vlákne; štart čaká len nad `TEXMEM_PEND` MB rozrobených plátien. Bez OffscreenCanvas (staršie Safari) platí pôvodný postup.
+- `src/bridges.js`: `nearWater` skúša len hrany v páse a obdĺžniku, `ruralRoadFit` nepoužíva Map a dočasné polia. `src/util.js`: `makeGrid.area` (zapamätané okolie bunky, len pre hotové mriežky), `query` nenapĺňa pole znova pre ten istý štvorec. **Kto mení bunky mriežky priamo cez `.m`, musí potom nastaviť `k=-1`.** `pointSegDist` bez `Math.hypot`; `ldpStep` čaká jednu snímku namiesto dvoch.
+- Skúsené a vrátené: zlučovanie riadkov sústavy v `ruralRoadFit` – riešenie po 70 krokoch vyjde inak (terén miestami až o 4 m).
+- Najväčšie zvyšky: shadery `jetPrecompile` 1,2 s, terén pod cestami 1,3 s, prvé dlaždice 0,7 s, chodníky 0,7 s, stromy 0,7 s.

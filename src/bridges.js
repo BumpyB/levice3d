@@ -150,17 +150,22 @@ function bridgeRoadsKeepDir(W){
 // (nájazdy rieši shapeTerrain / ruralBridgeEmbankments). Prehľad v WORLD.shelves.
 function roadTerrainShape(){
   const W=WORLD, t0=performance.now();
-  const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) wat.push({ a:w.pts[i-1], b:w.pts[i], r:waterHW(w)+1 });
+  const wat=[]; for(const w of W.waters) for(let i=1;i<w.pts.length;i++) { const a=w.pts[i-1], b=w.pts[i], r=waterHW(w)+1; wat.push({ a, b, r, x0:Math.min(a.x,b.x)-r, x1:Math.max(a.x,b.x)+r, z0:Math.min(a.z,b.z)-r, z1:Math.max(a.z,b.z)+r }); }
   const watGrid=makeGrid(60); for(const q of wat){ const n=Math.max(1,Math.ceil(Math.hypot(q.b.x-q.a.x,q.b.z-q.a.z)/30)); for(let k=0;k<=n;k++) watGrid.add(q.a.x+(q.b.x-q.a.x)*k/n, q.a.z+(q.b.z-q.a.z)*k/n, q); }
   const areaGrid=makeGrid(200); for(const a of W.waterAreas){ let x0=1e9,x1=-1e9,z0=1e9,z1=-1e9; for(const p of a.pts){ x0=Math.min(x0,p.x); x1=Math.max(x1,p.x); z0=Math.min(z0,p.z); z1=Math.max(z1,p.z); }
-    a._bb=[x0-2,x1+2,z0-2,z1+2]; for(let x=x0;x<x1+200;x+=200) for(let z=z0;z<z1+200;z+=200) areaGrid.add(Math.min(x,x1),Math.min(z,z1),a); }
-  const nearWater=(x,z)=>{ if(watGrid.query(x,z,[]).some(q=>pointSegDist(x,z,q.a.x,q.a.z,q.b.x,q.b.z)<q.r)) return true;
-    for(const a of new Set(areaGrid.query(x,z,[]))){ const b=a._bb; if(x<b[0]||x>b[1]||z<b[2]||z>b[3]) continue;
-      if(pointInPoly(x,z,a.pts)) return true; for(let i=0;i<a.pts.length;i++){ const p=a.pts[i], q=a.pts[(i+1)%a.pts.length]; if(pointSegDist(x,z,p.x,p.z,q.x,q.z)<2) return true; } }
+    a._bb=[x0-2,x1+2,z0-2,z1+2]; { const n=a.pts.length, B=a._eb=Array.from({ length:Math.floor((z1-z0+4)/20)+1 },()=>[]);      // hrany v pásoch 20 m podľa z (s okrajom 2 m)
+      for(let i=0;i<n;i++){ const p=a.pts[i], q=a.pts[(i+1)%n]; for(let k=Math.floor((Math.min(p.z,q.z)-z0)/20);k<=Math.floor((Math.max(p.z,q.z)-z0+4)/20);k++) B[k].push(p,q); } }
+    for(let x=x0;x<x1+200;x+=200) for(let z=z0;z<z1+200;z+=200) areaGrid.add(Math.min(x,x1),Math.min(z,z1),a); }
+  const nearWater=(x,z)=>{ for(const q of watGrid.area(x,z)) if(x>q.x0 && x<q.x1 && z>q.z0 && z<q.z1 && pointSegDist(x,z,q.a.x,q.a.z,q.b.x,q.b.z)<q.r) return true;
+    for(const a of areaGrid.area(x,z)){ const b=a._bb; if(x<b[0]||x>b[1]||z<b[2]||z>b[3]) continue;      // vnútri plochy alebo do 2 m od brehu
+      const E=a._eb[Math.floor((z-b[2])/20)]; if(!E) continue; let inside=false;
+      for(let i=0;i<E.length;i+=2){ const p=E[i], q=E[i+1]; if((p.z>z)!==(q.z>z) && x<(q.x-p.x)*(z-p.z)/(q.z-p.z)+p.x) inside=!inside;
+        if(x>Math.min(p.x,q.x)-2 && x<Math.max(p.x,q.x)+2 && pointSegDist(x,z,p.x,p.z,q.x,q.z)<2) return true; }
+      if(inside) return true; }
     return false; };
   const brSegs=[]; for(const r of [...W.roads, ...W.rails]) if(r.bridge) for(let i=1;i<r.pts.length;i++) brSegs.push([r.pts[i-1],r.pts[i]]);
   const brGrid=makeGrid(80); for(const [a,b] of brSegs){ const n=Math.max(1,Math.ceil(Math.hypot(b.x-a.x,b.z-a.z)/40)); for(let k=0;k<=n;k++) brGrid.add(a.x+(b.x-a.x)*k/n, a.z+(b.z-a.z)*k/n, [a,b]); }
-  const nearBridge=(x,z)=>brGrid.query(x,z,[]).some(([a,b])=>pointSegDist(x,z,a.x,a.z,b.x,b.z)<45);
+  const nearBridge=(x,z)=>brGrid.area(x,z).some(([a,b])=>pointSegDist(x,z,a.x,a.z,b.x,b.z)<45);
   const lines=[...W.roads, ...W.rails.map(q=>({ rail:q }))];                  // aj železnice – súbežná trať by inak ostala na novom svahu
   const grids=[];
   if(DEM.ok) grids.push({ name:'mesto', H:DEM.H, nx:DEM.n, nz:DEM.n, x0:DEM.x0, z0:DEM.z0, S:DEM.step, ds:2.5, win:20, all:true, own:(x,z)=>inCity(x,z,-DEM.step) });
@@ -217,14 +222,14 @@ function roadTerrainShape(){
 const RFIT={ ds:8, cross:{ main:.9, road:.6 }, keep:{ main:.03, road:.05, serv:.09 }, node:.012, wet:.06, it:70 };
 // br = druhý výpočet len pri mostoch: { near(x,z), under(x,z,r), T: ciele nájazdov [{ x, z, h }], name }
 function ruralRoadFit(lines, nearWater, br){
-  const R=typeof RDEM!=='undefined' && RDEM.ok? RDEM : null; if(!R) return; const S=R.step, Hh=R.H, F=RFIT, id=new Map(), nodes=[];
+  const R=typeof RDEM!=='undefined' && RDEM.ok? RDEM : null; if(!R) return; const S=R.step, Hh=R.H, F=RFIT, id=new Int32Array(R.nx*R.nz).fill(-2), nodes=[];
   const own=(x,z)=>!inCity(x,z,S*2) && (!br || br.near(x,z)) && x>R.x0+S && z>R.z0+S && x<R.x0+(R.nx-2)*S && z<R.z0+(R.nz-2)*S;
   const I=[], V=[], P=[0], B=[];   // riedke riadky: indexy uzlov, váhy, začiatky, pravá strana
-  const nodeOf=(i,j)=>{ const v=j*R.nx+i; let q=id.get(v); if(q===undefined){ const x=R.x0+i*S, z=R.z0+j*S; q= own(x,z)? nodes.length : -1; id.set(v,q); if(q>=0) nodes.push({ v, x, z }); } return q; };
+  const nodeOf=(i,j)=>{ const v=j*R.nx+i; let q=id[v]; if(q===-2){ const x=R.x0+i*S, z=R.z0+j*S; q= own(x,z)? nodes.length : -1; id[v]=q; if(q>=0) nodes.push({ v, x, z }); } return q; };
   // príspevok výšky v bode (x,z) s váhou w do rozpísaného riadku; rovnaké trojuholníky ako regionH
   let rhs=0; const put=(x,z,w)=>{ const fx=(x-R.x0)/S, fz=(z-R.z0)/S, i=Math.floor(fx), j=Math.floor(fz), u=fx-i, v=fz-j;
-    const T= u+v<=1? [[i,j,1-u-v],[i+1,j,u],[i,j+1,v]] : [[i+1,j+1,u+v-1],[i,j+1,1-u],[i+1,j,1-v]];
-    for(const [a,b,c] of T){ if(a<0||b<0||a>=R.nx||b>=R.nz) continue; const q=nodeOf(a,b); rhs-=w*c*Hh[b*R.nx+a]; if(q>=0 && c>1e-6){ I.push(q); V.push(w*c); } } };
+    if(u+v<=1){ put1(i,j,1-u-v,w); put1(i+1,j,u,w); put1(i,j+1,v,w); } else { put1(i+1,j+1,u+v-1,w); put1(i,j+1,1-u,w); put1(i+1,j,1-v,w); } };
+  const put1=(a,b,c,w)=>{ if(a<0||b<0||a>=R.nx||b>=R.nz) return; const q=nodeOf(a,b); rhs-=w*c*Hh[b*R.nx+a]; if(q>=0 && c>1e-6){ I.push(q); V.push(w*c); } };
   const end=zero=>{ B.push(zero? 0 : rhs); P.push(I.length); rhs=0; };
   const ends=makeGrid(20); for(const r of lines){ const q=(r.rail||r).pts, n=q.length-1; if(r.hw==='track' || n<1) continue; ends.add(q[0].x,q[0].z,{ r, e:0 }); ends.add(q[n].x,q[n].z,{ r, e:n }); }
   const at=(Q,s,rev)=>{ let k=rev? Q.length-1 : 0; const st=rev? -1 : 1; for(;;){ const a=Q[k], b=Q[k+st]; if(!b) return null; const L=Math.hypot(b.x-a.x,b.z-a.z); if(s<=L && L>0) return { x:a.x+(b.x-a.x)*s/L, z:a.z+(b.z-a.z)*s/L }; s-=L; k+=st; } };
@@ -290,7 +295,7 @@ function ruralBridgeEmbankments(C){
     for(const q of smp){ near.add(q.x,q.z,q); if(!q.br && !cell(q.x,q.z).some(v=>guard.has(v))) T.push({ x:q.x, z:q.z, h:Math.max(q.g,q.e-.05) }); }
   }
   // násypy nájazdov spolu so všetkými cestami okolo (250 m), aby na ne ostatné cesty plynulo nadviazali
-  if(T.length) ruralRoadFit(W._fit.lines, W._fit.nearWater, { T, near:(x,z)=>near.query(x,z,[]).some(q=>Math.hypot(q.x-x,q.z-z)<250), under:(x,z,r)=>under.query(x,z,[]).some(q=>q.r===r && Math.hypot(q.x-x,q.z-z)<8) });
+  if(T.length) ruralRoadFit(W._fit.lines, W._fit.nearWater, { T, near:(x,z)=>near.area(x,z).some(q=>(q.x-x)*(q.x-x)+(q.z-z)*(q.z-z)<62500), under:(x,z,r)=>under.area(x,z).some(q=>q.r===r && Math.hypot(q.x-x,q.z-z)<8) });
   W._fit=null;
   for(const c of C) for(const e of c.ends) e.h=groundH(e.x,e.z);   // nové výšky koncov mosta
 }

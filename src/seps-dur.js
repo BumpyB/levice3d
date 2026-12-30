@@ -36,7 +36,7 @@ function vdHalls(){
   for(const b of WORLD.buildings){ if(b.noRender || b.custom || !b.pts || !pointInPoly(b.cx,b.cz,F)) continue;
     b.custom='vd-hal'; if(b.id===VD_OLD_ID) VD.old=b; else VD.bld.push(b); }
   if(VD.old){ WORLD.buildings.splice(WORLD.buildings.indexOf(VD.old),1);
-    for(const a of WORLD.bldGrid.m.values()){ const i=a.indexOf(VD.old); if(i>=0) a.splice(i,1); } } }
+    for(const a of WORLD.bldGrid.m.values()){ const i=a.indexOf(VD.old); if(i>=0) a.splice(i,1); } WORLD.bldGrid.k=-1; } }
 function vdClear(){ if(WORLD) sepsClearTrees(vdFenceXZ()); }
 // body vedení v areáli (power.js): koncové portály dostanú výšku a rozstup skutočného portálu, vnútorné zbernice kreslí tento modul
 function vdPowerNodes(N){

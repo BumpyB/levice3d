@@ -39,8 +39,27 @@ function texMemInit(){
 // (670 MB – v tej chvíli telefón kartu ukončil najskôr)
 async function texMemBoot(){
   if(!WORLD || !texMemReady()) return; texMemScan();
-  const M=TEXMEM; if(M.queue.length<12) return;
+  const M=TEXMEM; if(M.queue.length<12 && !M.wait) return;
+  // balia pracovné vlákna, stavba sveta beží ďalej; čaká sa len vtedy, keď je rozrobených priveľa plátien (špička pamäte)
+  if(texMemPool().length){ while(M.queue.length){ if(M.wait>TEXMEM_PEND) await new Promise(r=>M.wake=r); if(M.queue.length) texMemPack(M.queue.shift()); } return; }
   await new Promise(res=>{ let open=0; const next=()=>{ while(open<8 && M.queue.length){ open++; texMemPack(M.queue.shift(),()=>{ open--; next(); }); } if(!open && !M.queue.length) res(); }; next(); });
+}
+const TEXMEM_PEND=120;   // MB nezabalených plátien, ktoré smú naraz čakať vo vláknach
+// vlákna na balenie do PNG (Blob, aby išli aj z file://): toBlob kóduje na hlavnom vlákne a na telefóne tak načítanie stálo sekundy
+function texMemPool(){
+  const M=TEXMEM; if(M.pool) return M.pool; M.pool=[]; M.jobs=new Map(); M.wait=0; M.id=0;
+  if(typeof OffscreenCanvas==='undefined' || !OffscreenCanvas.prototype.convertToBlob) return M.pool;
+  try{ const src='onmessage=async e=>{ const { id, b }=e.data; try{ const c=new OffscreenCanvas(b.width,b.height); c.getContext("bitmaprenderer").transferFromImageBitmap(b); postMessage({ id, blob:await c.convertToBlob({ type:"image/png" }) }); }catch(x){ postMessage({ id, blob:null }); } };';
+    const url=URL.createObjectURL(new Blob([src],{ type:'application/javascript' })), n=Math.max(1,Math.min(4,(navigator.hardwareConcurrency||2)-2));
+    for(let i=0;i<n;i++){ const w=new Worker(url); w.onmessage=e=>{ const f=M.jobs.get(e.data.id); M.jobs.delete(e.data.id); if(f) f(e.data.blob); };
+      w.onerror=()=>{ for(const x of M.pool) x.terminate(); M.pool=[]; const J=[...M.jobs.values()]; M.jobs.clear(); for(const f of J) f(null); };      // ďalej sa balí na hlavnom vlákne
+      M.pool.push(w); } }catch(e){ M.pool=[]; }
+  return M.pool;
+}
+function texMemPng(cv, cb){
+  const M=TEXMEM, P=texMemPool(), main=()=>{ try{ cv.toBlob(cb,'image/png'); }catch(e){ console.debug('texmem',e); cb(null); } }; if(!P.length){ main(); return; }
+  const mb=cv.width*cv.height*4/1e6; M.wait+=mb; const end=b=>{ M.wait-=mb; if(M.wake && M.wait<=TEXMEM_PEND){ const w=M.wake; M.wake=null; w(); } if(b) cb(b); else main(); };
+  createImageBitmap(cv).then(b=>{ if(!M.pool.length){ b.close(); end(null); return; } const id=++M.id; M.jobs.set(id,end); M.pool[id%M.pool.length].postMessage({ id, b },[b]); }).catch(()=>end(null));
 }
 // plátno textúry na čítanie rozmerov a okien: zabalená textúra vráti len údaje o plátne (getter image by ju zbytočne rozbalil)
 function texMemSrc(t){ return !t? null : t._tm && t._tm.C.info? t._tm.C.info : t.image; }
@@ -82,13 +101,13 @@ function texMemLazyImage(E,C){
 // plátno → PNG; textúra potom číta obrázok cez getter (rozbalí sa, keď ho treba)
 function texMemPack(C, done){
   const M=TEXMEM, cv=C.cv; M.busy=true;
-  const v=C.ents.map(E=>E.t.version);
-  try{ cv.toBlob(b=>{ M.busy=false; if(done) Promise.resolve().then(done);
-    if(!b || C.ents.some((E,i)=>E.t.version!==v[i] || E.t.image!==cv)) return;   // plátno sa medzitým prekreslilo – nechať
+  const v=C.ents.map(E=>E.t.version);      // textúra pridaná počas balenia je z toho istého plátna, jej verzia sa neporovnáva
+  texMemPng(cv,b=>{ M.busy=false; if(done) Promise.resolve().then(done);
+    if(!b || C.ents.some((E,i)=>(i<v.length && E.t.version!==v[i]) || E.t.image!==cv)) return;   // plátno sa medzitým prekreslilo – nechať
     if(C.ents.some(E=>E.t.flipY!==C.ents[0].t.flipY || E.t.premultiplyAlpha)) return;   // jeden obrázok nemôže byť naraz prevrátený aj nie
     C.flip=C.ents[0].t.flipY; C.blob=b; C.cv=null; C.info={ width:cv.width, height:cv.height, _win:cv._win, _winMask:cv._winMask }; M.canv.delete(cv); M.packed++; M.mb+=cv.width*cv.height*4/1e6;
     for(const E of C.ents) texMemLazyImage(E,C);
-  },'image/png'); }catch(e){ M.busy=false; console.debug('texmem', e); if(done) done(); }
+  });
 }
 function texMemDist(){ return (scene.fog? scene.fog.far : 950)+150; }
 // ImageBitmap (nie <img>): po nahratí do grafiky sa dá hneď uvoľniť cez close(), rozbalený <img> si prehliadač drží vo vlastnej pamäti.

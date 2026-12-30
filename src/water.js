@@ -204,7 +204,7 @@ function waterLinesInit(){
   // body sútokov (konce prítokov): tam sa prierezy zahustia – zníženie brehu v cudzom otvore by sa inak rozťahovalo pod neprerezaný terén
   WATER.joinPts=[]; for(const rec of WATER.lines) [0,rec.w.pts.length-1].forEach((i,k)=>{ if(!rec.free[k] && !rec.cont[k]) WATER.joinPts.push(rec.w.pts[i]); });
   // stromy v koryte sa nekreslia (buildTreesTile) – preč aj z kolíznej mriežky, inak auto v potoku naráža do neviditeľných kmeňov
-  if(W.treeGrid) for(const [k,L] of W.treeGrid.m) if(L.some(t=>waterInStream(t.x,t.z))) W.treeGrid.m.set(k, L.filter(t=>!waterInStream(t.x,t.z)));
+  if(W.treeGrid) for(const [k,L] of W.treeGrid.m) if(L.some(t=>waterInStream(t.x,t.z))) W.treeGrid.m.set(k, L.filter(t=>!waterInStream(t.x,t.z))); if(W.treeGrid) W.treeGrid.k=-1;
 }
 // bod v otvore koryta? (stromy by viseli nad vodou)
 function waterInStream(x,z,not,pad){

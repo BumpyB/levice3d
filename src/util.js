@@ -35,30 +35,35 @@ function rdp(pts, eps){
 function pointSegDist(px,pz,ax,az,bx,bz){
   const dx=bx-ax, dz=bz-az; const L2=dx*dx+dz*dz;
   let t=L2? ((px-ax)*dx+(pz-az)*dz)/L2 : 0; t=t<0?0:(t>1?1:t);
-  return Math.hypot(px-(ax+t*dx), pz-(az+t*dz));
+  const ex=px-(ax+t*dx), ez=pz-(az+t*dz); return Math.sqrt(ex*ex+ez*ez);      // nie Math.hypot: volá sa miliónkrát pri štarte a je niekoľkokrát pomalší
 }
 function segClosest(px,pz,ax,az,bx,bz){
   const dx=bx-ax, dz=bz-az; const L2=dx*dx+dz*dz;
   let t=L2? ((px-ax)*dx+(pz-az)*dz)/L2 : 0; t=t<0?0:(t>1?1:t);
-  return { x:ax+t*dx, z:az+t*dz, t, d:Math.hypot(px-(ax+t*dx), pz-(az+t*dz)) };
+  const x=ax+t*dx, z=az+t*dz; return { x, z, t, d:Math.sqrt((px-x)*(px-x)+(pz-z)*(pz-z)) };
 }
 // priestorový hash (mriežka) pre segmenty/polygóny. Kľúč bunky je číslo (nie reťazec „x,z“) – query sa volá miliónkrát pri štarte
 // (1,36 mil. stromov × cesty a budovy) a skladanie 9 reťazcov na dotaz stálo ~2,4 s načítania.
+const GRID_NONE=[];
 function makeGrid(cell){
-  return { cell, m:new Map(),
+  return { cell, m:new Map(), k:-1, o:null, n:0,
     key(x,z){ return (Math.floor(x/cell)+8192)*16384+Math.floor(z/cell)+8192; },   // bunky ±8 192 (pri 20 m ±164 km); kľúč < 2^28 – malé celé číslo V8 (rýchly hash)
     add(x,z,v){ const k=this.key(x,z);
-      let a=this.m.get(k); if(!a){a=[];this.m.set(k,a);} if(!a.includes(v)) a.push(v); },
+      let a=this.m.get(k); if(!a){a=[];this.m.set(k,a);} if(!a.includes(v)) a.push(v); this.k=-1; },
     query(x,z,out){
+      const k0=this.key(x,z), m=this.m; if(k0===this.k && out===this.o && out.gr===this && out.length===this.n) return out;      // ten istý štvorec ako naposledy (susedné body cesty, kroky) – pole je už naplnené
       out.length=0;
-      const k0=this.key(x,z), m=this.m;
       for(let i=-16384;i<=16384;i+=16384) for(let j=-1;j<=1;j++){
         const a=m.get(k0+i+j); if(a) for(const v of a) out.push(v);
       }
+      this.k=k0; this.o=out; this.n=out.length; out.gr=this;
       return out;
     },
+    // ako query, ale bez kopírovania a bez opakovaných záznamov: okolie bunky sa zloží raz a pamätá sa. Len pre mriežku, do ktorej sa už nepridáva
+    area(x,z){ const k0=this.key(x,z), A=this.ar||(this.ar=new Map()); let r=A.get(k0);
+      if(!r){ r=[]; for(let i=-16384;i<=16384;i+=16384) for(let j=-1;j<=1;j++){ const a=this.m.get(k0+i+j); if(a) r.push(...a); } r=r.length? [...new Set(r)] : GRID_NONE; A.set(k0,r); } return r; },
     // vyhodí záznamy s polohou (v.x, v.z) v obdĺžniku, pre ktoré test(v) platí – prejde len bunky obdĺžnika (čistiny okolo pamiatok)
-    removeIn(x0,x1,z0,z1,test){
+    removeIn(x0,x1,z0,z1,test){ this.k=-1;
       const i0=Math.floor(x0/cell), i1=Math.floor(x1/cell), j0=Math.floor(z0/cell), j1=Math.floor(z1/cell);
       for(let i=i0;i<=i1;i++) for(let j=j0;j<=j1;j++){ const a=this.m.get((i+8192)*16384+j+8192); if(!a) continue;
         for(let n=a.length-1;n>=0;n--) if(test(a[n])) a.splice(n,1); }
@@ -114,7 +119,7 @@ function hashStr(s){ let h=2166136261; for(let i=0;i<s.length;i++){ h^=s.charCod
    namerané na tomto zariadení. Krok často zamestná celé vlákno na sekundy, preto lišta dostane vopred cieľ aj odhad trvania a posúva ju
    kompozítor (len transform). Pribudne alebo ubudne bootYield: tabuľku zmerať znova (LDP.rec po načítaní), inak bude len o kúsok menej presná. */
 const LDP={ i:0, t0:0, pos:0, rec:[0], hid:false, el:null, 
-  T:[0,349,461,2597,2731,3013,11897,14432,14458,15535,15549,16061,16073,16571,16576,16821,16825,17054,17059,17281,17286,17571,17576,17816,17821,18026,18030,18270,18275,18445,18450,18639,18644,18820,18824,19816,19818,20259,21104,22836,22851,24278,26015,26103,26270,28291,32441,33910,34209,34823,35671,36288,36927,37083,37105,38909,38929,39269,39285,41184,41524,41606,44591,44604,44811,44825,44861,44880,45199,45214,45521,45538,45677,47973,48005,48590,48605,48611,50570,51057,51107] };
+  T:[0,466,897,3939,4148,4540,10438,12281,12306,13653,13660,14300,14315,14878,14881,15184,15187,15477,15480,15734,15740,16094,16097,16379,16382,16629,16632,16914,16919,17134,17140,17370,17375,17599,17603,18827,18829,19409,19618,21648,21673,23650,24152,24274,24317,27000,27896,29996,30095,31108,31250,32445,32558,32787,32830,35227,35255,35707,35731,38336,38533,38692,41383,41402,41695,41716,41768,41787,42249,42269,42780,42802,43013,46054,46093,46858,46878,46885,49173,49828,49961] };
 function ldpStart(){ LDP.el=document.getElementById('loadfill'); LDP.t0=performance.now(); LDP.hid=document.hidden;
   document.addEventListener('visibilitychange',()=>{ LDP.hid=true; });      // na pozadí prehliadač spomaľuje, také časy sa neukladajú
   try{ const t=JSON.parse(localStorage.getItem('levice3dNacitanie')); if(Array.isArray(t) && t.length>9 && t.every((v,i)=>Number.isFinite(v) && (!i || v>=t[i-1])) && t[t.length-1]>0) LDP.T=t; }catch(e){}
@@ -124,7 +129,7 @@ function ldpBar(p, ms){ LDP.pos=Math.max(LDP.pos,Math.min(.99,p)); LDP.el.style.
 // f = podiel práve bežiaceho kroku, ku ktorému má lišta dôjsť
 function ldpTo(f0, f1){ const T=LDP.T, n=T.length-1, a=T[Math.min(LDP.i,n)], d=T[Math.min(LDP.i+1,n)]-a; ldpBar((a+d*f1)/T[n],Math.max(150,d*(f1-f0)*ldpSpeed())); return d*ldpSpeed(); }
 // krok skončil, začína sa ďalší; pri dlhom najprv počká na snímku, aby sa pohyb lišty stihol spustiť
-async function ldpStep(){ LDP.i++; LDP.rec.push(Math.round(performance.now()-LDP.t0)); const ms=ldpTo(0,1); if(ms>250 && !document.hidden) await new Promise(r=>{ const t=setTimeout(r,60); requestAnimationFrame(()=>requestAnimationFrame(()=>{ clearTimeout(t); r(); })); }); else await new Promise(r=>setTimeout(r,0)); }
+async function ldpStep(){ LDP.i++; LDP.rec.push(Math.round(performance.now()-LDP.t0)); const ms=ldpTo(0,1); if(ms>250 && !document.hidden) await new Promise(r=>{ const t=setTimeout(r,60); requestAnimationFrame(()=>setTimeout(()=>{ clearTimeout(t); r(); },0)); }); else await new Promise(r=>setTimeout(r,0)); }
 function ldpDone(){ LDP.i++; LDP.rec.push(Math.round(performance.now()-LDP.t0)); LDP.el.style.transition='transform .15s'; LDP.el.style.transform='none'; if(!LDP.hid) try{ localStorage.setItem('levice3dNacitanie',JSON.stringify(LDP.rec)); }catch(e){} }
 
 // rozdelí spoločnú odpoveď na cesty a zvyšok
