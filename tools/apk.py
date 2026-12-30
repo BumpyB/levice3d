@@ -3,12 +3,12 @@
 
 Použitie:  python3 tools/apk.py [--install]      --install ju nahrá aj do telefónu pripojeného cez USB (ladenie USB musí byť zapnuté)
 
-Appka je tenký obal (android/java): WebView, ktorý hrá súbory hry z balíka. Hra sa nekopíruje do repozitára, len do dočasného priečinka.
+Appka je tenký obal (android/java): WebView, ktorý hrá súbory hry z balíka alebo novšie, ktoré si pred spustením stiahne z webu (Updater.java); novú APK treba len pri zmene obalu alebo videí. Hra sa nekopíruje do repozitára, len do dočasného priečinka.
 SDK:  ANDROID_HOME alebo ~/Android/Sdk; treba platforms/android-35, build-tools/35.0.1, na --install platform-tools.
 Kľúč: ~/Android/levice3d.keystore (vytvorí sa sám, heslo je vedľa v levice3d.pass). Telefón prijme novú verziu cez starú len s tým istým
       kľúčom – odlož si ho a nedávaj ho do repozitára.
 """
-import os, re, secrets, shutil, subprocess, sys, tempfile, time, zipfile
+import hashlib, os, re, secrets, shutil, subprocess, sys, tempfile, time, zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -50,12 +50,15 @@ def main():
         for s in re.findall(r'<script src="([^"]+)"', html):
             if s != 'app.js' and not (ROOT / s).exists():
                 sys.exit('Chýba skript ' + s)
+        # odtlačky ako v pages.yml: podľa nich appka spozná, ktoré súbory sú na webe novšie (Updater.java)
+        sha = lambda s: hashlib.sha1((A / s if s == 'app.js' else ROOT / s).read_bytes()).hexdigest()[:10]
+        html = re.sub(r'<script src="([^"?]+)"></script>', lambda m: f'<script src="{m[1]}?v={sha(m[1])}"></script>', html)
         (game / 'levice-3d.html').write_text(html, encoding='utf-8')
         shutil.copy(A / 'app.js', game)
         for d in ('src', 'lib', 'data', 'media'):
             shutil.copytree(ROOT / d, game / d)
         run(BT / 'aapt2', 'compile', '--dir', A / 'res', '-o', tmp / 'res.zip')
-        code = int(time.time() // 60 - 29000000)      # minúty: každé zostavenie má vyššie číslo
+        code = int(time.time() // 60 - 29000000)      # minúty: každé zostavenie má vyššie číslo; MainActivity z neho počíta čas zostavenia
         run(BT / 'aapt2', 'link', '-o', tmp / 'a.apk', '-I', JAR, '--manifest', A / 'AndroidManifest.xml', '-A', tmp / 'assets', '--min-sdk-version', '26', '--target-sdk-version', '35',
             '--version-code', code, '--version-name', time.strftime('%Y.%m.%d'), tmp / 'res.zip')
         (tmp / 'cls').mkdir(); (tmp / 'dex').mkdir()
