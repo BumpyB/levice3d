@@ -372,6 +372,7 @@ const look={ yaw:0, pitch:0, zoom:1, drag:false, idle:9 };
     if(FOOT.on){ if(state==='drive') footWheel(e.deltaY); return; }   // pešo koliesko prepína zbrane (onfoot.js)
     lookZoomBy(Math.exp(e.deltaY*.001)); },{ passive:false });
 })();
+const CAM_K=IS_TOUCH? .64 : 1;      // na malom displeji je kamera bližšie k vozidlu a pri rozjazde menej zaostáva
 function updateCamera(dt){
   const sp=Math.hypot(car.vx,car.vz);
   const dx=Math.cos(car.h), dz=Math.sin(car.h);
@@ -381,9 +382,9 @@ function updateCamera(dt){
     if(look.idle>1.1){ look.yaw=((look.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI;   // najkratšou cestou späť
       const kk=1-Math.exp(-dt*2.5); look.yaw-=look.yaw*kk; look.pitch-=look.pitch*kk; } }
   // poloha na guli okolo auta (bez rozhliadania presne za autom ako predtým)
-  const R=Math.hypot(dist,hgt)*look.zoom*hpkCam(), el=Math.max(.05,Math.min(1.35,Math.atan2(hgt,dist)+look.pitch)), ang=car.h+Math.PI+look.yaw;
+  const R=Math.hypot(dist,hgt)*look.zoom*Math.min(hpkCam(),CAM_K), el=Math.max(.05,Math.min(1.35,Math.atan2(hgt,dist)+look.pitch)), ang=car.h+Math.PI+look.yaw;
   const tx=car.x+Math.cos(ang)*R*Math.cos(el), ty=cy+R*Math.sin(el), tz=car.z+Math.sin(ang)*R*Math.cos(el);
-  const k= look.drag? 1-Math.pow(1e-6,dt) : 1-Math.pow(.0018,dt);   // pri rozhliadaní hneď, inak hladké dobiehanie
+  const k= look.drag? 1-Math.pow(1e-6,dt) : 1-Math.pow(IS_TOUCH? .0002 : .0018,dt);   // pri rozhliadaní hneď, inak hladké dobiehanie
   camPos.x+=(tx-camPos.x)*k; camPos.y+=(ty-camPos.y)*k; camPos.z+=(tz-camPos.z)*k;
   camPos.y=Math.max(camPos.y, groundH(camPos.x,camPos.z)+1.5);   // kamera sa nezaborí do kopca
   camera.position.copy(camPos);

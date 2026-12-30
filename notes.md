@@ -2631,3 +2631,6 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `data/terrain-fit.js` (286 kB, `tools/terrain_fit.js`): zmeny výšok uzlov po `roadTerrainShape` (mesto, okolie) a po `ruralBridgeEmbankments`. Hra ich pri štarte len pripočíta (`fitPrepare`, `fitApply` v `src/bridges.js`), `WORLD.shelves` má potom iba `hotove:true`.
 - `fitKey()` je odtlačok ciest, tratí, vôd, výšok a zdrojového kódu výpočtu; pri nezhode sa dáta nepoužijú, terén sa spočíta ako doteraz a do konzoly ide varovanie. Skúsené s pokazeným kľúčom. Rovnaký kľúč vyšiel na PC v zime aj v mobilnom zobrazení v lete; Safari a Firefox neskúšané (pri inom kľúči by sa hra len načítala pomalšie).
 - Voči presnému výpočtu je rozdiel najviac 0,5 cm v teréne aj vo výške vozovky (21 294 bodov). Načítanie v mobilnom zobrazení 15,9 → asi 14,2 s, so spomaleným procesorom 52 → 46 s.
+
+### 2026-12-30 – Claude Code (kamera na mobile bližšie)
+- `src/main.js`, `updateCamera`: na dotykových zariadeniach je kamera za vozidlom na 64 % vzdialenosti (`CAM_K`) a rýchlejšie dobieha. Platí pre autá a ostatné vozidlá s touto kamerou, nie pre lietadlá, vrtuľník, BVP, BMX, vlak a chôdzu. Na počítači sa nemení.
