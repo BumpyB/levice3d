@@ -2602,3 +2602,8 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 ### 2026-12-29 – Claude Code (neviditeľné bicykle cyklistov v Safari)
 - Príčina: `cycInstanced` (`src/cyclists.js`) nastavil `im.count=0` pred `setColorAt`, ktorý si podľa `count` vytvára pole farieb – vzniklo prázdne. Chrome kreslil všetky rámy načierno, Safari podľa hlásenia používateľa bicykel nekreslil (prázdny buffer atribútu). `count=0` je teraz až po farbách; platí pre každú `InstancedMesh` s `setColorAt`.
 - Overené v Chrome (GPU): pole má 90 hodnôt, lak má svoju farbu, iná `InstancedMesh` v scéne prázdne farby nemá. V Safari neoverené.
+
+### 2026-12-30 – Claude Code (vysielačka mimo Levíc hlási obec)
+- `src/police-radio.js`: `prdShot` platí všade, nielen v štvorci mesta – aj mimo Levíc príde po piatich výstreloch jedna hliadka a hlásenie (predtým tam pištoľ políciu neprivolala a BVP či Mi-8 ju privolali až po dlhšej streľbe, bez hlásenia). `prdPlace` mimo mesta: známe miesto → obec alebo jej časť (`prdVillage`, tabuľky `PRD_VIL` obce, `PRD_PART` časti a osady, názvy ako v `data/places.js`) → v chotári „pri“ najbližšej obci → pri Leviciach ulica alebo „na okraji Levíc“. Polomery obcí a niektoré tvary názvov osád sú odhad.
+- Nová obec v `data/places.js` potrebuje tvar v `PRD_VIL` alebo `PRD_PART` a nahrávku; vety „pri …“ berie `tools/vox_espeak.py` samo z `PRD_VIL`.
+- Nahraných 151 nových viet (OmniVoice, hlas `pol1`), všetky prešli kontrolou cez Whisper. Overené v hre (GPU): každá obec má správny text aj nahrávku, 5 výstrelov v 6 miestach mimo mesta privolá jednu hliadku, v Leviciach ostáva ulica. Výslovnosť posúdil len Whisper, nie človek.

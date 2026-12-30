@@ -1,5 +1,5 @@
 'use strict';
-// Levice 3D – policajná vysielačka: po piatich výstreloch v meste ohlási dispečer streľbu s miestom a vyrazí jedna hliadka
+// Levice 3D – policajná vysielačka: po piatich výstreloch ohlási dispečer streľbu s miestom a vyrazí jedna hliadka
 /* Hlásenie sa skladá z troch nahrávok (kto + kde + výzva), aby každá ulica nepotrebovala šesť vlastných viet. Po zmene textu alebo novej ulici
    treba nahrať chýbajúce kúsky (tools/voices_omni.py), inak ide len titulok. */
 const PRD = { n: 0, t: -1e9, SHOTS: 5, KEEP: 60e3, V: 'pol1', last: '' };      // KEEP: po minúte bez výstrelu sa počíta odznova
@@ -8,7 +8,7 @@ const PRD_WHO = [
   'Daký ďásko nám tu striela', 'Daký kárenko nám tu striela', 'Daký káresko nám tu striela', 'Daký špekulant nám tu striela', 'Daký beťár nám tu striela', 'Daký degeš nám tu striela', 'Daký dilino kár striela',
   'Neaký ďásko nám tu striela', 'Neaký kárenko nám tu striela', 'Neaký káresko nám tu striela', 'Neaký špekulant nám tu striela', 'Neaký beťár nám tu striela', 'Neaký degeš nám tu striela', 'Neaký dilino kár striela',
   'Akýsi ďásko nám tu striela', 'Akýsi kárenko nám tu striela', 'Akýsi káresko nám tu striela', 'Akýsi špekulant nám tu striela', 'Akýsi beťár nám tu striela', 'Akýsi degeš nám tu striela', 'Akýsi dilino kár striela'];
-const PRD_END = ['choďte to checknúť!'], PRD_ELSE = ['niekde v meste'];
+const PRD_END = ['choďte to checknúť!'], PRD_ELSE = ['niekde v meste', 'na okraji Levíc'];
 // známe miesta: [text, x, z, polomer]; stredy budov z OSM, polomery sú odhad
 const PRD_LM = [
   ['pri hrade', 100, -594, 110], ['pri vajci', 450, -233, 32], ['pri Atóme', 526, -125, 60], ['pri Deska bare', -349, -285, 60], ['na námestí', 514, -423, 55], ['pri Družbe', 568, -492, 42],
@@ -46,20 +46,53 @@ const PRD_ST = {
   'Vajanského': 'na Vajanského', 'Z. Nejedlého': 'na Nejedlého', 'Za nemocnicou': 'na ulici Za nemocnicou', 'Červenej armády': 'na Červenej armády', 'Čsl. armády': 'na Československej armády',
   'Ľ. Ivana': 'na Ivanovej', 'Ľ. Podjavorinskej': 'na Podjavorinskej', 'Ľ. Štúra': 'na Štúrovej', 'Š. Majora': 'na Majorovej'
 };
-// kde sa strieľa: známe miesto na dosah (vyhráva to, ku ktorému je hráč pomerne najbližšie), inak najbližšia pomenovaná ulica do 90 m
+// mimo mesta: obce a ich časti (názvy z data/places.js); v chotári medzi obcami sa predložka zmení na „pri“, to má nahraté len PRD_VIL
+const PRD_VIL = {
+  'Bajka': 'v Bajke', 'Bardoňovo': 'v Bardoňove', 'Beša': 'v Beši', 'Bory': 'v Boroch', 'Brhlovce': 'v Brhlovciach',
+  'Bátovce': 'v Bátovciach', 'Devičany': 'v Devičanoch', 'Dolná Seč': 'v Dolnej Seči', 'Dolný Pial': 'v Dolnom Piali', 'Drženice': 'v Drženiciach',
+  'Hontianska Vrbica': 'v Hontianskej Vrbici', 'Horná Seč': 'v Hornej Seči', 'Horný Pial': 'v Hornom Piali', 'Hronské Kosihy': 'v Hronských Kosihách', 'Hronské Kľačany': 'v Hronských Kľačanoch',
+  'Hronský Beňadik': 'v Hronskom Beňadiku', 'Iňa': 'v Ini', 'Jesenské': 'v Jesenskom', 'Jur nad Hronom': 'v Jure nad Hronom', 'Kalná nad Hronom': 'v Kalnej nad Hronom',
+  'Kozárovce': 'v Kozárovciach', 'Krškany': 'v Krškanoch', 'Kukučínov': 'v Kukučínove', 'Lok': 'v Loku', 'Malé Kozmálovce': 'v Malých Kozmálovciach',
+  'Malé Vozokany': 'v Malých Vozokanoch', 'Mýtne Ludany': 'v Mýtnych Ludanoch', 'Nemčiňany': 'v Nemčiňanoch', 'Nová Dedina': 'v Novej Dedine', 'Nový Tekov': 'v Novom Tekove',
+  'Ondrejovce': 'v Ondrejovciach', 'Podlužany': 'v Podlužanoch', 'Pukanec': 'v Pukanci', 'Rybník': 'v Rybníku', 'Starý Hrádok': 'v Starom Hrádku',
+  'Starý Tekov': 'v Starom Tekove', 'Tekovské Lužany': 'v Tekovských Lužanoch', 'Tekovské Nemce': 'v Tekovských Nemciach', 'Tekovský Hrádok': 'v Tekovskom Hrádku', 'Tlmače': 'v Tlmačoch',
+  'Turá': 'v Turej', 'Veľké Kozmálovce': 'vo Veľkých Kozmálovciach', 'Veľké Vozokany': 'vo Veľkých Vozokanoch', 'Veľký Ďur': 'vo Veľkom Ďure', 'Volkovce': 'vo Volkovciach',
+  'Vyšné nad Hronom': 'vo Vyšnom nad Hronom', 'Zbrojníky': 'v Zbrojníkoch', 'Čajkov': 'v Čajkove', 'Čaradice': 'v Čaradiciach', 'Čierne Kľačany': 'v Čiernych Kľačanoch',
+  'Čifáre': 'v Čifároch', 'Šarovce': 'v Šarovciach', 'Žemberovce': 'v Žemberovciach', 'Žemliare': 'v Žemliaroch'
+};
+const PRD_PART = {
+  'Deresľany': 'v Deresľanoch', 'Dobogov': 'v Dobogove', 'Géňa': 'v Géni', 'Jalakšová': 'v Jalakšovej', 'Kamenec': 'v Kamenci',
+  'Krížny vrch': 'na Krížnom vrchu', 'Kulantovo': 'v Kulantove', 'Ladislavov dvor': 'na Ladislavovom dvore', 'Liska': 'v Liske', 'Malé Krškany': 'v Malých Krškanoch',
+  'Malé Ondrejovce': 'v Malých Ondrejovciach', 'Malý Pesek': 'v Malom Peseku', 'Marušová': 'v Marušovej', 'Nová Osada': 'v Novej Osade', 'Olichov': 'v Olichove',
+  'Pežerňa': 'v Pežerni', 'Svätý Kríž': 'vo Svätom Kríži', 'Veselá': 'vo Veselej', 'Veľké Krškany': 'vo Veľkých Krškanoch', 'Veľké Ondrejovce': 'vo Veľkých Ondrejovciach',
+  'Vináre': 'vo Vinároch', 'Čudo': 'v Čude', 'Dolný Ďur': 'v Dolnom Ďure', 'Gondovo': 'v Gondove', 'Horný Ďur': 'v Hornom Ďure',
+  'Horša': 'v Horši', 'Kalinčiakovo': 'v Kalinčiakove', 'Kalnica': 'v Kalnici', 'Lipník': 'v Lipníku', 'Malá Baračka': 'na Malej Baračke',
+  'Malý Kiar': 'v Malom Kiari', 'Opatová': 'v Opatovej', 'Psiare': 'v Psiaroch', 'Tekovská Nová Ves': 'v Tekovskej Novej Vsi', 'Závada': 'v Závade',
+  'Čankov': 'v Čankove', 'Jákubie': 'v Jákubí', 'Kmeťovce': 'v Kmeťovciach', 'Nixbrod': 'v Nixbrode', 'Prílepy': 'v Prílepoch',
+  'Rohožnica': 'v Rohožnici', 'Zajačia dolina': 'v Zajačej doline'
+};
+let PRD_PL = null;
+// obec, v ktorej alebo pri ktorej je bod (x, z); polomery obcí sú odhad
+function prdVillage(x, z) {
+  if (!PRD_PL) { PRD_PL = []; for (const [lat, lon, name, , kind] of window.LEVICE_PLACES || []) { const p = project(lat, lon), t = PRD_VIL[name] || PRD_PART[name]; if (t || name === 'Levice') PRD_PL.push({ x: p.x, z: p.z, t, big: !!PRD_VIL[name] || !t, r: kind === 'town' ? 1300 : kind === 'village' ? 850 : kind === 'hamlet' ? 350 : 450 }); } }
+  let a = null, ak = 1, b = null, bd = 1e9; for (const P of PRD_PL) { const d = Math.hypot(x - P.x, z - P.z), k = d / P.r; if (P.t && k < ak) { ak = k; a = P; } if (P.big && d - P.r < bd) { bd = d - P.r; b = P; } }
+  return a ? a.t : b && b.t ? 'pri ' + b.t.replace(/^\S+ /, '') : null;      // null = okraj Levíc
+}
+// kde sa strieľa: v meste známe miesto na dosah (vyhráva to, ku ktorému je hráč pomerne najbližšie), inak najbližšia pomenovaná ulica do 90 m; mimo mesta obec
 function prdPlace(x, z) {
   let best = null, bk = 1; for (const L of PRD_LM) { const k = Math.hypot(x - L[1], z - L[2]) / L[3]; if (k < bk) { bk = k; best = L[0]; } } if (best) return best;
+  const out = !inCity(x, z); if (out) { const v = prdVillage(x, z); if (v) return v; }
   let bd = 90; for (const r of WORLD.roads) {
     const t = PRD_ST[r.name]; if (!t) continue; const bb = bboxOf(r, bd); if (x < bb[0] || x > bb[1] || z < bb[2] || z > bb[3]) continue;
     for (let i = 1; i < r.pts.length; i++) { const a = r.pts[i - 1], b = r.pts[i], d = pointSegDist(x, z, a.x, a.z, b.x, b.z); if (d < bd) { bd = d; best = t; } }
   }
-  return best || PRD_ELSE[0];
+  return best || PRD_ELSE[out ? 1 : 0];
 }
-// výstrel hráča (onfoot.js, aj z bicykla; BVP a vrtuľník cez armsAlarm). Vráti true, keď streľbu rieši vysielačka, teda v meste mimo misií
+// výstrel hráča (onfoot.js, aj z bicykla; BVP a vrtuľník cez armsAlarm). Vráti true, keď streľbu rieši vysielačka, teda všade mimo misií
 function prdShot() {
-  if (STO.on || ARMS.noAlarm || HIST_ON() || !inCity(car.x, car.z)) return false; if (POLICE.on || state !== 'drive') return true;
+  if (STO.on || ARMS.noAlarm || HIST_ON()) return false; if (POLICE.on || state !== 'drive') return true;
   const t = performance.now(); if (t - PRD.t > PRD.KEEP) PRD.n = 0; PRD.t = t; if (++PRD.n < PRD.SHOTS) return true;
-  PRD.n = 0; startPolice({ max: 1, crime: 'streľbu v meste', txt: 'Niekto nahlásil streľbu – ide po tebe hliadka. Ujdi jej' }); if (POLICE.on) prdCall(car.x, car.z); return true;
+  PRD.n = 0; startPolice({ max: 1, crime: inCity(car.x, car.z) ? 'streľbu v meste' : 'streľbu', txt: 'Niekto nahlásil streľbu – ide po tebe hliadka. Ujdi jej' }); if (POLICE.on) prdCall(car.x, car.z); return true;
 }
 async function prdCall(x, z) {
   let w; const L = PRD.last.split(' '); do w = pick(PRD_WHO); while (L.includes(w.split(' ')[0]) || L.includes(w.split(' ')[1]));   // iné prvé slovo aj iná nadávka než naposledy

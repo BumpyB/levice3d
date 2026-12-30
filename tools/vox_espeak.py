@@ -65,7 +65,7 @@ def lines():
     for n in ('VOX_POL','VOX_POLF','VOX_POLB','VOX_POLA'):
         for t in js_const('vox.js',n): [add('pol%d'%i,t) for i in range(3)]
     for t in js_const('vox.js','VOX_POLH'): add('pol2',t)
-    for t in js_const('police-radio.js','PRD_WHO')+js_const('police-radio.js','PRD_END')+js_const('police-radio.js','PRD_ELSE')+[q[0] for q in js_const('police-radio.js','PRD_LM')]+list(js_const('police-radio.js','PRD_ST').values()): add('pol1',t)      # hlásenie vysielačky po kúskoch
+    for t in js_const('police-radio.js','PRD_WHO')+js_const('police-radio.js','PRD_END')+js_const('police-radio.js','PRD_ELSE')+[q[0] for q in js_const('police-radio.js','PRD_LM')]+[t for n in ('PRD_ST','PRD_VIL','PRD_PART') for t in js_const('police-radio.js',n).values()]+['pri '+t.split(' ',1)[1] for t in js_const('police-radio.js','PRD_VIL').values()]: add('pol1',t)      # hlásenie vysielačky po kúskoch
     SAY=js_const('peds.js','SAY')
     for lang in SAY:
         for k in SAY[lang]:
