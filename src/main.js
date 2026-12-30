@@ -563,11 +563,11 @@ function dynResUpdate(ms){
   D.acc+=ms; D.n++; D.t+=ms/1000; D.cool-=ms/1000;
   if(D.t<2) return;
   const avg=D.acc/D.n, cpu=D.cpu/D.n; D.acc=D.n=D.t=D.cpu=0;
-  let to=D.cur;
+  let to=D.cur; const T=qualFps()===30? 33.3 : 16.7;      // pri strope 30 snímok je 33 ms v poriadku, nie dôvod znižovať rozlíšenie
   const lo=IS_TOUCH? Math.min(D.max,.75) : Math.max(.75,D.max*.6);   // mobil smie ísť až na 0,75 (pri pomere 1,5 by inak skončil na 0,9)
-  if(avg>20 && D.cur>lo && (IS_TOUCH || cpu<avg*.75)) {   // PC: keď brzdí procesor, nižšie rozlíšenie nepomôže a jeho zmena len sekne
+  if(avg>T*1.2 && D.cur>lo && (IS_TOUCH || cpu<avg*.75)) {   // PC: keď brzdí procesor, nižšie rozlíšenie nepomôže a jeho zmena len sekne
     to=Math.max(lo,D.cur-.125); D.cool=8; }
-  else if(avg<17.4 && D.cur<D.max && D.cool<=0){ to=Math.min(D.max,D.cur+.125); D.cool=10; }
+  else if(avg<T*1.045 && D.cur<D.max && D.cool<=0){ to=Math.min(D.max,D.cur+.125); D.cool=10; }
   if(to!==D.cur){ D.cur=to; renderer.setPixelRatio(to); renderer.setSize(innerWidth,innerHeight,false); }
 }
 // ?fps: počítadlo snímok a pomer pixelov hore v strede (meranie na mobile bez nástrojov vývojára)
@@ -585,6 +585,7 @@ let LOOP_T0=0;   // začiatok práce v tejto snímke
 // ďalšia snímka sa objedná hneď na začiatku: chyba v jednej snímke by inak hru natrvalo zmrazila
 function loop(tms){
   requestAnimationFrame(loop);
+  if(qualSkip(tms)) return;      // strop snímok na mobile (quality.js)
   try{ loopStep(tms); }catch(e){ loopFail(e); }
 }
 const LOOP_ERR=new Map();   // text chyby → počet; do konzoly len prvý výskyt, nech ju opakovaná chyba nezahltí

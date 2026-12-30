@@ -63,7 +63,7 @@ function mpCollide(){
   if(Math.hypot(car.x-MPH.px,car.z-MPH.pz)>8+Math.hypot(car.vx,car.vz)*.2) for(const R of MP.P.values()) R.solid=false;      // presunul som sa ja
   if(MPH.kx || MPH.kz){ car.vx+=MPH.kx; car.vz+=MPH.kz; MPH.kx=MPH.kz=0; }      // rana od iného hráča: tu, aby ju prevzala fyzika každého vozidla
   for(const R of MP.P.values()){
-    if(!R.near || !R.g || !R.has || R.pause || R.key==='vlak' || Math.abs(R.y-car.y)>2.5){ if(R.pause || !R.near) R.solid=false; continue; }
+    if(!R.near || !R.g || !R.has || R.pause || R.gone || R.key==='vlak' || Math.abs(R.y-car.y)>2.5){ if(R.pause || R.gone || !R.near) R.solid=false; continue; }
     if(Math.hypot(R.x-car.x,R.z-car.z)>30) { R.solid=true; continue; }
     const B=mphBoxes(R), M=mphMass(R);
     if(!R.solid){ if(!B.some(b=>P.some(([o,r])=>mphTouch(b,car.x+c*o,car.z+s*o,r+.4)))) R.solid=true; continue; }

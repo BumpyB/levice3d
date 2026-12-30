@@ -26,7 +26,7 @@ function mpSet(on){ MP.on=on; try{ localStorage.setItem('levice3dOnline',on? '1'
 function mpSync(){ document.getElementById('mpBox').style.display=MP.on? '' : 'none'; }      // prezývka vo výbere miesta len pri hre online
 
 /* ---------- spojenie ---------- */
-function mpWant(){ return MP.on && !!MP.url && (state==='drive' || state==='paused') && !STO.mode && !STO.on && !HIST.on; }
+function mpWant(){ return MP.on && !!MP.url && (state==='drive' || state==='paused' || state==='arrest') && !STO.mode && !STO.on && !HIST.on; }      // 'arrest' = zatknutie alebo nemocnica, spojenie ostáva
 function mpNoPause(){ return mpWant() && !MP.stop; }      // svet ostatných beží ďalej, preto sa hra online pozastaviť nedá
 function mpConnect(){
   let ws; try{ ws=new WebSocket(MP.url); }catch(e){ mpRetry(); return; }
@@ -150,7 +150,7 @@ function mpRemote(R, dt, now){
   _mpV.set(0,0,1).applyQuaternion(_mpQ); R.h=Math.atan2(_mpV.z,_mpV.x); R.has=true; const v=s[9], f=s[11], air=MP_AIR.has(s[1]), foot=s[1][0]==='@', d=far(R.x,R.z), lim=air? 9000 : foot? 450 : 1300;
   R.pause=!!(f&MP_F.pause); mpnApply(R,a,b,k); mphPredict(R,dt,now); if(d>lim){ if(R.g){ R.g.visible=false; if(R.A) R.A.g.visible=false; if(R.ex) R.ex.visible=false; } if(R.lab) R.lab.visible=false; return; }
   if(R.key!==s[1] || !R.g){ mpBuild(R,s[1]); }
-  R.g.visible=!(R.drv && s[1]==='vlak'); R.g.position.set(R.x,R.y,R.z); R.g.quaternion.copy(_mpQ); const st=R.pause? 0 : dt;
+  const gone=mpdGone(R,now,v); R.g.visible=!gone && !(R.drv && s[1]==='vlak'); R.g.position.set(R.x,R.y,R.z); R.g.quaternion.copy(_mpQ); const st=R.pause? 0 : dt;
   if(R.A){
     const A=R.A, w=f&MP_F.smg? 'smg' : f&MP_F.pistol? 'gun' : ''; if(w!==R.prop){ actDrop(A); if(w){ const o=actProp(w); actHold(A,o,1); } R.prop=w; }
     A.g.visible=true; A.x=R.x; A.y=R.y; A.z=R.z; A.h=R.h; A.sp=v; A.cr=f&MP_F.crouch? 1 : 0; A.mode=f&MPH_DOWN? 'lie' : v>.28? 'walk' : f&MP_F.aim? 'aim' : 'idle'; actStep(A,dt);
@@ -160,8 +160,8 @@ function mpRemote(R, dt, now){
   for(const o of R.gear) o.visible=!!(f&MP_F.gear);
   for(const [o,ax,w] of R.spin) o.rotation[ax]=(o.rotation[ax]+w*st)%(Math.PI*2);
   if(R.tail){ const on=bigNightOn(); R.tail.emissiveIntensity=f&MP_F.brake && Math.abs(v)>.3? 2.2 : .12+on*.8; }
-  if(R.ex){ const e=s[12]; R.ex.visible=!!e; if(e){ const p=a[12]||e, q=b && b[12]||e; R.ex.position.set(L(0,p,q)+R.sx,L(1,p,q)+R.sy,L(2,p,q)+R.sz); _mpQ.set(p[3],p[4],p[5],p[6]).normalize().slerp(_mpQ2.set(q[3],q[4],q[5],q[6]).normalize(),Math.min(1,k)); R.ex.quaternion.copy(_mpQ); } }
-  if(!R.lab) mpLabel(R); const dc=Math.hypot(d,R.y-camera.position.y), on=dc<(air? 4000 : 350); R.lab.visible=on;
+  if(R.ex){ const e=s[12]; R.ex.visible=!!e && !gone; if(e){ const p=a[12]||e, q=b && b[12]||e; R.ex.position.set(L(0,p,q)+R.sx,L(1,p,q)+R.sy,L(2,p,q)+R.sz); _mpQ.set(p[3],p[4],p[5],p[6]).normalize().slerp(_mpQ2.set(q[3],q[4],q[5],q[6]).normalize(),Math.min(1,k)); R.ex.quaternion.copy(_mpQ); } }
+  if(!R.lab) mpLabel(R); const dc=Math.hypot(d,R.y-camera.position.y), on=!gone && dc<(air? 4000 : 350); R.lab.visible=on;
   if(on){ const q=Math.max(.4,dc*.036*Math.tan(camera.fov*Math.PI/360)/.6); R.lab.scale.set(q*R.asp,q,1); R.lab.position.set(R.x,R.y+R.top+q*.6,R.z); R.lab.material.opacity=R.pause? .45 : 1; }
 }
 // volá loop pred dnUpdate

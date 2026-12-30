@@ -1235,6 +1235,7 @@
 
     #modeFoot .qualPick,
     #modeFoot .filmPick,
+    #modeFoot .fpsPick,
     #modeFoot .zimPick {
       display: flex;
       gap: 4px;
@@ -1247,6 +1248,22 @@
       display: flex;
       align-items: center;
       gap: 12px;
+    }
+
+    #modeFoot .noTouch {
+      font-style: normal;
+    }
+
+    body.touch #modeFoot .noTouch {
+      display: none;
+    }
+
+    body.touch #modeFoot {
+      column-gap: 12px;
+    }
+
+    body.touch #modeFoot .fo {
+      gap: 8px;
     }
 
     #modeFoot button:hover {
@@ -3889,7 +3906,8 @@
       </div>
       <div class="pickHint" id="modeHint">Postavy, firmy a udalosti v príbehu sú vymyslené</div>
       <div id="modeFoot">
-        <div class="fo">Kvalita obrazu<span class="qualPick"></span></div>
+        <div class="fo"><span>Kvalita<i class="noTouch"> obrazu</i></span><span class="qualPick"></span></div>
+        <div class="fo fpsLab">Hz<span class="fpsPick"></span></div>
         <div class="fo filmLab">Vzhľad<span class="filmPick"></span></div>
         <div class="fo">Obdobie<span class="zimPick"></span></div>
         <button type="button" id="credbtn">Autori a zdroje</button>
@@ -3930,6 +3948,7 @@
       <div id="placeCap"></div>
       <div class="card side menuR">
       <div class="opt"><div class="pickHint">Kvalita</div><div class="pick qualPick" id="qualPick"></div></div>
+      <div class="opt fpsLab"><div class="pickHint">Max. Hz</div><div class="pick fpsPick" id="fpsPick"></div></div>
       <div class="opt filmLab"><div class="pickHint">Vzhľad</div><div class="pick filmPick" id="filmPick"></div></div>
       <div class="opt"><div class="pickHint">Obdobie</div><div class="pick zimPick" id="zimPick"></div></div>
       <div class="spots">Žiadna trať, žiadne stopky – jazdi, kam chceš, po celom meste.<br>Po chodníkoch chodia chodci

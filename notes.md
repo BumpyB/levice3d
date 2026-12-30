@@ -2634,3 +2634,14 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 
 ### 2026-12-30 – Claude Code (kamera na mobile bližšie)
 - `src/main.js`, `updateCamera`: na dotykových zariadeniach je kamera za vozidlom na 64 % vzdialenosti (`CAM_K`) a rýchlejšie dobieha. Platí pre autá a ostatné vozidlá s touto kamerou, nie pre lietadlá, vrtuľník, BVP, BMX, vlak a chôdzu. Na počítači sa nemení.
+
+### 2026-12-30 – Claude Code (online: smrť vo vozidle)
+- `src/mp-damage.js`, `mpdDie`: keď iný hráč zničí vozidlo s hráčom vnútri, nasleduje výbuch, horiaci vrak, obrazovka „Zahynul si“ a návrat pri nemocnici s opraveným vozidlom (vrtuľník na heliporte, ukradnuté auto sa zmení na vlastné). Predtým len „Pokračuješ s novým“ na najbližšej ceste. Mimo online a v misiách (`vehWrecked`) sa nič nemení, MiG a L-39 majú ďalej vlastnú haváriu.
+- Ostatní hráči vidia na mieste vrak a model zničeného hráča je skrytý (`mpdRemoteWreck`, `mpdGone`), kým neohlási návrat – nový druh správy 6 v položkách poškodenia. Server ju len prepúšťa a staršia verzia ju ignoruje, preto sa `MP_VER` nemenilo a server netreba nasadiť.
+- `mpWant` (`src/multiplayer.js`): spojenie ostáva aj pri `state==='arrest'`; predtým sa hráč pri zatknutí a v nemocnici odpojil. Päťsekundová ochrana plynie až od návratu do hry.
+- Overené dvoma hráčmi na lokálnom serveri (GPU): M5, BVP, Mi-8, BMX, pešo. Neoverené: telefón, ukradnuté auto, zatknutie online.
+
+### 2026-12-30 – Claude Code (mobil: strop snímok, zohrievanie)
+- `qualFps()` (`src/quality.js`) a `loop()` (`src/main.js`): na dotykových zariadeniach kreslí hra pri nízkej a strednej kvalite najviac 30 snímok za sekundu, pri vysokej okolo 60. Predtým bez stropu, na 120 Hz displeji až 120. Počítač bez zmeny. Hranice v `dynResUpdate` sa riadia stropom, inak by 33 ms na snímku znižovalo rozlíšenie.
+- Merané v emulácii mobilu (GTX 1060, 60 Hz): stredná 60 → 29 snímok/s, práca JS 586 → 395 ms za sekundu, rozlíšenie ostalo, auto prejde za 6 s rovnakú dráhu pri 30 aj 60 (118 a 119 m). Teplota a batéria na telefóne neoverené; `?fps` ukáže počet snímok.
+- Voľba „Max. Hz“ 30 / 60 / 120 v menu (`.fpsPick`, `qualFpsSet`, `localStorage` `levice3dSnimky`), len na dotykových zariadeniach; kým si hráč nevyberie, strop je podľa kvality. 120 = bez stropu. Snímky vynecháva `qualSkip` podľa termínov, overené výpočtom pre displeje 60–165 Hz.

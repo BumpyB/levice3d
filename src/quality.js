@@ -20,6 +20,15 @@ function qual(){
   if(!QUAL.key){ let k=null; try{ k=localStorage.getItem('levice3dKvalita'); }catch(e){} QUAL.key= k && qualLevels()[k]? k : IS_TOUCH? (navigator.deviceMemory<=4? 'low' : 'mid') : 'high'; }   // telefón s najviac 4 GB pamäte začína na nízkej
   return qualLevels()[QUAL.key];
 }
+// mobil: strop snímok za sekundu, inak sa telefón zohrieva; 0 = bez stropu (počítač a voľba 120 – kreslí sa toľko, koľko dá displej)
+// kým si hráč nevyberie (levice3dSnimky), platí 30 pri nízkej a strednej kvalite a 60 pri vysokej
+const QFPS={ set:undefined, due:0 };
+function qualFpsPick(){ if(QFPS.set===undefined){ let v=0; try{ v=+localStorage.getItem('levice3dSnimky'); }catch(e){} QFPS.set=[30,60,120].includes(v)? v : 0; } return QFPS.set||(qual(),QUAL.key==='high'? 60 : 30); }
+function qualFps(){ const v=IS_TOUCH? qualFpsPick() : 0; return v===120? 0 : v; }
+// volá loop(): má sa táto snímka displeja vynechať? Termíny idú za sebou, preto priemer sedí aj na displeji s 90 alebo 144 Hz
+function qualSkip(t){ const c=qualFps(); if(!c) return false; const g=980/c; if(t<QFPS.due-2) { if(QFPS.due-t<g*2) return true; } QFPS.due= t-QFPS.due>g? t+g : QFPS.due+g; if(QFPS.due-t>g*2) QFPS.due=t+g; return false; }
+function qualFpsSync(){ const v=qualFpsPick(); for(const b of document.querySelectorAll('.fpsPick button')) b.classList.toggle('sel',+b.dataset.n===v); }
+function qualFpsSet(v){ QFPS.set=v; try{ localStorage.setItem('levice3dSnimky',v); }catch(e){} qualFpsSync(); }
 function qualFull(air){ return air? (IS_TOUCH? 700 : 2500) : qual().full||Infinity; }   // TILES.R_FULL v lietadle a na zemi
 function qualFogBase(){ if(scene.fog){ scene.fog.far=qual().fog; scene.fog.near=qual().fog*260/950; } }   // hmla na zemi (v lietadle ju riadi jetUpdate)
 function qualApply(){
@@ -34,6 +43,7 @@ function qualApply(){
 function qualSet(k){
   if(!qualLevels()[k]) return; QUAL.key=k; try{ localStorage.setItem('levice3dKvalita',k); }catch(e){}
   qualApply(); for(const bt of document.querySelectorAll('.qualPick button')) bt.classList.toggle('sel', bt.dataset.q===k);
+  qualFpsSync();
 }
 function qualNext(){ const i=QUAL_NAMES.findIndex(q=>q[0]===QUAL.key); qualSet(QUAL_NAMES[(i+1)%QUAL_NAMES.length][0]); }
 function buildQualPick(){   // tlačidlá sú v hlavnom menu aj pri výbere miesta
@@ -41,4 +51,8 @@ function buildQualPick(){   // tlačidlá sú v hlavnom menu aj pri výbere mies
     box.innerHTML='';
     for(const [k,label,info] of QUAL_NAMES){ const bt=document.createElement('button'); bt.type='button'; bt.dataset.q=k; bt.title=info; bt.innerHTML='<b>'+label+'</b>';
       bt.addEventListener('click',e=>{ e.stopPropagation(); qualSet(k); }); if(k===QUAL.key) bt.classList.add('sel'); box.appendChild(bt); } }
+  for(const box of document.querySelectorAll('.fpsPick')){ box.innerHTML='';
+    if(!IS_TOUCH){ box.closest('.fpsLab').style.display='none'; continue; }      // počítač strop nemá
+    for(const v of [30,60,120]){ const bt=document.createElement('button'); bt.type='button'; bt.dataset.n=v; bt.innerHTML='<b>'+v+'</b>'; bt.addEventListener('click',e=>{ e.stopPropagation(); qualFpsSet(v); }); box.appendChild(bt); } }
+  qualFpsSync();
 }

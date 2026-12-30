@@ -3,7 +3,7 @@
 /* Zásah vyhodnotí strelec podľa toho, čo vidí, a pošle zasiahnutému silu; výdrž si odpočíta zasiahnutý (pancier pozná len on) a zničenie oznámi všetkým.
    Hráč je preto medzi cieľmi zbraní (ARMS.targets), v zozname cieľov rakiet MiGu (jet-lock.js) aj kanóna (missions.js).
    Položka ide medzi položkami premávky, server ju len prepustí a staršia verzia hry ju nepozná (nedá sa v nej nikoho zničiť ani byť zničený):
-   [id, 1, 8, x, z, komu (0 = všetkým), druh, hodnota] · druh: 1 zásah (sila ako pri strelách, 1 = pištoľ), 2 zameral som ťa, 3 letí na teba raketa (vzdialenosť), 4 som zničený (hodnota = kto ma dostal), 5 vypúšťam klamné ciele */
+   [id, 1, 8, x, z, komu (0 = všetkým), druh, hodnota] · druh: 1 zásah (sila ako pri strelách, 1 = pištoľ), 2 zameral som ťa, 3 letí na teba raketa (vzdialenosť), 4 som zničený (hodnota = kto ma dostal), 5 vypúšťam klamné ciele, 6 som späť po zničení */
 const MPD={ q:[], live:[], add:new Map(), seen:new Map(), seq:0, safe:0, key:'', liveT:0, lockT:-1e9, lockSay:-1e9, misT:-1e9, misSay:-1e9, hitSay:0 };
 const MPD_ID=7e11, MPD_KEEP=500, MPD_SAFE=5000, MPD_CAR=6.5, MPD_FOOT=22, MPD_JET=2.2;      // sila 1 uberie autu 6,5 %, postave 22 %; MPD_JET = pancier lietadla. Všetko je odhad kvôli hrateľnosti
 const _mdP=new THREE.Vector3();
@@ -19,9 +19,10 @@ function mpdShape(T, key){
 }
 // volá mpUpdate po posunutí ostatných hráčov
 function mpdUpdate(dt, now){
+  if(arrestBusy) MPD.safe=now+MPD_SAFE;      // ochrana plynie až od návratu z nemocnice alebo od polície
   const k=mpVehKey(); if(k!==MPD.key){ if(MPD.key){ VHP.hp=100; vehHpHud(); } MPD.key=k; }      // iné vozidlo má plnú výdrž
   for(const R of MP.P.values()){
-    const T=R.tg||mpdTarget(R), key=R.pn && R.pn[1]; ARMS.targets.add(T); T.off=!R.has || !key || R.pause || key==='vlak' || now-(R.deadT||-1e9)<3000; if(T.off) continue;
+    const T=R.tg||mpdTarget(R), key=R.pn && R.pn[1]; ARMS.targets.add(T); T.off=!R.has || !key || R.pause || R.gone || key==='vlak' || now-(R.deadT||-1e9)<3000; if(T.off) continue;
     if(T.key!==key) mpdShape(T,key); T.x=R.x; T.y=R.y+T.dy; T.z=R.z; T.h=R.h; T.v.set(R.vx||0,R.vy||0,R.vz||0); }
   if(now-MPD.liveT>250){ MPD.liveT=now; MPD.live.length=0;      // priebežné výstrahy pre toho, koho mám zameraného
     const L=JET_LOCK; if(JET.on && L.locked && L.T && L.T.kind==='mp') mpdLive(2,L.T.o.R,1);
@@ -63,9 +64,10 @@ function mpdRecv(R, q){
   if(kind===1 && q[5]) mpdHurt(R,Math.max(0,Math.min(400,v)),now);
   else if(kind===2 && q[5]){ MPD.lockT=now; if(!JET.on && state==='drive' && now-MPD.lockSay>6000){ MPD.lockSay=now; showMsg(R.name+' ťa má zameraného',1600); } }
   else if(kind===3 && q[5]){ MPD.misT=now; if(!JET.on && state==='drive' && now-MPD.misSay>5000){ MPD.misSay=now; showMsg('Letí na teba raketa',1600); jetWarnTone([1700,1700,1700],.07,.06); } }
-  else if(kind===4){ R.deadT=now; if(R.g && R.g.visible) footBoomFx(_mdP.set(R.x,R.y+1,R.z),1); for(const M of JET_MIS.list) if(M.on && M.tgt && M.tgt.kind==='mp' && M.tgt.o.R===R) M.tgt=null;
+  else if(kind===4){ R.deadT=now; if(R.g && R.g.visible) footBoomFx(_mdP.set(R.x,R.y+1,R.z),1); mpdRemoteWreck(R); for(const M of JET_MIS.list) if(M.on && M.tgt && M.tgt.kind==='mp' && M.tgt.o.R===R) M.tgt=null;
     const K=MP.P.get(v); if(state==='drive') showMsg(v===MP.id? 'Dostal si hráča '+R.name : K? K.name+' → '+R.name : R.name+' je mimo hry',2200); }
   else if(kind===5) mpdDecoy(R);
+  else if(kind===6) R.deadP=null;
 }
 // meno ide aj do obrazovky po zastrelení, ktorá je v HTML – preto bez značiek
 function mpdHurt(R, dmg, now){
@@ -73,7 +75,27 @@ function mpdHurt(R, dmg, now){
   if(FOOT.on){ if(FOOT.dead) return; const d=dmg*MPD_FOOT; if(FOOT.hp-d<=0) mpdDown(R,now); footHurt(d,who); return; }
   if(JET.on){ if(JET.crashT>0 || (typeof BOOM!=='undefined' && BOOM.on)) return; VHP.hp-=dmg*MPD_CAR/MPD_JET; VHP.t=0; vehHpHud(); armsFlash(JET.pos.x,JET.pos.y,JET.pos.z,2,.08);
     if(VHP.hp<=0){ mpdDown(R,now+3500); VHP.hp=100; vehHpHud(); const m='Zostrelil ťa '+who; if(JET.type==='l39') l39Crash(m); else jetCrash(m); } return; }
-  const d=dmg*MPD_CAR/(CAR.phys && CAR.phys.armor||1); if(VHP.hp-d<=0) mpdDown(R,now); vehHurt(d,who);
+  const d=dmg*MPD_CAR/(CAR.phys && CAR.phys.armor||1); if(VHP.hp-d<=0){ mpdDown(R,now); mpdDie(who); } else vehHurt(d,who);
+}
+// zničené vozidlo s hráčom vnútri: výbuch a horiaci vrak, potom nemocnica ako po zastrelení pešo (footDie) a výbuchu benzínky (fuelExplode)
+async function mpdDie(who){
+  if(arrestBusy) return; arrestBusy=true; hornOff(); if(RACE.phase!=='off') raceStop('');      // skôr než state='arrest', inak by preteky hlásili zatknutie
+  state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0; VHP.hp=100; vehHpHud(); if(BMX.s) BMX.s=0;
+  footBoomFx(new THREE.Vector3(car.x,car.y+1,car.z),carKey==='mi8'? 1.6 : 1.2); look.shake=1; showMsg('Vozidlo ti zničil '+who,2400);
+  const G=carGroup, X=CAR.extra||[]; let W=null; if(!MP_AIR.has(mpVehKey()) && carKey!=='bmx'){ (CAR.mesh||updateCarMesh)(.016); W=rescueWreck([G,...X],{ x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW },1); if(W) W.burn=.6; }
+  G.visible=false; for(const o of X) o.visible=false;
+  const burn=setInterval(()=>{ if(W && RESCUE.wrecks.includes(W)) rescueWreckStep(W,.033); },33);      // updateRescue mimo jazdy vraky nehýbe
+  await new Promise(r=>setTimeout(r,2600)); clearInterval(burn); stopPolice();
+  await arrestScene('dead','Zahynul si','Vozidlo ti zničil '+who+'.<br>Záchranka ťa odviezla do nemocnice…',3200);
+  G.visible=true; for(const o of X) o.visible=true; footMenuReset(); phantomHospitalRelease(); if(CAR.reset) CAR.reset();      // ukradnuté auto zhorelo – späť vlastné; vrtuľník stojí na heliporte nemocnice, nie na ceste
+  await arrestScene('s3','Nemocnica Levice','Prebral si sa v <b>nemocnici</b> – lekári ťa zošili.<br>Vozidlo máš opravené, počítadlo obetí je vynulované.',3800);
+  document.getElementById('arrest').className=''; state='drive'; arrestBusy=false; mpdSay(6,0,1); showMsg('Jazdíme ďalej – od nemocnice',2500);
+}
+// zničené vozidlo iného hráča: ostane po ňom horiaci vrak, jeho model sa skryje, kým sa hráč nepreberie inde (volá mpRemote)
+function mpdGone(R, now, v){ return R.gone=!!R.deadP && now-R.deadT<15000 && R.key===R.deadP.key && Math.abs(v)<1 && Math.hypot(R.x-R.deadP.x,R.z-R.deadP.z)<6; }
+function mpdRemoteWreck(R){
+  R.deadP=null; const T=R.tg; if(!R.g || !R.key || R.key[0]==='@' || R.key==='mig' || R.key==='l39' || R.key==='vlak') return; R.deadP={ key:R.key, x:R.x, z:R.z };
+  if(!T || R.air || R.key==='bmx' || !R.g.visible) return; const W=rescueWreck(R.ex? [R.g,R.ex] : [R.g],{ x:R.x, z:R.z, y:R.y, h:R.h, hl:T.hl, hw:T.hw },1); if(W) W.burn=.6;
 }
 function mpdDown(R, now){ MPD.safe=now+MPD_SAFE; mpdSay(4,0,R.id); }      // po zničení je hráč chvíľu nezraniteľný, aby ho nikto nestrieľal na mieste návratu
 // výstrahy v kabíne (volá jetWarnings)
