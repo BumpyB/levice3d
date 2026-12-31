@@ -238,14 +238,15 @@ function busShelterRows(rows, padU, padV){
     const len=r.len, h=Math.atan2(r.uz,r.ux), nx=-r.uz, nz=r.ux, g=groundH(r.cx,r.cz), n=Math.max(1,Math.floor(len/5));
     parts.plat.push([r.cx,g+.09,r.cz,2.6,.18,len,h]);
     for(let k=0;k<=n;k++){ const u=-len/2+k*(len/n), x=r.cx+r.ux*u, z=r.cz+r.uz*u, gy=groundH(x,z);
-      parts.col.push([x,gy+1.85,z,.28,3.7,.28,h]); parts.beam.push([x,gy+3.75,z,4.4,.22,.18,h]); }
-    parts.beam.push([r.cx,g+3.62,r.cz,.2,.25,len,h]);
-    parts.roof.push([r.cx,g+3.92,r.cz,4.6,.12,len+.6,h]);
+      parts.col.push([x,gy+1.85,z,.28,3.7,.28,h]); parts.beam.push([x,gy+3.75,z,4.4,.22,.18,h]);
+      const w=len/n, u0=k? -w/2 : -.3, u1=k<n? w/2 : .3, m=(u0+u1)/2, X=x+r.ux*m, Z=z+r.uz*m; parts.beam.push([X,g+3.62,Z,.2,.25,u1-u0,h]); parts.roof.push([X,g+3.92,Z,4.6,.12,u1-u0,h]);      // strecha po poliach, každé padá so svojím stĺpom (topple.js)
+      tplShape([artBarrier(x,z,.3,.3,h,'as-stlp'+Math.round(x)+'_'+Math.round(z),gy+3.9)],x,z,4,r.ux,r.uz,u0-.02,u1+.02,2.5); }
   }
-  const mk=(list,mat)=>{ if(!list.length) return; const IM=new THREE.InstancedMesh(new THREE.BoxGeometry(1,1,1),mat,list.length);
+  const mk=(list,mat)=>{ if(!list.length) return; const G=[];      // zlúčená sieť, nie inštancie: z nich sa nedá vystrihnúť spadnuté pole
     const m=new THREE.Matrix4(), q=new THREE.Quaternion(), e=new THREE.Euler(), v=new THREE.Vector3(), sc=new THREE.Vector3();
-    list.forEach(([x,y,z,a,b,d,h],i)=>{ e.set(0,Math.PI/2-h,0); q.setFromEuler(e); v.set(x,y,z); sc.set(a,b,d); m.compose(v,q,sc); IM.setMatrixAt(i,m); });
-    IM.castShadow=true; IM.receiveShadow=true; scene.add(IM); };
+    list.forEach(([x,y,z,a,b,d,h],i)=>{ e.set(0,Math.PI/2-h,0); q.setFromEuler(e); v.set(x,y,z); sc.set(a,b,d); m.compose(v,q,sc); G.push(new THREE.BoxGeometry(1,1,1).toNonIndexed().applyMatrix4(m)); });
+    const geo=new THREE.BufferGeometry(); for(const k of ['position','normal','uv']){ const n=G[0].attributes[k].itemSize, a=new Float32Array(G.length*36*n); G.forEach((g,i)=>a.set(g.attributes[k].array,i*36*n)); geo.setAttribute(k,new THREE.BufferAttribute(a,n)); }
+    const M=new THREE.Mesh(geo,mat); M.castShadow=true; M.receiveShadow=true; scene.add(M); };
   // tyrkysový lem strechy po dlhých stranách
   const edge=[]; for(const [x,y,z,a,b,d,h] of parts.roof){ const ex=-Math.sin(h), ez=Math.cos(h);
     for(const sd of [-1,1]) edge.push([x+ex*sd*a/2,y-.05,z+ez*sd*a/2,.12,.3,d,h]); }

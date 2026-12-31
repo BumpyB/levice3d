@@ -2673,3 +2673,13 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `EngineProc` v `src/audio.js` pozná správu `off`: tichý generátor nepočíta. Slučky prímestského autobusu a kamióna menia tón cez `pbyDop`. Mestské autobusy sú elektrické, počuť len pneumatiky.
 - Overené (GPU, lokálny server, nahratý výstup): NPC auto, prejazd druhého hráča v M5, tri vozidlá naraz, MiG, Bf 109 a Mi-8 hráčov (polohy podstrčené testom), pomer tónu pred a po míňaní 1,79 (výpočet 1,82), mobilná emulácia, ticho v pauze a pri stlmení; réžia 0,006 ms na snímku.
 - **Zostáva:** posúdenie sluchom (hlasitosti sú odhad), skutočný telefón, zmena tónu kamióna v hre, sirény hráčov online (ich zapnutie sa neposiela), policajné MiGy na tichu.
+
+### 2026-12-31 – Claude Code (diery po strelách, prístrešky, benzínky, MiGy, silvester)
+- **Diery po strelách:** `rubHit` → `rubShotHole` (`src/ruins.js`): od sily 15 vyrazí kus steny (`rubChip`), od 40 dieru, nízko nad zemou prechodnú (`rubBite`). Rakety MiG-29 a L-39 budovy predtým neničili, teraz majú silu `JET_MIS_DMG`. Online je to typ záznamu 3 v `MPR.log` (`src/mp-ruins.js`), `MP_VER` ani server sa nemenili.
+- **Prístrešky a stĺpy:** `tplShape` (`src/topple.js`) pre pergoly, brány a stĺpy na Námestí hrdinov, čakárne AS Levice a SES (`busShelterRows`) a plechové búdky (`plechBuda`).
+- **Benzínky:** výbuch z každej zbrane aj po náraze auta po 1,5 s zloží prístrešok a stojany (`fuelDropPlan` → `fuelDrop`). Stanica je položka v `TPL.L` s `T.fuel`, online teda ide ako zvalený totem. Predajňa a cenník ostávajú, v misiách sa nerúca nič. Spadnutou strechou sa dá prejsť.
+- **MiGy pri 5 hviezdach** (`src/wanted.js`): dlhšie dávky z menšej vzdialenosti, menší rozptyl, kratšia prestávka medzi náletmi, nižšia škoda na zásah.
+- **Silvester:** nový `src/silvester.js`, háčiky v `jetBoomStart`, `armsFire`/`armsUpdate`/`armsTest`, `l39GunUpdate`, raketách MiG, `footShoot` a `footImpact`. Je to len obraz a zvuk. Strela do neba sa po 180 m rozprskne, ale letí ďalej. Na mobile 4 000 iskier, inak 18 000.
+- **Načítavacie videá** (`tools/loadclips.js`, `media/*.mp4`) nahraté nanovo; v naháňačke uteká 4nuly A3 a ide aj policajné BVP.
+- Overené (GPU): pád prístrešku na všetkých 17 staniciach (3–29 ms), výbuch kanónom BVP, raketou a kanónom MiG-29, guľometom a raketami Mi-8 a nárazom auta, zhodný zoznam škôd u dvoch hráčov a u neskôr pripojeného v mobilnej emulácii, ohňostroj cez deň aj v noci, pištoľ do neba, vypnutie `?silvester=0`, obe videá sa v prehliadači prehrajú.
+- **Zostáva:** skutočný telefón, zvuky ohňostroja posúdiť sluchom, streľba MiGov po znížení škody, pád prístreškov v SES a v Kľačanoch na pohľad.

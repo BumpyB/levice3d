@@ -58,15 +58,16 @@ function inPage(){
           const T=makeTrain('861',trainConsist('861'),R,s-150-22*4-62); T.v=20; T.ns=99; TRAINS.moving.push(T); W.T=T; W.s0=s-150-58; },
       frame(k){ const c=W.T.cars[0], h=W.h, g=W.p.y===undefined? groundH(W.p.x,W.p.z) : W.p.y, sx=W.p.x-Math.sin(h)*13+Math.cos(h)*20, sz=W.p.z+Math.cos(h)*13+Math.sin(h)*20;
         const f=Math.min(1,k*1.0), tx=lerp(W.p.x-Math.cos(h)*70,W.p.x-Math.cos(h)*5,f), tz=lerp(W.p.z-Math.sin(h)*70,W.p.z-Math.sin(h)*5,f); cam(sx,g+3.4,sz,tx,g+2.2,tz); } },
-    nahanacka:{ time:DN.T*.61, at:[850,-1100], init(){ const L=r=>r.pts.reduce((s,p,i)=>i? s+Math.hypot(p.x-r.pts[i-1].x,p.z-r.pts[i-1].z) : 0,0);
+    // uteká 4nuly A3, za ním dve hliadky, policajné BVP a vrtuľník
+    nahanacka:{ time:DN.T*.592, at:[850,-1100], init(){ const L=r=>r.pts.reduce((s,p,i)=>i? s+Math.hypot(p.x-r.pts[i-1].x,p.z-r.pts[i-1].z) : 0,0);
           const r=WORLD.roads.filter(r=>r.name==='Družstevnícka').sort((a,b)=>L(b)-L(a))[0]; W.r=r.pts; W.off=roadLane(r); W.K=[0,1].map(i=>policeUnitKit(i)); for(const K of W.K){ policeGlow(K); K.group.visible=true; }
-          carGroup.visible=true; if(CAR.extra) for(const o of CAR.extra) o.visible=true; heliEnsureModel(); HELI.air=true; HELI.group.visible=true; W.heli={ x:HELI.x, y:HELI.y, z:HELI.z, h:HELI.h }; DEV.x=r.pts[0].x; DEV.z=r.pts[0].z; },
-      put(g,s){ const p=along(W.r,s), x=p.x-Math.sin(p.h)*W.off, z=p.z+Math.cos(p.h)*W.off, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y; g.position.set(x,y,z); g.rotation.set(0,Math.PI/2-p.h,0); return { x, y, z, h:p.h }; },
-      frame(k,t){ const s=70+t*21, A=this.put(carGroup,s); W.K.forEach((K,i)=>{ this.put(K.group,s-11-i*10+k*3); for(const w of K.wheels) w.rotation.x+=21/.32*DT; policeBeacons(K); });
+          W.car=stoCarKit('nula'); W.car.g.visible=true; W.B=bvpModel(); scene.add(W.B.g); W.B.g.visible=true; W.off2=[0,0]; heliEnsureModel(); HELI.air=true; HELI.group.visible=true; W.heli={ x:HELI.x, y:HELI.y, z:HELI.z, h:HELI.h }; DEV.x=r.pts[0].x; DEV.z=r.pts[0].z; },
+      put(g,s,o=0){ const p=along(W.r,s), q=W.off+o, x=p.x-Math.sin(p.h)*q, z=p.z+Math.cos(p.h)*q, y=surfaceH(x,z,groundH(x,z)).h+ROAD_Y; g.position.set(x,y,z); g.rotation.set(0,Math.PI/2-p.h,0); return { x, y, z, h:p.h }; },
+      frame(k,t){ const s=70+t*21, A=this.put(W.car.g,s); for(const w of W.car.wheels) w.rotation.x+=21/W.car.wr*DT; this.put(W.B.g,s-17+k*5,-2*W.off-.5); W.off2[0]+=21*DT; W.off2[1]+=21*DT; bvpTracks(W.B,W.off2); W.K.forEach((K,i)=>{ this.put(K.group,s-11-i*10+k*3); for(const w of K.wheels) w.rotation.x+=21/.32*DT; policeBeacons(K); });
         const H=HELI, bx=A.x-Math.cos(A.h)*34+Math.sin(A.h)*4, bz=A.z-Math.sin(A.h)*34-Math.cos(A.h)*4; Object.assign(H,{ x:bx, z:bz, y:A.y+19, h:A.h, dist:999 });
         H.group.position.set(bx,H.y,bz); H.group.rotation.set(.12,Math.PI/2-A.h,0,'YXZ'); H.rotor.rotation.y+=30*DT; H.tail.rotation.x+=50*DT;
-        const c=along(W.r,s+lerp(12,8.5,k)); cam(c.x+Math.sin(c.h)*lerp(1.5,.5,k),A.y+lerp(1.6,2.4,k),c.z-Math.cos(c.h)*lerp(1.5,.5,k),A.x-Math.cos(A.h)*14,A.y+3.6,A.z-Math.sin(A.h)*14); },
-      end(){ carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; for(const K of W.K) K.group.visible=false; HELI.air=false; Object.assign(HELI,W.heli); HELI.group.position.set(HELI.x,HELI.y,HELI.z); HELI.group.rotation.set(0,Math.PI/2-HELI.h,0); } },
+        const c=along(W.r,s+lerp(12,8.5,k)); cam(c.x+Math.sin(c.h)*lerp(6,4,k),A.y+lerp(2.2,2.8,k),c.z-Math.cos(c.h)*lerp(6,4,k),A.x-Math.cos(A.h)*14,A.y+3.6,A.z-Math.sin(A.h)*14); },
+      end(){ scene.remove(W.car.g); scene.remove(W.B.g); for(const K of W.K) K.group.visible=false; HELI.air=false; Object.assign(HELI,W.heli); HELI.group.position.set(HELI.x,HELI.y,HELI.z); HELI.group.rotation.set(0,Math.PI/2-HELI.h,0); } },
     siklos:{ time:'day', at:[3194,3727], init(){ W.o=orbit(3194,3727,41,34,6,4,126,144,9); }, frame:k=>W.o(k) },
     letisko:{ time:'dawn', at:[-4300,5040], init(){ jetOn(true); const R=lztLL(LZT_RWY); W.a=R[1]; W.h=Math.atan2(R[0].z-R[1].z,R[0].x-R[1].x); }, end(){ JET.group.visible=false; JET.ab=false; JET.gear=true; },
       frame(k,t){ const h=W.h, s=95+t*52+t*t*3, up=Math.max(0,t-1.7), x=W.a.x+Math.cos(h)*s, z=W.a.z+Math.sin(h)*s, gy=groundH(x,z)+.1, y=gy+JET.gearH+up*up*3.2;

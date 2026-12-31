@@ -70,13 +70,14 @@ function sqrPool(P, h, M, id){
 }
 // pergola: piliere po ~5,6 m, súvislý trám, miestami popínavé rastliny
 function sqrPergola(L, M, seed, id){
-  const top=Math.max(...L.map(p=>groundH(p[0],p[1])))+3.2, r=artRnd(seed); let s=0, next=.3; const leaf=[];
+  const top=Math.max(...L.map(p=>groundH(p[0],p[1])))+3.2, r=artRnd(seed); let s=0, next=.3; const leaf=[], all=L.reduce((q,p,i)=>i? q+Math.hypot(p[0]-L[i-1][0],p[1]-L[i-1][1]) : 0,0), N=Math.floor((all-.3)/5.55);      // trám je po poliach okolo pilierov, aby sa dalo zvaliť každé zvlášť (topple.js)
   for(let k=0;k<L.length-1;k++){ const a=L[k], b=L[k+1], l=Math.hypot(b[0]-a[0],b[1]-a[1]), ux=(b[0]-a[0])/l, uz=(b[1]-a[1])/l, rot=Math.atan2(ux,uz);
-    sqrBox(.8,.5,l+.35,(a[0]+b[0])/2,top+.25,(a[1]+b[1])/2,rot,M.beam); while(next<=s+l){ const t=next-s, x=a[0]+ux*t, z=a[1]+uz*t, g=groundH(x,z); sqrBox(.55,top-g+.1,.95,x,(g+top)/2,z,rot,M.pillar); sqrSolid(sqrRect(x,z,rot,.28,.48),3.2,id--); next+=5.55; }
+    for(let u=0;u<l-1e-6;){ const j=Math.floor((s+u-.3+2.775+1e-6)/5.55), e=j>=N? l : Math.min(l,.3+j*5.55+2.775-s), w0=u===0? u-.17 : u, w1=e===l? e+.17 : e, m=(w0+w1)/2; sqrBox(.8,.5,w1-w0,a[0]+ux*m,top+.25,a[1]+uz*m,rot,M.beam); u=e; }
+    while(next<=s+l){ const t=next-s, x=a[0]+ux*t, z=a[1]+uz*t, g=groundH(x,z); sqrBox(.55,top-g+.1,.95,x,(g+top)/2,z,rot,M.pillar); const B=sqrSolid(sqrRect(x,z,rot,.28,.48),3.2,id--), j=Math.round((next-.3)/5.55); tplShape([B],x,z,top-g+.5,ux,uz,j? -2.78 : -.8,j===N? all-next+.4 : 2.78,1.3); next+=5.55; }
     for(let t=.6;t<l;t+=.8) if(Math.sin((s+t)*.33+seed)>.15) leaf.push([a[0]+ux*t+(r()-.5)*.5,top+.42+r()*.2,a[1]+uz*t+(r()-.5)*.5,.42+r()*.3]); s+=l; }
   for(const [x,y,z,q] of leaf){ const m=new THREE.Mesh(M.leafG,M.leaf); m.position.set(x,y,z); m.scale.set(q*1.25,q*.62,q*1.25); m.rotation.y=r()*6; m.castShadow=true; scene.add(m); if(r()<.4){ const d=m.clone(); d.position.y-=.5+r()*.6; d.scale.set(q*.7,q*1.1,q*.7); scene.add(d); } }
 }
-function sqrGate(G, M, id){ const [ax,az,bx,bz]=G, l=Math.hypot(bx-ax,bz-az), rot=Math.atan2(bx-ax,bz-az), g=Math.max(groundH(ax,az),groundH(bx,bz)), H=5.6; for(const [x,z] of [[ax,az],[bx,bz]]){ const y=groundH(x,z); sqrBox(.9,g+H-y,1.1,x,(y+g+H)/2,z,rot,M.pillar); sqrSolid(sqrRect(x,z,rot,.46,.56),H,id--); } sqrBox(1.05,.85,l+1.1,(ax+bx)/2,g+H+.1,(az+bz)/2,rot,M.beam); }
+function sqrGate(G, M, id){ const [ax,az,bx,bz]=G, l=Math.hypot(bx-ax,bz-az), rot=Math.atan2(bx-ax,bz-az), g=Math.max(groundH(ax,az),groundH(bx,bz)), H=5.6, S=[]; for(const [x,z] of [[ax,az],[bx,bz]]){ const y=groundH(x,z); sqrBox(.9,g+H-y,1.1,x,(y+g+H)/2,z,rot,M.pillar); S.push(sqrSolid(sqrRect(x,z,rot,.46,.56),H,id--)); } tplShape(S,(ax+bx)/2,(az+bz)/2,H+.5,(bx-ax)/l,(bz-az)/l,-l/2-.7,l/2+.7,.75,true); sqrBox(1.05,.85,l+1.1,(ax+bx)/2,g+H+.1,(az+bz)/2,rot,M.beam); }
 
 // lampy: [x, z, kam mieri rameno]; dva stožiare východne od kruhu sú na snímke, ostatné sú odhad (rozstup ako tiene v okolí); stavia ich dnInitLamps
 const SQR_LAMPS=[[532.4,-424.2,513.8,-423.2],[534.2,-432.6,513.8,-423.2],[489.2,-409.5,492.4,-406.8],[504,-396.1,500.7,-398.9],[457,-424.9,457.4,-428.4],[473.6,-422.2,474,-425.4],[503.1,-354.4,506.2,-354.7],[505.8,-371.6,508.6,-372],[508.2,-389.7,511,-390],[508,-455.6,511.3,-455],[509.9,-472.2,513,-472],[531,-467.2,533,-469.3],[551,-448.9,553,-451],[546.4,-424.6,545,-427.5],[496.2,-448.2,493.6,-445.2],[540.1,-410.5,537.5,-407.4]];
@@ -116,7 +117,7 @@ function buildSquare(){
   const row=(ax,az,bx,bz,off,T,flip)=>{ const l=Math.hypot(bx-ax,bz-az), ux=(bx-ax)/l, uz=(bz-az)/l, nx=-uz*off, nz=ux*off, rot=Math.atan2(-nx,-nz)+(flip? Math.PI : 0); T.forEach((t,i)=>{ sqrBench(ax+ux*t+nx,az+uz*t+nz,rot,M); if(i%2===0) sqrBin(ax+ux*(t+1.7)+nx,az+uz*(t+1.7)+nz,M); }); };
   row(497.8,-416.7,482.9,-399.2,.95,[3.4,8,12.6,17.4]); row(510.2,-406.5,495,-388.2,-.95,[4.2,9.4,14.6,19.6]); row(518.3,-384,525.2,-386.8,.85,[1.6,5]); row(525.2,-386.8,536.2,-395.2,.95,[2.2,5.6,9]); row(480.6,-438.2,477.2,-431.4,1.4,[1,3.4,5.8],false); row(484,-456.3,505.7,-437.5,.9,[8.5,12.5,16.5,20.5,24.5]); row(529.4,-417.2,546.4,-402.6,.9,[5,10,15]);
   // trojboké informačné stĺpy (biely rám, tmavá výplň bez textu)
-  for(const [x,z] of [[463,-422.6],[509.9,-359.4]]){ const y=groundH(x,z)+.05, a=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,2.3,3),M.rim), b=new THREE.Mesh(new THREE.CylinderGeometry(.99,.99,1.75,3,1,true),M.dark); a.position.set(x,y+1.15,z); b.position.set(x,y+1.2,z); a.castShadow=true; for(const m of [a,b]){ m.rotation.y=.4; scene.add(m); } sqrSolid(sqrRect(x,z,0,.7,.7),2.3,-7970-(x|0)%7); }
+  for(const [x,z] of [[463,-422.6],[509.9,-359.4]]){ const y=groundH(x,z)+.05, a=new THREE.Mesh(new THREE.CylinderGeometry(.95,.95,2.3,3),M.rim), b=new THREE.Mesh(new THREE.CylinderGeometry(.99,.99,1.75,3,1,true),M.dark); a.position.set(x,y+1.15,z); b.position.set(x,y+1.2,z); a.castShadow=true; for(const m of [a,b]){ m.rotation.y=.4; scene.add(m); } tplShape([sqrSolid(sqrRect(x,z,0,.7,.7),2.3,-7970-(x|0)%7)],x,z,2.3,1,0,-1.1,1.1,1.1,true); }
   sqrWater(J,[[SQR.nw.x,y1,SQR.nw.z,2.05],[SQR.se.x,y3,SQR.se.z,1.4]]);
 }
 

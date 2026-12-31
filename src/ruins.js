@@ -32,11 +32,11 @@ function rubDist(x, z, pts){ let d=1e9; for(let i=0;i<pts.length;i++){ const a=p
 
 /* ---------- zásah ---------- */
 // volá armsTest: strela hráča skončila v budove
-function rubHit(b, dmg, at){
-  if(dmg<5 || !rubOk(b)) return; rubReady(b); rubScar(b,at,dmg>=20? 2.6 : 1.1);
+function rubHit(b, dmg, at, d){      // d = smer letu strely
+  if(dmg<5 || !rubOk(b)) return; rubReady(b);
   const k=dmg>=20? 1.5 : .8; for(let i=0;i<(dmg>=20? 5 : 2);i++) armsPuff(at.x+(Math.random()-.5)*k,at.y+(Math.random()-.5)*k,at.z+(Math.random()-.5)*k,0x9b9186,.7*k,3.2*k,1.6+Math.random(),.4,.7);
   if(b.rubHp===undefined) b.rubHp=rubHp(b); const h0=b.rubMax||(b.rubMax=b.rubHp); b.rubHp-=dmg;
-  if(b.rubHp<=0){ rubCollapse(b); return; } mprHit(b,dmg);
+  if(b.rubHp<=0){ rubCollapse(b); return; } const w=d? rubShotHole(b,dmg,at,d) : 0; if(!w) rubScar(b,at,dmg>=20? 2.6 : 1.1); mprHit(b,w===2? dmg-RUB_BITE_HP : dmg);      // za chodbu si výdrž ostatní uberú sami (mprApply)
   if(!b.rubSay && b.rubHp<h0*.4){ b.rubSay=true; showMsg('Budova sa čoskoro zrúti',1300); }
 }
 // začiernená diera v omietke na najbližšej stene
@@ -77,10 +77,10 @@ function rubCut(o, I, G){
 function rubFlatten(o, I){ const a=o.geometry.attributes.position; for(let j=0;j<I.length;j+=3) for(let k=0;k<3;k++) a.setXYZ(I[j+k],a.getX(I[j]),a.getY(I[j])-60,a.getZ(I[j])); a.needsUpdate=true; }
 // z pevných sietí v obdĺžniku B = [x0,x1,z0,z1] vystrihne do G trojuholníky, ktoré vyberie test(ťažisko x, y, z, najvyšší bod, normála nx, nz)
 // grow = o koľko metrov ďalej sa doberú zvyšky plôch, z ktorých už kus patrí do výberu (strecha presahujúca nad susednú prístavbu)
-function rubTake(G, B, test, grow){
+function rubTake(G, B, test, grow, only){      // only: len siete s týmto materiálom
   const E0=grow||0;
   const S=new THREE.Sphere(), A=new THREE.Vector3(), C=new THREE.Vector3(), D=new THREE.Vector3(), cx=(B[0]+B[1])/2, cz=(B[2]+B[3])/2, R=Math.hypot(B[1]-B[0],B[3]-B[2])/2;
-  const one=o=>{ if(!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || o.userData.rub || RUB.dec.includes(o)) return; let geo=o.geometry; const p=geo.attributes.position; if(!(p.array instanceof Float32Array) || !p.array.length) return;
+  const one=o=>{ if(!o.isMesh || o.isInstancedMesh || !o.geometry || !o.geometry.attributes.position || o.userData.rub || only && o.material!==only || RUB.dec.includes(o)) return; let geo=o.geometry; const p=geo.attributes.position; if(!(p.array instanceof Float32Array) || !p.array.length) return;
     if(!geo.boundingSphere) geo.computeBoundingSphere(); S.copy(geo.boundingSphere).applyMatrix4(o.matrixWorld); if(Math.hypot(S.center.x-cx,S.center.z-cz)>S.radius+R) return;
     const ix=geo.index && geo.index.array, n=ix? ix.length : p.count, I=[], T=[], Q=[], M=o.matrixWorld;
     for(let i=0;i<n;i+=3){ const a=ix? ix[i] : i, c=ix? ix[i+1] : i+1, d=ix? ix[i+2] : i+2; A.fromBufferAttribute(p,a).applyMatrix4(M); if(A.x<B[0]-60 || A.x>B[1]+60 || A.z<B[2]-60 || A.z>B[3]+60) continue;
@@ -153,8 +153,8 @@ function rubHeap(b, g, H){
    b.bites sú chodby, ktorými sa dá prejsť; koniec chodby je zase stena, takže ďalší náraz vylomí ďalší kus. */
 const RUB_RAM=2, RUB_BITE_HP=18, RUB_HW=2.2, RUB_DEEP=2.6, RUB_TOP=3.4;      // m/s kolmo na stenu, úbytok výdrže, pol šírky, hĺbka a výška diery (m)
 function rubInCell(P, x, y, z){ for(const q of P) if(q.n[0]*x+q.n[1]*y+q.n[2]*z>=q.d) return false; return true; }
-// je bod v diere? bez y sa skúša meter nad zemou (volá inBuilding, inBuildingY, l39GunHitAt)
-function rubHole(b, x, z, y){ if(y===undefined) y=groundH(x,z)+1; return b.bites.some(B=>rubInCell(B.P,x,y,z)); }
+// je bod v diere? Bez y sa skúša meter nad zemou a len chodby, ktorými sa dá prejsť (inBuilding, inBuildingY); s y aj diery po strelách (l39GunHitAt)
+function rubHole(b, x, z, y){ const all=y!==undefined; if(!all) y=groundH(x,z)+1; return b.bites.some(B=>(all || !B.chip) && rubInCell(B.P,x,y,z)); }
 // mnohouholník (vrcholy sú polia čísel, prvé tri = poloha) rozdelí rovinou na [vnútri, vonku]
 function rubSplit(V, q){
   const I=[], O=[], s=V.map(v=>v[0]*q.n[0]+v[1]*q.n[1]+v[2]*q.n[2]-q.d);
@@ -201,19 +201,44 @@ function rubRemesh(b){
   const v=S.in.v, c=v.length/6, P=new Float32Array(c*3), C=new Float32Array(c*3), g2=new THREE.BufferGeometry(); for(let i=0;i<c;i++) for(let k=0;k<3;k++){ P[i*3+k]=v[i*6+k]; C[i*3+k]=v[i*6+3+k]; } g2.setAttribute('position',new THREE.BufferAttribute(P,3)); g2.setAttribute('color',new THREE.BufferAttribute(C,3)); g2.computeVertexNormals();
   if(!RUB.mat) RUB.mat=new THREE.MeshLambertMaterial({ vertexColors:true, side:THREE.DoubleSide }); mk('in',g2,RUB.mat);
 }
+// pridá do T, C steny diery z rovín P okolo bodu x, y0, z; fl = najnižšia výška
+function rubWalls(b, P, x, y0, z, fl, old, T, C){
+  // steny diery: plocha každej roviny orezaná ostatnými, po kúskoch len vnútri budovy
+  const y=b.yT-.15, col=(h,k)=>_rbC.setHex(h).multiplyScalar(k), keep=(px,py,pz)=>py<y && pointInPoly(px,pz,b.pts) && !old.some(B=>rubInCell(B.P,px,py,pz)), mid=(a,c)=>[(a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2];
+  const snap=p=>{ if(pointInPoly(p[0],p[2],b.pts)) return p; let q=null; for(let i=0;i<b.pts.length;i++){ const e=b.pts[i], f=b.pts[(i+1)%b.pts.length], g=segClosest(p[0],p[2],e.x,e.z,f.x,f.z); if(!q || g.d<q.d) q=g; } return [q.x,p[1],q.z]; };      // aby steny diery netrčali z fasády
+  const cut=(a,c,d,k)=>{ const m=Math.max(Math.hypot(a[0]-c[0],a[1]-c[1],a[2]-c[2]),Math.hypot(c[0]-d[0],c[1]-d[1],c[2]-d[2]),Math.hypot(d[0]-a[0],d[1]-a[1],d[2]-a[2])); if(m>.75 && k<7){ const p=mid(a,c), q=mid(c,d), s=mid(d,a); cut(a,p,s,k+1); cut(p,c,q,k+1); cut(s,q,d,k+1); cut(p,q,s,k+1); return; }
+    if(!keep((a[0]+c[0]+d[0])/3,(a[1]+c[1]+d[1])/3,(a[2]+c[2]+d[2])/3)) return; col(rubRnd()<.25? 0x8d4f3d : 0x8b837a,.5+rubRnd()*.3); rubTri(T,C,snap(a),snap(c),snap(d)); };
+  for(let i=1;i<P.length;i++){ const q=P[i], n=new THREE.Vector3(...q.n), u=new THREE.Vector3(Math.abs(n.y)>.9? 1 : 0,Math.abs(n.y)>.9? 0 : 1,0).cross(n).normalize(), w=n.clone().cross(u), c=new THREE.Vector3(x,y0,z); c.addScaledVector(n,q.d-n.dot(c));
+    let V=[[-9,-9],[9,-9],[9,9],[-9,9]].map(([e,f])=>[c.x+u.x*e+w.x*f,c.y+u.y*e+w.y*f,c.z+u.z*e+w.z*f]); for(let k=0;k<P.length && V.length>2;k++) if(k!==i) V=rubSplit(V,P[k])[0]; if(V.length>2) V=rubSplit(V,{ n:[0,-1,0], d:-fl })[0]; for(let k=1;k+1<V.length;k++) cut(V[0],V[k],V[k+1],0); }
+}
+// kus muriva vyrazený strelou: k = 0 kanón, 1 raketa vrtuľníka, 2 riadená strela a raketa lietadla. Neprechádza sa ním, len strely letia ďalej dnu
+const RUB_CHIP=[[.8,.75,.95],[1.4,1.3,1.6],[2,1.8,2.4]], RUB_CHIP_MAX=60, RUB_LOG_MAX=600;      // pol šírky, pol výšky, hĺbka; najviac dier na budovu a záznamov v MPR.log (zvyšok ostane na zrútenia)
+function rubChip(b, x, y, z, a, k, seed){
+  if(!b.cutout) rubTakeOut(b); rubSeed(seed); const S=b.rubS, ux=Math.cos(a), uz=Math.sin(a), [W,H,D]=RUB_CHIP[k], r=q=>(rubRnd()-.5)*q, old=b.bites.slice(), g=groundH(x,z);
+  const pl=(e,o,h,t0,o0,h0)=>{ const l=Math.hypot(e,o,h), n=[(ux*e-uz*o)/l,h/l,(uz*e+ux*o)/l]; return { n, d:n[0]*(x+ux*t0-uz*o0)+n[1]*(y+h0)+n[2]*(z+uz*t0+ux*o0) }; };
+  const P=[pl(-1,0,0,-1.2,0,0),pl(1,r(.5),r(.5),D,0,0)]; for(let i=0;i<7;i++){ const q=(i+rubRnd()*.6)/7*Math.PI*2, c=Math.cos(q), s=Math.sin(q), m=.85+rubRnd()*.3; P.push(pl(.25+r(.3),c/W,s/H,0,c*W*m,s*H*m)); }      // zúžený hranol so siedmimi nerovnými bokmi
+  for(const L of S.L) rubClip(L,P); rubClip(S.in,P); const T=[], C=[]; rubWalls(b,P,x,y,z,g,old,T,C);
+  for(let i=0;i<3+k*3;i++){ const t=-.5-rubRnd()*(1.2+k), o=r(W*2.6), X=x+ux*t-uz*o, Z=z+uz*t+ux*o, s=.14+rubRnd()*(.14+k*.14); _rbC.setHex(rubPick(RUB_COL)).multiplyScalar(.75+rubRnd()*.3); if(!pointInPoly(X,Z,b.pts)) rubBox(T,C,X,groundH(X,Z)+s*.25,Z,s,s*.6,s*.8,r(1),r(6),r(1)); }      // odpadnuté kusy pod stenou
+  for(let i=0;i<T.length;i+=3) S.in.v.push(T[i],T[i+1],T[i+2],C[i],C[i+1],C[i+2]);
+  rubDetails(b,g,new THREE.Group(),P); b.bites.push({ P, x, z, ux, uz, t1:D, chip:true }); rubRemesh(b);
+  for(const D of RUB.dec) if(D && D.visible && D.userData.b===b && rubInCell(P,D.position.x,D.position.y,D.position.z)) D.visible=false;
+}
+// strela hráča: 0 nič, 1 vyrazený kus, 2 chodba, ktorou sa dá prejsť (silná strela pri zemi)
+function rubShotHole(b, dmg, at, d){
+  if(MPR.log.size>=RUB_LOG_MAX || b.bites && b.bites.length>=RUB_CHIP_MAX) return 0; const k=dmg>=40? 2 : dmg>=15? 1 : 0, c=v=>Math.round(v*100)/100; let q=null, e=null, f=null;
+  for(let i=0;i<b.pts.length;i++){ const A=b.pts[i], B=b.pts[(i+1)%b.pts.length], s=segClosest(at.x,at.z,A.x,A.z,B.x,B.z); if(!q || s.d<q.d){ q=s; e=A; f=B; } }
+  const l=Math.hypot(f.x-e.x,f.z-e.z)||1; let nx=(f.z-e.z)/l, nz=-(f.x-e.x)/l; if(!pointInPoly(q.x+nx*.3,q.z+nz*.3,b.pts)){ nx=-nx; nz=-nz; }      // dovnútra
+  const h=Math.hypot(d.x,d.z), in0=h>.3 && (d.x*nx+d.z*nz)/h>.45, a=Math.round((in0 || q.d>2? Math.atan2(d.z,d.x) : Math.atan2(nz,nx))*1e4)/1e4, x=c(at.x), y=c(at.y), z=c(at.z), seed=1+Math.floor(Math.random()*1e6);      // šikmý zásah vylomí stenu kolmo
+  if(k===2 && y-groundH(x,z)<2.4){ rubBite(b,x,z,Math.cos(a),Math.sin(a),.3,seed); mprOwn(0,b,x,z,a,seed,.3); rubDust(x,z); return 2; }
+  rubChip(b,x,y,z,a,k,seed); mprOwn(3,b,x,z,a,seed,k,y); return 1;
+}
 // diera od bodu x,z v smere ux,uz; seed = semienko tvaru
 function rubBite(b, x, z, ux, uz, R, seed){
   if(!b.cutout) rubTakeOut(b); rubSeed(seed); const S=b.rubS, r=k=>(rubRnd()-.5)*k, y0=groundH(x,z), old=b.bites.slice(); let t1=R+RUB_DEEP; const at=t=>pointInPoly(x+ux*t,z+uz*t,b.pts); if(!at(t1+.6) && !at(t1+1.6)) t1+=R+1.5;      // na druhej strane von
   const pl=(a,o,h,t0,o0,h0)=>{ const l=Math.hypot(a,o,h), n=[(ux*a-uz*o)/l,h/l,(uz*a+ux*o)/l]; return { n, d:n[0]*(x+ux*t0-uz*o0)+n[1]*(y0+h0)+n[2]*(z+uz*t0+ux*o0) }; };      // rovina v súradniciach diery: dopredu, bokom, hore
   const W=RUB_HW, H=RUB_TOP, P=[pl(-1,0,0,-3,0,0),pl(1,r(.2),r(.3),t1,0,1.5),pl(r(.1),1,r(.16),0,W,1.2),pl(r(.1),-1,r(.16),0,-W,1.2),pl(r(.2),r(.3),1,t1/2,0,H),pl(0,1,1.1+r(.5),0,W,H-.9),pl(0,-1,1.1+r(.5),0,-W,H-.9)];
   for(const L of S.L) rubClip(L,P); rubClip(S.in,P);
-  // steny diery: plocha každej roviny orezaná ostatnými, po kúskoch len vnútri budovy
-  const T=[], C=[], y=b.yT-.15, col=(h,k)=>_rbC.setHex(h).multiplyScalar(k), keep=(px,py,pz)=>py<y && pointInPoly(px,pz,b.pts) && !old.some(B=>rubInCell(B.P,px,py,pz)), mid=(a,c)=>[(a[0]+c[0])/2,(a[1]+c[1])/2,(a[2]+c[2])/2];
-  const snap=p=>{ if(pointInPoly(p[0],p[2],b.pts)) return p; let q=null; for(let i=0;i<b.pts.length;i++){ const e=b.pts[i], f=b.pts[(i+1)%b.pts.length], g=segClosest(p[0],p[2],e.x,e.z,f.x,f.z); if(!q || g.d<q.d) q=g; } return [q.x,p[1],q.z]; };      // aby steny diery netrčali z fasády
-  const cut=(a,c,d,k)=>{ const m=Math.max(Math.hypot(a[0]-c[0],a[1]-c[1],a[2]-c[2]),Math.hypot(c[0]-d[0],c[1]-d[1],c[2]-d[2]),Math.hypot(d[0]-a[0],d[1]-a[1],d[2]-a[2])); if(m>.75 && k<7){ const p=mid(a,c), q=mid(c,d), s=mid(d,a); cut(a,p,s,k+1); cut(p,c,q,k+1); cut(s,q,d,k+1); cut(p,q,s,k+1); return; }
-    if(!keep((a[0]+c[0]+d[0])/3,(a[1]+c[1]+d[1])/3,(a[2]+c[2]+d[2])/3)) return; col(rubRnd()<.25? 0x8d4f3d : 0x8b837a,.5+rubRnd()*.3); rubTri(T,C,snap(a),snap(c),snap(d)); };
-  for(let i=1;i<P.length;i++){ const q=P[i], n=new THREE.Vector3(...q.n), u=new THREE.Vector3(Math.abs(n.y)>.9? 1 : 0,Math.abs(n.y)>.9? 0 : 1,0).cross(n).normalize(), w=n.clone().cross(u), c=new THREE.Vector3(x,y0,z); c.addScaledVector(n,q.d-n.dot(c));
-    let V=[[-9,-9],[9,-9],[9,9],[-9,9]].map(([e,f])=>[c.x+u.x*e+w.x*f,c.y+u.y*e+w.y*f,c.z+u.z*e+w.z*f]); for(let k=0;k<P.length && V.length>2;k++) if(k!==i) V=rubSplit(V,P[k])[0]; if(V.length>2) V=rubSplit(V,{ n:[0,-1,0], d:-(y0-.6) })[0]; for(let k=1;k+1<V.length;k++) cut(V[0],V[k],V[k+1],0); }
+  const T=[], C=[], col=(h,k)=>_rbC.setHex(h).multiplyScalar(k); rubWalls(b,P,x,y0,z,y0-.6,old,T,C);
   for(let t=-3;t<t1;t+=.6) for(let o=-W;o<W;o+=.55){ const c=(a,e)=>{ const X=x+ux*a-uz*e, Z=z+uz*a+ux*e; return [X,groundH(X,Z)+.07,Z]; }, m=c(t+.3,o+.27); if(!pointInPoly(m[0],m[2],b.pts) || old.some(B=>rubInCell(B.P,m[0],m[1]+.5,m[2]))) continue; col(0x7d766d,.7+rubRnd()*.25); const q=[c(t,o),c(t+.6,o),c(t+.6,o+.55),c(t,o+.55)]; rubTri(T,C,q[0],q[2],q[1]); rubTri(T,C,q[0],q[3],q[2]); }
   for(let k=0;k<18;k++){ const e=k%2? 1 : -1, t=-2+rubRnd()*(t1+1.5), o=e*(W-.1-rubRnd()*rubRnd()*1.6), X=x+ux*t-uz*o, Z=z+uz*t+ux*o, s=.25+rubRnd()*.6; col(rubPick(RUB_COL),.75+rubRnd()*.3); rubBox(T,C,X,groundH(X,Z)+s*.22,Z,s,s*.55,s*.8,r(1),r(6),r(1)); }      // kusy muriva popri stenách
   for(let i=0;i<T.length;i+=3) S.in.v.push(T[i],T[i+1],T[i+2],C[i],C[i+1],C[i+2]);
@@ -222,7 +247,7 @@ function rubBite(b, x, z, ux, uz, R, seed){
 }
 // kruh vozidla (stred car.x,z) v budove s dierami; true = vyriešené, physBldCollide už nič nerobí
 function rubTunnel(b, R){
-  let be=1e9, N=null; for(const B of b.bites){ const dx=car.x-B.x, dz=car.z-B.z, t=dx*B.ux+dz*B.uz, o=-dx*B.uz+dz*B.ux, w=Math.max(.15,RUB_HW-R), T=Math.max(-3,Math.min(B.t1-R,t)), O=Math.max(-w,Math.min(w,o)), e=Math.hypot(t-T,o-O); if(e<be){ be=e; N={ x:B.x+B.ux*T-B.uz*O, z:B.z+B.uz*T+B.ux*O }; } }
+  let be=1e9, N=null; for(const B of b.bites){ if(B.chip) continue; const dx=car.x-B.x, dz=car.z-B.z, t=dx*B.ux+dz*B.uz, o=-dx*B.uz+dz*B.ux, w=Math.max(.15,RUB_HW-R), T=Math.max(-3,Math.min(B.t1-R,t)), O=Math.max(-w,Math.min(w,o)), e=Math.hypot(t-T,o-O); if(e<be){ be=e; N={ x:B.x+B.ux*T-B.uz*O, z:B.z+B.uz*T+B.ux*O }; } }
   if(be<1e-3) return true; if(be>2.5 || !pointInPoly(car.x,car.z,b.pts)) return false;
   const nx=(N.x-car.x)/be, nz=(N.z-car.z)/be, vn=car.vx*nx+car.vz*nz; car.x=N.x; car.z=N.z; if(vn<0 && !rubRam(b,-vn,R)){ const k=physWallK(vn); car.vx-=vn*k*nx; car.vz-=vn*k*nz; } return true;
 }

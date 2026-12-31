@@ -343,7 +343,7 @@ function footShoot(){
   const A=F.tr.geometry.attributes.position.array; A[0]=_fsM.x; A[1]=_fsM.y; A[2]=_fsM.z; A[3]=_fsH.x; A[4]=_fsH.y; A[5]=_fsH.z;
   F.tr.geometry.attributes.position.needsUpdate=true; F.tr.visible=true; F.trT=.045; mpsFoot(F.wpn,_fsM,_fsH);
   footPanic(car.x,car.z,32);                                                   // výstrel vystraší ľudí naokolo
-  if(!hit) return;
+  if(!hit){ slvFoot(_fsM,_fsD); return; }
   if(hit.kind==='tg'){ F.hitT=.18; hit.T.hit(1,_fsH.clone(),_fsD.clone(),{ own:'player' }); footImpact(_fsH,_fsD,0x7a1612); return; }
   if(hit.kind==='ped'){ footHitHuman(hit.H,_fsD,1); footImpact(_fsH,_fsD,0x7a1612); F.hitT=.18; return; }
   footImpact(_fsH,_fsD, hit.kind==='veh'? 0x3d3a38 : hit.kind==='ground'? 0x8d806c : 0x9a9690);
@@ -458,7 +458,7 @@ function footPanic(x,z,R){
 function footImpact(p,dir,col){
   const F=FOOT, E=F.fx[F.fi]; F.fi=(F.fi+1)%F.fx.length;
   E.t=0; E.S.position.copy(p).addScaledVector(dir,-.15); E.D.position.copy(E.S.position);
-  E.S.visible=E.D.visible=true; E.D.material.color.setHex(col);
+  E.S.visible=E.D.visible=true; E.D.material.color.setHex(col); slvHit(p);
 }
 // efekty bežia aj po nastúpení (dohasnú stopovka, prach a výbuchy)
 function footFx(dt){

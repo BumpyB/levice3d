@@ -148,7 +148,7 @@ function fuelCanopy(F, br){
   const clr=F.small? 3.1 : 4.7, fh=F.small? .5 : 1.0, y1=g1+clr, y2=y1+fh, ang=Math.atan2(o.uz,o.ux), ry=-ang;
   const white=fuelMat('cw',0xf2f3f4,{ side:THREE.DoubleSide }), band=fuelMat('bd'+br.band,br.band,{ side:THREE.DoubleSide }), top=fuelMat('rt'+(F.roof||0),F.roof||0xc3c8cc,{ side:THREE.DoubleSide });
   const BT=chBuf(), BS=chBuf(), BB=chBuf(), BW=chBuf(), slab=(B,poly,y,up)=>{ const f=THREE.ShapeUtils.triangulateShape(poly.map(p=>new THREE.Vector2(p.x,p.z)),[]); for(const t of f){ let [a,b,c]=t.map(i=>[poly[i].x,y,poly[i].z]); if(chNormal(a,b,c)[1]*up<0){ const s=b; b=c; c=s; } chTri(B,a,b,c,[0,up,0],[0,0],[1,0],[1,1]); } };
-  slab(BT,pts,y2-.12,1); slab(BS,pts,y1+.02,-1);
+  F.y1=y1; slab(BT,pts,y2-.12,1); slab(BS,pts,y1+.02,-1);
   // pás vo farbe značky, dole tenký biely lem, nápis na každej dlhšej strane
   for(const e of namEdges(pts,o.cx,o.cz)){ const n=[e.nx,0,e.nz], q=(B,k,ya,yb)=>chQuad(B,[e.c.x+e.nx*k,ya,e.c.z+e.nz*k],[e.a.x+e.nx*k,ya,e.a.z+e.nz*k],[e.a.x+e.nx*k,yb,e.a.z+e.nz*k],[e.c.x+e.nx*k,yb,e.c.z+e.nz*k],n,[[0,0],[1,0],[1,1],[0,1]]);
     q(BB,0,y1+fh*.18,y2); q(BW,.02,y1,y1+fh*.18);
@@ -159,7 +159,7 @@ function fuelCanopy(F, br){
   const at=(u,v)=>({ x:o.cx+o.ux*u-o.uz*v, z:o.cz+o.uz*u+o.ux*v }), bad=(u,v)=>{ let d=1e9; for(const k of [-2,0,2]){ const p=at(u+k,v), nr=nearestRoad(p.x,p.z); if(nr) d=Math.min(d,nr.d-nr.seg.hw-.6); } return Math.max(0,-d); };
   for(let r=0;r<rows;r++){ const v0=rows>1? (r? 1 : -1)*o.b*.48 : 0; let sv=v0, sc=1e9;
     for(let k=0;k<9;k++){ const v=v0+(k%2? 1 : -1)*Math.ceil(k/2)*.5; if(Math.abs(v)>o.b-1) continue; if(rows>1 && Math.abs(v)<2) continue; let s=0; for(let i=0;i<n;i++) s+=bad((i-(n-1)/2)*gap,v); if(s<sc-.01){ sc=s; sv=v; } }
-    for(let i=0;i<n;i++){ const p=at((i-(n-1)/2)*gap,sv); let inside=pointInPoly(p.x,p.z,pts); if(!inside) continue; const g=groundH(p.x,p.z), P=farmParts(); fuelIsland(P,br,y1-g,!F.small,F.lpg); vmPut(P,p.x,g,p.z,ry); artBarrier(p.x,p.z,4.5,1.2,ang,'fuel-is'+(FUEL_ST.isl++),g+2).pump=true; } }
+    for(let i=0;i<n;i++){ const p=at((i-(n-1)/2)*gap,sv); let inside=pointInPoly(p.x,p.z,pts); if(!inside) continue; const g=groundH(p.x,p.z), P=farmParts(); fuelIsland(P,br,y1-g,!F.small,F.lpg); vmPut(P,p.x,g,p.z,ry); fuelPumpAdd(F,artBarrier(p.x,p.z,4.5,1.2,ang,'fuel-is'+(FUEL_ST.isl++),g+2)); } }
   if(F.small) for(const p of pts){ const dx=o.cx-p.x, dz=o.cz-p.z, l=Math.hypot(dx,dz), x=p.x+dx/l*.4, z=p.z+dz/l*.4, g=groundH(x,z), P=farmParts(); P.box(fuelMat('st',0xc8ccd0),.16,y1-g,.16,0,(y1-g)/2,0); vmPut(P,x,g,z,ry); }
   // svietidlá v podhľade
   for(let u=-o.a+1.6;u<=o.a-1.4;u+=F.small? 2 : 4) for(let v=-o.b+1.5;v<=o.b-1.3;v+=F.small? 2 : 3.4){ const p=at(u,v); if(pointInPoly(p.x,p.z,pts)) L.box(lamp,.8,.05,.8,u,-.02,v); }
@@ -209,10 +209,11 @@ function fuelSpill(F){
   fuelDrape(B,[at(-a,-b),at(a,-b),at(a,b),at(-a,b)],(x,z)=>{ const dx=x-o.cx, dz=z-o.cz; return [(dx*o.ux+dz*o.uz)/(2*a)+.5,(-dx*o.uz+dz*o.ux)/(2*b)+.5]; });
   const q=lztMesh(B,FUEL_ST.spill,2); q.receiveShadow=false;
 }
+function fuelPumpAdd(F, b){ b.pump=true; (F.pb||(F.pb=[])).push(b); }
 function buildFuel(){
   let n=0; for(const F of FUEL){ try{ const br=fuelBrand(F); let c={ x:F.x, z:F.z }; fuelPad(F);
     if(F.C) fuelSpill(F);
-    if(F.C) c=fuelCanopy(F,br); else if(F.at){ const x=F.x+F.at[0], z=F.z+F.at[1], g=groundH(x,z), P=farmParts(); fuelIsland(P,br,0,false); vmPut(P,x,g,z,0); artBarrier(x,z,4.5,1.2,0,'fuel-is'+(FUEL_ST.isl++),g+2).pump=true; }   // samostatný výdajný stojan bez prístrešku
+    if(F.C) c=fuelCanopy(F,br); else if(F.at){ const x=F.x+F.at[0], z=F.z+F.at[1], g=groundH(x,z), P=farmParts(); fuelIsland(P,br,0,false); vmPut(P,x,g,z,0); fuelPumpAdd(F,artBarrier(x,z,4.5,1.2,0,'fuel-is'+(FUEL_ST.isl++),g+2)); }   // samostatný výdajný stojan bez prístrešku
     if(!F.small) fuelShop(F,br,c.x,c.z); else if(F.b) fuelShop(F,br,c.x,c.z);
     for(const k of F.kiosk||[]){ const x=F.x+k[0], z=F.z+k[1], g=groundH(x,z), P=farmParts(); P.box(fuelMat('wall2',0xe9eaea),4,2.9,3.4,0,1.3,0); P.box(fuelMat('b'+br.band,br.band),4.3,.4,3.7,0,2.9,0); P.box(fuelMat('pd',0x2b3035),1.6,1.1,.05,-.8,1.6,1.72); P.box(fuelMat('pd',0x2b3035),.9,2,.05,1.1,1.0,1.72); vmPut(P,x,g,z,Math.atan2(c.x-x,c.z-z)); artBarrier(x,z,4,3.4,-Math.atan2(c.x-x,c.z-z),'fuel-ki'+(FUEL_ST.n++),g+3); }
     if(F.tank) fuelTank(F,F.x+F.tank[0],F.z+F.tank[1],F.tank[2]);
@@ -222,7 +223,7 @@ function buildFuel(){
 
 // --- náraz auta do ostrovčeka so stojanom: výbuch, horiaci vrak a pokračovanie pred nemocnicou ---
 const FUEL_BOOM_V=5;                                  // m/s kolmo na stojan (18 km/h) – pomalé ťuknutie pri parkovaní nevybuchne
-const FUEL_FX={ booms:[], queue:[], cam:null, wreck:null, shots:[], burn:[], pumps:null, nB:0 };
+const FUEL_FX={ booms:[], queue:[], cam:null, wreck:null, shots:[], burn:[], drop:[], fall:[], pumps:null, nB:0 };
 // volá physBldCollide (physics.js); v = rýchlosť nárazu smerom do prekážky
 function fuelPumpHit(b, v){
   if(v<FUEL_BOOM_V || state!=='drive' || arrestBusy || FOOT.on || JET.on) return;
@@ -236,7 +237,7 @@ function fuelBoom(x, z, k){
 function fuelFx(dt){
   for(let i=FUEL_FX.queue.length-1;i>=0;i--){ const q=FUEL_FX.queue[i]; if((q.t-=dt)<=0){ FUEL_FX.queue.splice(i,1); fuelBoom(q.x,q.z,q.k); } }
   for(const B of FUEL_FX.booms) jetBoomStep(B,dt);
-  if(state!=='paused') fuelShotStep(dt);
+  if(state!=='paused'){ fuelShotStep(dt); fuelDropStep(dt); }
   if(FUEL_FX.cam && RESCUE.wrecks.includes(FUEL_FX.wreck)) rescueWreckStep(FUEL_FX.wreck,dt);   // updateRescue mimo jazdy vraky nehýbe – oheň by nebolo vidno
 }
 /* ---------- zásah stojana strelou alebo výbuchom ----------
@@ -245,7 +246,7 @@ function fuelFx(dt){
 const FUEL_BURN=25, FUEL_SHOT_R=11, _fuE=new THREE.Vector3();      // s, m
 function fuelPumps(){
   const F=FUEL_FX, W=WORLD.buildings; if(F.pumps && F.nB===W.length) return F.pumps; F.nB=W.length;
-  return F.pumps=W.filter(b=>b.pump).map(b=>{ const [p,q]=b.pts, L=Math.hypot(q.x-p.x,q.z-p.z)||1, ux=(q.x-p.x)/L, uz=(q.z-p.z)/L, u=b.type==='barrier'? -.55 : 0;      // na ostrovčeku stojí stojan mimo stredu (fuelIsland)
+  return F.pumps=W.filter(b=>b.pump && !b.ghost).map(b=>{ const [p,q]=b.pts, L=Math.hypot(q.x-p.x,q.z-p.z)||1, ux=(q.x-p.x)/L, uz=(q.z-p.z)/L, u=b.type==='barrier'? -.55 : 0;      // na ostrovčeku stojí stojan mimo stredu (fuelIsland)
     const x=b.cx+ux*u, z=b.cz+uz*u; return b._fp||(b._fp={ b, x, z, y:groundH(x,z), h:Math.atan2(uz,ux), burn:0 }); });
 }
 // prvý stojan na úsečke A → B: { t: podiel 0…1, P } alebo null
@@ -258,6 +259,7 @@ function fuelShotSeg(A, B){
 function fuelIgnite(P, vis){
   if(P.burn>0) return; const F=FUEL_FX, add=(Q,t)=>{ Q.burn=FUEL_BURN+t; F.burn.push(Q); F.shots.push({ t, P:Q, vis:!!vis }); }; add(P,.05);
   const D=Q=>Math.hypot(Q.x-P.x,Q.z-P.z); fuelPumps().filter(Q=>Q.burn<=0 && D(Q)<22).sort((a,b)=>D(a)-D(b)).slice(0,3).forEach((Q,i)=>add(Q,.45+i*.4));      // susedné stojany chytia od prvého
+  if(!vis) fuelDropPlan(F.shots.map(S=>S.P.b));
   if(!vis){ showMsg('Benzínka vyletela do vzduchu',2000); wantCrime(6,'výbuch benzínky','Vyhodil si do vzduchu benzínku'); }
 }
 // výbuch granátu, rakety alebo bomby pri stojane
@@ -273,6 +275,53 @@ function fuelShotStep(dt){
     if(P.burn>FUEL_BURN || Math.hypot(P.x-camera.position.x,P.z-camera.position.z)>500) continue; const k=Math.min(1,P.burn/8), r=()=>(Math.random()-.5);      // ku koncu dohasína
     if((P.fl=(P.fl||0)-dt)<=0){ P.fl=.07; armsFlash(P.x+r()*.9,P.y+.7+Math.random()*1.5*k,P.z+r()*.9,(2.2+Math.random()*2)*k,.18); }
     if((P.sm=(P.sm||0)-dt)<=0){ P.sm=.3; armsPuff(P.x+r(),P.y+2.2,P.z+r(),0x262322,1.1,4.6*k+1,2.2,2,.6); } }
+}
+/* ---------- výbuch zloží prístrešok aj stojany ----------
+   Každá stanica je jedna položka v TPL.L (topple.js), aby ju online a neskôr pripojení hráči dostali rovnakým záznamom ako zvalený totem.
+   Strecha dopadne naklonená: jedna hrana na zemi, druhá na zvyškoch ostrovčekov. Predajňa a cenník ostávajú, tie sa rúcajú samostatne. */
+const FUEL_DROP=1.5, FUEL_TILT=.15;      // s od prvého výbuchu (susedné stojany chytajú do 1,25 s); náklon spadnutej strechy (rad)
+// volá tplInit
+function fuelTplInit(){
+  for(const F of FUEL){ if(!F.pb) continue; const c=F.C? centroid(F.C) : { x:F.pb[0].cx, z:F.pb[0].cz }; let r=3; for(const p of [...F.C||[],...F.L||[]]) r=Math.max(r,Math.hypot(p.x-c.x,p.z-c.z));
+    F.T={ x:c.x, z:c.z, r, H:F.C? 6 : 2.2, bs:F.pb, hw:0, fuel:F, done:false }; TPL.L.push(F.T); }
+}
+function fuelDropPlan(bs){ for(const F of FUEL) if(F.T && !F.T.done && F.pb.some(b=>bs.includes(b)) && !FUEL_FX.drop.some(q=>q.T===F.T)) FUEL_FX.drop.push({ T:F.T, t:FUEL_DROP }); }
+// obhorený materiál: tmavší a v noci nesvieti
+function fuelBurnt(m){ const K=FUEL_ST.burnt||(FUEL_ST.burnt=new Map()); let q=K.get(m); if(!q){ q=m.clone(); if(q.color) q.color.multiplyScalar(m.isMeshBasicMaterial? .22 : .42); if(q.emissive) q.emissive.setHex(0); q.emissiveMap=null; q.userData={ shared:true }; K.set(m,q); } return q; }
+function fuelPart(x, y, z, B, test, only){ const G=new THREE.Group(); G.position.set(x,y,z); rubTake(G,B,test,0,only); G.traverse(o=>{ o.userData.rub=true; if(o.isMesh) o.material=Array.isArray(o.material)? o.material.map(fuelBurnt) : fuelBurnt(o.material); }); rubGroup().add(G); return G; }
+// volá tplDrop; far: 0 moje, 1 iný hráč teraz, 2 zničené skôr (rovno leží)
+function fuelDrop(T, far){
+  const F=T.fuel, PS=fuelPumps().filter(P=>F.pb.includes(P.b)); if(far===1 && PS.length && !PS.some(P=>P.burn>0)) fuelIgnite(PS[0],true);      // výbuch po náraze auta sa online neposiela
+  T.done=true; for(const b of F.pb) b.ghost=true; FUEL_FX.pumps=null; const W={ T, far, t:0, isl:[], slab:null, y:0, done:false }, m=1.2, X=[T.x-T.r-m,T.x+T.r+m,T.z-T.r-m,T.z+T.r+m], s=F.b;
+  // stojany a zvyšok ostrovčekov (obrubník ostane)
+  for(const P of PS){ const c=Math.cos(P.h), n=Math.sin(P.h), b=P.b, B=[b.cx-3,b.cx+3,b.cz-3,b.cz+3], loc=(x,z,q)=>[(x-q.x)*c+(z-q.z)*n,(z-q.z)*c-(x-q.x)*n], top0=F.C? F.y1-.9 : 1e9, ce={ x:b.cx, z:b.cz };
+    const A=fuelPart(P.x,P.y,P.z,B,(x,y,z,top)=>{ if(top<P.y+.2 || y>P.y+2.25) return false; const [u,v]=loc(x,z,P); return Math.abs(u)<.68 && Math.abs(v)<.5; });
+    const R=fuelPart(b.cx,P.y,b.cz,B,(x,y,z,top)=>{ if(top<P.y+.2 || y>top0) return false; const [u,v]=loc(x,z,ce); return Math.abs(u)<2.5 && Math.abs(v)<.75; });
+    rubSeed(P.x*100+P.z*7919); const k=rubRnd()<.5? 1 : -1; W.isl.push({ A, R, y0:P.y, ax:new THREE.Vector3(c,0,n), a:k*(1.28+rubRnd()*.2) }); }
+  if(F.C){ const g=groundH(T.x,T.z), own=(x,y,z)=>s && !s.ruined && y<s.yT+.2 && (pointInPoly(x,z,s.pts) || rubDist(x,z,s.pts)<.35), inC=(x,z)=>[F.C,F.L].some(P=>P && (pointInPoly(x,z,P) || rubDist(x,z,P)<.6));
+    const all=y=>(x,yy,z,top)=>top>groundH(x,z)+.3 && yy>y && yy<F.y1+3 && inC(x,z) && !own(x,yy,z);
+    W.slab=fuelPart(T.x,F.y1,T.z,X,all(F.y1-.9)); W.rest=fuelPart(T.x,g,T.z,X,all(-1e9));
+    for(const k of ['padC','spill']){ const M=k==='spill'? FUEL_ST.spill : FUEL_ST.M.padC; if(!M) continue; const E=k==='spill'? 11 : 0, G=fuelPart(T.x,0,T.z,[X[0]-E,X[1]+E,X[2]-E,X[3]+E],()=>true,M); if(k==='spill') rubGroup().remove(G); else for(const q of G.children) q.renderOrder=5.4; }      // kruh svetla zhasne, betón sčernie
+    const o=footprintOBB(namCcw(F.C),Math.abs(polyArea(F.C))); rubSeed(T.x*100+T.z*7919); const k=rubRnd()<.5? 1 : -1, a=Math.min(FUEL_TILT,1.5/o.b)*k; W.q=new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(o.ux,0,o.uz),a);
+    // najnižšia poloha, v ktorej strecha nikde nezasahuje pod zem
+    W.y=-1e9; const V=new THREE.Vector3(), pts=[...F.C]; for(let u=-1;u<=1;u+=.25) for(let v=-1;v<=1;v+=.25){ const x=o.cx+o.ux*o.a*u-o.uz*o.b*v, z=o.cz+o.uz*o.a*u+o.ux*o.b*v; if(pointInPoly(x,z,F.C)) pts.push({ x, z }); }
+    for(const p of pts){ V.set(p.x-T.x,0,p.z-T.z).applyQuaternion(W.q); W.y=Math.max(W.y,groundH(T.x+V.x,T.z+V.z)+.06-V.y); } W.dur=Math.sqrt(2*Math.max(.5,F.y1-W.y)/9); }
+  if(far===2){ fuelDropPose(W,1e3); return; } FUEL_FX.fall.push(W);
+  const d=Math.hypot(T.x-camera.position.x,T.z-camera.position.z); if(d<400) knockSound('lamp',Math.max(.1,1-d/200));
+  if(!far){ mprOwn(2,{ cx:T.x, cz:T.z },0,0,0); footPanic(T.x,T.z,60); }
+}
+function fuelDropPose(W, t){      // true = všetko leží
+  const u=Math.min(1,t/.6); for(const I of W.isl){ I.A.quaternion.setFromAxisAngle(I.ax,I.a*u*u); I.A.position.y=I.y0+.24*u; }
+  if(!W.slab){ if(!W.isl.every(I=>I.R.children.length===0)) for(const I of W.isl) I.R.scale.y=1-.5*u; return u>=1; }
+  const k=Math.min(1,t/W.dur), q=k*k; W.slab.position.y=W.T.fuel.y1+(W.y-W.T.fuel.y1)*q; W.slab.quaternion.identity().slerp(W.q,q);
+  for(const G of [W.rest,...W.isl.map(I=>I.R)]) G.scale.y=1-.88*q; return k>=1 && u>=1;
+}
+function fuelDropStep(dt){
+  const D=FUEL_FX; for(let i=D.drop.length-1;i>=0;i--){ const q=D.drop[i]; if((q.t-=dt)>0) continue; D.drop.splice(i,1); if(!rubBusy()) tplDrop(q.T,0,0); }
+  for(let i=D.fall.length-1;i>=0;i--){ const W=D.fall[i], T=W.T, F=T.fuel; W.t+=dt; if(!fuelDropPose(W,W.t)) continue; D.fall.splice(i,1); if(!F.C) continue;
+    const d=Math.hypot(T.x-camera.position.x,T.z-camera.position.z); thud(Math.max(.1,1-d/260),'heavy'); look.shake=Math.max(look.shake||0,Math.max(0,.9-d/90));
+    if(d<600) for(const [n,p] of F.C.entries()){ const c=F.C[(n+1)%F.C.length]; for(let j=0;j<5;j++){ const u=Math.random(), x=p.x+(c.x-p.x)*u, z=p.z+(c.z-p.z)*u; armsPuff(x,groundH(x,z)+.5,z,j%2? 0x8d857b : 0x5a5550,1.2,4.2,1.8+Math.random(),.7,.7); } }
+    if(!W.far) for(const Q of footHumans()) if(pointInPoly(Q.x,Q.z,F.C)) footHitHuman(Q,new THREE.Vector3(0,0,1),2); }      // kto stál pod ním
 }
 // záber na výbuch zboku a zdola: bežná kamera za autom je nad prístreškom a ten by všetko zakryl
 function fuelCamStart(b){
@@ -293,8 +342,9 @@ async function fuelExplode(b){
   state='arrest'; car.vx=car.vz=0; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
   fuelCamStart(b); fuelBoom(b.cx,b.cz,1);
   // susedné stojany tej istej stanice chytia od prvého
-  const near=WORLD.buildings.filter(o=>o.pump && o!==b && Math.hypot(o.cx-b.cx,o.cz-b.cz)<22).sort((p,q)=>Math.hypot(p.cx-b.cx,p.cz-b.cz)-Math.hypot(q.cx-b.cx,q.cz-b.cz)).slice(0,3);
+  const near=WORLD.buildings.filter(o=>o.pump && !o.ghost && o!==b && Math.hypot(o.cx-b.cx,o.cz-b.cz)<22).sort((p,q)=>Math.hypot(p.cx-b.cx,p.cz-b.cz)-Math.hypot(q.cx-b.cx,q.cz-b.cz)).slice(0,3);
   near.forEach((o,i)=>FUEL_FX.queue.push({ t:.45+i*.4, x:o.cx, z:o.cz, k:.9 }));
+  if(!rubBusy()){ for(const P of fuelPumps()) if(P.burn<=0 && (P.b===b || near.includes(P.b))){ P.burn=FUEL_BURN; FUEL_FX.burn.push(P); } fuelDropPlan([b]); }
   // z auta ostane horiaci vrak (rescue.js), skutočné auto sa skryje, kým hráč nie je v nemocnici
   if(carGroup){ updateCarMesh(.016);                  // model presne na mieste nárazu (kreslí sa až po fyzike)
     const W=FUEL_FX.wreck=rescueWreck([carGroup,...(CAR.extra||[])],{ x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW },1); if(W) W.burn=.6; fuelCarShow(false); }

@@ -59,12 +59,12 @@ function wantJetsBuild(){
     J.T={ side:'enemy', off:true, x:0, y:0, z:0, h:0, hl:8, hw:4.5, ht:3, hit:(dmg,at,d,R)=>{ if(R && R.own==='enemy' || J.st!=='run') return; J.hp-=dmg; if(J.hp<=0){ J.st='fall'; J.T.off=true; footBoomFx(J.pos,1.4); mpsBoom(J.pos.x,J.pos.y,J.pos.z); showMsg('Stíhačka zostrelená',2200); wantCrime(6); } } }; WANT.jets.push(J); });
 }
 function wantJets(on, dt, live){
-  const W=WANT; if(on && !JET.on && !wbdOn()){ if(!W.jets.length) wantJetsBuild(); W.jetT-=dt; if(W.jetT<=0){ const J=W.jets.find(J=>J.st==='off'); if(J){ W.jetT=9; wantRun(J); } } }
+  const W=WANT; if(on && !JET.on && !wbdOn()){ if(!W.jets.length) wantJetsBuild(); W.jetT-=dt; if(W.jetT<=0){ const J=W.jets.find(J=>J.st==='off'); if(J){ W.jetT=6; wantRun(J); } } }
   let near=mprJetNear(); if(!W.jets.length && near>1e8 && !W.snd) return;      // aj stíhačky, ktoré idú po inom hráčovi
   for(const J of W.jets){ if(J.st==='off') continue; if(state==='menu'){ J.st='off'; J.g.visible=false; J.T.off=true; continue; } if(state!=='paused') wantFly(J,dt,on && live); if(J.st!=='off') near=Math.min(near,J.pos.distanceTo(camera.position)); }
   wantJetSound(state==='paused' || state==='menu'? 1e9 : near);
 }
-function wantRun(J){ J.h=Math.random()*Math.PI*2; J.s=-WANT_S; J.x=car.x; J.z=car.z; J.y=car.y; J.hp=14; J.rk++; J.n=J.rk%2? 1 : 14; J.cd=0; J.st='run'; J.first=true; J.g.visible=true; J.T.off=false; ARMS.targets.add(J.T); }
+function wantRun(J){ J.h=Math.random()*Math.PI*2; J.s=-WANT_S; J.x=car.x; J.z=car.z; J.y=car.y; J.hp=14; J.rk++; J.n=J.rk%2? 2 : 30; J.cd=0; J.st='run'; J.first=true; J.g.visible=true; J.T.off=false; ARMS.targets.add(J.T); }
 function wantFly(J, dt, fire){
   if(J.st==='fall'){ J.vel.y-=9.81*dt; J.pos.addScaledVector(J.vel,dt); J.roll=(J.roll||0)+dt*3; if((J.em=(J.em||0)-dt)<=0){ J.em=.05; armsPuff(J.pos.x,J.pos.y,J.pos.z,0x2a2624,2,6,2,.5,.7); }
     if(J.pos.y<groundH(J.pos.x,J.pos.z)+1){ footBoomFx(J.pos,2); mpsBoom(J.pos.x,J.pos.y,J.pos.z); J.st='off'; J.g.visible=false; ARMS.targets.delete(J.T); WANT.jetT=Math.max(WANT.jetT,20); return; } wantPose(J,J.roll); return; }
@@ -73,9 +73,9 @@ function wantFly(J, dt, fire){
   J.prev.copy(J.pos); J.pos.set(x,J.first? want : J.pos.y+Math.max(-70*dt,Math.min(110*dt,want-J.pos.y)),q); if(J.first){ J.first=false; J.prev.copy(J.pos).addScaledVector(_wnA.set(c,0,z),-1); } if(dt>0) J.vel.subVectors(J.pos,J.prev).divideScalar(dt); if(J.vel.lengthSq()>9e4) J.vel.set(c*WANT_V,0,z*WANT_V);
   Object.assign(J.T,{ x:J.pos.x, y:J.pos.y-1.4, z:J.pos.z, h:J.h }); ARMS.targets.add(J.T); wantPose(J,0);
   if(J.s>WANT_S){ J.st='off'; J.g.visible=false; J.T.off=true; ARMS.targets.delete(J.T); return; }
-  if(!fire || JET.on || J.n<=0 || J.s<-950 || J.s>-260 || FOOT.dead || safeHidden() || (J.cd-=dt)>0) return;
-  const rk=J.rk%2===1; J.n--; J.cd=.06; _wnA.set(J.pos.x+c*9,J.pos.y-1,J.pos.z+z*9); const v=rk? 330 : 700, t=_wnA.distanceTo(_wnB.set(car.x,car.y+1,car.z))/v*.7; _wnB.x+=car.vx*t; _wnB.z+=car.vz*t; _wnB.sub(_wnA).normalize();      // predsun len čiastočný – kto ide rýchlo, ujde
-  const R=armsFire({ x:_wnA.x, y:_wnA.y, z:_wnA.z, d:_wnB, v, g:0, dmg:rk? 14 : 2, blast:rk? 6 : 0, own:'enemy', spr:rk? .014 : .022, life:4, col:rk? 0xffb070 : 0xffc870, len:rk? 7 : 16, kind:rk? 'rocket' : 'gun', mesh:rk? jetMissileMesh(false) : null, who:'stíhačka' }); R.car=rk? 22 : 6; R.foot=rk? 38 : 14; mpsPolice(rk? 'rocket' : 'gsh30',R);
+  if(!fire || JET.on || J.n<=0 || J.s<(J.rk%2? -760 : -620) || J.s>-140 || FOOT.dead || safeHidden() || (J.cd-=dt)>0) return;
+  const rk=J.rk%2===1; J.n--; J.cd=rk? .7 : .07; _wnA.set(J.pos.x+c*9,J.pos.y-1,J.pos.z+z*9); const v=rk? 330 : 700, t=_wnA.distanceTo(_wnB.set(car.x,car.y+1,car.z))/v*.9; _wnB.x+=car.vx*t; _wnB.z+=car.vz*t; _wnB.sub(_wnA).normalize();      // predsun len čiastočný – kto ide rýchlo, ujde
+  const R=armsFire({ x:_wnA.x, y:_wnA.y, z:_wnA.z, d:_wnB, v, g:0, dmg:rk? 14 : 2, blast:rk? 6 : 0, own:'enemy', spr:rk? .006 : .009, life:4, col:rk? 0xffb070 : 0xffc870, len:rk? 7 : 16, kind:rk? 'rocket' : 'gun', mesh:rk? jetMissileMesh(false) : null, who:'stíhačka' }); R.car=rk? 20 : 4; R.foot=rk? 38 : 12; mpsPolice(rk? 'rocket' : 'gsh30',R);
   armsFlash(_wnA.x,_wnA.y,_wnA.z,rk? 4 : 2.5,.06); armsSound(rk? 'launch' : 'cannon',J.pos.x,J.pos.z,rk? 3 : 2); if(rk) showMsg('Stíhačka odpálila raketu, uhni',1400);
 }
 function wantPose(J, roll){ const v=J.vel, l=v.length()||1; J.g.position.copy(J.pos); J.g.quaternion.setFromEuler(_wnE.set(-Math.asin(Math.max(-1,Math.min(1,v.y/l))),Math.atan2(v.x,v.z),roll,'YXZ')); }

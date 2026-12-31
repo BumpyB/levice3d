@@ -19,7 +19,7 @@ function armsFlash(x, y, z, k, L){ const A=ARMS; if(!A.tr) armsInit(); const P=A
 function armsFire(o){
   const A=ARMS; if(!A.tr) armsInit(); if(A.R.length>=A.max) armsKill(A.R.shift()); const s=o.spr||0; _arD.copy(o.d); if(s){ _arD.x+=(Math.random()-.5)*s; _arD.y+=(Math.random()-.5)*s; _arD.z+=(Math.random()-.5)*s; } _arD.normalize();
   const R={ p:new THREE.Vector3(o.x,o.y,o.z), v:_arD.clone().multiplyScalar(o.v), g:o.g===undefined? 9.81 : o.g, dmg:o.dmg||1, blast:o.blast||0, own:o.own||'player', t:0, life:o.life||3, col:o.col||0xffc870, len:o.len||10, kind:o.kind||'gun', mesh:o.mesh||null, guide:o.guide||null, who:o.who||null, trace:o.trace!==false, safe:o.safe||0 };
-  if(o.vel) R.v.add(o.vel); if(R.mesh) scene.add(R.mesh); A.R.push(R); if(R.own==='player') mpsShot(R); return R;      // online ju uvidia aj ostatní (mp-shots.js)
+  slvTracer(R); if(o.vel) R.v.add(o.vel); if(R.mesh) scene.add(R.mesh); A.R.push(R); if(R.own==='player') mpsShot(R); return R;      // online ju uvidia aj ostatní (mp-shots.js)
 }
 function armsKill(R){ if(R.mesh){ scene.remove(R.mesh); R.mesh=null; } R.dead=true; }
 function armsClear(){ for(const R of ARMS.R) armsKill(R); ARMS.R.length=0; ARMS.targets.clear(); if(ARMS.tr) ARMS.tr.geometry.setDrawRange(0,0); }
@@ -32,7 +32,7 @@ function armsTargets(){ const L=[...ARMS.targets]; L.push(heliTarget()); return 
 function armsUpdate(dt, live){
   const A=ARMS; if(!A.tr) return; let n=0; const P=A.tr.geometry.attributes.position.array, C=A.tr.geometry.attributes.color.array;
   if(live) for(let i=0;i<A.R.length;i++){ const R=A.R[i]; if(R.dead) continue; R.t+=dt; if(R.t>R.life){ if(R.blast && R.kind!=='bomb') armsBlast(R.p,R); armsKill(R); continue; }
-    if(R.guide) R.guide(R,dt); _arA.copy(R.p); R.v.y-=R.g*dt; R.p.addScaledVector(R.v,dt); if(R.t<R.safe) continue; armsTest(R,_arA); }
+    if(R.guide) R.guide(R,dt); _arA.copy(R.p); R.v.y-=R.g*dt; R.p.addScaledVector(R.v,dt); if(R.kind!=='bomb') slvFly(R,R.p,R.v,R.t,!!R.mesh,dt); if(R.t<R.safe) continue; armsTest(R,_arA); }
   if(live) for(let i=A.R.length-1;i>=0;i--) if(A.R[i].dead) A.R.splice(i,1);
   for(const R of A.R){ if(R.mesh){ R.mesh.position.copy(R.p); _arD.copy(R.v).normalize(); R.mesh.quaternion.setFromUnitVectors(_arH.set(0,0,1),_arD); } if(!R.trace || n>=A.max) continue; const sp=R.v.length()||1, k=Math.min(R.len,sp*R.t)/sp, o=n*6; P[o]=R.p.x; P[o+1]=R.p.y; P[o+2]=R.p.z; P[o+3]=R.p.x-R.v.x*k; P[o+4]=R.p.y-R.v.y*k; P[o+5]=R.p.z-R.v.z*k; _arC.setHex(R.col); C[o]=_arC.r; C[o+1]=_arC.g; C[o+2]=_arC.b; C[o+3]=C[o+4]=C[o+5]=0; n++; }
   A.tr.geometry.setDrawRange(0,n*2); if(n || A.pn){ A.tr.geometry.attributes.position.needsUpdate=true; A.tr.geometry.attributes.color.needsUpdate=true; } A.pn=n;
@@ -51,9 +51,9 @@ function armsTest(R, A){
     if(R.own==='player' && ARMS_HU){ const dx=B.x-A.x, dy=B.y-A.y, dz=B.z-A.z, L2=dx*dx+dz*dz||1e-9; for(const H of ARMS_HU){ const t=Math.max(0,Math.min(1,((H.x-A.x)*dx+(H.z-A.z)*dz)/L2)); if(t>=best) continue; const cx=A.x+dx*t-H.x, cz=A.z+dz*t-H.z; if(cx*cx+cz*cz>.2) continue; const y=A.y+dy*t; if(y<H.y-.05||y>H.y+H.ht) continue; best=t; hit={ k:'ped', H }; } } }
   if(R.own==='player' || R.vis){ const Q=fuelShotSeg(A,B); if(Q && Q.t<best){ best=Q.t; hit={ k:'pump', P:Q.P }; } }   // tankovací stojan (fuel.js)
   if(R.own==='player' && R.dmg>=5){ const Q=tplShot(A,B); if(Q && Q.t<best){ best=Q.t; hit={ k:'top', T:Q.T }; } }      // totem alebo stožiar (topple.js)
-  if(!hit) return; _arH.lerpVectors(A,B,Math.min(1,best)); _arD.copy(R.v).normalize(); const at=_arH.clone(), d=_arD.clone(); armsKill(R); if(hit.k==='pump') fuelIgnite(hit.P,R.vis);
+  if(!hit) return; _arH.lerpVectors(A,B,Math.min(1,best)); _arD.copy(R.v).normalize(); const at=_arH.clone(), d=_arD.clone(); armsKill(R); if(!R.blast) slvHit(at); if(hit.k==='pump') fuelIgnite(hit.P,R.vis);
   if(R.vis){ if(R.blast) armsBlast(at,R); else{ const v=hit.k==='veh' || hit.k==='player'; armsPuff(at.x,at.y,at.z,hit.k==='ground'? 0x9a8a70 : 0x8b8a88,.25,1,.5,1.1,.7); if(v) armsFlash(at.x,at.y,at.z,.8,.05); } return; }      // strela iného hráča online: len obraz, zásah počíta strelec
-  if(hit.b && R.own==='player') rubHit(hit.b,R.dmg,at);      // rozbíjanie budov (ruins.js)
+  if(hit.b && R.own==='player') rubHit(hit.b,R.dmg,at,d);      // rozbíjanie budov (ruins.js)
   if(hit.k==='top') tplHit(hit.T,R.dmg,d.x,d.z);
   if(hit.k==='target'){ hit.T.hit(R.dmg,at,d,R); if(R.own==='player') ARMS.hitT=.15; }
   else if(hit.k==='player') armsPlayerHit(R,at,d);
@@ -70,7 +70,7 @@ function armsVehHit(b, dmg, at, own){
 }
 // výbuch: ciele misií, vozidlá a ľudia v okruhu, hráč pri nepriateľskej strele
 function armsBlast(at, R){
-  const r=R.blast, p=at.clone(); if(R.kind==='flak'){ armsFlash(p.x,p.y,p.z,3.4,.07); for(let i=0;i<2;i++) armsPuff(p.x+(Math.random()-.5)*1.5,p.y+(Math.random()-.5)*1.5,p.z+(Math.random()-.5)*1.5,0x1f1d1c,1.6,6.5,2.6+Math.random(),.2,.8); jetSfx('boom',Math.max(.03,.22-p.distanceTo(camera.position)/2200)); } else footBoomFx(p,Math.max(.35,r/9)); if(R.kind!=='flak') for(let i=0;i<3;i++) armsPuff(p.x+(Math.random()-.5)*r*.4,p.y+.5,p.z+(Math.random()-.5)*r*.4,0x6b6258,r*.25,r*.9,1.6+Math.random(),1.4,.55);
+  const r=R.blast, p=at.clone(); if(R.kind==='flak'){ slvBoom(p,.6); armsFlash(p.x,p.y,p.z,3.4,.07); for(let i=0;i<2;i++) armsPuff(p.x+(Math.random()-.5)*1.5,p.y+(Math.random()-.5)*1.5,p.z+(Math.random()-.5)*1.5,0x1f1d1c,1.6,6.5,2.6+Math.random(),.2,.8); jetSfx('boom',Math.max(.03,.22-p.distanceTo(camera.position)/2200)); } else footBoomFx(p,Math.max(.35,r/9)); if(R.kind!=='flak') for(let i=0;i<3;i++) armsPuff(p.x+(Math.random()-.5)*r*.4,p.y+.5,p.z+(Math.random()-.5)*r*.4,0x6b6258,r*.25,r*.9,1.6+Math.random(),1.4,.55);
   if(R.kind!=='fuel' && (R.own==='player' || R.vis)) fuelBlastNear(p,r,R.vis);      // stojany benzínky chytia aj od výbuchu vedľa
   if(R.vis) return; if(R.kind==='atgm') mpsEnd(R,p);
   for(const T of armsTargets()){ if(T.off || (R.own==='enemy')===(T.side==='enemy')) continue; const d=Math.hypot(T.x-p.x,T.z-p.z,(T.y+(T.ht||1.8)*.4-p.y)*.7)-(T.hl||.4)*.6; if(d<r) T.hit(R.dmg*Math.max(.25,1-Math.max(0,d)/r),p,_arD.set(T.x-p.x,0,T.z-p.z).normalize().clone(),R); }

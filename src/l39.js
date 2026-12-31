@@ -1989,7 +1989,8 @@ function l39GunUpdate(dt){
         const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl,b.hw,b.y,b.ht); if(t>=0 && t<bt){ bt=t; bh={ kind:'mis', V:b }; } }
       { const Q=fuelShotSeg(_lgB,R.pos); if(Q && Q.t<bt){ bt=Q.t; bh={ kind:'pump' }; fuelIgnite(Q.P); } }   // tankovací stojan (fuel.js)
       if(bh){ hit=bh; R.pos.lerpVectors(_lgB,R.pos,bt); } }
-    if(hit){ R.on=false; _lgF.copy(R.vel).normalize(); if(hit.kind==='ground') R.pos.y=groundH(R.pos.x,R.pos.z)+.3; l39GunImpact(R.pos,hit,_lgF,R.S); continue; }
+    if(R.tracer) slvFly(R,R.pos,R.vel,R.t,false,dt);
+    if(hit){ R.on=false; slvHit(R.pos,1.4); _lgF.copy(R.vel).normalize(); if(hit.kind==='ground') R.pos.y=groundH(R.pos.x,R.pos.z)+.3; l39GunImpact(R.pos,hit,_lgF,R.S); continue; }
     if(R.t>G.life){ R.on=false; continue; }
     if(R.tracer && R.t>.01){ const k=Math.min(.02,R.t*.5), o=nTr*6;      // pri ústí kratšia, aby nevychádzala spred hlavne
       P[o]=R.pos.x; P[o+1]=R.pos.y; P[o+2]=R.pos.z; P[o+3]=R.pos.x-R.vel.x*k; P[o+4]=R.pos.y-R.vel.y*k; P[o+5]=R.pos.z-R.vel.z*k; nTr++; } }

@@ -733,7 +733,7 @@ function jetMakeBoom(){
     if(fire) m.userData.glow=true; const s=new THREE.Sprite(m); s.userData={ fire, dx:(Math.random()-.5)*2, dz:(Math.random()-.5)*2, up:4+Math.random()*8 }; B.g.add(s); B.parts.push(s); }
   return B;
 }
-function jetBoomStart(B,pos,k){ B.g.position.copy(pos); B.g.visible=true; B.t=0; B.k=k||1; jetBoomStep(B,0); }
+function jetBoomStart(B,pos,k){ B.g.position.copy(pos); B.g.visible=true; B.t=0; B.k=k||1; jetBoomStep(B,0); slvBoom(pos,B.k); }
 function jetBoomStep(B,dt){
   if(!B.g.visible) return; B.t+=dt; const t=B.t, k=B.k;
   for(const s of B.parts){ const u=s.userData, sz=(u.fire? 6+t*30 : 4+t*14)*k; s.scale.set(sz,sz,1);
@@ -802,6 +802,9 @@ function jetRearm(){ for(const S of JET.stores||[]){ S.on=true; S.g.visible=true
   JET_MIS.emptyMsg=false; JET_MIS.reload=0; JET.flares=SAM_FLARES; JET.chaff=SAM_CHAFF; SAM.flareMsg=false;
   if(typeof L39_GUN!=='undefined') L39_GUN.nMig=L39_GUN.max;   // s raketami sa nabije aj kanón
 }
+const JET_MIS_DMG=60;      // sila rakety na budovu, riadená strela BVP má 70
+// miesto na stene, kam raketa narazila: krok letu má až 3 m
+function jetMisWall(b, M){ const p=M.pos.clone(); for(let i=0;i<20 && pointInPoly(p.x,p.z,b.pts) && p.y<(b.rubU && b.rubT!==undefined? b.rubT : b.yT);i++) p.addScaledVector(M.dir,-.2); return p; }
 function jetMissilesUpdate(dt){
   JET_MIS.cd=Math.max(0,JET_MIS.cd-dt);
   if(keys['KeyR'] && state==='drive' && JET_MIS.cd<=0) jetFire();   // podržané R / tlačidlo RAKETA = paľba (dotyk nemá opakovanie klávesu)
@@ -823,17 +826,19 @@ function jetMissilesUpdate(dt){
     const step=M.V*dt, n=Math.max(1,Math.ceil(step/3)); let hit=null;
     for(let i=0;i<n && !hit;i++){ M.pos.addScaledVector(M.dir,step/n); if(M.t<.25) M.pos.y-=4*dt/n;
       const gh=groundH(M.pos.x,M.pos.z);
-      if(M.pos.y<gh+.3){ M.pos.y=gh+.5; hit={ kind:'ground' }; } else hit=jetObstacleAt(M.pos.x,M.pos.y,M.pos.z);
+      if(M.pos.y<gh+.3){ M.pos.y=gh+.5; hit={ kind:'ground' }; } else{ hit=jetObstacleAt(M.pos.x,M.pos.y,M.pos.z); if(hit && hit.b && hit.b.bites && rubHole(hit.b,M.pos.x,M.pos.z,M.pos.y)) hit=null; if(!hit && !rubBusy()){ const q=l39GunHitAt(M.pos.x,M.pos.y,M.pos.z); if(q && q.kind==='bld' && q.b.rubU) hit=q; } }      // dierou letí ďalej dnu; pamätihodnosti majú výšku v rubT
       // navádzaná raketa: zásah pri priblížení k pohyblivému cieľu
       if(!hit && M.tgt && M.tgt.kind!=='sun' && jetLockPos(M.tgt, JET_LOCK.q) && JET_LOCK.q.distanceTo(M.pos)<(jetTgtAir(M.tgt)? 9 : 4.5)) hit={ kind:M.tgt.kind==='flare'? 'flare' : 'lockhit' };
       if(!hit && typeof misAirNear==='function' && (misAirNear(M.pos,8) || mpdAirNear(M.pos,8))) hit={ kind:'lockhit' }; }   // blízky zapaľovač aj bez zámku (missions.js)
     if(!hit && (M.t>(M.arm? 14 : 7) || !M.arm && !jetTgtAir(M.tgt) && !pointInPoly(M.pos.x,M.pos.z,WORLD.bounds||[{x:-1e9,z:-1e9},{x:1e9,z:-1e9},{x:1e9,z:1e9},{x:-1e9,z:1e9}]))){ M.on=false; M.g.visible=false; continue; }
     M.g.position.copy(M.pos);
-    if((M.emit-=dt)<=0 && M.t>.2){ M.emit=.025; jetMisPuff(M.pos); }
+    if((M.emit-=dt)<=0 && M.t>.2){ M.emit=.025; jetMisPuff(M.pos); slvFly(M,M.pos,M.dir,M.t,true,1); }
     if(hit){ M.on=false; M.g.visible=false; JET_MIS.lastHit=hit.kind;
+      const wall=hit.kind==='bld'? jetMisWall(hit.b,M) : null;
       if(hit.kind==='bld' || hit.kind==='tower' || hit.kind==='chim') M.pos.addScaledVector(M.dir,-4);   // výbuch pred stenou
       let B=JET_MIS.booms.find(b=>!b.g.visible); if(!B){ B=jetMakeBoom(); JET_MIS.booms.push(B); }
       fuelBlastNear(M.pos,12); mpsEnd(M,M.pos); jetBoomStart(B,M.pos,1.4); jetSfx('boom', Math.max(.25,1-Math.hypot(M.pos.x-JET.pos.x,M.pos.z-JET.pos.z)/3000));
+      if(wall && !jetIsReactor(hit)) rubHit(hit.b,JET_MIS_DMG,wall,M.dir);      // vylomí kus budovy (ruins.js)
       if(jetIsReactor(hit) && !JET.reactorHit){ JET.reactorHit=hit.b; JET.reactorHitT=1.8; showMsg('Zásah reaktorovej budovy',2000); }
       else { const w=jetWreckNear(M.pos.x,M.pos.y,M.pos.z); if(w) showMsg(JET_WRECK_MSG[w],1200); else if(hit.kind!=='ground' && hit.kind!=='flare') showMsg('Zásah',900); } }
   }

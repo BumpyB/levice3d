@@ -4,7 +4,7 @@
    (tvar diery je zo semienka, ruins.js) – bez hviezd, hlášok a zranených, tie patria tomu, kto búral.
    Server si nič nepamätá, preto si hráči porovnávajú odtlačok zoznamu (počet a súčet): po pripojení, po zmene a každých 20 s. Pri nezhode pošle
    celý svoj zoznam hráč s najmenším id spomedzi tých, čo ho majú rovnaký. Tak sa škody dostanú k neskôr pripojeným aj po výpadku spojenia.
-   Zrútenie ruší diery tej istej budovy. Položky sú poddruhy druhu 8 (mp-damage.js), server ich len prepúšťa a staršia verzia hry ich ignoruje:
+   Zrútenie ruší diery tej istej budovy. Príznak 8 = kus vyrazený strelou, namiesto polomeru má veľkosť + 10 a za ňou výšku. Položky sú poddruhy druhu 8 (mp-damage.js), server ich len prepúšťa a staršia verzia hry ich ignoruje:
    [id, 1, 8, stred budovy x, z, 0, 7, príznaky, x, z, smer, semienko, polomer] diera alebo zrútenie; príznaky 1 zrútenie, 2 staršia škoda (bez pádu a zvuku), 4 zvalený totem (topple.js)
    [id, 1, 8, stred budovy x, z, 0, 8, sila] zásah, aby budovu spolu zbúrali aj viacerí · [id, 1, 8, 0, 0, 0, 10, počet, súčet] odtlačok
    [id, 1, 8, x, z, 0, 9, číslo, y, vx, vy, vz, náklon, padá] stíhačka z hviezdičiek (wanted.js), ktorá ide po odosielateľovi;
@@ -17,13 +17,13 @@ const mprC=v=>Math.round(v*100)/100;
 // záznam E = [0 diera, 1 zrútenie, 2 zvalený totem; stred x, z, x, z, smer, semienko, polomer]
 function mprHash(k){ let h=0x811c9dc5; for(let i=0;i<k.length;i++) h=Math.imul(h^k.charCodeAt(i),0x01000193); return (h^h>>>24)&0xffffff; }      // 24 bitov: server väčšie čísla neprepustí
 function mprAdd(E){
-  const c='1,'+E[1]+','+E[2], k=E[0]===1? c : E[0]? '2,'+E[1]+','+E[2] : E.join(','); if(MPR.log.has(k) || MPR.log.has(c)) return false;
-  if(E[0]===1) for(const [o,e] of MPR.log) if(!e[0] && e[1]===E[1] && e[2]===E[2]){ MPR.log.delete(o); MPR.sum^=mprHash(o); }
+  const c='1,'+E[1]+','+E[2], k=E[0]===1? c : E[0]===2? '2,'+E[1]+','+E[2] : E.join(','); if(MPR.log.has(k) || MPR.log.has(c)) return false;
+  if(E[0]===1) for(const [o,e] of MPR.log) if((!e[0] || e[0]===3) && e[1]===E[1] && e[2]===E[2]){ MPR.log.delete(o); MPR.sum^=mprHash(o); }
   if(MPR.log.size>=MPR_MAX) return false; MPR.log.set(k,E); MPR.sum^=mprHash(k); MPR.chT=performance.now(); mprHello(2000); return true;
 }
-function mprEvItem(E, old){ return [mpdItem(0,0,0)[0],1,8,E[1],E[2],0,7,[0,1,4][E[0]]|(old? 2 : 0),E[3],E[4],E[5],E[6],E[7]]; }
+function mprEvItem(E, old){ return [mpdItem(0,0,0)[0],1,8,E[1],E[2],0,7,[0,1,4,8][E[0]]|(old? 2 : 0),E[3],E[4],E[5],E[6],...(E[0]===3? [E[7]+10,E[8]] : [E[7]])]; }      // veľkosť + 10: staršia verzia hry ju odmietne ako polomer a nevyreže chodbu
 // moja diera alebo zrútenie (volá ruins.js); zoznam sa vedie aj bez spojenia, na server sa môžem pripojiť neskôr
-function mprOwn(down, b, x, z, a, seed, R){ const E= down===2? [2,mprC(b.cx),mprC(b.cz),0,0,a,0,0] : down? [1,mprC(b.cx),mprC(b.cz),0,0,0,0,0] : [0,mprC(b.cx),mprC(b.cz),x,z,a,seed,R]; if(mprAdd(E) && MP.ok && MP.P.size){ MPR.hit.delete(down===1? b : null); MPR.q.unshift({ q:mprEvItem(E,false), n:0 }); } }
+function mprOwn(down, b, x, z, a, seed, R, y){ const E= down===3? [3,mprC(b.cx),mprC(b.cz),x,z,a,seed,R,y] : down===2? [2,mprC(b.cx),mprC(b.cz),0,0,a,0,0] : down? [1,mprC(b.cx),mprC(b.cz),0,0,0,0,0] : [0,mprC(b.cx),mprC(b.cz),x,z,a,seed,R]; if(mprAdd(E) && MP.ok && MP.P.size){ MPR.hit.delete(down===1? b : null); MPR.q.unshift({ q:mprEvItem(E,false), n:0 }); } }
 function mprHit(b, dmg){ if(MP.ok && MP.P.size) MPR.hit.set(b,(MPR.hit.get(b)||0)+dmg); }
 function mprHello(ms){ MPR.helloT=performance.now()+ms; }
 
@@ -44,7 +44,7 @@ function mprSent(){ if(!MPR.out.length) return; for(const o of MPR.out) o.n++; M
 // volá mpdRecv; všetky hodnoty sú čísla
 function mprRecv(R, q, s, now){
   const k=q[6];
-  if(k===7 && q.length>=13){ const E= q[7]&4? [2,q[3],q[4],0,0,q[10],0,0] : q[7]&1? [1,q[3],q[4],0,0,0,0,0] : [0,q[3],q[4],q[8],q[9],q[10],q[11],q[12]]; if(!E[0] && (E[7]<.3 || E[7]>4 || Math.hypot(E[3]-E[1],E[4]-E[2])>400)) return; if(mprAdd(E)) MPR.todo.push({ E, t:q[7]&2? -1e9 : now }); }
+  if(k===7 && q.length>=13){ const E= q[7]&8? [3,q[3],q[4],q[8],q[9],q[10],q[11],q[12]-10,q[13]] : q[7]&4? [2,q[3],q[4],0,0,q[10],0,0] : q[7]&1? [1,q[3],q[4],0,0,0,0,0] : [0,q[3],q[4],q[8],q[9],q[10],q[11],q[12]]; if(E[0]===3 && (![0,1,2].includes(E[7]) || !(Math.abs(E[8])<3000) || Math.hypot(E[3]-E[1],E[4]-E[2])>400)) return; if(!E[0] && (E[7]<.3 || E[7]>4 || Math.hypot(E[3]-E[1],E[4]-E[2])>400)) return; if(mprAdd(E)) MPR.todo.push({ E, t:q[7]&2? -1e9 : now }); }
   else if(k===8){ const b=mprFind(q[3],q[4]); if(!b || b.ruined || !(q[7]>0)) return; bldProps(b); rubReady(b); if(b.yT!==undefined) mprWear(b,q[7]); }
   else if(k===9 && q.length>=14 && [0,1,2].includes(q[7]) && s){ const L=R.jets||(R.jets=[]), J=L[q[7]]||(L[q[7]]={ buf:[], g:null, em:0, at:0, pos:new THREE.Vector3(), vel:new THREE.Vector3() }), B=J.buf, l=B[B.length-1]; if(l && s[0]<=l.t) return;
     if(l && s[0]-l.t>1500) B.length=0; J.at=now; B.push({ t:s[0], x:q[3], z:q[4], y:q[8], vx:q[9], vy:q[10], vz:q[11], r:q[12], f:q[13] }); if(B.length>30) B.shift(); }
@@ -64,9 +64,10 @@ function mprWear(b, d){ if(b.rubHp===undefined) b.rubHp=b.rubMax=rubHp(b); b.rub
 // volá mpUpdate; po troškách, aby sa hra nezasekla, aj po odpojení. V misii a v historickej mape počká
 function mprApply(now){
   const L=MPR.todo; if(!L.length || rubBusy()) return; const t0=performance.now();
-  while(L.length && performance.now()-t0<4){ const { E, t }=L.shift(), old=now-t>4000, c='1,'+E[1]+','+E[2]; if(!E[0] && MPR.log.has(c)) continue;
+  while(L.length && performance.now()-t0<4){ const { E, t }=L.shift(), old=now-t>4000, c='1,'+E[1]+','+E[2]; if((!E[0] || E[0]===3) && MPR.log.has(c)) continue;
     if(E[0]===2){ const T=tplFind(E[1],E[2]); if(T) tplDrop(T,E[5],old? 2 : 1); continue; }
     const b=mprFind(E[1],E[2]); if(!b) continue; bldProps(b); if(rubOk(b)) rubReady(b); if(!rubOk(b)) continue;
+    if(E[0]===3){ if(old) mprWear(b,[7,18,60][E[7]]); rubChip(b,E[3],E[8],E[4],E[5],E[7],E[6]); if(!old) for(let i=0;i<3+E[7]*2;i++) armsPuff(E[3]+Math.random()-.5,E[8]+Math.random()-.5,E[4]+Math.random()-.5,0x9b9186,.7,3+E[7],1.6,.4,.7); continue; }      // čerstvé zásahy výdrž uberú položkou 8
     if(E[0]){ rubCollapse(b,old? 2 : 1); continue; }
     const ux=Math.cos(E[5]), uz=Math.sin(E[5]); mprWear(b,RUB_BITE_HP); rubBite(b,E[3],E[4],ux,uz,E[7],E[6]); if(old) continue;
     const x=E[3]+ux*E[7], z=E[4]+uz*E[7], d=Math.hypot(x-camera.position.x,z-camera.position.z); if(d<600) rubDust(x,z); if(d<250) thud(Math.max(.1,1-d/250),'heavy'); }

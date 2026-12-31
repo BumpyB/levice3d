@@ -661,6 +661,7 @@ function loopStep(tms){
   if(HSM.on) hsmUpdate(dt);                                     // kolóny, mosty, dym (hist-missions.js)
   armsUpdate(dt,state==='drive'); vehHpStep(dt);   // strely BVP, vrtuľníka a misií (arms.js)
   stoUpdate(dt); stpUpdate(dt); voxUpdate(dt); voxPolice(dt);   // príbeh, titulky a amplión (story.js, vox.js)
+  slvUpdate(state==='paused'? 0 : dt);   // silvestrovské iskry (silvester.js)
   footFx(dt);   // stopovka, dopady a výbuchy pištole dohasnú aj po nastúpení
   const menuVeh=menuShowOn();   // hlavné menu a výber vozidla: kreslí sa len showroom
   if(state==='menu' && !menuVeh) menuOrbitCam(dt);                 // výber miesta: kamera krúži okolo vozidla

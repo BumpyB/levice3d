@@ -489,10 +489,11 @@ function plechBuda(x, z, rot, w, d, h, opt){
   scene.add(grp);
   // kolízia (pri otvorenej čakárni len zadná a bočné steny)
   const c=Math.cos(rot), sn=Math.sin(rot), P=(u,v)=>({ x:x+u*c+v*sn, z:z-u*sn+v*c });
-  const add=(pts,id)=>{ const pb={ pts, cx:x, cz:z, area:w*d, levels:0, type:'shed', noRender:true, id, rad:Math.hypot(w,d)/2+2 }; if(polyArea(pb.pts)<0) pb.pts.reverse(); WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb); };
+  const S=[], add=(pts,id)=>{ const pb={ pts, cx:x, cz:z, area:w*d, levels:0, type:'shed', noRender:true, id, rad:Math.hypot(w,d)/2+2 }; if(polyArea(pb.pts)<0) pb.pts.reverse(); S.push(pb); WORLD.buildings.push(pb); WORLD.bldGrid.add(x,z,pb); };
   const key='plech'+Math.round(x)+'_'+Math.round(z);
   if(opt.open){ add([P(-w/2,-d/2),P(w/2,-d/2),P(w/2,-d/2+.15),P(-w/2,-d/2+.15)],key+'b'); add([P(-w/2,-d/2),P(-w/2+.15,-d/2),P(-w/2+.15,d/2),P(-w/2,d/2)],key+'l'); add([P(w/2-.15,-d/2),P(w/2,-d/2),P(w/2,d/2),P(w/2-.15,d/2)],key+'r'); }
   else add([P(-w/2,-d/2),P(w/2,-d/2),P(w/2,d/2),P(-w/2,d/2)],key);
+  if(w<5) tplShape(S,x,z,h,c,-sn,-w/2-.3,w/2+.3,d/2+.35,true);      // dá sa zvaliť (topple.js)
   return grp;
 }
 // dva kontajnery na odpad (sivé, zelené veko) vedľa seba, rot = natočenie (čelo k ceste)
@@ -605,6 +606,7 @@ function buildKlcBusStop(){
   // kolízia: ostrovček
   const pb={ pts:[W(-len/2-1.2,-2.1),W(len/2+1.2,-2.1),W(len/2+1.2,2.1),W(-len/2-1.2,2.1)], cx:C.x, cz:C.z, area:len*4, levels:0, type:'busstop', noRender:true, id:-7900, rad:len/2+3 };
   if(polyArea(pb.pts)<0) pb.pts.reverse();
+  tplShape([pb],C.x,C.z,4,ux,uz,-len/2-.4,len/2+.4,2.45,true);
   WORLD.buildings.push(pb); for(const u of [-len/2,0,len/2]){ const q=W(u,0); WORLD.bldGrid.add(q.x,q.z,pb); }
   // ostatné zastávky v obci
   villageStop(48.2426131,18.5762368,'Hronské Kľačany',true);                       // ul. M. Kukučína
