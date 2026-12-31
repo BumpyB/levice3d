@@ -2667,3 +2667,9 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Nedajú sa zbúrať:** chladiace veže a komíny Mochoviec, priehrada, prístrešky benzínok, Šiklóš, zaparkované lietadlá; v misiách a historickej mape nič. Zbúrané sa neobnoví do obnovenia stránky, teda ani pre misiu príbehu spustenú potom.
 - **Overené (GPU, lokálny server):** traja hráči vrátane neskôr pripojeného s vlastnými škodami a výpadku, rovnaký uhol totemu u oboch, policajné BVP, dve stíhačky, strely a pád u druhého hráča; kostol, dom v rade na námestí, McDonald's, Tesco, SES; auto, kanón a bomba do totemu; emulácia mobilu.
 - **Zostáva:** skutočný telefón a ostrý server.
+
+### 2026-12-31 – Claude Code (zvuk vozidiel pri prejazde)
+- Nový `src/passby.js` (`pby*`, volá ho `updateNpcAudio(dt)`): naraz znejú 4 najbližšie vozidlá do 120 m (mobil 2) – NPC autá vrátane Hummera, Phantomu, súperov a áut príbehu, hliadky, policajné BVP, záchranári a vozidlá online hráčov z `MP.P`. Každé má svoj motor z `ENGINE_PROFILES`/`EVC` a hluk pneumatík podľa rýchlosti. Zmenu tónu robí `DelayNode` s oneskorením podľa vzdialenosti. Lietadlá a Mi-8 hráčov majú 2 ďalšie hlasy (mobil 1) s dosahom 4,5 km. Nahradilo `updateFeliciaAudio` a `audio.felEng` (starší zápis o motore Felicie už neplatí).
+- `EngineProc` v `src/audio.js` pozná správu `off`: tichý generátor nepočíta. Slučky prímestského autobusu a kamióna menia tón cez `pbyDop`. Mestské autobusy sú elektrické, počuť len pneumatiky.
+- Overené (GPU, lokálny server, nahratý výstup): NPC auto, prejazd druhého hráča v M5, tri vozidlá naraz, MiG, Bf 109 a Mi-8 hráčov (polohy podstrčené testom), pomer tónu pred a po míňaní 1,79 (výpočet 1,82), mobilná emulácia, ticho v pauze a pri stlmení; réžia 0,006 ms na snímku.
+- **Zostáva:** posúdenie sluchom (hlasitosti sú odhad), skutočný telefón, zmena tónu kamióna v hre, sirény hráčov online (ich zapnutie sa neposiela), policajné MiGy na tichu.

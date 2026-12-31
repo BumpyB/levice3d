@@ -118,8 +118,8 @@ async function initEngineSound(){
     const src=EngineGen.toString()+`
 class EngineProc extends AudioWorkletProcessor{
   constructor(){ super(); this.g=new EngineGen(sampleRate);
-    this.port.onmessage=e=>{ const d=e.data; if(d.tables) this.g.setTables(d.tables); if(d.profile) this.g.setProfile(d.profile); if(d.rpm!=null) this.g.set(d.rpm,d.load); }; }
-  process(inp,out){ const ch=out[0][0]; if(ch) this.g.render(ch,ch.length); return true; }
+    this.port.onmessage=e=>{ const d=e.data; if(d.tables) this.g.setTables(d.tables); if(d.profile) this.g.setProfile(d.profile); if(d.rpm!=null) this.g.set(d.rpm,d.load); if(d.off!=null) this.off=d.off; }; }
+  process(inp,out){ const ch=out[0][0]; if(ch && !this.off) this.g.render(ch,ch.length); return true; }
 }
 registerProcessor('engine-gen',EngineProc);`;
     try{ await c.audioWorklet.addModule(URL.createObjectURL(new Blob([src],{ type:'application/javascript' }))); }
@@ -129,8 +129,8 @@ registerProcessor('engine-gen',EngineProc);`;
     for(const [nm,srcObj] of ENGINE_BANKS()){
       const tb=engineTables(nm,srcObj); if(tb) n.port.postMessage({ tables:tb },[tb.tab.buffer]);
     }
-    // ďalšie generátory: motor najbližšej NPC Felicie / policajnej hliadky a najbližšieho NPC traktora
-    audio.felEng=npcEngineNode(c, 'fel', window.LEVICE_ENGINE_FEL, ENGINE_PROFILES.felicia);
+    // ďalšie generátory: najbližšie cudzie vozidlá (passby.js) a najbližší NPC traktor
+    pbyInit(c);
     audio.zetEng=npcEngineNode(c, 'zet', window.LEVICE_ENGINE_ZETOR, ENGINE_PROFILES.zetor);
   }catch(e){
     const g=new EngineGen(c.sampleRate), sp=c.createScriptProcessor(1024,1,1);
@@ -163,24 +163,6 @@ const FEL_GEAR_V=[9,16,24,32,42];
 function felRpm(v){
   let g=0; while(g<4 && v/FEL_GEAR_V[g]*4500>3600) g++;
   return Math.max(FEL_ENGINE.idle, Math.min(4500, v/FEL_GEAR_V[g]*4500));
-}
-// motor najbližšej Felicie do 70 m: hlasitosť podľa vzdialenosti, strana, otáčky z rýchlosti, záťaž zo zrýchľovania
-function updateFeliciaAudio(){
-  const F=audio.felEng; if(!F) return;
-  let best=null, bd=70, bv=0, bacc=0, bbrk=false;
-  if(state==='drive' && !audio.muted && !(typeof JET!=='undefined' && JET.on)){
-    if(typeof TRAFFIC!=='undefined') for(const C of TRAFFIC.cars){ if(!C.active || C.hummer || C.phantom || C.park) continue;
-      const d=Math.hypot(C.x-car.x,C.z-car.z); if(d<bd){ bd=d; best=C; bv=C.kn? 0 : C.v; bbrk=C.brake; } }
-    if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units){
-      const d=Math.hypot(U.x-car.x,U.z-car.z); if(d<bd){ bd=d; best=U; bv=Math.abs(U.v||0); bbrk=false; } }
-  }
-  const t=audio.ctx.currentTime;
-  if(!best){ F.gn.gain.setTargetAtTime(0,t,.15); F.last=null; return; }
-  if(F.last!==best){ F.last=best; F.pv=bv; }
-  const acc=bv-(F.pv??bv); F.pv=bv; F.acc=(F.acc||0)*.9+acc*.1*60;
-  const load= bbrk? 0 : F.acc>.4? .9 : bv>1? .4 : .15;
-  F.send({ rpm:felRpm(bv), load });
-  npcEngineMix(F, best, bd, 70, .2);   // motor hráča má ~.15
 }
 function npcEngineMix(F, o, d, R, vol){
   const t=audio.ctx.currentTime;
@@ -344,13 +326,13 @@ function updateEngine(){
   audio.nitro.bp.frequency.setTargetAtTime(1100+rpm*.25, audio.ctx.currentTime, .05);
 }
 // zvuky cudzích vozidiel – každú snímku, aj keď hráč ide pešo alebo letí, inak by posledná hlasitosť ostala visieť (volá loopStep)
-function updateNpcAudio(){
+function updateNpcAudio(dt){
   if(!audio.ctx) return;
   if((JET.on || FOOT.on) && audio.nitro) audio.nitro.gn.gain.setTargetAtTime(0,audio.ctx.currentTime,.12);   // nitro opusteného auta
   updateBusAudio();
   updateTrainAudio();
   updateRailcarAudio();
-  updateFeliciaAudio();
+  pbyUpdate(dt);   // autá NPC a hráčov (passby.js)
   updateNpcTractorAudio();
   updateCombineAudio();
 }
@@ -381,7 +363,7 @@ function updateBusAudio(){
   audio.busEng.gn.gain.setTargetAtTime(g, t, .1);
   if(best){
     const sp=Math.min(1, best.v/19);
-    audio.busEng.src.playbackRate.setTargetAtTime(.96+sp*.72, t, .12);
+    audio.busEng.src.playbackRate.setTargetAtTime((.96+sp*.72)*pbyDop(best), t, .08);
     audio.busEng.lp.frequency.setTargetAtTime(1100+sp*1600, t, .12);
   }
 }

@@ -584,7 +584,7 @@ function truckAudio(live){
   const tt=c.currentTime, g=best? .24*Math.pow(1-minD/95,2) : 0;
   TRUCKS.au.gn.gain.setTargetAtTime(g,tt,.1);
   if(best){ const sp=Math.min(1,best.v/19);
-    TRUCKS.au.src.playbackRate.setTargetAtTime(.96+sp*.72,tt,.12);
+    TRUCKS.au.src.playbackRate.setTargetAtTime((.96+sp*.72)*pbyDop(best),tt,.08);
     TRUCKS.au.lp.frequency.setTargetAtTime(1100+sp*1600,tt,.12); }
 }
 

@@ -654,7 +654,7 @@ function loopStep(tms){
   if(JET.on){ if(carGroup) carGroup.visible=false; if(CAR.extra) for(const o of CAR.extra) o.visible=false; jetCamera(dt); }
   else if(FOOT.on){ footMesh(dt); footCamera(dt); }   // auto stojí zaparkované, motor nebeží
   else { updateTransmission(dt); updateEngine(); (CAR.mesh||updateCarMesh)(dt); (CAR.camera||updateCamera)(dt); fuelCamera(); }
-  updateNpcAudio();   // autobusy, vlaky a motory NPC (audio.js)
+  updateNpcAudio(dt);   // autobusy, vlaky a motory NPC (audio.js)
   rubStep(state==='paused'? 0 : dt);   // rúcajúce sa budovy (ruins.js)
   fuelFx(dt);   // výbuch benzínky (fuel.js)
   if(WBD.foes.length || WBD.chutes.length) wbdFoesUpdate(dt);   // cudzie dobové lietadlá (warbirds.js)
