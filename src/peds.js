@@ -19,7 +19,7 @@ const angWrap=a=>{ while(a>Math.PI) a-=2*Math.PI; while(a<-Math.PI) a+=2*Math.PI
 
 function inBuilding(x,z){
   WORLD.bldGrid.query(x,z,_qb);
-  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad||Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts)) return true; }
+  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad||Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts) && !(b.bites && rubHole(b,x,z))) return true; }
   return false;
 }
 // neprekáža budova b vozidlu vo výške y? rovnaké výnimky ako pri aute hráča (physBldCollide): prístrešok, zrazená lampa, strecha alebo pilier pod mostovkou, prekážka nad hlavou, prejazd budovou
@@ -34,7 +34,7 @@ function bldPassY(b, x, z, y){
 // to isté ako inBuilding pre vozidlo vo výške y (y = 1e9: výhľad)
 function inBuildingY(x,z,y){
   WORLD.bldGrid.query(x,z,_qb);
-  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad || Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts) && !bldPassY(b,x,z,y)) return true; }
+  for(const b of _qb){ if(b.ghost || Math.abs(b.cx-x)>b.rad || Math.abs(b.cz-z)>b.rad) continue; if(pointInPoly(x,z,b.pts) && !bldPassY(b,x,z,y) && !(b.bites && rubHole(b,x,z))) return true; }
   return false;
 }
 // vozovka ulice, cez ktorú sa smie len po priechode (účelové cesty a obytné zóny sa dajú prejsť kdekoľvek)

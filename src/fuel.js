@@ -8,10 +8,10 @@
 
 // x,z = herná poloha stredu výrezu; can/link/pad/pylon sú v metroch od nej; shop = id predajne, hide = stavby z dát, ktoré nahrádza tento model
 const FUEL=[
-  { name:'Slovnaft', where:'Levice, Kalnická cesta', x:-1270, z:430, shop:58388690, hide:[295288218], pylon:[20.5,18.9],
+  { name:'Slovbenz', where:'Levice, Kalnická cesta', x:-1270, z:430, shop:58388690, hide:[295288218], pylon:[20.5,18.9],
     can:[[5.8,-8.8],[18.2,-10],[20.4,15.6],[7.1,16.2]], link:[[6,-3.2],[0.1,4.5],[6.8,9]],
     pad:[[-27.4,5.8],[-18,-4.9],[-6.8,-12.4],[5.8,-15.5],[18.2,-14.2],[27,-8.6],[37,3.2],[37.8,23.2],[24.5,23.2],[24.5,15.8],[7,17],[-9.2,22],[-26.8,27.6],[-25.5,14.5]] },
-  { name:'Slovnaft', where:'Levice, Bátovská cesta', x:1281, z:-813, shop:122945641, hide:[], pylon:[6,25.1],
+  { name:'Slovbenz', where:'Levice, Bátovská cesta', x:1281, z:-813, shop:122945641, hide:[], pylon:[6,25.1],
     can:[[11.4,5.5],[29.5,7.2],[27.9,24.5],[9.5,22.8]], link:null,
     pad:[[-17.4,-6.8],[-9.2,-11.1],[12,-15.5],[29.5,-14.2],[32,-5.5],[32,14.5],[24.5,29.5],[3.2,28.2],[-13,22],[-19.2,9.5]] },
   { name:'OMV', where:'Levice, Kalnická cesta', x:-1440, z:565, shop:'lls615', hide:[], pylon:[-23.4,-2.6], solar:true, arch:true,
@@ -20,7 +20,7 @@ const FUEL=[
   { name:'Tesco', where:'Levice, Turecký rad', x:-127, z:-700, shop:58382324, hide:[295552503], pylon:[-22.4,-20.2],
     can:[[-11.5,-6.2],[2.8,-6.2],[2.8,-2.4],[10.5,-2.4],[10.5,9.8],[-11.5,9.8]], link:null,
     pad:[[-29.2,-15.5],[-23.6,-12.4],[-13,-11.1],[3.2,-15.5],[10.1,-15.5],[11.4,-4.2],[17,-1.8],[17,10.1],[-11.5,10.1],[-24.2,-6.8],[-29.2,-6.8]] },
-  { name:'Slovnaft', where:'Levice, Ku Bratke', x:192, z:1055, shop:58389140, hide:[268763974], pylon:[1.6,-13.4],
+  { name:'Slovbenz', where:'Levice, Ku Bratke', x:192, z:1055, shop:58389140, hide:[268763974], pylon:[1.6,-13.4],
     can:[[-10.5,-5.5],[-0.9,-9.6],[6.4,7.2],[-3.4,11.9]], link:null,
     pad:[[-21.8,-13],[-5.5,-19.2],[20.8,-25.5],[23.2,-21.8],[22,3.2],[17,14.5],[3.2,32],[-8,29.5],[-16.8,17],[-16.8,3.2],[-24.2,-1.8]] },
   { name:'Shell', where:'Levice, Turecký rad', x:-35, z:-881, shop:134108887, hide:[1267630747], pylon:[-18.5,27.2], solarShop:true,
@@ -41,7 +41,7 @@ const FUEL=[
   { name:'TAM Autohof', where:'Tlmače, Kozmálovská cesta', x:-5464, z:-8399, shop:58802606, hide:[1340408444], pylon:[17,10.1],
     can:[[-13.4,2],[-8,-0.1],[-6.2,3.2],[-3.4,5.4],[0,4.1],[4.9,15.4],[-6.4,20.1]], link:null,
     pad:[[-36.8,29.5],[-21.8,14.5],[-13,2],[9.5,3.2],[37,-4.2],[37.8,-0.5],[14.5,9.5],[3.2,18.2],[-13,22],[-30.5,32]] },
-  { name:'Slovnaft', where:'Kalná nad Hronom, Nitrianska', x:-5998, z:1478, shop:58798204, hide:[300910490], pylon:[-15.1,-21.2],
+  { name:'Slovbenz', where:'Kalná nad Hronom, Nitrianska', x:-5998, z:1478, shop:58798204, hide:[300910490], pylon:[-15.1,-21.2],
     can:[[-4.9,-11.1],[6.6,-8.8],[2.9,8.5],[-8.6,5.8]], link:[[5.4,-2.8],[11,-1.5],[9.2,5.4],[3.5,4.1]],
     pad:[[-30.5,-24.2],[-18,-15.5],[9.5,-11.1],[37,-2.4],[37,9.5],[20.8,18.2],[3.2,14.5],[-25.5,7],[-26.8,-13]] },
   { name:'Jurki', where:'Kalná nad Hronom, Červenej armády', x:-6495, z:2500, shop:58797909, hide:[], pylon:[18.9,-8.4],
@@ -222,7 +222,7 @@ function buildFuel(){
 
 // --- náraz auta do ostrovčeka so stojanom: výbuch, horiaci vrak a pokračovanie pred nemocnicou ---
 const FUEL_BOOM_V=5;                                  // m/s kolmo na stojan (18 km/h) – pomalé ťuknutie pri parkovaní nevybuchne
-const FUEL_FX={ booms:[], queue:[], cam:null, wreck:null };
+const FUEL_FX={ booms:[], queue:[], cam:null, wreck:null, shots:[], burn:[], pumps:null, nB:0 };
 // volá physBldCollide (physics.js); v = rýchlosť nárazu smerom do prekážky
 function fuelPumpHit(b, v){
   if(v<FUEL_BOOM_V || state!=='drive' || arrestBusy || FOOT.on || JET.on) return;
@@ -236,7 +236,43 @@ function fuelBoom(x, z, k){
 function fuelFx(dt){
   for(let i=FUEL_FX.queue.length-1;i>=0;i--){ const q=FUEL_FX.queue[i]; if((q.t-=dt)<=0){ FUEL_FX.queue.splice(i,1); fuelBoom(q.x,q.z,q.k); } }
   for(const B of FUEL_FX.booms) jetBoomStep(B,dt);
+  if(state!=='paused') fuelShotStep(dt);
   if(FUEL_FX.cam && RESCUE.wrecks.includes(FUEL_FX.wreck)) rescueWreckStep(FUEL_FX.wreck,dt);   // updateRescue mimo jazdy vraky nehýbe – oheň by nebolo vidno
+}
+/* ---------- zásah stojana strelou alebo výbuchom ----------
+   Kolízne telá stojanov majú noRender, takže ich l39GunHitAt nevidí – strely sa skúšajú na kváder samotného stojana (nie celého ostrovčeka).
+   Jeden zásah stačí. Stojan potom FUEL_BURN sekúnd horí a dovtedy znova nevybuchne. */
+const FUEL_BURN=25, FUEL_SHOT_R=11, _fuE=new THREE.Vector3();      // s, m
+function fuelPumps(){
+  const F=FUEL_FX, W=WORLD.buildings; if(F.pumps && F.nB===W.length) return F.pumps; F.nB=W.length;
+  return F.pumps=W.filter(b=>b.pump).map(b=>{ const [p,q]=b.pts, L=Math.hypot(q.x-p.x,q.z-p.z)||1, ux=(q.x-p.x)/L, uz=(q.z-p.z)/L, u=b.type==='barrier'? -.55 : 0;      // na ostrovčeku stojí stojan mimo stredu (fuelIsland)
+    const x=b.cx+ux*u, z=b.cz+uz*u; return b._fp||(b._fp={ b, x, z, y:groundH(x,z), h:Math.atan2(uz,ux), burn:0 }); });
+}
+// prvý stojan na úsečke A → B: { t: podiel 0…1, P } alebo null
+function fuelShotSeg(A, B){
+  if(HIST_ON()) return null; let best=null; const mx=(A.x+B.x)/2, mz=(A.z+B.z)/2, r=Math.hypot(B.x-A.x,B.z-A.z)/2+1.5;
+  for(const P of fuelPumps()){ if(Math.abs(P.x-mx)>r || Math.abs(P.z-mz)>r) continue; const t=l39GunSegBox(A,B,P.x,P.z,P.h,.65,.36,P.y,2.15); if(t>=0 && (!best || t<best.t)) best={ t, P }; }
+  return best;
+}
+// vis = strelil iný hráč online: len obraz, zásahy počíta strelec
+function fuelIgnite(P, vis){
+  if(P.burn>0) return; const F=FUEL_FX, add=(Q,t)=>{ Q.burn=FUEL_BURN+t; F.burn.push(Q); F.shots.push({ t, P:Q, vis:!!vis }); }; add(P,.05);
+  const D=Q=>Math.hypot(Q.x-P.x,Q.z-P.z); fuelPumps().filter(Q=>Q.burn<=0 && D(Q)<22).sort((a,b)=>D(a)-D(b)).slice(0,3).forEach((Q,i)=>add(Q,.45+i*.4));      // susedné stojany chytia od prvého
+  if(!vis){ showMsg('Benzínka vyletela do vzduchu',2000); wantCrime(6,'výbuch benzínky','Vyhodil si do vzduchu benzínku'); }
+}
+// výbuch granátu, rakety alebo bomby pri stojane
+function fuelBlastNear(p, r, vis){ if(HIST_ON()) return; if(!vis) tplBlast(p,r); for(const P of fuelPumps()) if(P.burn<=0 && Math.hypot(P.x-p.x,P.z-p.z,P.y+1-p.y)<r*.8+.6){ fuelIgnite(P,vis); return; } }
+function fuelShotStep(dt){
+  const F=FUEL_FX;
+  for(let i=F.shots.length-1;i>=0;i--){ const S=F.shots[i]; if((S.t-=dt)>0) continue; F.shots.splice(i,1); const P=S.P, at=new THREE.Vector3(P.x,P.y+1.2,P.z);
+    armsBlast(at,{ blast:FUEL_SHOT_R, dmg:30, own:'player', kind:'fuel', vis:S.vis }); if(S.vis) continue;
+    footPanic(P.x,P.z,60); if(state!=='drive' || JET.on) continue;
+    const Q=armsPlayerBox(), d=Math.max(0,Math.hypot(Q.x-P.x,Q.y-P.y,Q.z-P.z)-(FOOT.on? 0 : Q.hl*.6)), k=1-d/FUEL_SHOT_R; if(k<=0) continue;      // strelec príliš blízko
+    if(FOOT.on) footHurt(130*k,'výbuch benzínky'); else vehHurt(110*k/(CAR.phys&&CAR.phys.armor||1),'výbuch benzínky'); }
+  for(let i=F.burn.length-1;i>=0;i--){ const P=F.burn[i]; P.burn-=dt; if(P.burn<=0){ P.burn=0; F.burn.splice(i,1); continue; }
+    if(P.burn>FUEL_BURN || Math.hypot(P.x-camera.position.x,P.z-camera.position.z)>500) continue; const k=Math.min(1,P.burn/8), r=()=>(Math.random()-.5);      // ku koncu dohasína
+    if((P.fl=(P.fl||0)-dt)<=0){ P.fl=.07; armsFlash(P.x+r()*.9,P.y+.7+Math.random()*1.5*k,P.z+r()*.9,(2.2+Math.random()*2)*k,.18); }
+    if((P.sm=(P.sm||0)-dt)<=0){ P.sm=.3; armsPuff(P.x+r(),P.y+2.2,P.z+r(),0x262322,1.1,4.6*k+1,2.2,2,.6); } }
 }
 // záber na výbuch zboku a zdola: bežná kamera za autom je nad prístreškom a ten by všetko zakryl
 function fuelCamStart(b){

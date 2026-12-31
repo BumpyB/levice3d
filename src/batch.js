@@ -112,8 +112,8 @@ function cellSplitMeshes(pos, mat, CELL){
 const STATIC_CELLS=[];
 function staticCells(){
   const C=500, M=new Map(), B=new THREE.Box3(), S=new THREE.Sphere();
-  for(const r of STATIC_BATCH.roots){ if(r.parent!==scene || r.userData.sat || r.isLight || FOG_CULL.includes(r)) continue;
-    let ok=true; r.traverse(o=>{ if(o.isLight || o.frustumCulled===false && !o.isInstancedMesh && o.isMesh || (o.material && !detailCullFogOk(o))) ok=false; }); if(!ok) continue;   // bez hmly vidno aj z diaľky
+  for(const r of STATIC_BATCH.roots){ if(r.parent!==scene || r.isLight) continue; if(r.userData.sat || FOG_CULL.includes(r)){ r.userData.stc=true; continue; }      // stc: pevná stavba mimo buniek, dá sa zbúrať (ruins.js)
+    let ok=true; r.traverse(o=>{ if(o.isLight || o.frustumCulled===false && !o.isInstancedMesh && o.isMesh || (o.material && !detailCullFogOk(o))) ok=false; }); if(!ok) { r.userData.stc=true; continue; }   // bez hmly vidno aj z diaľky
     B.makeEmpty(); r.traverse(o=>{ if(!o.geometry) return; if(o.isInstancedMesh){ const q=detailCullIMSphere(o); if(q) B.union(q.applyMatrix4(o.matrixWorld).getBoundingBox(new THREE.Box3())); return; }
       if(!o.geometry.boundingBox) o.geometry.computeBoundingBox(); B.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld)); });
     if(B.isEmpty()) continue; B.getBoundingSphere(S); if(S.radius>1500) continue;

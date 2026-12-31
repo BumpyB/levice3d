@@ -1601,7 +1601,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Háčiky:** `fntClear()` v boot pri `rwClear()` (čistina pred stromami), `staticBuild(fntBuild)` za `rwBuild`, `fntCollide` vo `physics()` za `physTreeCollide` (kruh polomeru 7,5 m + polomer auta).
 - **Odhad:** výška obruča 0,7 m, výška postáv ~2,2 m, tvar a farby postáv, ich rozmiestnenie (štyri podľa názvu, na ortofote je vidieť viac bielych tvarov). Nápis sa nekreslí.
 - Overené (headless, GPU): kolízia zastaví auto na 8,85 m od stredu a odrazí ho; snímky zblízka a z výšky OK; 0 chýb konzoly. Mobil a jazda do obruča netestované.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-20 – Claude Code: námestie v Kozárovciach (`src/kozarovce.js`)
 - **Stav pred zmenou:** pomník (`memorials.js`) a zástavka (`buses.js`) boli v hre, ale námestie bolo len trávnik s terénom.
@@ -1609,14 +1609,14 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Háčiky:** `kozClear()` v boot pri `fntClear()` (čistina pred stromami), `staticBuild(kozBuild)` za `fntBuild`, skript v `levice-3d.html`.
 - **Nie je v modeli:** stĺpiky/stojany vľavo na ortofote (nie sú isté), stromy v dlažbe nie sú (čistina), kvetináče nemajú kolíziu.
 - **Overené:** snímky zhora a zblízka, pomník aj dlažba sedia na ortofote; `node --check`, 0 chýb konzoly. Parkovacie čiary sú na pohľade zhora takmer nevidieť. Mobil netestovaný.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-20 – Claude Code: fontána v Kozárovciach podľa fotiek (`src/fountain.js`, prepísané)
 - **Podklady:** dve fotky od používateľa (tmavý kamenný obklad, svetlá dlažba na okraji, zelenkavá voda, na podstavcoch štyri biele anjeli s krídlami a stredná ženská postava s korunou). Nahrádza predchádzajúci odhad so zeleným vnútrom.
 - **Teraz:** obklad r 7,5 m, svetlá dlažba 6,0–7,5 m, hladina 0,45 m nad terénom (`FNT_WATER_H`), päť postáv na podstavcoch 0,6 m (štyri anjeli `fntAngel`, stredná `fntCentral`). Obklad z `artRockTex`.
 - **Odhad:** výšky, tvar krídel a rúcha, rozmiestnenie (fotky ukazujú pohľad spredu; zadné terasy a schody sa nemodelujú), farba vody. Nápis na tabuli pred fontánou sa nekreslí.
 - Overené: kolízia (8,85 m), snímky z výšky a zblízka, 0 chýb konzoly. Mobil netestovaný.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-20 – Claude Code: železničné stanice a zastávky okolia (`src/stations.js`)
 - **Zoznam:** 18 bodov OSM railway=station|halt v hranici (Levice má vlastný model v `landmarks.js`, nie je v zozname). Súradnice zhodné s `RAIL_STOPS` v `trains.js`, dva body (Pozba, Tesárske Mlyňany) sú mimo hranice.
@@ -1624,7 +1624,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Výsledok:** postavených 16 zo 18 (Pozba a Tesárske Mlyňany nemajú koľaj do 80 m). `stnClear()` v boot pri `kozClear()`.
 - **Odhad:** všetky tvary a rozmery (nie sú fotky), výšky nástupíšť, farby a rozmiestnenie okien. Kalná nad Hronom a ostatné stanice nemajú vlastný tvar.
 - **Overené:** 16 postavených, snímky stanice Kozárovce, zastávky a pohľad z výšky; 0 chýb konzoly. Kolízia budov a mobil netestované.
-- Nič nie je commitnuté.
+-
 - **Oprava:** fontána z OSM 2971728152 (48.3182, 18.5190) je v **Kozárovciach**, nie v Tlmačoch. Názov a komentáre v `fountain.js`, `main.js`, `AGENTS.md` a `notes.md` sú opravené; poloha sa nemení.
 
 ### 2026-12-21 – graffiti na panelákoch (Claude Haiku 5.5)
@@ -1634,21 +1634,21 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Overené:** 6 postavených, 0 chýb konzoly, snímka z blízka (`grf-near.jpg`) zobrazuje „dosa“ na fasáde.
 - **Štýl:** bublinové písmená (tmavý obrys, okraj, výplň, lesk), steky a rozstrek; inšpirácia: bubble letters podľa [Wikipedia – Piece (graffiti)](https://en.wikipedia.org/wiki/Piece_(graffiti)). Písmo je kreslené na plátne, nie zo súboru písma (hra je offline); bez presnej predlohy.
 - **Odhad:** farby nástreku a tvar sú odhad; pezdá sú zadané používateľom.
-- Nič nie je commitnuté.
+-
 - **Dosa podľa fotiek (2026-12-21):** pre `dosa` nová funkcia `grfBlockTex` – blokové roztiahnuté písmená, tmavý tieň, čierny obrys so žltým okrajom, žlté vlnité pásy vo výplni (destination-in). `dyspo` a `sahr` zostávajú v bublinovom štýle. Overené: textúra uložená do PNG, snímka z blízka, 0 chýb konzoly.
 
 ### 2026-12-21 – BMX model cyklistu (Claude Haiku 5.5)
 - **Zmena:** `cycModel()` v `src/cyclists.js` je prepísaný na BMX: 20" kolesá (polomer ~0,27 m, pneumatika, ráfik, 12 lúčov), nízky rám (horná a spodná trubka, sedlová trubka, dvojité vzpery, vidlica), prevodník, zadná kazeta, pedále na zadnej osi, vysoké riadidlá s rukoväťami a nízke malé sedlo. Všetko sa zlúči do jednej siete (`flatMergeNode`, kľúč `bmx`+farba).
 - **Jazdec:** výška sedla v `drawRider` upravená z `HY=.99` na `HY=.82` (sedlo ~0,81 m), aby jazdec sedel na nízkom BMX. Ostatné konštanty pozy ostali.
 - **Overené:** headless test (GPU), snímka zblízka bicykla s jazdcom (`bmx-close.jpg`), 0 chýb konzoly. Nie je overený výkon pri 30 cyklistoch na mobile ani pád a zdvihnutie bicykla.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-21 – oprava graffiti a BMX (Claude Opus 5.5)
 - **Graffiti (`src/graffiti.js`, prepísaný):** namiesto písma Arial Black vlastné písmená na mriežke (`GRF_GLYPH`: d, o, s, a, y, p, h, r) kreslené vrstvami tieň → okraj → obrys → výplň → vlnky/lesk → otvory, takže sa susedné písmená zlejú ako v skutočnom piece. Štýly `GRF_STYLE`: `dosa0` podľa fotky 1 (biela výplň, čierny obrys, žltý okraj), `dosa1` podľa fotky 2 (oranžová, modrý okraj, žlté vlnky), `dyspo` a `sahr` bublinové (odhad farieb). Bez umelého rozstreku.
 - **Opravené chyby:** ploška mala iný pomer strán ako plátno (písmo bolo zdeformované); nástrek visel 2,4 m vysoko cez okná – teraz 1,3 m vysoký od 0,3 m nad najvyšším terénom pod ním (pod oknami pivníc, ako na fotkách); smer von zo steny cez test bodu v pôdoryse (aj nekonvexné budovy); bez `DoubleSide` (zozadu nebol zrkadlovo otočený nápis); nie vždy v strede steny.
 - **BMX (`cycModel`, `drawRider`):** os riadenia sklonená ~74° s vidlicou mieriacou do predného náboja, korunka vidlice, krátky predstavec, riadidlá so stúpačkami do V, priečkou a rukoväťami vo výške rúk; prevodník, reťaz a zadné koliesko na pravej strane; pegy na zadnej osi. Kľuky s pedálmi sú samostatná malá sieť (`g.userData.crank`), ktorú `drawRider` otáča podľa fázy šliapania – chodidlá sú na pedáloch. Geometrie sedla, kľuky a pedálu sú zdieľané v `cycModel.k`.
 - **Overené:** textúry všetkých pezdí uložené do PNG, snímky všetkých 6 nástrekov z ulice, BMX zboku z oboch strán a v dvoch fázach šliapania; 0 chýb konzoly. Neoverené: výkon (o 1 volanie kreslenia viac na cyklistu), pád bicykla.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-22 – Claude Code: výkon (tiene stromov, dlaždice za hmlou, cyklisti, HUD)
 - **Tiene stromov (`src/shadows.js`, nový modul za `knock.js`):** stromy dlaždíc (`buildTreesTile`) už nemajú `castShadow`; tieň vrhajú 4 pomocné `InstancedMesh` (`TREE_SH.im`, strop `CAP` 4 096 na druh) s kópiami stromov, ktoré zasahujú do tieňovej kamery. Výber sa prepočíta po posune o 8 m, pri zmene slnka, pri páde stromu a každé 2 s. Na obrazovku sa nekreslia (`onBeforeRender` dá `count=0`; tieňová mapa v r128 tento háčik nevolá).
@@ -1660,7 +1660,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Autobusy:** stará špička ~70 ms sa nepotvrdila (4× spomalený procesor, 70 zmien linky: `updateBuses` najviac 2,9 ms) – bez zmeny.
 - **Merané** (headless GPU; štart / centrum / Vinohrady / Kozárovce): PC volania 814/591/548/583 → 657/407/415/483, tis. trojuholníkov 1492/1818/1701/1048 → 867/1000/915/702. Emulácia mobilu volania 655/476/455/478 → 515/344/336/370, tis. trojuholníkov 1271/1615/1521/934 → 713/927/745/551. Mobil so 4× spomaleným procesorom počas pohybu, čas JS na snímku (medián; centrum / Vinohrady / Kozárovce): 27,8/20,7/17,7 → 24,0/15,3/14,1 ms.
 - **Overené:** `node --check`; 10 pohľadov v `?dev` novým a pôvodným spôsobom v tej istej stránke: tiene stromov zhodné (najviac 14 px), za hmlou sa líši do ~600 px na horizonte (kopce, ktoré predtým odrezal zahmlený terén), nočné rozdiely robí animácia. Cyklista (pád, tieň), pád stromu, let v 300 / 1 000 / 1 700 m so satelitom, 0 chýb konzoly.
-- **Zostáva:** skutočný telefón (`?fps`); škvrna pod kamiónom, kombajnom a pri skoku nepozretá. Nič nie je commitnuté.
+- **Zostáva:** skutočný telefón (`?fps`); škvrna pod kamiónom, kombajnom a pri skoku nepozretá.
 
 ### 2026-12-22 – Claude Code: výkon, 2. kolo (kvalita obrazu, vzdialené NPC, menej volaní, načítanie)
 - **Kvalita (`src/quality.js`, nový, za `shadows.js`):** `qualLevels()` – tabuľka low/mid/high zvlášť pre mobil a PC (dohľad, hmla, rozlíšenie, tiene, počty NPC, vzdialené stromy). Je lenivá, lebo `IS_TOUCH` vzniká až v `main.js`. Voľba v menu (`#qualPick`, klávesa Q), uložená v `localStorage` `levice3dKvalita`. Predvolené: PC vysoká, mobil stredná. Hmlu na zemi vracia `qualFogBase()`, nie pevné číslo.
@@ -1684,13 +1684,13 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Stromy:** listová kresba v shaderi, pre dlaždice do ~90 m hrčovitejší tvar (`TREE_KIT.near`, len PC), tieň vrhá pôvodný tvar.
 - **Overené:** `node --check`; pohľady v `?dev` (ulice, sídlisko, centrum, dedina, poľná cesta, námestie, parkoviská, noc), jazda, pád cyklistu a stromu, let 300/1 000/1 700 m so satelitom, emulácia mobilu; 0 chýb konzoly v konečnej verzii.
 - **Merané** (počítač bol počas testov silno zaťažený inou prácou, časy sú len orientačné): centrum PC – volania 355 → 269, tis. trojuholníkov 840 → 997, čas snímky vrátane grafiky medián 39 → 29 ms; emulácia mobilu – volania 351 → 308, tis. trojuholníkov 927 → 1 160, 38 → 32 FPS. Budovy dlaždice: priemer 1,7 → 12 ms, po krokoch najviac ~7 ms; vrcholov 5 900 → 18 200.
-- **Zostáva:** zmerať v pokoji (PC aj telefón); pozrieť chodcov zblízka na chodníku; obrubníky v obciach mimo mestského štvorca nie sú (cesty tam majú štrkovú krajnicu); ostrovčeky priechodov sa nekreslia. Nič nie je commitnuté.
+- **Zostáva:** zmerať v pokoji (PC aj telefón); pozrieť chodcov zblízka na chodníku; obrubníky v obciach mimo mestského štvorca nie sú (cesty tam majú štrkovú krajnicu); ostrovčeky priechodov sa nekreslia.
 
 ### 2026-12-22 – Claude Code: auto cíti obrubník
 - **Dáta:** `stKerbStrip` ukladá rezy obrubníka aj do `t.kerbs` (`stKerbPhys`, bunky 4 m; `tileUnload` ich zahodí). `stKerbAt(x,z,r)` (streets.js) vráti výšku nad vozovkou a smer od nej; `r` = ako ďaleko pred hranou sa koleso oprie (podľa polomeru). Zníženia pri priechodoch a nárožia platia rovnako ako v sieti.
 - **Auto (`carKerbs`, `KERBW` v main.js):** každé koleso má vlastnú výšku, z nej je zdvih a náklon modelu. Nábeh na hranu: úder do pruženia, otras kamery, zvuk (`rbLandSound`) a strata 9 % rýchlosti kolmo na obrubník za každý náraz (ťažké vozidlá menej) – sila je odhad. Do `car.y` sa výška **nepripočítava**, aby sa nemenili skoky, mosty a kamera. Stopy pneumatík a škvrna pod autom na mobile sú na chodníku vyššie.
 - **Overené:** `node --check`; výška oproti nakreslenej sieti (342 bodov): priemerná odchýlka 5 mm, najviac 6 cm; prejazd 2/8/20 m/s kolmo a 8 m/s šikmo na PC aj v emulácii mobilu (auto nevzlietne), jazda po ceste bez zmeny, pád cyklistu a stromu; dotaz ~0,2 µs; 0 chýb konzoly.
-- **Zostáva:** NPC autá, polícia a hráč pešo obrubník necítia; autobus, kamión a kombajn na obrubníku neskúšané. Nič nie je commitnuté.
+- **Zostáva:** NPC autá, polícia a hráč pešo obrubník necítia; autobus, kamión a kombajn na obrubníku neskúšané.
 
 ### 2026-12-22 – Claude Code: hlavné cesty podľa fotiek (Turecký rad, Kalnická), semafory
 - **Stred delenej cesty (`stMedian`, streets.js):** medzi súbežnými jednosmernými pásmi nie je dlažba ani chodci, len obrubník a tráva; pás užší ako 2,4 m (`ST_HATCH`) je asfalt so šikmými pruhmi (`stHatch`) bez obrubníka.
@@ -1699,13 +1699,13 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Chodci:** `walkToFoot` ich vedie po zmapovanom chodníku namiesto trávnika; výška pod nohami je zo `stKerbAt`. Úsekov 7 514 → 7 272, využívaných priechodov 242 → 233 (hlavné cesty bez chodníka chodcov nemajú).
 - **Semafory (`src/signals.js`, `data/signals.js`, `tools/signals.py`):** 31 uzlov OSM → 5 križovatiek. `sigPlan` (ramená, stopčiary; volá ho prvá dlaždica), `sigBuild` (3 inštančné siete: 71 valcov, 301 kvádrov, 204 svetiel), `sigUpdate`. Cyklus 36 s, dve osi. Zastavia NPC autá, autobusy, kamióny, traktory, cyklisti a chodci; hráč, polícia a záchranári nie. **Odhad:** dĺžky fáz, poloha a vzhľad stĺpov, ktoré ramená majú výložník.
 - **Overené:** `node --check`; snímky Tureckého radu, Kalnickej a všetkých 5 križovatiek; auto zastaví ~0,6 m pred stopčiarou a na zelenú odíde (delená aj obojsmerná cesta); chodec čaká na zelenú; pád cyklistu a stromu; obrubník v emulácii mobilu; 0 chýb konzoly.
-- **Zostáva:** autobus, kamión, traktor a cyklista na červenej neskúšané jednotlivo; výkon nemeraný (počítač zaťažený inou prácou); zvýšené ostrovčeky s červenou dlažbou, zvodidlá a portál nad Tureckým radom nie sú. Nič nie je commitnuté.
+- **Zostáva:** autobus, kamión, traktor a cyklista na červenej neskúšané jednotlivo; výkon nemeraný (počítač zaťažený inou prácou); zvýšené ostrovčeky s červenou dlažbou, zvodidlá a portál nad Tureckým radom nie sú.
 
 ### 2026-12-22 – cyklisti miznú pred očami (Claude Opus 5.5)
 - **Príčina (zmeraná testom):** na konci ulice (otočka) alebo pri prechode na nadväzujúcu ulicu sa cieľ posunul o celý pruh a cyklista v jednom snímku skočil o 5–7 m do protismeru a otočil sa o 180° – v zábere to vyzeralo, akoby zmizol. Ďalej: nadbytočný cyklista sa skryl za 200 m podľa smeru auta (nie kamery) a vzdialený (> 420 m od auta) sa presunul aj keď bol v zábere.
 - **Oprava (`src/cyclists.js`):** v `updateCyclists` plynulé dobehnutie polohy (`c.ox/c.oz`, doznie za ~1 s) a postupné otočenie smeru (3,5 rad/s); `cycPlace` stav vynuluje (nové miesto bez dobehnutia). Nové `cycPtInView`/`cycInView` (záber z `cycFlush`): skrytie nadbytočného za 200 m a presun vzdialeného len mimo záberu (alebo nad 1,7 × `CYC_FAR`); nový cyklista sa neobjaví do 200 m v zábere (prvých 20 pokusov).
 - **Overené:** test sledujúci cyklistov v zábere do 150 m (stojace auto 20 s, jazda 40 s): predtým 4–7 skokov o 5–7 m, teraz 0; bicykle v zábere vždy v inštanciách (4 093 kontrol, 0 chýb); pád a opätovné nasadnutie 70/70 na mieste; 0 chýb konzoly.
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-22 – Claude Code: Biedronky, Billa Vinohrady, skatepark, McDonald's, CK Junior, vypnuté semafory
 - **Nové moduly (za `shops.js`):** `biedronka.js` (predajňa v centre), `vinohrady.js` (Billa s obchodnou galériou, druhá Biedronka, skatepark, ihrisko), `junior.js` (nahrádza odhadové `buildJunior` zo `shops.js`; označenie ostáva v `shopsMark`), `mcdonald.js`. Volania v `main.js`: `*Level` pred `roadTerrainShape`, `*Mark` pri `shopsMark`, `*Clear` pred `wtClear`, `*Build` cez `staticBuild`.
@@ -1716,14 +1716,14 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`streets.js`:** `skFootSkip` vynechá chodníky cez cvičisko a bazén skateparku.
 - **Odhady:** hĺbka druhej Biedronky, výšky prekážok, bazén vyvýšený na násype, strany Junioru do parku, dĺžka McDonald's a poloha jeho stĺpa. Pumptrack nie je vymodelovaný.
 - **Overené:** `node --check`; snímky deň/noc na PC a v emulácii mobilu; náraz do McDonald's a Junioru, prejazd pruhu drive a parkoviska Biedronky; vypnutá križovatka nikoho neobmedzuje, ostatné áno; 0 chýb konzoly.
-- **Zostáva:** NPC autá na vypnutej križovatke počas testu neprešli, prejazd nepozorovaný; výkon pred/po nemeraný; skutočný telefón; satelitný pohľad na nové stavby. Nič nie je commitnuté.
+- **Zostáva:** NPC autá na vypnutej križovatke počas testu neprešli, prejazd nepozorovaný; výkon pred/po nemeraný; skutočný telefón; satelitný pohľad na nové stavby.
 
 ### 2026-12-22 – cyklista vs. stojace auto, otáčanie auta vo vzduchu (Claude Opus 5.5)
 - **Cyklisti (`src/cyclists.js`, `updateCyclists`):** do stojaceho/pomalého auta (≤ 2 m/s) cyklista už neprejde – narazí, odrazí sa dozadu a spadne (`cycKnock` so zdrojom v smere jeho jazdy, bez nitra a správy). Príznak `c.back`: po zdvihnutí bicykla sa otočí a ide opačným smerom (nenarazí znova). Po nasadnutí plynulý prechod z miesta, kde ležal bicykel (`c.px/c.pz`, `c.hd`). Overené testom: náraz 1,9 s, ležanie, vstávanie, nasadnutie s opačným smerom, 0 chýb.
 - **Skoky auta (`src/main.js`, `updateCarMesh`):** na zemi sa sleduje rýchlosť náklonu z výšok 4 kolies (`car.rr`, `car.pr`, bez skokov pri hrane pod jedným kolesom); pri výskoku sa prevezme ako uhlová rýchlosť `car.wr` (okolo osi smeru jazdy) a `car.wp` (predklon), ťažké vozidlá × 0,35. Vo vzduchu sa auto otáča okolo ťažiska (`CAR_ROLL.hc`). Dopad s náklonom do 0,9 rad = bežný; väčší → `car.tumble`: do pol otáčky spadne späť na kolesá, ďalej sa dokotúľa cez strechu, každá štvrťotáčka otrasie a zabúcha, trenie berie rýchlosť; karoséria sa opiera najnižším rohom o zem. `carRollReset()` pri presune auta a R.
 - **Overené:** pevná testová rampa 3,9 m len pod ľavými kolesami: pri 22 m/s náklon ~85° a dopad na bok → spadne späť, pri 26–30 m/s celá otáčka cez strechu; plná rampa → rovný skok bez náklonu. Snímky letu a kotúľania. Neoverené na idúcom kamióne s rampou v hre a pri ručnom riadení (headless nevie šoférovať klávesmi).
 - Poznámka: konzola hlási chýbajúci `media/nacitanie.mp4` (nie z tejto zmeny).
-- Nič nie je commitnuté.
+-
 
 ### 2026-12-22 – Claude Code: zábery z hry na načítavacej obrazovke
 - **Video (`media/nacitanie.mp4`, H.264 1280×720, 30 FPS, 63 s, 8,9 MB):** 14 klipov po 4,5 s s prelínaním 0,5 s, koniec nadväzuje na začiatok. Nahráva ho `tools/loadclips.js` (`nahlad` → 3 snímky zo scény, `nahraj` → klipy, `spoj` → video) z režimu `?dev` pevným krokom 1/30 s; scény a dráhy kamery sú v `S` v `inPage()`.
@@ -1732,7 +1732,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Režim vývojára:** tlačidlo „🎥 Zábery z hry“ (`loadVideoShow`, `DEV.ldVideo()`) prehrá video na celú obrazovku so zvukom, výberom záberu a pauzou; Esc zatvorí.
 - **Zvuk:** slučka je tá istá, scény idú v poradí klipov (`LV.order` → `LD_ORDER`, `loopEnd` 63 s, `ldAnimPhase` berie čas videa). Zvuky boli skladané na kreslené scény, takže s pohybom v zábere sedia len približne.
 - **Overené:** headless Chromium cez GPU: PC, emulácia mobilu (aj prechod cez koniec slučky), pokračovanie od 6. klipu, chýbajúce video, `?kreslene`; video beží počas celého načítania (zahodených najviac 8 snímok z ~430); 0 chýb hry. Načítanie 11,6–12,5 s s videom, 11,6–11,7 s bez neho (po jednom behu).
-- **Zostáva:** Safari, skutočný telefón a pomalé pripojenie neskúšané (na webe sa video sťahuje súbežne s dátami hry). Nič nie je commitnuté.
+- **Zostáva:** Safari, skutočný telefón a pomalé pripojenie neskúšané (na webe sa video sťahuje súbežne s dátami hry).
 
 ### 2026-12-22 – Claude Code: kláštor Hronský Beňadik podľa fotiek
 - **Nový modul `src/benadik.js`** (za `mcdonald.js`) nahrádza všeobecný kostol, krídla `b.manor` a staré bašty; z `churches.js` ostali hradby a severná brána (`buildHbAbbey`), múr okolo záveru je nižší (1,5 m). Volania v `main.js`: `hbLevel` pred a `hbLevel2` po `roadTerrainShape`, `hbMark` pred `churchesMark`, `hbClear`, `hbBuild`.
@@ -1741,13 +1741,13 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **Nádvorie** je `SURF_PADS` vo výške `HBN.Y`: uzol terénu (−3100, −14275) musí byť dolu pri hlavnej ceste a roh nádvoria by sa prepadol. `placeCar` berie `groundH`, takže v JV rohu nádvoria postaví auto pod plochu (v hre sa sem nepremiestňuje).
 - **Odhady:** terén areálu (voľné dáta majú 25 m), rozostupy okien, vonkajšia stena východného krídla sčasti, poloha a tvar podstavca v záhone (na ortofote len svetlý bod).
 - **Overené:** `node --check`; snímky zo všetkých strán, nádvorie, noc; prejazd bránou do nádvoria a nárazy do stien; emulácia mobilu; 0 chýb konzoly.
-- **Zostáva:** Marianeum, prachareň a hospodárske budovy kreslí všeobecný kód; interiér a zastavenia krížovej cesty nie sú; satelitný pohľad a výkon nemerané. Nič nie je commitnuté.
+- **Zostáva:** Marianeum, prachareň a hospodárske budovy kreslí všeobecný kód; interiér a zastavenia krížovej cesty nie sú; satelitný pohľad a výkon nemerané.
 
 ### 2026-12-22 – Claude Code: načítacie video s novým kláštorom
 - **`media/nacitanie.mp4`:** nanovo nahraný klip `benadik` (`tools/loadclips.js nahraj benadik`, potom `spoj`), kamera, poradie a dĺžka (63 s) bez zmeny. Ostatné klipy sú pôvodné: náhľady 9 ďalších scén ukázali len iné náhodné stromy, oblaky a polohu kombajnu (Mochovce, výbuch a letisko neporovnávané).
 - **Zálohy:** pôvodné video `/tmp/levice/nacitanie-povodne.mp4`, starý klip `/tmp/levice/klip-benadik-stary.mp4` (do reštartu).
 - **Overené:** snímky zo všetkých 14 záberov, viac z Beňadika a jeho susedov; samotné načítanie hry s novým súborom nespúšťané.
-- **Zostáva:** kreslená záložná scéna 13 v `levice-3d.html` má kláštor v pôvodnej podobe. Nič nie je commitnuté.
+- **Zostáva:** kreslená záložná scéna 13 v `levice-3d.html` má kláštor v pôvodnej podobe.
 
 ### 2026-12-22 – Claude Code: hitboxy, piliere nadjazdu, Šiklóš
 - **Zobrazenie hitboxov (`src/hitbox.js`, nový, za `dev.js`):** F3 (jazda aj `?dev`), tlačidlo „Hitboxy“ v paneli, `DEV.hitbox(true)`. `hbxTick` kreslí obrysy budov, prekážok bez vlastnej budovy (červené), stromov, vozidiel (neviditeľné s kolíziou = červené), zábradlí mostov a kruhov hráča; sivé telá v tejto výške neplatia. Vpravo dole je výpis posledných nárazov so súradnicami (`HBX_FN`: názov kolíznej funkcie → popis; nový druh kolízie treba doplniť sem). Kým je vypnuté, fyzika beží bez obalu (`hbxWrap`/`hbxUnwrap`).
@@ -1771,7 +1771,7 @@ Telefón (Moto Razr 50) hlásil cpu ~50 ms, špičky ~200 ms → brzdí procesor
 - **`src/fuel.js`:** `fuelPumpHit` (volá `physBldCollide`), `fuelExplode`, `fuelFx` a `fuelCamera` (volá `loop`; záber zboku, lebo kamera za autom je nad prístreškom). Kolízne telo stojana má `pump:true` (aj všeobecné benzínky v `buildings.js`).
 - **`src/police.js`:** spoločná `arrestScene(cls, nadpis, text, ms)` namiesto dvoch kópií v `arrestSequence` a `footDie`. Kláves V počas týchto scén nemení vozidlo.
 - **Overené (GPU):** `node --check`; 3 m/s nevybuchne, 14 m/s vybuchne; všetkých 10 vozidiel vrátane kamióna s návesom; deň, noc, emulácia mobilu; zatknutie, Phantom a smrť pešo cez spoločnú scénu.
-- **Zostáva:** stojan ani prístrešok sa výbuchom nezničia (sú v zlúčenej sieti), nádrž LPG nevybuchuje; náraz ukradnutým autom, počas naháňačky a počas rozbehnutých pretekov neskúšaný. Nič nie je commitnuté.
+- **Zostáva:** stojan ani prístrešok sa výbuchom nezničia (sú v zlúčenej sieti), nádrž LPG nevybuchuje; náraz ukradnutým autom, počas naháňačky a počas rozbehnutých pretekov neskúšaný.
 
 ### 2026-12-22 – Claude Code: ďaleký dohľad v lietadle
 - **Čo sa zmenilo:** v MiG-29 aj L-39 bolo pod 1 km vidieť len po koniec dlaždíc (PC 3,9 km). Teraz za poslednou dlaždicou pokračuje terén satelitného pohľadu s ortofotom: PC vysoká 14 km, stredná 9, nízka 6; mobil vysoká 6 km, stredná 4, nízka bez zmeny (`far` v `qualLevels()`). Nabieha medzi 60 a 360 m nad terénom. Dlaždice (3D budovy) ostali po 4 km, mobil 1,5 km.
@@ -2645,3 +2645,25 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - `qualFps()` (`src/quality.js`) a `loop()` (`src/main.js`): na dotykových zariadeniach kreslí hra pri nízkej a strednej kvalite najviac 30 snímok za sekundu, pri vysokej okolo 60. Predtým bez stropu, na 120 Hz displeji až 120. Počítač bez zmeny. Hranice v `dynResUpdate` sa riadia stropom, inak by 33 ms na snímku znižovalo rozlíšenie.
 - Merané v emulácii mobilu (GTX 1060, 60 Hz): stredná 60 → 29 snímok/s, práca JS 586 → 395 ms za sekundu, rozlíšenie ostalo, auto prejde za 6 s rovnakú dráhu pri 30 aj 60 (118 a 119 m). Teplota a batéria na telefóne neoverené; `?fps` ukáže počet snímok.
 - Voľba „Max. Hz“ 30 / 60 / 120 v menu (`.fpsPick`, `qualFpsSet`, `localStorage` `levice3dSnimky`), len na dotykových zariadeniach; kým si hráč nevyberie, strop je podľa kvality. 120 = bez stropu. Snímky vynecháva `qualSkip` podľa termínov, overené výpočtom pre displeje 60–165 Hz.
+
+### 2026-12-31 – Claude Code (benzínky, rúcanie budov, hviezdičky)
+- **Benzínka vybuchne po zásahu** (`src/fuel.js`): `fuelShotSeg` skúša strelu na kváder stojana (kolízne telá majú `noRender`, takže nimi strely predtým prelietali), `fuelIgnite` spustí výbuch a do 3 susedných stojanov, `fuelBlastNear` je pre výbuch vedľa. Volajú to `footShoot`, `armsTest`, `armsBlast`, kanón a rakety lietadiel, online aj strely ostatných (len obraz). Stojan 25 s horí a dovtedy znova nevybuchne. Hráč do 11 m je zranený alebo zabitý. Strely nepriateľov benzínku nezapália, model stojana sa nezničí a nádrž LPG nevybuchuje.
+- **Slovnaft → Slovbenz**, žltý (`BRANDS` v `src/buildings.js`, `FUEL` v `src/fuel.js`). Dáta OSM ostali, výraz v `BRANDS` pozná oba názvy.
+- **Rúcanie budov** (nový `src/ruins.js`): platí pre strely hráča so silou aspoň 5 (kanón a strela BVP, rakety Mi-8, bomby; nie guľomet, pištoľ ani rakety MiG-29). `buildBuildingsTile` zapisuje do `mesh.userData.bld`, ktoré vrcholy patria ktorej budove; `rubCollapse` ich vystrihne a nechá prepadnúť, `rubDetails` zoberie drobnosti z pevných sietí, `rubHeap` postaví trosky. Na mobile (`MEM_SMALL`) sa dlaždica postaví znova bez budovy. Zrútená budova má `ruined`, `ghost` a `noRender`. Vynechané: `b.custom`, stanica, prístrešky, misie, historická mapa. Trosky ostanú do obnovenia stránky.
+- **Hviezdičky** (nový `src/wanted.js`): `WANT.heat` rastie za zločiny a 1 bod za 15 s naháňačky; hranice `WANT_LV` 5, 12, 22, 35. 1 = jedna hliadka, 2 = do troch, 3 = vrtuľník (predtým po ďalších 5 obetiach), 4 = BVP, 5 = dve BVP a dva MiGy s náletmi. BVP je jednotka v `POLICE.units` s `U.bvp`, dá sa zničiť len ťažšou zbraňou; stíhačky sú ciele v `ARMS.targets`. V príbehu a v historickej mape hviezdy nie sú. Body, výdrž a škody sú herný odhad.
+- **Overené (GPU):** pištoľ z 25 m aj 2,5 m, strela vlastná, nepriateľská a cudzia, výbuch na zemi vedľa; dom zbúraný skutočným BVP 17 ranami, panelák (10 ms), emulácia mobilu; všetky stupne hviezd, zásahy BVP, zničenie BVP a stíhačky, ukončenie naháňačky.
+- **Zostáva:** skutočný telefón, online s dvoma hráčmi, rakety Mi-8 a lietadiel do stojana, celá naháňačka od 1 po 5 hviezd bez zásahu testu.
+
+### 2026-12-31 – Claude Code (náraz BVP vylomí kus budovy)
+- `src/ruins.js`: náraz hráčovho BVP rýchlejší než 2 m/s kolmo na stenu (`rubRam`, volá `physBldCollide`) vyreže dieru asi 4,4 × 3,4 m (`rubBite`) a uberie 18 z výdrže budovy; BVP pokračuje so 62 % rýchlosti, takže menší dom prejde skrz. Po vyčerpaní výdrže sa budova zrúti. Prvý náraz ju vyberie zo siete dlaždice (`rubTakeOut`, `b.cutout`), steny sa orežú mnohostenom (`rubClip`) a diera dostane vlastné steny a podlahu.
+- Dierou sa dá prejsť každým vozidlom aj pešo (`rubTunnel`, `rubHole` v `inBuilding`, `inBuildingY` a `l39GunHitAt`). Iné vozidlá steny neprerazia, policajné BVP tiež nie. Pamätihodnosti, stanica a misie sú vynechané ako pri streľbe.
+- Overené (GPU): panelák a rodinný dom, vycúvanie, prejazd skrz, auto a pomalé ťuknutie bez diery, zrútenie prerazenej budovy, emulácia mobilu. Zostáva: šikmý náraz, prejazd pešo a skutočný telefón.
+
+### 2026-12-31 – Claude Code (online búranie, unikátne budovy, padajúce totemy)
+- **Online** (nový `src/mp-ruins.js`, `mpr*`): každá diera, zrútenie a zvalený totem je záznam v `MPR.log`, posiela sa ako poddruh 7 položky druhu 8. Hráči si porovnávajú odtlačok zoznamu (poddruh 10) a pri nezhode jeden pošle celý zoznam, tak sa škody dostanú k neskôr pripojeným aj po výpadku. Zásahy (8) zosúlaďujú výdrž, 9 je poloha stíhačky z hviezdičiek alebo policajného vrtuľníka (číslo 2; model `mprHeliModel`, zvuk `heliSoundMix`, strely `mpsPolice('bmg',…)`). Server ani `MP_VER` sa nemenia. Škody z hry osamote sa po pripojení dostanú k všetkým.
+- `src/mp-npc.js`: hliadka s príznakom BVP (`mpnPolBvp`); `src/mp-shots.js`: `mpsPolice`, `mpsBoom`.
+- **Unikátne budovy** (`src/ruins.js`): `rubInit` (boot, po `staticBatchRun`) označí `b.rubU` a výšku `b.rubT`; `rubTakeBld` vystrihne model z pevných sietí podľa pôdorysu a normály steny (susedný dom v rade ostane celý), `rubTake(…, grow)` doberie zvyšky rovinných plôch. Diera po náraze: `rubTakeUni`, `rubRemeshUni`. Areály mimo `staticBuild` (Mochovce, SES) treba stavať cez `rubMark`. Tvar diery a trosiek je zo semienka (`rubSeed`, `rubRnd`), aby bol online rovnaký.
+- **Totemy a stožiare** (nový `src/topple.js`, `tpl*`): cenníky benzínok, stĺp McDonald's, stožiar Tesca, Hypernova, City Park, Billa, Biedronka, bilbordy, vysielače, komíny, vodojemy, sochy, kríže a pomníky (202 kusov, zoznam `TPL_ID`). Zvalí ich náraz (čím vyššie, tým rýchlejší; BVP od 2 m/s), strela so silou aspoň 5 alebo výbuch. Padnú podľa fyziky na zem alebo na strechu a ostanú ležať. Rýchlosti a výdrž sú herný odhad.
+- **Nedajú sa zbúrať:** chladiace veže a komíny Mochoviec, priehrada, prístrešky benzínok, Šiklóš, zaparkované lietadlá; v misiách a historickej mape nič. Zbúrané sa neobnoví do obnovenia stránky, teda ani pre misiu príbehu spustenú potom.
+- **Overené (GPU, lokálny server):** traja hráči vrátane neskôr pripojeného s vlastnými škodami a výpadku, rovnaký uhol totemu u oboch, policajné BVP, dve stíhačky, strely a pád u druhého hráča; kostol, dom v rade na námestí, McDonald's, Tesco, SES; auto, kanón a bomba do totemu; emulácia mobilu.
+- **Zostáva:** skutočný telefón a ostrý server.

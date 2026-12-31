@@ -75,7 +75,7 @@ function heliTarget(){
 function heliHurt(dmg, R){
   const H=HELI; if(H.phase==='fall' || R && R.own==='enemy') return; const was=H.hp; H.hp-=dmg;
   if(H.hp>0){ if(was>HELI_HP/2 && H.hp<=HELI_HP/2) showMsg('Vrtuľník dymí, ešte chvíľu',1600); return; }
-  Object.assign(H,{ on:false, shot:true, phase:'fall', t:0, vy:0, spin:0, smk:0 }); showMsg('Policajný vrtuľník zostrelený',2600);
+  Object.assign(H,{ on:false, shot:true, phase:'fall', t:0, vy:0, spin:0, smk:0 }); showMsg('Policajný vrtuľník zostrelený',2600); wantCrime(6);
 }
 // pád: roztočí sa (chvostová vrtuľa nedrží smer), kĺže ďalej svojou rýchlosťou a pri dopade vybuchne
 function heliFall(dt){
@@ -83,7 +83,7 @@ function heliFall(dt){
   const y=H.y-H.gear+.6; g.position.set(H.x,H.y,H.z); g.rotation.set(Math.min(.5,H.t*.22),Math.PI/2-H.h,Math.min(.35,H.t*.15),'YXZ'); H.rotor.rotation.y+=H.rotW*dt; heliSoundUpdate();
   H.smk-=dt; if(H.smk<=0){ H.smk=.05; armsPuff(H.x,H.y-1.5,H.z,0x1d1b1a,1.5,6,2.2,1.5,.75); if(Math.random()<.5) armsFlash(H.x,H.y-1.5,H.z,3.5,.08); }
   if(y>groundH(H.x,H.z) && !l39GunHitAt(H.x,y,H.z) && H.t<25) return;
-  const at=new THREE.Vector3(H.x,Math.max(y,groundH(H.x,H.z))+1,H.z); footBoomFx(at,1.6); for(let i=0;i<10;i++) armsPuff(at.x+(Math.random()-.5)*9,at.y+Math.random()*3,at.z+(Math.random()-.5)*9,0x24211f,4,13,4+Math.random()*3,2.4,.8);
+  const at=new THREE.Vector3(H.x,Math.max(y,groundH(H.x,H.z))+1,H.z); footBoomFx(at,1.6); mpsBoom(at.x,at.y,at.z); for(let i=0;i<10;i++) armsPuff(at.x+(Math.random()-.5)*9,at.y+Math.random()*3,at.z+(Math.random()-.5)*9,0x24211f,4,13,4+Math.random()*3,2.4,.8);
   footPanic(at.x,at.z,120); g.visible=false; g.rotation.order='XYZ'; H.phase='none'; H.air=false; H.parked=false; heliSoundStop();   // na heliport sa vráti sám, keď je hráč ďaleko (hflParkBack)
 }
 function spawnHelicopter(){
@@ -158,19 +158,20 @@ function heliRotorBuf(c){
     d[i]=lp2*(2.2+7*slap) + Math.sin(2*Math.PI*16*t)*.12*slap + Math.sin(2*Math.PI*48*t)*.05 + Math.sin(ph)*.012; }
   let pk=0; for(let i=0;i<n;i++) pk=Math.max(pk,Math.abs(d[i])); for(let i=0;i<n;i++) d[i]/=pk; return HELI.buf=buf;
 }
-function heliSoundStart(){
-  if(!audio.ctx || HELI.snd) return;
+function heliSoundStart(){ if(audio.ctx && !HELI.snd) HELI.snd=heliSoundMake(); }
+function heliSoundMake(){
   const c=audio.ctx, src=c.createBufferSource(); src.buffer=heliRotorBuf(c); src.loop=true;
   const f=c.createBiquadFilter(); f.type='lowpass'; f.frequency.value=1500;
   const g=c.createGain(); g.gain.value=0; const pn=c.createStereoPanner? c.createStereoPanner() : null;
   src.connect(f); f.connect(g); if(pn){ g.connect(pn); pn.connect(audio.master); } else g.connect(audio.master); src.start();
-  HELI.snd={ src, f, g, pn };
+  return { src, f, g, pn };
 }
 function heliSoundStop(){ const S=HELI.snd; if(!S) return; HELI.snd=null; const t=audio.ctx.currentTime; S.g.gain.setTargetAtTime(0,t,.15); S.src.stop(t+.8); }
-function heliSoundUpdate(){
-  const S=HELI.snd; if(!S) return; const t=audio.ctx.currentTime;
-  const dx=HELI.x-car.x, dz=HELI.z-car.z, dy=HELI.y-(car.y||groundH(car.x,car.z)), d=Math.hypot(dx,dy,dz);
-  const vol= state==='drive'&&!audio.muted? .5*Math.min(1,240/(d+60))*Math.min(1,HELI.rotW/30) : 0;   // hlasný, počuť ho už z ~1 km; pri roztáčaní tichší
+function heliSoundUpdate(){ if(HELI.snd) heliSoundMix(HELI.snd,HELI.x,HELI.y,HELI.z,HELI.rotW); }
+// aj pre vrtuľník, ktorý ide po inom hráčovi (mp-ruins.js)
+function heliSoundMix(S, x, y, z, rotW){
+  const t=audio.ctx.currentTime, dx=x-car.x, dz=z-car.z, dy=y-(car.y||groundH(car.x,car.z)), d=Math.hypot(dx,dy,dz);
+  const vol= state==='drive'&&!audio.muted? .5*Math.min(1,240/(d+60))*Math.min(1,rotW/30) : 0;   // hlasný, počuť ho už z ~1 km; pri roztáčaní tichší
   S.g.gain.setTargetAtTime(vol,t,.1); S.f.frequency.setTargetAtTime(Math.max(450,2200-d*1.1),t,.1);
   if(S.pn){ const rx=Math.cos(car.h+Math.PI/2), rz=Math.sin(car.h+Math.PI/2); S.pn.pan.setTargetAtTime(Math.max(-1,Math.min(1,(dx*rx+dz*rz)/(Math.hypot(dx,dz)+1)*.8)),t,.1); }
 }
@@ -291,7 +292,7 @@ function heliGunShot(age, muz){
   const sig=(2.2+r*.022)*(FOOT.on? .6 : 1), gs=()=>(Math.random()+Math.random()+Math.random()-1.5)*1.4;   // veľký rozptyl: ~6 m na 180 m (dávka z kývajúceho sa vrtuľníka)
   _hgA.set(car.x+car.vx*tf+gs()*sig, ay+gs()*sig*.25, car.z+car.vz*tf+gs()*sig);       // predsun podľa rýchlosti auta
   R.vel.subVectors(_hgA,muz).normalize().multiplyScalar(G.v0); R.vel.y+=9.81*tf*.5;
-  R.pos.copy(muz).addScaledVector(R.vel,age); R.t=age; R.on=true; R.tracer=(G.ri%3)===0;   // každá tretia stopovka (odhad)
+  R.pos.copy(muz).addScaledVector(R.vel,age); R.t=age; R.on=true; mpsPolice('bmg',{ p:muz, v:R.vel }); R.tracer=(G.ri%3)===0;   // každá tretia stopovka (odhad)
   heliGunShotSound(r);
 }
 function heliGunUpdate(dt, chasing){

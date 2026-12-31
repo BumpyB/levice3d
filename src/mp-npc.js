@@ -8,7 +8,7 @@
    Trasy autobusov a vlakov aj graf ciest vznikajú z tých istých dát, majú teda u všetkých rovnaké poradie – posiela sa len číslo trasy a dĺžka na nej.
    Chodci, cyklisti, poľné stroje a zrazené veci ostávajú každému vlastné.
    Položka: [gid, mpE, druh, x, z, …] – auto 0: y,h,v,volant,brzda,typ,farba · autobus 1: linka,s,v · kamión 2: y,h,hT,v,volant,brzda,náves,farba ·
-   vlak 3: trasa,s,v,príznaky,druh,súprava · hliadka 4: y,h,v,volant · náraz do hráča 5 (mp-hit.js) · strela 6 a raketa 7 (mp-shots.js) · zrušené 9 */
+   vlak 3: trasa,s,v,príznaky,druh,súprava · hliadka 4: y,h,v,volant, pri BVP z hviezdičiek (wanted.js) ešte 1, natočenie veže, sklon hlavne · náraz do hráča 5 (mp-hit.js) · strela 6 a raketa 7 (mp-shots.js) · zrušené 9 */
 const MPN={ seq:0, obj:new Map(), rec:new Map(), dead:new Map(), pol:[], sent:new Set(), pruneT:0, sweepT:0 };
 const MPN_R=700, MPN_AIR=1400, MPN_TR=4000;      // dosah posielania (m): premávka, hráč v lietadle, vlaky
 const mpnR=(v,k)=>Math.round(v*k)/k, mpnLerpA=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*Math.min(1,k);
@@ -45,7 +45,7 @@ const mpnTypes=()=>MPN.types||(MPN.types=Object.keys(TRAIN_TYPES));      // voze
 function mpnCons(T){ const L=mpnTypes(); return T.cars.map(c=>{ const s=String.fromCharCode(97+L.indexOf(c.type)); return c.flip? s.toUpperCase() : s; }).join(''); }
 // moje NPC, ktoré má vidieť niekto iný; null = žiadne
 function mpnItems(){
-  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now); mpsItems(out,now); mpdItems(out,now);
+  const O=[]; for(const P of MP.P.values()) if(P.has && !P.pause) O.push([P.x,P.z,P.air? MPN_AIR : MPN_R]); const out=[], S=MPN.sent, now=performance.now(); mphItems(out,now); mprItems(out,now); mpsItems(out,now); mpdItems(out,now);
   for(const [g,D] of MPN.dead){ if(now-D.t>3000) MPN.dead.delete(g); else out.push([g,D.e,9,mpnR(D.x||0,10),mpnR(D.z||0,10)]); }
   if(!O.length){ S.clear(); return out.length? out : 0; }
   // kto už položku dostáva, dostáva ju o 100 m ďalej – na hranici by vozidlo blikalo
@@ -56,7 +56,7 @@ function mpnItems(){
     out.push([mpnTag(C),C.mpE,0,mpnR(C.x,100),mpnR(C.z,100),mpnR(C.y,10),mpnR(C.h,1e3),mpnR(C.v,10),mpnR(C.steerA||0,100),C.brake? 1 : 0,mpnCarType(C),C.fixed && !C.recolor? 0 : C.paint.color.getHex()&0xffffff]); }
   if(busNet) for(const B of BUSES) if(B.active && !B.mpg && near(B,B.x,B.z)) out.push([mpnTag(B),B.mpE,1,mpnR(B.x,10),mpnR(B.z,10),busNet.lines.indexOf(B.L),mpnR(B.s,10),mpnR(B.v,100)]);
   if(TRUCKS.ok) for(const t of TRUCKS.list) if(t.active && !t.mpg && near(t,t.x,t.z)) out.push([mpnTag(t),t.mpE,2,mpnR(t.x,100),mpnR(t.z,100),mpnR(t.y,10),mpnR(t.h,1e3),mpnR(t.hT,1e3),mpnR(t.v,10),mpnR(t.steerA||0,100),t.brake? 1 : 0,t.M.style,t.M.M.paintHex]);
-  if(POLICE.on) for(const U of POLICE.units) if(near(U,U.x,U.z)) out.push([mpnTag(U),U.mpE,4,mpnR(U.x,100),mpnR(U.z,100),mpnR(U.y,10),mpnR(U.h,1e3),mpnR(U.v||0,10),mpnR(U.steer||0,100)]);
+  if(POLICE.on) for(const U of POLICE.units) if(near(U,U.x,U.z)) out.push([mpnTag(U),U.mpE,4,mpnR(U.x,100),mpnR(U.z,100),mpnR(U.y,10),mpnR(U.h,1e3),mpnR(U.v||0,10),mpnR(U.steer||0,100),...(U.bvp? [1,mpnR(U.ty,100),mpnR(U.gp,100)] : [])]);
   return out.length? out.slice(0,60) : 0;
 }
 
@@ -64,7 +64,7 @@ function mpnItems(){
 // hneď po doručení sa rozhodne, komu NPC patrí; kreslí sa až mpnApply s oneskorením
 function mpnRecv(R, s){
   s.nm=new Map(); if(!Array.isArray(s.npc)) return; const now=performance.now();
-  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } if(k===6 || k===7){ mpsRecv(R,q,s); continue; } if(k===8){ mpdRecv(R,q); continue; } let r=MPN.rec.get(g);
+  for(const q of s.npc){ const [g,e,k]=q; if(k===5){ mphRecv(R,q); continue; } if(k===6 || k===7){ mpsRecv(R,q,s); continue; } if(k===8){ mpdRecv(R,q,s); continue; } let r=MPN.rec.get(g);
     if(!r || e>r.ep || e===r.ep && r.own!==R.id && R.id<r.own){ const o=MPN.obj.get(g); MPN.rec.set(g,r={ ep:e, own:R.id, dead:k===9, t:now }); if(o){ if(k===9) mpnRemove(o); else{ if(!o.mpg) mpnLose(o); o.mpE=e; } } }
     if(r.own!==R.id || r.ep!==e || r.dead) continue; r.t=now; s.nm.set(g,q); }
 }
@@ -92,7 +92,7 @@ function mpnMake(q){
     Object.assign(o,{ free:false, active:true, R:null, s:0, k:0, x, z, y:q[5], h:q[6], hT:q[7], v:q[8], steerA:0, stuckT:0, brake:false, softT:0, avoidT:0, avoidA:0, near:1e9, my:undefined }); dmgRepair(o.g); dmgRepair(o.tg); o.g.visible=o.tg.visible=true; return o; }
   if(t===3){ const R=mpnRoute(q[5]), L=mpnTypes(); if(!R || typeof q[10]!=='string') return null; const cons=[...q[10]].map(c=>[L[c.toLowerCase().charCodeAt(0)-97],c<'a'? 1 : 0]); if(!cons.length || cons.length>26 || cons.some(c=>!c[0])) return null;
     const T=makeTrain(['861','813','362','754','freight','shunt'].includes(q[9])? q[9] : 'freight',cons,R,q[6]); T.v=q[7]; T.ns=0; TRAINS.moving.push(T); return T; }
-  if(t===4){ let U=MPN.pol.find(u=>!u.active); if(!U){ if(MPN.pol.length>=12) return null; U=mpnPolice(); if(!U) return null; MPN.pol.push(U); } Object.assign(U,{ active:true, x, z, y:q[5], h:q[6] }); U.K.group.visible=true; return U; }
+  if(t===4){ const bvp=!!q[9]; let U=MPN.pol.find(u=>!u.active && !!u.bvp===bvp); if(!U){ if(MPN.pol.filter(u=>!!u.bvp===bvp).length>=(bvp? 4 : 12)) return null; U=bvp? mpnPolBvp() : mpnPolice(); if(!U) return null; MPN.pol.push(U); } Object.assign(U,{ active:true, x, z, y:q[5], h:q[6] }); U.K.group.visible=true; return U; }
   return null;
 }
 function mpnNewCar(ty){ if(TRAFFIC.cars.length>=60) return null; const C= ty===3? trafficMakePhantom() : ty===0? trafficMakeCar(CAR_MODELS.police.kit,TRAFFIC.cars.length) : trafficMakeHummer(ty===2? 'yellow' : 'eagle'); TRAFFIC.cars.push(C); return C; }
@@ -101,6 +101,8 @@ function mpnPolice(){
   const K=policeKit(); if(!K) return null; const map=new Map(), g=mpClone(K.group,map); g.visible=false; scene.add(g); dmgRepair(g);
   return { pol:true, active:false, K:{ group:g, mats:K.mats, wheels:K.wheels.map(w=>map.get(w)).filter(Boolean), steer:K.steer.map(w=>map.get(w)).filter(Boolean), wr:K.wr||.3, glow:null } };
 }
+
+function mpnPolBvp(){ const M=bvpModel(), g=new THREE.Group(); g.add(M.g); g.visible=false; scene.add(g); return { pol:true, bvp:true, active:false, off:[0,0], K:{ group:g, M } }; }
 
 /* ---------- pohyb cudzích NPC (volajú ich slučky premávky) ---------- */
 // i = index prvej hodnoty y v položke; poloha medzi dvoma správami, y podľa vozovky u mňa
@@ -126,7 +128,9 @@ function mpnTrain(T, dt){
   if(w && was!=='wait' && lev){ T.atLevice=true; paxArrive(T); } else if(!w && was==='wait' && T.atLevice){ T.atLevice=false; paxDepart(T); }      // cestujúci na stanici sú u každého vlastní
 }
 function mpnPolStep(dt){
-  for(const U of MPN.pol){ if(!U.active || !U.mpg || !mpnPos(U,5,6,dt)) continue; const K=U.K, b=U.mpg.b; if(!K.glow) policeGlow(K); policeBeacons(K); K.group.position.set(U.x,U.y,U.z); K.group.rotation.set(0,Math.PI/2-U.h,0); for(const w of K.wheels) w.rotation.x+=b[7]/K.wr*dt; for(const s of K.steer) s.rotation.y=-b[8]; }
+  for(const U of MPN.pol){ if(!U.active || !U.mpg || !mpnPos(U,5,6,dt)) continue; const K=U.K, b=U.mpg.b, a=U.mpg.a; K.group.position.set(U.x,U.y,U.z); K.group.rotation.set(0,Math.PI/2-U.h,0);
+    if(U.bvp){ const w=b[7]*Math.tan(b[8])/2.54*1.33, k=U.mpg.k; U.off[0]+=(b[7]-w)*dt; U.off[1]+=(b[7]+w)*dt; bvpTracks(K.M,U.off); K.M.tur.rotation.y=mpnLerpA(a[10],b[10],k); K.M.gun.rotation.x=-(a[11]+(b[11]-a[11])*Math.min(1,k)); continue; }
+    if(!K.glow) policeGlow(K); policeBeacons(K); for(const w of K.wheels) w.rotation.x+=b[7]/K.wr*dt; for(const s of K.steer) s.rotation.y=-b[8]; }
 }
 
 /* ---------- prevzatie ---------- */

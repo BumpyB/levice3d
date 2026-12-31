@@ -51,9 +51,9 @@ function policeGlow(K){   // žiara majáka (aditívne sprity nad svetlami)
 }
 // nová jednotka na ceste 250–450 m (prvá 150–300 m) od hráča z ľubovoľného smeru (aj spredu a zboku), len kde ju hráč nevidí
 // (za budovou, inak ďaleko v hmle); najradšej zo smeru, odkiaľ ešte žiadna hliadka nejde, a ďalej od ostatných
-function spawnPoliceUnit(){
+function spawnPoliceUnit(kit){      // kit: vlastný model (BVP, wanted.js)
   const P=POLICE; let i=0; while(P.units.concat(P.left).some(U=>U.K===policeUnitKit(i))) i++;   // voľný model (hliadku zo stredu zoznamu mohol hráč zničiť – onfoot.js)
-  const K=policeUnitKit(i); if(!K) return null;
+  const K=kit||policeUnitKit(i); if(!K) return null;
   const G=ROADG, fx=Math.cos(car.h), fz=Math.sin(car.h); let best=-1, bs=-1e9;
   const dirs=P.units.map(U=>Math.atan2(U.z-car.z,U.x-car.x)), r0= i? 250 : 150, r1= i? 450 : 300, rFog= i? 380 : 260;   // prvá bližšie (nech naháňačka hneď neskončí útekom)
   for(let n=0;n<G.X.length;n+=2){ const dx=G.X[n]-car.x, dz=G.Z[n]-car.z, d=Math.hypot(dx,dz); if(d<r0||d>r1||!G.adj[n].length) continue;
@@ -79,6 +79,7 @@ function startPolice(opt){
   if(!ROADG) buildRoadGraph();
   const P=POLICE, ph=!!(opt && opt.phantom); hidePoliceUnits(); K.group.visible=false;
   Object.assign(P,{ on:true, parkT:0, addT:0, caughtT:0, lostT:0, met:0, start:hits, phantom:ph, MAX:ph? 5 : opt&&opt.max||3, hide:opt&&opt.hide||0, noGun:!!(opt&&opt.noGun), lines:opt&&opt.lines||null, bust:opt&&opt.bust||'', crime:opt&&opt.crime||'', caught:opt&&opt.caught||null, seeR:opt&&opt.see||120, vk:opt&&opt.v||1, seen:true, got:false, noT:0, seeT:0, hidT:0, last:null });
+  wantStart(opt); if(!STO.on && !ph) P.MAX=WANT.s>1? 3 : 1;   // hviezdičky (wanted.js)
   spawnPoliceUnit();
   if(ph){ for(let i=1;i<5;i++) spawnPoliceUnit(); spawnHelicopter(); }
   sirenStart(); chaseMusic(true);
@@ -102,7 +103,7 @@ function updatePolice(dt, live){
   if(!P.on){ if(P.parkT>0) updateParkedPolice(dt, K0); return; }
   const psp=Math.hypot(car.vx,car.vz);
   // každých 20 s ďalšie auto (najviac 3)
-  if(live && P.units.length<P.MAX){ P.addT+=dt;
+  if(live && P.units.filter(U=>!U.bvp).length<P.MAX){ P.addT+=dt;
     if(P.addT>=P.EVERY){ P.addT=0; if(spawnPoliceUnit()) showMsg('Ďalšia policajná hliadka', 2200); } }
   updateCops(dt, live);                                   // policajti pešo (police-cops.js)
   // bicykel mimo ciest (dvory, park): autá ostanú na najbližšej ulici; mimo misií prídu, len keď jazdec zastane
@@ -205,8 +206,9 @@ function driveUnit(P, dt, dist, psp){
   const rev=P.revT>0; if(rev){ P.revT-=dt; a=-a; }
   const smax=.62; P.steer+=(Math.max(-smax,Math.min(smax,a*1.6))-P.steer)*Math.min(1,dt*7);
   // rýchlosť: na dohľad ~137 km/h (ďaleko až ~150), mimo výhľadu ~166 km/h – Peugeot (187 km/h) im na rovinke ujde, BMW ľahko
-  const vmax=(seen? 38+Math.max(0,Math.min(4,(dist-90)/15)) : 46)*(POLICE.vk||1)*(ZIM.on? .88 : 1);   // vk: pomalšie hliadky v misiách (startPolice({ v }))
+  const vmax=(P.bvp? 18 : seen? 38+Math.max(0,Math.min(4,(dist-90)/15)) : 46)*(POLICE.vk||1)*(ZIM.on? .88 : 1);   // vk: pomalšie hliadky v misiách (startPolice({ v }))
   let vt= rev? -6 : Math.min(vmax, 7+(vmax-6)*Math.max(0,1-Math.abs(a)/1.1), 8+(vmax-2)*Math.max(0,1-turn/1.4));   // pred zákrutou spomalí
+  if(P.bvp && sight && dist<24) wait=true;                 // BVP si drží odstup na streľbu
   if(wait) vt=0; if(!rev && sight) vt=Math.min(vt, psp+5+dist*.3);   // dobiehajú pomalšie
   if(!rev && sight && dist<10) vt=Math.min(vt, psp+Math.max(0,(dist-5)*1.8));     // pri aute drží rýchlosť (nevrazí doňho)
   P.v+=Math.max(-14*dt, Math.min((seen?6:9)*dt, vt-P.v));
@@ -222,12 +224,12 @@ function driveUnit(P, dt, dist, psp){
 // zrážka hliadky s hráčom (dva kruhy)
 function policeBump(P){
   if(Math.abs(car.y-P.y)>2.5) return;   // hliadka pod mostom / nad ním
-  const d2=Math.hypot(car.x-P.x,car.z-P.z), R=CAR_HL<1.2? 2.4 : 3.3;   // bicykel a chodec sú kratší
+  const d2=Math.hypot(car.x-P.x,car.z-P.z), R=(CAR_HL<1.2? 2.4 : 3.3)+(P.bvp? 1 : 0);   // bicykel a chodec sú kratší
   if(d2<R && d2>1e-3){
-    const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, PM=physPlayerMass(), pk=1/(PM+1);   // ťažké vozidlo hráča policajta odtlačí
+    const nx=(car.x-P.x)/d2, nz=(car.z-P.z)/d2, PM=physPlayerMass()/(P.bvp? 13 : 1), pk=1/(PM+1);   // ťažké vozidlo hráča policajta odtlačí
     car.x+=nx*(R-d2)*pk; car.z+=nz*(R-d2)*pk; P.x-=nx*(R-d2)*(1-pk); P.z-=nz*(R-d2)*(1-pk);
     const rv=(car.vx-Math.cos(P.h)*P.v)*nx+(car.vz-Math.sin(P.h)*P.v)*nz;
     const k=PM<1? 1.2/(1+PM) : 1/PM;   // ľahké vozidlo (BMX) dostane najviac rýchlosť nárazu – delenie malou hmotnosťou ho pri ťuknutí odhodilo
-    if(rv<0){ car.vx-=rv*nx*k; car.vz-=rv*nz*k; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); dmgHit(P.K.group,P.h,nx,nz,-rv*(PM<1? .3 : .7),0,0,P.y); }
+    if(rv<0){ car.vx-=rv*nx*k; car.vz-=rv*nz*k; P.v*=.5; if(-rv>3) thud(Math.min(1,-rv/15)); if(!P.bvp) dmgHit(P.K.group,P.h,nx,nz,-rv*(PM<1? .3 : .7),0,0,P.y); }
   }
 }

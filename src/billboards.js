@@ -18,6 +18,6 @@ function bbdBuild(){
     for(const e of [-1,1]){ box(.14,Y+H+.3,.14,steel,e*W*.29,(Y+H)/2-.15,-.13); const g=new THREE.BoxGeometry(.08,3.1,.08), o=new THREE.Mesh(g,steel); o.position.set(e*W*.29,1.45,-.72); o.rotation.x=.38; G.add(o); }      // stĺpy a vzpery
     box(W,H,.06,back,0,Y+H/2,-.03); for(const e of [-1,1]){ box(W+.24,.12,.14,frame,0,Y+H/2+e*(H/2+.06),0); box(.12,H,.14,frame,e*(W/2+.06),Y+H/2,0); }
     const t=new THREE.Texture(), im=new Image(); t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy()); im.onload=()=>{ t.image=im; t.needsUpdate=true; }; im.src=src;
-    const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm(t)); p.position.set(0,Y+H/2,.012); G.add(p); scene.add(G);
-    for(const e of [-1,1]){ const X=x+F.ux*e*W*.29, Z=z+F.uz*e*W*.29, r=.12; WORLD.bldGrid.add(X,Z,{ pts:[[-r,-r],[r,-r],[r,r],[-r,r]].map(([a,b])=>({ x:X+a, z:Z+b })), cx:X, cz:Z, area:.06, levels:0, type:'barrier', noRender:true, id:'bbd'+i+e, rad:.3 }); } });
+    const p=new THREE.Mesh(new THREE.PlaneGeometry(W,H),pm(t)); p.position.set(0,Y+H/2,.012); G.add(p); scene.add(G); const bs=[]; (BBD.pos||(BBD.pos=[])).push({ x, z, r:W/2+.4, H:Y+H, bs });      // dá sa zvaliť (topple.js)
+    for(const e of [-1,1]){ const X=x+F.ux*e*W*.29, Z=z+F.uz*e*W*.29, r=.12; const q={ pts:[[-r,-r],[r,-r],[r,r],[-r,r]].map(([a,b])=>({ x:X+a, z:Z+b })), cx:X, cz:Z, area:.06, levels:0, type:'barrier', noRender:true, id:'bbd'+i+e, rad:.3 }; bs.push(q); WORLD.bldGrid.add(X,Z,q); } });
 }

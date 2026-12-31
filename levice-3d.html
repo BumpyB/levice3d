@@ -803,6 +803,45 @@
       padding: 4px 12px;
     }
 
+    /* hviezdičky naháňačky (wanted.js) */
+    #wanted {
+      position: absolute;
+      top: 168px;
+      left: 50%;
+      transform: translateX(-50%);
+      display: none;
+      gap: 4px;
+      padding: 4px 8px;
+      border-radius: 8px;
+      background: var(--panel);
+      color: var(--tx2);
+    }
+
+    #wanted.on {
+      display: flex;
+    }
+
+    #wanted .ic {
+      width: 20px;
+      height: 20px;
+      opacity: .45;
+    }
+
+    #wanted .full {
+      color: var(--acc);
+      fill: currentColor;
+      opacity: 1;
+    }
+
+    body.touch #wanted {
+      top: 136px;
+    }
+
+    body.touch #wanted .ic {
+      width: 16px;
+      height: 16px;
+    }
+
     /* zatknutie: celoobrazovkové scény */
     #arrest {
       position: fixed;
@@ -954,7 +993,7 @@
     }
 
     body:has(#chase.on) #street {
-      top: 168px;
+      top: 204px;
     }
 
     /* počas naháňačky pod pruhom polície */
@@ -2687,7 +2726,7 @@
     }
 
     body.touch:has(#chase.on) #street {
-      top: 140px;
+      top: 168px;
     }
 
     body.touch .card {
@@ -6068,6 +6107,8 @@
   <script src="src/arms.js"></script>
   <script src="src/bmx.js"></script>
   <script src="src/bvp.js"></script>
+  <script src="src/ruins.js"></script>
+  <script src="src/topple.js"></script>
   <script src="src/heli-fly.js"></script>
   <script src="src/train-drive.js"></script>
   <script src="src/vehicles.js"></script>
@@ -6098,6 +6139,7 @@
   <script src="src/onfoot.js"></script>
   <script src="src/vox.js"></script>
   <script src="src/police-radio.js"></script>
+  <script src="src/wanted.js"></script>
   <script src="src/story.js"></script>
   <script src="src/story-places.js"></script>
   <script src="src/story-factory.js"></script>
@@ -6114,6 +6156,7 @@
   <script src="src/mp-hit.js"></script>
   <script src="src/mp-shots.js"></script>
   <script src="src/mp-damage.js"></script>
+  <script src="src/mp-ruins.js"></script>
   <script src="src/main.js"></script>
 </body>
 

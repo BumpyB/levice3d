@@ -1909,8 +1909,9 @@ function l39GunHitAt(x,y,z){
   const gh=groundH(x,z); if(y<gh+.2) return { kind:'ground' };
   if(y-gh>230) return null;                                            // nad najvyššími komínmi už nič nie je
   _lgQB.length=0; WORLD.bldGrid.query(x,z,_lgQB);
-  for(const b of _lgQB){ if(b.yT===undefined || b.noRender || !b.pts || y>b.yT || (b.heliPark && !HELI.parked) || (b.l39Park && L39.state!=='parked') || (b.jetPark && !JET.parkedMig)) continue;
-    if(pointInPoly(x,z,b.pts)) return { kind:'bld' }; }
+  const uni=!rubBusy();
+  for(const b of _lgQB){ const top=b.rubU && uni? b.rubT : b.yT; if(top===undefined || b.noRender || b.ruined || !b.pts || y>top || (b.heliPark && !HELI.parked) || (b.l39Park && L39.state!=='parked') || (b.jetPark && !JET.parkedMig)) continue;
+    if(pointInPoly(x,z,b.pts) && !(b.bites && rubHole(b,x,z,y))) return { kind:'bld', b }; }
   if(typeof MOCH!=='undefined' && !HIST_ON()){ for(const T of MOCH.towers) if(Math.hypot(x-T.x,z-T.z)<T.r*.75 && y<(T.gy||0)+T.h) return { kind:'tower' };
     for(const C of MOCH.chims) if(Math.hypot(x-C.x,z-C.z)<C.r+1 && y<groundH(C.x,C.z)+C.h) return { kind:'chim' }; }
   return null;
@@ -1986,6 +1987,7 @@ function l39GunUpdate(dt){
         const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl+.2,b.hw+.2,b.y,b.V.isCombine? 4.2 : 3); if(t>=0 && t<bt){ bt=t; bh={ kind:'farm', V:b.V }; } }
       for(const b of MB){ if(Math.abs(b.x-mx)>rr+b.hl+b.hw || Math.abs(b.z-mz)>rr+b.hl+b.hw) continue;   // lietadlo a terče misie (missions.js)
         const t=l39GunSegBox(_lgB,R.pos,b.x,b.z,b.h,b.hl,b.hw,b.y,b.ht); if(t>=0 && t<bt){ bt=t; bh={ kind:'mis', V:b }; } }
+      { const Q=fuelShotSeg(_lgB,R.pos); if(Q && Q.t<bt){ bt=Q.t; bh={ kind:'pump' }; fuelIgnite(Q.P); } }   // tankovací stojan (fuel.js)
       if(bh){ hit=bh; R.pos.lerpVectors(_lgB,R.pos,bt); } }
     if(hit){ R.on=false; _lgF.copy(R.vel).normalize(); if(hit.kind==='ground') R.pos.y=groundH(R.pos.x,R.pos.z)+.3; l39GunImpact(R.pos,hit,_lgF,R.S); continue; }
     if(R.t>G.life){ R.on=false; continue; }

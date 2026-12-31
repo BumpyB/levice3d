@@ -27,7 +27,7 @@ function armsClear(){ for(const R of ARMS.R) armsKill(R); ARMS.R.length=0; ARMS.
 function armsPlayerBox(){ return FOOT.on? { x:car.x, z:car.z, y:car.y, h:car.h, hl:.35, hw:.35, ht:footTop() } : JET.on? { x:JET.pos.x, z:JET.pos.z, y:JET.pos.y-1.4, h:car.h, hl:6, hw:4, ht:2.8 } : { x:car.x, z:car.z, y:car.y, h:car.h, hl:CAR_HL, hw:CAR_HW, ht:CAR.phys&&CAR.phys.ht||1.6 }; }
 let ARMS_VB=null, ARMS_VBT=-1, ARMS_HU=null;
 function armsVeh(){ if(ARMS_VBT!==TILES.frame){ ARMS_VBT=TILES.frame; ARMS_VB=jetVehBoxes(); if(FARM.ok) for(const b of farmBodies()) ARMS_VB.push({ kind:'farm', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:b.V.isCombine? 4.2 : 3 });
-  for(const U of POLICE.units.concat(POLICE.left)) ARMS_VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:2.1, hw:.85, ht:1.5 }); ARMS_HU=footHumans(); } return ARMS_VB; }
+  for(const U of POLICE.units.concat(POLICE.left)) ARMS_VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:U.bvp? 3.4 : 2.1, hw:U.bvp? 1.6 : .85, ht:U.bvp? 2.3 : 1.5 }); ARMS_HU=footHumans(); } return ARMS_VB; }
 function armsTargets(){ const L=[...ARMS.targets]; L.push(heliTarget()); return L; }   // ciele misií a policajný vrtuľník
 function armsUpdate(dt, live){
   const A=ARMS; if(!A.tr) return; let n=0; const P=A.tr.geometry.attributes.position.array, C=A.tr.geometry.attributes.color.array;
@@ -43,14 +43,18 @@ function armsUpdate(dt, live){
 // skúška úsečky A → R.p: najbližší zásah
 function armsTest(R, A){
   const B=R.p, len=A.distanceTo(B); let best=1.01, hit=null;
-  const st=Math.max(1,Math.ceil(len/3)); for(let i=1;i<=st;i++){ const t=i/st, h=l39GunHitAt(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,A.z+(B.z-A.z)*t); if(h){ let lo=(i-1)/st, hi=t; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(l39GunHitAt(A.x+(B.x-A.x)*m,A.y+(B.y-A.y)*m,A.z+(B.z-A.z)*m)) hi=m; else lo=m; } best=hi; hit={ k:h.kind }; break; } }
+  const st=Math.max(1,Math.ceil(len/3)); for(let i=1;i<=st;i++){ const t=i/st, h=l39GunHitAt(A.x+(B.x-A.x)*t,A.y+(B.y-A.y)*t,A.z+(B.z-A.z)*t); if(h){ let lo=(i-1)/st, hi=t; for(let k=0;k<5;k++){ const m=(lo+hi)/2; if(l39GunHitAt(A.x+(B.x-A.x)*m,A.y+(B.y-A.y)*m,A.z+(B.z-A.z)*m)) hi=m; else lo=m; } best=hi; hit={ k:h.kind, b:h.b }; break; } }
   if(!R.vis) for(const T of armsTargets()){ if(T.off || T.side===R.side || (R.own==='enemy' && T.side==='enemy') || (R.own!=='enemy' && T.side==='friend')) continue; const rr=(T.hl||1)+len+4, dx=T.x-B.x, dz=T.z-B.z; if(dx*dx+dz*dz>rr*rr) continue;
     const t=l39GunSegBox(A,B,T.x,T.z,T.h||0,T.hl||.4,T.hw||.4,T.y,T.ht||1.8); if(t>=0 && t<best){ best=t; hit={ k:'target', T }; } }
   if(R.own==='enemy' || R.vis){ const Q=armsPlayerBox(), t=l39GunSegBox(A,B,Q.x,Q.z,Q.h,Q.hl,Q.hw,Q.y,Q.ht); if(t>=0 && t<best && state==='drive'){ best=t; hit={ k:'player' }; } }
   if(!HIST_ON()){ for(const b of armsVeh()){ const dx=b.x-B.x, dz=b.z-B.z; if(dx*dx+dz*dz>(b.hl+len+3)**2) continue; const t=l39GunSegBox(A,B,b.x,b.z,b.h,b.hl+.1,b.hw+.1,b.y,b.ht); if(t>=0 && t<best){ best=t; hit={ k:'veh', V:b }; } }
     if(R.own==='player' && ARMS_HU){ const dx=B.x-A.x, dy=B.y-A.y, dz=B.z-A.z, L2=dx*dx+dz*dz||1e-9; for(const H of ARMS_HU){ const t=Math.max(0,Math.min(1,((H.x-A.x)*dx+(H.z-A.z)*dz)/L2)); if(t>=best) continue; const cx=A.x+dx*t-H.x, cz=A.z+dz*t-H.z; if(cx*cx+cz*cz>.2) continue; const y=A.y+dy*t; if(y<H.y-.05||y>H.y+H.ht) continue; best=t; hit={ k:'ped', H }; } } }
-  if(!hit) return; _arH.lerpVectors(A,B,Math.min(1,best)); _arD.copy(R.v).normalize(); const at=_arH.clone(), d=_arD.clone(); armsKill(R);
+  if(R.own==='player' || R.vis){ const Q=fuelShotSeg(A,B); if(Q && Q.t<best){ best=Q.t; hit={ k:'pump', P:Q.P }; } }   // tankovací stojan (fuel.js)
+  if(R.own==='player' && R.dmg>=5){ const Q=tplShot(A,B); if(Q && Q.t<best){ best=Q.t; hit={ k:'top', T:Q.T }; } }      // totem alebo stožiar (topple.js)
+  if(!hit) return; _arH.lerpVectors(A,B,Math.min(1,best)); _arD.copy(R.v).normalize(); const at=_arH.clone(), d=_arD.clone(); armsKill(R); if(hit.k==='pump') fuelIgnite(hit.P,R.vis);
   if(R.vis){ if(R.blast) armsBlast(at,R); else{ const v=hit.k==='veh' || hit.k==='player'; armsPuff(at.x,at.y,at.z,hit.k==='ground'? 0x9a8a70 : 0x8b8a88,.25,1,.5,1.1,.7); if(v) armsFlash(at.x,at.y,at.z,.8,.05); } return; }      // strela iného hráča online: len obraz, zásah počíta strelec
+  if(hit.b && R.own==='player') rubHit(hit.b,R.dmg,at);      // rozbíjanie budov (ruins.js)
+  if(hit.k==='top') tplHit(hit.T,R.dmg,d.x,d.z);
   if(hit.k==='target'){ hit.T.hit(R.dmg,at,d,R); if(R.own==='player') ARMS.hitT=.15; }
   else if(hit.k==='player') armsPlayerHit(R,at,d);
   else if(hit.k==='veh') armsVehHit(hit.V,R.dmg,at,R.own);
@@ -60,12 +64,14 @@ function armsTest(R, A){
 // poškodenie vozidla premávky: dmg = koľko zásahov pištoľou to zodpovedá
 function armsVehHit(b, dmg, at, own){
   if(b.o && b.o.sto){ stoCarHit(b.o,dmg,at,own); return; }   // auto misie (story.js)
+  if(b.kind==='police' && b.o.bvp){ wantBvpHit(b.o,dmg,at,own); return; }   // BVP v naháňačke (wanted.js)
   if(b.kind==='train'){ if(dmg>=20){ jetDestroy(b); footBoomFx(at,1.2); } return; }
   const hp=FOOT_VEH_HP[b.kind]||15, n=(FOOT.hits.get(b.o)||0)+dmg; FOOT.hits.set(b.o,n); if(n<hp) return; FOOT.hits.set(b.o,hp-1); footHitVeh(b,at);
 }
 // výbuch: ciele misií, vozidlá a ľudia v okruhu, hráč pri nepriateľskej strele
 function armsBlast(at, R){
   const r=R.blast, p=at.clone(); if(R.kind==='flak'){ armsFlash(p.x,p.y,p.z,3.4,.07); for(let i=0;i<2;i++) armsPuff(p.x+(Math.random()-.5)*1.5,p.y+(Math.random()-.5)*1.5,p.z+(Math.random()-.5)*1.5,0x1f1d1c,1.6,6.5,2.6+Math.random(),.2,.8); jetSfx('boom',Math.max(.03,.22-p.distanceTo(camera.position)/2200)); } else footBoomFx(p,Math.max(.35,r/9)); if(R.kind!=='flak') for(let i=0;i<3;i++) armsPuff(p.x+(Math.random()-.5)*r*.4,p.y+.5,p.z+(Math.random()-.5)*r*.4,0x6b6258,r*.25,r*.9,1.6+Math.random(),1.4,.55);
+  if(R.kind!=='fuel' && (R.own==='player' || R.vis)) fuelBlastNear(p,r,R.vis);      // stojany benzínky chytia aj od výbuchu vedľa
   if(R.vis) return; if(R.kind==='atgm') mpsEnd(R,p);
   for(const T of armsTargets()){ if(T.off || (R.own==='enemy')===(T.side==='enemy')) continue; const d=Math.hypot(T.x-p.x,T.z-p.z,(T.y+(T.ht||1.8)*.4-p.y)*.7)-(T.hl||.4)*.6; if(d<r) T.hit(R.dmg*Math.max(.25,1-Math.max(0,d)/r),p,_arD.set(T.x-p.x,0,T.z-p.z).normalize().clone(),R); }
   if(R.own!=='enemy' && !HIST_ON()){ ARMS_VBT=-1; for(const b of armsVeh()){ const d=Math.hypot(b.x-p.x,b.z-p.z)-b.hl*.6; if(d<r*.8 && Math.abs(b.y-p.y)<r) armsVehHit(b,R.dmg*Math.max(.3,1-Math.max(0,d)/r),p); } }
@@ -100,6 +106,7 @@ function armsAim(out){ return camera.getWorldDirection(out); }
 // bod, kam mieri kamera: policajný vrtuľník blízko zameriavača (v = rýchlosť strely, kvôli predsunu), inak prvý zásah zeme alebo budovy, najviac max metrov
 function armsAimPoint(out, max, skip, v){
   camera.getWorldDirection(_arD); const O=camera.position; let t=skip||6; for(;t<max;t+=t<60? 1.5 : t<250? 4 : 9) if(l39GunHitAt(O.x+_arD.x*t,O.y+_arD.y*t,O.z+_arD.z*t)) break;
+  { const Q=fuelShotSeg(O,_arB.copy(O).addScaledVector(_arD,t)); if(Q && Q.t*t>(skip||6)) t*=Q.t; }      // stojan benzínky
   const T=heliTarget(); ARMS.lock=false; if(!T.off){ const y=T.y+T.ht*.5, dx=T.x-O.x, dy=y-O.y, dz=T.z-O.z, s=dx*_arD.x+dy*_arD.y+dz*_arD.z, m=Math.sqrt(Math.max(0,dx*dx+dy*dy+dz*dz-s*s)); if(s>0 && s<t && m<4+s*.04){ const k=v? s/v : 0; ARMS.lock=true; return out.set(T.x+HELI.vx*k,y,T.z+HELI.vz*k); } }
   const P=mpdAim(O,_arD,t); if(P){ const k=v? P.s/v : 0; ARMS.lock=true; return out.set(P.x+P.v.x*k,P.y+P.ht*.5+P.v.y*k,P.z+P.v.z*k); }   // iný hráč online
   return out.set(O.x+_arD.x*t,O.y+_arD.y*t,O.z+_arD.z*t);

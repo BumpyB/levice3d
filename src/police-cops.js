@@ -39,6 +39,7 @@ function copsClear(){ while(COPS.length) copRemove(COPS[0]); for(const U of POLI
 function copsOrphan(U){ for(const c of U.cops||[]) c.U=null; U.cops=null; }
 // zastaví hliadka pri hráčovi pešo? (volá updatePolice namiesto driveUnit)
 function copUnitHold(U, dt, dist){
+  if(U.bvp) return false;                                 // BVP nezastavuje, strieľa (wanted.js)
   if(U.cops){ U.v=0; return true; }
   if(!FOOT.on || FOOT.dead) { U.braking=false; return false; }
   const sight=dist<26 && !losBlocked(U.x,U.z,car.x,car.z);
@@ -98,7 +99,7 @@ function copPush(c,dt){
       c.x+=-fz*s*ey+fx*c.slip*slip; c.z+=fx*s*ey+fz*c.slip*slip; } }
 }
 function copKnock(c,dir,k){   // strela 1, výbuch 3, päsť .9
-  if(k>=1) c.hp-=k; c.shot=c.hp<=0;
+  if(k>=1) c.hp-=k; c.shot=c.hp<=0; if(c.shot) wantCrime(2);
   if(k>=1 && !c.shot){ c.cd=Math.max(c.cd,.9); c.flinch=.35; say(c,'Au! Som zasiahnutý!'); return; }       // prvý zásah zachytí vesta
   Object.assign(c,{ st:'fly', vx:dir.x*2.2*k, vz:dir.z*2.2*k, vy:1.6*k, y:Math.max(c.y,.05), spin:rnd(-1.5,1.5)*k, h:Math.atan2(-dir.z,-dir.x), t:2.4 });
 }

@@ -12,7 +12,7 @@ function addHit(kind, msg){
   if(!hits) HITS.car=HITS.shot=HITS.fist=0; hits++; HITS[kind||'car']++;
   const t=String(hits); document.getElementById('hits').textContent=t;
   showMsg((msg||'Zrazený chodec')+' – spolu '+hits, 1300);
-  if(hits>=POLICE.next && !STO.on){ if(!POLICE.on) startPolice(); else if(POLICE.MAX<3) POLICE.MAX=3; }      // jediná hliadka k streľbe: po piatich obetiach dostane posily
+  wantCrime(1.2); if(hits>=POLICE.next && !STO.on){ if(!POLICE.on) startPolice(); else WANT.heat=Math.max(WANT.heat,WANT_LV[2]); }      // jediná hliadka k streľbe: po piatich obetiach dostane posily
 }
 const keys={};
 // dotykové ovládanie: joystick (plyn/brzda + plynulé riadenie) a tlačidlá, ktoré „stláčajú“ klávesy
@@ -630,7 +630,8 @@ function loopStep(tms){
   sigUpdate(state==='paused'? 0 : dt);   // semafory (signals.js)
   updateCrossings(dt);                // závory a výstražné svetlá podľa vlakov
   updatePolice(dt, state==='drive');
-  if(POLICE.on && hits>=POLICE.start+HELI_AT && !HELI.on && !HELI.shot) spawnHelicopter();   // vrtuľník MI-8 (zostrelený sa do konca naháňačky nevráti)
+  wantStep(dt, state==='drive');   // hviezdičky, BVP a stíhačky (wanted.js)
+  if(POLICE.on && (wantOn()? WANT.s>=3 : hits>=POLICE.start+HELI_AT) && !HELI.on && !HELI.shot) spawnHelicopter();   // vrtuľník MI-8 (zostrelený sa do konca naháňačky nevráti)
   updateRescue(dt, state==='drive'); }   // sanitka a hasiči (rescue.js)
   vehUpdate();
   if(!HIST.on) updateHelicopter(dt, state==='drive');
@@ -654,6 +655,7 @@ function loopStep(tms){
   else if(FOOT.on){ footMesh(dt); footCamera(dt); }   // auto stojí zaparkované, motor nebeží
   else { updateTransmission(dt); updateEngine(); (CAR.mesh||updateCarMesh)(dt); (CAR.camera||updateCamera)(dt); fuelCamera(); }
   updateNpcAudio();   // autobusy, vlaky a motory NPC (audio.js)
+  rubStep(state==='paused'? 0 : dt);   // rúcajúce sa budovy (ruins.js)
   fuelFx(dt);   // výbuch benzínky (fuel.js)
   if(WBD.foes.length || WBD.chutes.length) wbdFoesUpdate(dt);   // cudzie dobové lietadlá (warbirds.js)
   if(HSM.on) hsmUpdate(dt);                                     // kolóny, mosty, dym (hist-missions.js)
@@ -895,7 +897,7 @@ async function boot(){
     buildProtesters();
     if(!MEM_SMALL || ZIM.on) xmsBuild();   // vianočné trhy na tom istom mieste, len v zime (xmas.js)
     buildDeskaProtester();   // pred Deska barom (po buildDeskaBar)
-    zimBuild(()=>memCompactNew(buildSes));            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
+    rubMark(()=>zimBuild(()=>memCompactNew(buildSes)));            // SES Tlmače: haly, administratívna budova, komín, prístrešky AS (FOG_CULL – nezlučuje sa)
     staticBuild(buildKlacanyChurch);
     staticBuild(buildKlacanyLandmarks);
     staticBuild(buildSeps);         // ESt Levice – SEPS 400 kV a 110 kV rozvodňa pri Krížnom vrchu (seps.js)
@@ -903,7 +905,7 @@ async function boot(){
     staticBuild(vdBuild);           // ESt Veľký Ďur – rozvodňa 400/110 kV (seps-dur.js)
     await bootYield();
     staticBatchRun();      // statické pamätihodnosti: siete s rovnakým materiálom zlúčené (menej volaní kreslenia) – src/batch.js
-    zimBuild(()=>memCompactNew(buildMochovce)); memCompactLate();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
+    rubMark(()=>zimBuild(()=>memCompactNew(buildMochovce))); rubInit(); memCompactLate();       // chladiace veže v plnej veľkosti, para, komíny (silueta na horizonte z nich berie bloky)
     await bootYield();
     buildHorizon();
     buildSky();

@@ -288,23 +288,26 @@ function bldProps(b){ if(b._props || !bldListed(b)) return; bldEmit(b, ()=>BLD_S
 function* buildBuildingsTile(t){
   BD.lite=!!t.lite;
   const fresh=()=>BLD_TEX.map(()=>({pos:[],nrm:[],uv:[],col:[]}));
-  let parts=fresh(), n=0;
+  let parts=fresh(), n=0, own=[];      // own: ktoré vrcholy patria ktorej budove (ruins.js)
   const bucket=(b,m)=>parts[m];
   const flush=()=>{
     const total=parts.reduce((s,B)=>s+B.pos.length/3,0); if(!total) return;
     const geo=new THREE.BufferGeometry(), P=new Float32Array(total*3), N=new Float32Array(total*3), U=new Float32Array(total*2), C=new Float32Array(total*3), Y=BLD_ARR? new Float32Array(total) : null;
-    let start=0;
-    parts.forEach((B,m)=>{ const cnt=B.pos.length/3; if(!cnt) return;
+    let start=0; const at=[];
+    parts.forEach((B,m)=>{ at[m]=start; const cnt=B.pos.length/3; if(!cnt) return;
       P.set(B.pos,start*3); N.set(B.nrm,start*3); U.set(B.uv,start*2); C.set(B.col,start*3); if(Y) Y.fill(BD.front.has(m)? m+.25 : m,start,start+cnt); else geo.addGroup(start,cnt,m); start+=cnt; });
     if(Y) geo.setAttribute('aLay',new THREE.BufferAttribute(Y,1));
     geo.setAttribute('position',new THREE.BufferAttribute(P,3)); geo.setAttribute('normal',new THREE.BufferAttribute(N,3));
     geo.setAttribute('uv',new THREE.BufferAttribute(U,2)); geo.setAttribute('color',new THREE.BufferAttribute(C,3));
     geo.computeBoundingSphere();
-    const mesh=new THREE.Mesh(geo,BLD_ARR||BLD_MATS); if(Y) mesh.customDepthMaterial=bdDepthMat(); mesh.castShadow=true; mesh.receiveShadow=true; sceneAdd(mesh);
+    const mesh=new THREE.Mesh(geo,BLD_ARR||BLD_MATS); if(Y) mesh.customDepthMaterial=bdDepthMat(); mesh.castShadow=true; mesh.receiveShadow=true; if(own.length) mesh.userData.bld=new Map(own.map(([b,R])=>[b,R.map(([m,s,e])=>[at[m]+s,at[m]+e])])); own=[]; sceneAdd(mesh);
     parts=fresh();
   };
   for(const b of t.blds){
+    if(b.ruined || b.cutout) continue;      // zrútená alebo prerazená, tá má vlastnú sieť (ruins.js)
+    const len=MEM_SMALL? null : parts.map(B=>B.pos.length/3);
     BD.lite=!!t.lite; bldEmit(b,bucket); b._props=true;
+    if(len){ const R=[]; parts.forEach((B,m)=>{ const e=B.pos.length/3; if(e>len[m]) R.push([m,len[m],e]); }); if(R.length) own.push([b,R]); }
     if(parts.reduce((s,B)=>s+B.pos.length,0)>120000){ yield; flush(); yield; }
     else if(++n%2===0 || b.area>900) yield;
   }
@@ -756,7 +759,7 @@ const BRANDS=[
   { re:/nay/i,          text:'NAY',          wall:0xeeeeee, band:0x111111, sign:['#ffd400','#111111'] },
   { re:/merkury/i,      text:'MERKURY',      wall:0xeeeeee, band:0x1f5fa8, sign:['#1f5fa8','#ffffff'] },
   { re:/tedi/i,         text:'TEDi',         wall:0xeeeeee, band:0x1f4e9c, sign:['#ffd200','#1f4e9c'] },
-  { re:/slovnaft/i,     text:'SLOVNAFT',     band:0x0b4ea2, sign:['#0b4ea2','#ffffff'], fuel:true },
+  { re:/slovnaft|slovbenz/i, text:'SLOVBENZ', band:0xffcc00, sign:['#ffcc00','#1b1d21'], fuel:true },   // v dátach OSM je Slovnaft, v hre sa volá Slovbenz
   { re:/omv/i,          text:'OMV',          band:0xf4f6f8, sign:['#ffffff','#003a78','#7ab51d'], fuel:true },
   { re:/shell/i,        text:'Shell',        band:0xfbce07, sign:['#fbce07','#dd1d21'], fuel:true },
   { re:/orlen/i,        text:'ORLEN',        band:0xe30613, sign:['#e30613','#ffffff'], fuel:true },

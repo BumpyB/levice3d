@@ -186,6 +186,7 @@ function physBldCollide(R) {
   for (const b of out) {
     if (Math.hypot(b.cx - car.x, b.cz - car.z) > b.rad + 2) continue;
     if (b.canopy || b.ghost) continue;                        // prístrešok / lávka / vynechaná budova pod mostom
+    if (b.bites && rubTunnel(b, R)) continue;                 // diera po náraze BVP (ruins.js)
     if (b.heliPark && !HELI.parked) continue;                 // Mi-8 na heliporte – prekážka, len kým tam stojí
     if (b.l39Park && L39.state!=='parked') continue;           // L-39 na ploche – prekážka, len kým na nej stojí
     if (b.jetPark && !JET.parkedMig) continue;                // MiG na stojane – prekážka, len kým na ňom skutočne stojí
@@ -219,12 +220,14 @@ function physBldCollide(R) {
     }
     const inside = pointInPoly(car.x, car.z, b.pts);
     if ((inside || md < R) && b.knock && (b.knock._kn || b.knock.F) && knockHit(b.knock, b.knockKind, b.cx, b.cz)) continue;   // zrazená lampa / tabuľa (knock.js)
+    if ((inside || md < R) && b.tpl && tplRam(b)) continue;   // totem alebo stožiar sa zvalí (topple.js)
     if (inside || md < R) {
       let nx = car.x - mx, nz = car.z - mz; const L = Math.hypot(nx, nz);
       if (L > 1e-6) { nx /= L; nz /= L; } else { nx = 0; nz = 1; }
       if (inside) { nx = -nx; nz = -nz; car.x = mx + nx * R; car.z = mz + nz * R; }
       else { const push = R - md; car.x += nx * push; car.z += nz * push; }
       const vn = car.vx * nx + car.vz * nz;
+      if (vn < 0 && rubRam(b, -vn, R)) continue;               // BVP vylomilo kus budovy (ruins.js)
       if (vn < 0) { const k = physWallK(vn); car.vx -= vn * k * nx; car.vz -= vn * k * nz; }
       if (b.pump && vn < 0) fuelPumpHit(b, -vn);               // tankovací stojan vybuchne (fuel.js)
     }

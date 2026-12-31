@@ -323,7 +323,7 @@ function footShoot(){
   // vozidlá (NPC autá, autobusy, kamióny, vlaky, stroje, polícia)
   const VB=jetVehBoxes();
   if(typeof farmBodies==='function' && FARM.ok) for(const b of farmBodies()) VB.push({ kind:'farm', o:b.V, x:b.x, z:b.z, y:b.y, h:b.h, hl:b.hl, hw:b.hw, ht:b.V.isCombine? 4.2 : 3 });
-  if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units.concat(POLICE.left)) VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:2.1, hw:.85, ht:1.5 });
+  if(typeof POLICE!=='undefined' && POLICE.on) for(const U of POLICE.units.concat(POLICE.left)) VB.push({ kind:'police', o:U, x:U.x, z:U.z, y:U.y, h:U.h, hl:U.bvp? 3.4 : 2.1, hw:U.bvp? 1.6 : .85, ht:U.bvp? 2.3 : 1.5 });
   for(const D of [F.park, F.left]) if(D) VB.push({ kind:'own', o:D, x:D.x, z:D.z, y:D.y, h:D.h, hl:D.hl, hw:D.hw, ht:1.4 });   // vlastné zaparkované / opustené auto – len zásah
   for(const b of VB){ const t=l39GunSegBox(_fsA,_fsB,b.x,b.z,b.h,b.hl+.1,b.hw+.1,b.y,b.ht); if(t>=0 && t<best){ best=t; hit={ kind:'veh', V:b }; } }
   // pneumatiky (guľa okolo kolesa): vyhrajú aj tesne za plechom karosérie, ktorý koleso v podbehu zakrýva
@@ -336,6 +336,7 @@ function footShoot(){
     const y=_fsA.y+dy*t; if(y<H.y-.05 || y>H.y+H.ht) continue;
     best=t; hit={ kind:'ped', H }; }
   for(const T of ARMS.targets){ if(T.off || T.side==='friend') continue; const t=l39GunSegBox(_fsA,_fsB,T.x,T.z,T.h||0,(T.hl||.4)+.04,(T.hw||.4)+.04,T.y,T.ht||1.8); if(t>=0 && t<best){ best=t; hit={ kind:'tg', T }; } }   // ciele misií (arms.js)
+  { const Q=fuelShotSeg(_fsA,_fsB); if(Q && Q.t<best){ best=Q.t; hit={ kind:'pump', P:Q.P }; } }   // tankovací stojan (fuel.js)
   if(best<=1) _fsH.lerpVectors(_fsA,_fsB,best); else _fsH.copy(_fsB);
   // stopovka z ústia hlavne do miesta zásahu
   (F.muzO || (F.wpn==='smg'? F.P.muzS : F.P.muz)).getWorldPosition(_fsM);   // muzO: zbraň v ruke jazdca na BMX (bmx.js)
@@ -347,6 +348,7 @@ function footShoot(){
   if(hit.kind==='ped'){ footHitHuman(hit.H,_fsD,1); footImpact(_fsH,_fsD,0x7a1612); F.hitT=.18; return; }
   footImpact(_fsH,_fsD, hit.kind==='veh'? 0x3d3a38 : hit.kind==='ground'? 0x8d806c : 0x9a9690);
   if(hit.kind==='veh'){ F.hitT=.12; footHitVeh(hit.V,_fsH); }
+  if(hit.kind==='pump'){ F.hitT=.18; fuelIgnite(hit.P); }
   if(hit.kind==='tire'){ F.hitT=.12; footTirePop(hit.W); }
 }
 /* ---------- prestrelenie pneumatík: NPC autá (C.flat), vlastné zaparkované a opustené auto ---------- */
@@ -422,10 +424,11 @@ function footHitHuman(H,dir,k){
 }
 function footHitVeh(b,at){
   if(b.o && b.o.sto){ stoCarHit(b.o,1,at); return; }                          // auto misie má vlastnú výdrž (story.js)
+  if(b.o && b.o.bvp) return;                                                  // BVP v naháňačke je pancierované (wanted.js)
   const hp=FOOT_VEH_HP[b.kind]; if(!hp) return;                              // vlak pištoľ nezničí
   const key=b.kind==='farm'? b.o : b.o, n=(FOOT.hits.get(key)||0)+1; FOOT.hits.set(key,n);
   if(n<hp) return;
-  FOOT.hits.delete(key); rescueShot(b);                                        // ostane horiaci vrak (rescue.js)
+  FOOT.hits.delete(key); wantCrime(b.kind==='police'? 4 : 2); rescueShot(b);                                        // ostane horiaci vrak (rescue.js)
   if(b.kind==='farm'){ if(!farmWreckNear(b.x,b.z)) return; }
   else if(b.kind==='police'){ if(!footPoliceWreck(b.o)) return; }
   else if(b.kind==='rescue') rescueDestroy(b.o);
@@ -701,12 +704,12 @@ function footHurt(dmg, who){
 async function footDie(why){
   const F=FOOT; if(F.dead || arrestBusy || stoDown(why)) return;   // v misii príbehu kontrolný bod (story.js)
   F.dead=true; arrestBusy=true; F.hp=0; F.fire=false; F.aimHeld=false; F.downT=99; footAmmoHud();
-  showMsg('Zastrelili ťa…',1800);
+  const boom=/výbuch/.test(why); showMsg(boom? 'Zasiahol ťa výbuch…' : 'Zastrelili ťa…',1800);
   await new Promise(r=>setTimeout(r,1800));                                 // pád na zem ešte vidno
   stopPolice();                                                             // koniec naháňačky (siréna, hudba, vrtuľník letí domov)
   state='arrest'; keys.ArrowUp=keys.KeyW=false; TOUCH.up=TOUCH.down=false; TOUCH.steer=0;
   const el=document.getElementById('arrest');
-  await arrestScene('dead','Zastrelený',why+'<br>Záchranka ťa odviezla do nemocnice…',3200);
+  await arrestScene('dead',boom? 'Výbuch' : 'Zastrelený',why+'<br>Záchranka ťa odviezla do nemocnice…',3200);
   F.downT=0; F.tilt=0; F.dead=false; F.hp=100;
   footEnter(true,false); footMenuReset();                                   // späť do vlastného auta (ukradnuté sa vráti do premávky)
   phantomHospitalRelease();                                                 // auto pred nemocnicou, počítadlo chodcov vynulované

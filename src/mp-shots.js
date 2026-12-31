@@ -45,6 +45,10 @@ function mpsShot(R){
 }
 function mpsFoot(wpn, a, b){ if(MP.ok) mpsAdd(wpn==='smg'? 1 : 0,a,_msD.subVectors(b,a),a.distanceTo(b)); }      // volá footShoot: z ústia do miesta zásahu
 function mpsGun(mig, p, v, age){ if(MP.ok) mpsAdd(MPS_K[mig? 'gsh30' : 'gsh23'],_msP.copy(p).addScaledVector(v,-age),v,v.length(),true); }      // volá l39GunShot
+// výstrel policajného BVP, vrtuľníka alebo stíhačky, ktoré idú po mne
+function mpsPolice(k, R){ if(MP.ok) mpsAdd(MPS_K[k],R.p,R.v,R.v.length(),k==='gsh30' || k==='bmg'); }
+// výbuch na mieste (zničené policajné BVP, zostrelená stíhačka): posiela sa ako raketa, ktorá práve dopadla
+function mpsBoom(x, y, z){ if(!mpsSee(x,z)) return; const id=mpsId(), ty=MPS_K.r73; MPS.own.push({ M:null, id, ty, end:1, t:performance.now(), last:[id,1,7,mpsR(x,100),mpsR(z,100),mpsR(y,100),ty,0,0,0] }); }
 // raketa s priebežnou polohou: M = { pos, dir, V, on } z jet.js alebo strela { p, v, dead } z arms.js
 function mpsLaunch(M, k){ if(!mpsSee(car.x,car.z) && !(JET.on && mpsSee(JET.pos.x,JET.pos.z))) return; mpsEnd(M,null); MPS.own.push({ M, id:mpsId(), ty:MPS_K[k], end:0, t:0, last:null }); }
 function mpsEnd(M, p){ for(const F of MPS.own) if(F.M===M && !F.end){ F.end=p? 1 : 2; F.t=performance.now(); if(p && F.last){ F.last[3]=mpsR(p.x,100); F.last[4]=mpsR(p.z,100); F.last[5]=mpsR(p.y,100); } else if(p){ F.last=[F.id,1,7,mpsR(p.x,100),mpsR(p.z,100),mpsR(p.y,100),F.ty,0,0,0]; } } }
@@ -85,7 +89,7 @@ function mpsUpdate(dt, now){
   for(const [id,F] of MPS.fly){
     if(now-F.at>1500){ mpsFree(F); MPS.fly.delete(id); continue; } if(F.done) continue; const B=F.buf, t=now-F.R.off-MP_LAG; if(t<B[0].t) continue;
     while(B.length>1 && B[1].t<=t) B.shift(); const a=B[0], b=B[1];
-    if(a.end){ mpsFree(F); F.done=true; if(a.end===1) footBoomFx(_msP.set(a.x,a.y,a.z),F.T.blast); continue; }      // záznam ostane, kým sa koniec opakuje
+    if(a.end){ mpsFree(F); F.done=true; if(a.end===1){ footBoomFx(_msP.set(a.x,a.y,a.z),F.T.blast); fuelBlastNear(_msP,12,true); } continue; }      // záznam ostane, kým sa koniec opakuje
     if(b){ const k=(t-a.t)/(b.t-a.t); _msP.set(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k,a.z+(b.z-a.z)*k); _msD.set(b.x-a.x,b.y-a.y,b.z-a.z); if(_msD.lengthSq()<.01) mpsDir(a.a,a.p); }
     else{ const e=Math.min(.4,(t-a.t)/1000); _msP.set(a.x,a.y,a.z).addScaledVector(mpsDir(a.a,a.p),a.v*e); }      // správa mešká: chvíľu ide rovno
     if(!F.m){ F.m=mpsMesh(F.T.big,F.T.sc); mpsSound(F.T,_msP.x,_msP.z); }
