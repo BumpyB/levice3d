@@ -2252,3 +2252,6 @@ Keď zmeníš niečo z tohto, treba to upraviť aj na ostatných miestach:
 - 1175 · **Dispečer:** Akýsi degeš nám tu striela
 - 1176 · **Dispečer:** Akýsi dilino kár striela
 - 1177 · **Dispečer:** choďte to checknúť!
+- 1178 · **Policajt:** Budeme potrebovať väčšie kalibre, zavolajte 13. mechanizovaný prapor!
+- 1179 · **Vojak:** Rozumiem, BVP je na ceste.
+- 1180 · **Vojak:** Rozumiem, bojové vozidlo pechoty je na ceste.

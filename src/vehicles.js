@@ -111,7 +111,7 @@ const VEH_HINT={
   bmx:'<b>W</b> – šliapať (rýchlo ťukaj alebo drž <b>Shift</b> = šprint) · <b>S</b> – brzda · <b>A / D</b> – riadenie · <b>C</b> – ručná brzda<br><b>↑ / ↓</b> – náklon dopredu, dozadu (dozadu = po zadnom kolese) · <b>Medzerník</b> – skrčiť sa a pustením vyskočiť (dlhšie = vyššie)<br>'+
     'Vo vzduchu: <b>A / D</b> točenie · <b>↑ / ↓</b> salto · <b>medzerník + A</b> barspin, <b>+ D</b> tailwhip, <b>+ W</b> superman, <b>+ S</b> no-hander, sám tabletop<br>'+
     'Skok na zábradlie alebo hranu – grind · <b>J</b> v skejtparku – jazda na body<br><b>Pravé tlačidlo myši</b> – mieriť, <b>ľavé</b> – strieľať, <b>Q</b> – zbraň<br><b>E</b> – zosadnúť · <b>R</b> – späť na cestu · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
-  bvp:'<b>W / S</b> – vpred, vzad · <b>A / D</b> – otáčanie pásmi (aj na mieste) · <b>medzerník</b> – brzda<br><b>Myš</b> – veža (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – paľba · <b>pravé</b> – priblížiť<br>'+
+  bvp:'<b>W / S</b> – vpred, vzad · <b>A / D</b> – otáčanie pásmi (aj na mieste) · <b>medzerník</b> (držať) – otočí sa tam, kam mieri kanón · <b>B</b> – brzda<br><b>Myš</b> – veža (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – paľba · <b>pravé</b> – priblížiť<br>'+
     '<b>Q</b>, <b>1–3</b> alebo koliesko – kanón 30 mm, guľomet, riadená strela<br><b>E</b> – vystúpiť · <b>R</b> – späť na cestu · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
   mi8:'<b>Medzerník</b> – stúpať · <b>L-Shift</b> – klesať · <b>W / S</b> – vpred, vzad · <b>A / D</b> – otáčanie<br><b>Myš</b> – guľomet (klikni do hry) · <b>ľavé tlačidlo</b> / <b>J</b> – paľba<br><b>E</b> – vystúpiť na zemi · <b>P</b> – pauza · <b>Tab</b> – mapa · <b>Esc</b> – menu',
   b534:VEH_WBD, bf109:VEH_WBD,

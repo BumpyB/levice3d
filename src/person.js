@@ -99,6 +99,9 @@ function prsKit(q){
   K.hairL=M([cap, prsLoft(hi? [[-.13,.05,.018,-.085,.75],[-.1,.085,.03,-.082,.85],[0,.09,.038,-.072,.95],[.08,.092,.05,-.058],[.15,.085,.05,-.045],[.19,.05,.03,-.045]] : [[-.12,.08,.03,-.08,.8],[.08,.092,.05,-.058],[.17,.075,.045,-.045]],hi? 10 : 6)]);
   { const bun=new THREE.SphereGeometry(.042,hi? 8 : 5,hi? 6 : 4); bun.translate(0,.185,-.122); K.hairB=M([cap, prsTint(bun,[.9,.9,.9])]); }
   K.cap=M([prsHair(()=>.172,.02,sh,hi? [.15,.171,.173,.19,.21,.23,.246] : [.16,.173,.21,.245]), prsLoft([[.168,.066,.062,.118,.7],[.176,.07,.066,.118,.85],[.182,.06,.054,.114]],hi? 12 : 6)]);
+  // vojaci z BVP: prilba a samopal (v sústave predlaktia ako pištoľ)
+  K.helm=M([prsHair(k=>k>0? .176-.02*Math.min(1,k) : .176-.1*Math.min(1,-k*1.4),.032,sh,rows)]);
+  K.rifle=M([prsBox(.05,.36,.075,0,-PRS.HANDL-.12,.035,[1,1,1]), prsBox(.026,.26,.026,0,-PRS.HANDL-.42,.045,[.8,.8,.8]), prsBox(.034,.06,.19,0,-PRS.HANDL-.16,-.07,[.85,.85,.85]), prsBox(.036,.06,.1,0,-PRS.HANDL,-.035,[.9,.9,.9]), prsBox(.036,.22,.05,0,-PRS.HANDL+.15,.03,[.95,.95,.95])]);
   // pištoľ v pravej ruke policajta (v sústave predlaktia, hlaveň v smere ruky)
   K.gun=M([prsBox(.04,.2,.055,0,-PRS.HANDL-.07,.02,[1,1,1]), prsBox(.036,.055,.11,0,-PRS.HANDL,-.045,[.9,.9,.9])]);
   prsWear(K,q,s,sb,sh,rows,mix,M,thin,tt,palm);

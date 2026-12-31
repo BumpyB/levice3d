@@ -14,13 +14,13 @@ function wantCrime(k, crime, txt){
   WANT.heat+=k;
 }
 // volá startPolice
-function wantStart(opt){ WANT.heat=opt && opt.phantom? WANT_LV[3] : opt && opt.max===1? 0 : WANT_LV[2]; WANT.s=1; if(WANT.heat) WANT.s=wantLevel(); WANT.bvpT=0; WANT.jetT=6; }
+function wantStart(opt){ WANT.heat=opt && opt.phantom? WANT_LV[3] : opt && opt.max===1? 0 : WANT_LV[2]; WANT.s=1; if(WANT.heat) WANT.s=wantLevel(); WANT.bvpT=0; WANT.jetT=6; WANT.radio=null; }
 function wantLevel(){ let s=1; for(let i=2;i<=5;i++) if(WANT.heat>=WANT_LV[i]) s=i; return s; }
 // volá loop po updatePolice
 function wantStep(dt, live){
-  const W=WANT, on=wantOn(); if(!on && W.s){ W.s=0; W.heat=0; }
-  if(on && live){ W.heat+=dt/WANT_T; const s=wantLevel(); if(s>W.s) showMsg(WANT_MSG[s],2600); W.s=s; if(!POLICE.phantom) POLICE.MAX=s>1? 3 : 1;
-    const n=s>=5? 2 : s>=4? 1 : 0; if(POLICE.units.filter(U=>U.bvp).length<n && (W.bvpT-=dt)<=0){ W.bvpT=25; wantBvpSpawn(); }
+  const W=WANT, on=wantOn(); if(!on && W.s){ W.s=0; W.heat=0; W.radio=null; }
+  if(on && live){ W.heat+=dt/WANT_T; const s=wantLevel(); if(s>W.s) showMsg(WANT_MSG[s],2600); if(s>=4 && W.s<4) W.radio={ i:0, t:.8 }; W.s=s; if(W.radio && prdTalk(W.radio,dt)) W.radio=null; if(!POLICE.phantom) POLICE.MAX=s>1? 3 : 1;
+    const n=s>=5? 2 : s>=4? 1 : 0; if(POLICE.units.filter(U=>U.bvp).length<n && !W.radio && (W.bvpT-=dt)<=0){ W.bvpT=25; wantBvpSpawn(); }
     for(const U of POLICE.units) if(U.bvp) wantBvpStep(U,dt); }
   wantJets(on && live && W.s>=5,dt,live); wantHud(on? W.s : 0);
 }
@@ -38,6 +38,8 @@ function wantBvpSpawn(){
 function wantBvpStep(U, dt){
   const M=U.K.M, dx=car.x-U.x, dz=car.z-U.z, d=Math.hypot(dx,dz); if(d<250){ const w=U.v*Math.tan(U.steer)/2.54*1.33; U.off[0]+=(U.v-w)*dt; U.off[1]+=(U.v+w)*dt; bvpTracks(M,U.off); }
   const y=(FOOT.on? 1 : .9), lead=d/300, tx=dx+car.vx*lead, tz=dz+car.vz*lead, mx=dt*1.3, dY=angWrap(angWrap(U.h-Math.atan2(tz,tx))-U.ty), wp=Math.max(-.12,Math.min(1.1,Math.atan2(car.y+y-U.y-2.1,d)));      // pomalšia veža ako hráčova: dá sa jej uhnúť
+  if(!U.sq && d<75 && d>8 && !JET.on && !FOOT.dead && !safeHidden() && Math.hypot(car.vx,car.vz)<14 && policeClear(U,d)){ U.sq=1; U.sqT=.5; U.hold=7; }      // výsadok raz z každého BVP; za rýchlym autom nezastaví
+  if(U.hold>0){ U.hold-=dt; if(Math.abs(U.v)<.3 && U.sq<=MIL_N && (U.sqT-=dt)<=0){ U.sqT=.5; copTroop(U,U.sq-1); if(U.sq++>=MIL_N) U.hold=2.5; } }
   U.ty+=Math.max(-mx,Math.min(mx,dY)); U.gp+=Math.max(-mx,Math.min(mx,wp-U.gp)); M.tur.rotation.y=U.ty; M.gun.rotation.x=-U.gp;
   U.cd-=dt; if(U.cd>0 || Math.abs(dY)>.08 || JET.on || FOOT.dead) return; if(!U.n){ if(d>200 || d<6 || safeHidden() || !policeClear(U,d)){ U.cd=.4; return; } U.n=4; }
   U.n--; U.cd=U.n? .24 : 3.2+Math.random()*1.5; M.muz[0].getWorldPosition(_wnA); _wnB.set(car.x+car.vx*lead,car.y+y,car.z+car.vz*lead).sub(_wnA).normalize();

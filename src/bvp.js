@@ -65,8 +65,10 @@ function bvpCarKit(){
 }
 
 /* ---------- jazda ---------- */
+// medzerník: vaňa sa stáča pod vežu, kým nesmeruje tam, kam hlaveň (A/D má prednosť); pri cúvaní sa riadenie obracia
+function bvpFace(){ const e=-angWrap(BVP.ty), f=car.vx*Math.cos(car.h)+car.vz*Math.sin(car.h); return Math.max(-1,Math.min(1,e*2.5))*(f<-.5? -1 : 1); }
 function bvpDrive(dt){
-  const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, dn=keys['ArrowDown']||keys['KeyS']||TOUCH.down, l=keys['ArrowLeft']||keys['KeyA'], r=keys['ArrowRight']||keys['KeyD'], st= l||r? (r?1:0)-(l?1:0) : TOUCH.steer||0, hb=keys['Space']||keys['KeyB'], CP=CAR.phys;
+  const up=keys['ArrowUp']||keys['KeyW']||TOUCH.up, dn=keys['ArrowDown']||keys['KeyS']||TOUCH.down, l=keys['ArrowLeft']||keys['KeyA'], r=keys['ArrowRight']||keys['KeyD'], st= l||r? (r?1:0)-(l?1:0) : TOUCH.steer||(keys['Space']? bvpFace() : 0), hb=keys['KeyB'], CP=CAR.phys;
   const nr=nearestRoad(car.x,car.z); curRoad=nr; offRoad=!nr || nr.d>(nr.seg? nr.seg.hw : 3)+1.4; car.flat=[0,0,0,0]; armsAimOn(true);
   let ux=Math.cos(car.h), uz=Math.sin(car.h), f=car.vx*ux+car.vz*uz, q=-car.vx*uz+car.vz*ux; const wl=typeof waterLevelAt==='function'? waterLevelAt(car.x,car.z) : null, swim=wl!==null && wl-surfaceH(car.x,car.z).h>1.05; car.swim=swim;
   const vm=swim? 2.2 : CP.maxSpeed*(NITRO.active? 1.25 : 1)*(offRoad? .86 : 1), sl=(carSurfH(car.x+ux*1.8,car.z+uz*1.8,car.y)-carSurfH(car.x-ux*1.8,car.z-uz*1.8,car.y))/3.6; f-=9.81*Math.max(-.7,Math.min(.55,sl))*.55*dt;

@@ -71,6 +71,9 @@ const PRD_PART = {
   'Čankov': 'v Čankove', 'Jákubie': 'v Jákubí', 'Kmeťovce': 'v Kmeťovciach', 'Nixbrod': 'v Nixbrode', 'Prílepy': 'v Prílepoch',
   'Rohožnica': 'v Rohožnici', 'Zajačia dolina': 'v Zajačej doline'
 };
+// štvrtá hviezda: policajt pýta posilu a ozve sa mu vojak
+const PRD_ARMY = ['Budeme potrebovať väčšie kalibre, zavolajte 13. mechanizovaný prapor!'], PRD_ROGER = ['Rozumiem, BVP je na ceste.', 'Rozumiem, bojové vozidlo pechoty je na ceste.'];
+const PRD_TALK = [['pol0', PRD_ARMY, 'Polícia'], ['goonA', PRD_ROGER, '13. mechanizovaný prapor']];
 let PRD_PL = null;
 // obec, v ktorej alebo pri ktorej je bod (x, z); polomery obcí sú odhad
 function prdVillage(x, z) {
@@ -100,6 +103,11 @@ async function prdCall(x, z) {
   VOXP.t = Math.max(VOXP.t, voxLen(text) + 1); voxSub('Polícia · vysielačka', text, voxLen(text) + 1);      // amplión počká, kým hlásenie doznie
   const B = await Promise.all(P.map(t => voxBuf(PRD.V, t))); if (B.some(b => !b) || !POLICE.on || state !== 'drive') return;
   await voxPlay(PRD.V, text, { buf: prdJoin(B, [.03, .16]), fx: 'vys', main: true });
+}
+// rozhovor PRD_TALK krokuje wantStep (stojí aj v pauze); R = { i: poradie vety, t: s do nej }; true = dohovorené
+function prdTalk(R, dt) {
+  if ((R.t -= dt) > 0) return false; if (R.i >= PRD_TALK.length) return true; if (VOX.src && (R.w = (R.w || 0) + dt) < 8) return false;      // nech doznie predošlé hlásenie
+  const [v, T, who] = PRD_TALK[R.i++], text = pick(T), L = voxLen(text); R.w = 0; R.t = L + (R.i < PRD_TALK.length ? 1.8 : .3); VOXP.t = Math.max(VOXP.t, R.t + 1.5); voxSub(who + ' · vysielačka', text, L + .6); voxPlay(v, text, { fx: 'vys', main: true }); return false;
 }
 // nahrávky za sebou do jednej, medzi nimi krátke pauzy (s)
 function prdJoin(B, gap) {

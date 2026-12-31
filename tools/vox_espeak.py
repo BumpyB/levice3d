@@ -25,7 +25,7 @@ V={
   'romM0':('sk+Gene',44,178,75), 'romM1':('sk+m6',36,174,75), 'romF0':('sk+f4',54,178,75), 'romF1':('sk+f1',46,174,75),      # rómčinu eSpeak nemá; slovenský pravopis rómčiny sa číta slovenskými pravidlami
 }
 # výslovnosť skratiek a cudzích slov (text pre titulky ostáva nezmenený)
-SAYAS=[(r'\bSNP\b','es en pé'),(r'checknúť','čeknúť'),(r'City Park','Siti Park'),(r'\bZF\b','zet ef'),(r'\bBMX-ku\b','bé em icku'),(r'\bBMX\b','bé em iks'),(r'\bBVP\b','bé vé pé'),(r'\bA\. D\.','á dé.'),(r'\bA, D\.','á, dé.'),(r'McDonald','Mekdonald'),(r'\b[Ll]easing','lízing'),(r'Hummer','Hamer'),(r'\b[Nn]ealko\b','nealko'),(r'\b[Jj]am\b','džem'),(r'Jack Herer','Džek Herer'),(r'\bbowling','bouling'),(r'Kaaamo, dikeeees','Kaaamo dikeeees'),(r'…','... '),(r'\?!','?'),(r'„|“|”','')]
+SAYAS=[(r'\b13\. (?=mech)','trinásty '),(r'\bSNP\b','es en pé'),(r'checknúť','čeknúť'),(r'City Park','Siti Park'),(r'\bZF\b','zet ef'),(r'\bBMX-ku\b','bé em icku'),(r'\bBMX\b','bé em iks'),(r'\bBVP\b','bé vé pé'),(r'\bA\. D\.','á dé.'),(r'\bA, D\.','á, dé.'),(r'McDonald','Mekdonald'),(r'\b[Ll]easing','lízing'),(r'Hummer','Hamer'),(r'\b[Nn]ealko\b','nealko'),(r'\b[Jj]am\b','džem'),(r'Jack Herer','Džek Herer'),(r'\bbowling','bouling'),(r'Kaaamo, dikeeees','Kaaamo dikeeees'),(r'…','... '),(r'\?!','?'),(r'„|“|”','')]
 
 def key(who,text):
     h=2166136261
@@ -66,6 +66,8 @@ def lines():
         for t in js_const('vox.js',n): [add('pol%d'%i,t) for i in range(3)]
     for t in js_const('vox.js','VOX_POLH'): add('pol2',t)
     for t in js_const('police-radio.js','PRD_WHO')+js_const('police-radio.js','PRD_END')+js_const('police-radio.js','PRD_ELSE')+[q[0] for q in js_const('police-radio.js','PRD_LM')]+[t for n in ('PRD_ST','PRD_VIL','PRD_PART') for t in js_const('police-radio.js',n).values()]+['pri '+t.split(' ',1)[1] for t in js_const('police-radio.js','PRD_VIL').values()]: add('pol1',t)      # hlásenie vysielačky po kúskoch
+    for t in js_const('police-radio.js','PRD_ARMY'): add('pol0',t)
+    for t in js_const('police-radio.js','PRD_ROGER'): add('goonA',t)      # odpoveď vojaka
     SAY=js_const('peds.js','SAY')
     for lang in SAY:
         for k in SAY[lang]:
