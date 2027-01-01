@@ -2706,3 +2706,10 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Scéna `klacany`** (`tools/loadclips.js`): kamera stojí východne od trate vo výške asi 13 m, vidno stanicu Hronské Kľačany, cestu do dediny a dedinu na obzore; vlak 861 prechádza sprava doľava popred stanicu (sedí so zvukom v `load-sound.js`). Nové `pre()` scény sa volá tesne pred rozbehom, aby vlak prišiel plynulo.
 - **Nový režim `vymen <scéna>`:** vymení jeden klip v hotovom videu, keď pôvodné klipy v `/tmp/levice/zab` už nie sú. Treba nahrať aj susedné scény (`nahraj vybuch klacany letisko`), výsledok `nacitanie-nove.mp4` (v zime `zima-nacitanie-nove.mp4`) sa kopíruje do `media/` ručne.
 - Vymenené v `media/nacitanie.mp4` aj `media/nacitanie-zima.mp4`. Overené: 2025 snímok ako predtým, mimo snímok 774–988 sú všetky totožné s pôvodnými, prelínačky skontrolované na snímkach.
+
+### 2027-01-01 – Claude Code: nový plameň forsáže MiG-29
+- **`src/jet.js`:** dva kužele nahradil objemový plameň v shaderi (`JET_AB`, `JET_AB_FS`, `jetFlameMake`, `jetFlameStep`): valec za každou dýzou, lúč sa v ňom vzorkuje (28 krokov, na dotykových zariadeniach 14). Má horúce jadro, rázové diamanty, oranžový začiatok a modrofialový vlniaci sa koniec, dĺžka 6,6 m.
+- Zapálenie trvá asi 0,35 s so zábleskom, zhasnutie asi 0,2 s (`JET_AB.k`, nezávislé od nábehu ťahu `JET.abK`). Okolo dýz je mäkká žiara (v noci silnejšia) a plech dýz sa rozžeraví (`JET.nozM.emissive`). Nepribudlo žiadne svetlo scény. Farby a dĺžka sú odhad.
+- Materiál je spoločný pre obe dýzy, polohu kamery dopĺňa `onBeforeRender` každej z nich; `clone()` túto funkciu neprenesie, na kópiách (polícia, online) je plameň skrytý ako doteraz.
+- Overené (GPU): snímky cez deň, za súmraku a v noci z viacerých strán, zapálenie a zhasnutie cez `jetUpdate`; čas snímky s plameňom a bez neho sa líši do 0,6 ms.
+- **Zostáva:** telefón; plameň v načítavacích videách je ešte starý.

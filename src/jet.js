@@ -151,13 +151,70 @@ function jetCoreTex(){
     const cg=g.createRadialGradient(c-6,c-6,2,c,c,30); cg.addColorStop(0,'#5a2a14'); cg.addColorStop(1,'#140806'); g.fillStyle=cg; g.beginPath(); g.arc(c,c,30,0,Math.PI*2); g.fill();   // kužeľ
     g.lineWidth=14; g.strokeStyle='#120806'; g.beginPath(); g.arc(c,c,c-7,0,Math.PI*2); g.stroke(); }));                                                                        // okraj
 }
+/* ---------- plameň forsáže ----------
+   Objemový: shader prejde lúč valcom za dýzou a sčíta žiaru plynu, preto sedí zboku aj priamo zozadu (kužele mali ostrý okraj a zozadu splynuli v kruh).
+   Horúce biele jadro, v ňom rázové diamanty (plyn vychádza s iným tlakom než okolie), okraj oranžový a koniec modrofialový, ktorý sa chveje a trhá.
+   Miešanie je prednásobené, aby plameň nezmizol na svetlej oblohe. V smere plameňa: súradnica s = −z od ústia dýzy (m). */
+const JET_AB={ k:0, t:0, L:6.6, W:.72, IN:.44, mat:null, glow:[], inv:new THREE.Matrix4() };      // k = nábeh 0–1, L = dĺžka, W = polomer valca, IN = kus vnútri dýzy
+const JET_AB_VS=`varying vec3 vP;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main(){ vP=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);
+  #include <logdepthbuf_vertex>
+}`;
+const JET_AB_FS=`uniform vec3 uCam; uniform float uT, uK, uR, uDay, uSeed; varying vec3 vP;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+void main(){
+  #include <logdepthbuf_fragment>
+  vec3 d=normalize(vP-uCam), o=vP; float a=dot(d.xy,d.xy), b=dot(o.xy,d.xy), c=dot(o.xy,o.xy)-AB_W*AB_W, t1=20.;
+  if(a>1e-6) t1=(-b+sqrt(max(b*b-a*c,0.)))/a;
+  if(abs(d.z)>1e-5) t1=min(t1,((d.z>0.? AB_IN : -AB_L)-o.z)/d.z);      // výstup lúča z valca
+  t1=max(t1,0.); float dt=t1/float(AB_N), len=AB_L*(.25+.75*uK);
+  float j=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(.06711056,.00583715))));      // posun vzoriek – namiesto pásov jemné zrno
+  vec3 sum=vec3(0.); float al=0.;
+  for(int i=0;i<AB_N;i++){
+    vec3 p=o+d*(float(i)+j)*dt; float s=-p.z, q=clamp(s/len,0.,1.), e=max(s,0.);
+    float w=q*q; p.xy+=.10*w*vec2(sin(e*2.6-uT*31.+uSeed),sin(e*3.1-uT*27.+uSeed*2.));      // koniec sa vlní
+    float ph=e/(1.02-.035*e), cell=abs(fract(ph)-.5)*2.;      // rázové bunky, smerom dozadu kratšie
+    float R=uR*(.90-.10*cos(ph*6.2832)*exp(-e*.35))*(1.-.45*q), u=length(p.xy)/R;
+    float n=sin(p.x*9.+e*3.7-uT*52.+uSeed)*sin(p.y*8.-e*5.3+uT*41.)*.5+.5*sin(e*7.9-uT*67.+p.x*5.);
+    float fade=(1.-smoothstep(.35,1.,q))*(1.+n*(.10+.55*q));
+    float hull=exp(-u*u*2.6)*fade, core=exp(-u*u*9.)*exp(-e*.85)*(.9+.1*n);
+    float dia=max(0.,1.-cell*1.5-u*1.35); dia=dia*dia*(3.-2.*dia)*exp(-e*.42)*(1.-smoothstep(.4,.85,q))*step(.05,s);      // diamant: najširší v strede bunky
+    vec3 hc=mix(vec3(1.,.50,.16),vec3(.86,.30,.34),smoothstep(.02,.35,q)); hc=mix(hc,vec3(.34,.30,1.),smoothstep(.25,.80,q));
+    hc=mix(hc,vec3(.35,.45,1.),smoothstep(.7,1.5,u)*.6);      // modrý lem
+    sum+=(hc*hull*.95+vec3(1.,.80,.50)*core*3.2+vec3(1.,.84,.62)*dia*4.2)*dt; al+=(hull*.45+core*1.6+dia*1.8)*dt;
+  }
+  sum*=uK*mix(1.25,1.05,uDay); al=(1.-exp(-al*1.5))*uK*mix(.35,.75,uDay);
+  gl_FragColor=vec4(1.-exp(-sum*1.7),al);      // mäkké nasýtenie – horúce miesta dobehnú do biela bez ostrého orezania
+}`;
+function jetFlameMake(seed){
+  const A=JET_AB, m=A.mat||(A.mat=new THREE.ShaderMaterial({ defines:{ AB_N:IS_TOUCH? 14 : 28, AB_L:A.L.toFixed(2), AB_W:A.W.toFixed(2), AB_IN:A.IN.toFixed(2) },
+    uniforms:{ uCam:{ value:new THREE.Vector3() }, uT:{ value:0 }, uK:{ value:0 }, uR:{ value:.5 }, uDay:{ value:1 }, uSeed:{ value:0 } }, vertexShader:JET_AB_VS, fragmentShader:JET_AB_FS,
+    transparent:true, depthWrite:false, blending:THREE.CustomBlending, blendEquation:THREE.AddEquation, blendSrc:THREE.OneFactor, blendDst:THREE.OneMinusSrcAlphaFactor }));
+  const fl=new THREE.Group(), g=new THREE.CylinderGeometry(A.W,A.W,A.L+A.IN,20).rotateX(Math.PI/2).translate(0,0,(A.IN-A.L)/2), v=new THREE.Mesh(g,m); v.renderOrder=3;
+  // materiál je spoločný pre obe dýzy; poloha kamery v súradniciach plameňa sa preto dopĺňa tesne pred kreslením každej z nich
+  v.onBeforeRender=(r,sc,cam)=>{ const U=m.uniforms; U.uCam.value.setFromMatrixPosition(cam.matrixWorld).applyMatrix4(A.inv.copy(v.matrixWorld).invert()); U.uSeed.value=seed; m.uniformsNeedUpdate=true; };
+  const gm=new THREE.SpriteMaterial({ map:A.tex||(A.tex=fxRadialTex(64,0,31,[[0,255,255,255,1],[.15,255,255,255,.62],[.35,255,255,255,.27],[.6,255,255,255,.08],[.8,255,255,255,.02],[1,255,255,255,0]])), color:0xff8a3c, transparent:true, opacity:0, depthWrite:false, blending:THREE.AdditiveBlending, fog:false }); gm.userData.glow=true;
+  const gl=new THREE.Sprite(gm); gl.position.z=-.5; gl.renderOrder=2; A.glow.push(gl); fl.add(v,gl); fl.visible=false; return fl;
+}
+// zapálenie trvá ~0,35 s a začne krátkym zábleskom, zhasnutie je rýchlejšie
+function jetFlameStep(dt){
+  const A=JET_AB, was=A.k; if(!dt && !JET.ab) A.k=0; else A.k=Math.max(0,Math.min(1,A.k+(JET.ab? dt*2.9 : -dt*4.5)));
+  const on=A.k>0; for(const f of JET.flames) f.visible=on; if(JET.nozM) JET.nozM.emissive.setRGB(.15*A.k,.035*A.k,.006*A.k);      // dýza sa pri forsáži rozžeraví
+  if(!on){ A.t=0; return; } if(JET.ab && was<=0) A.fl=1; A.fl=Math.max(0,(A.fl||0)-dt*3.2); A.t=(A.t+dt)%600;
+  const U=A.mat.uniforms, day=typeof DN!=='undefined'? DN.L : 1, fk=1+.05*Math.sin(A.t*71)+.04*Math.sin(A.t*43);
+  U.uT.value=A.t; U.uK.value=A.k*fk; U.uR.value=JET.nozR; U.uDay.value=day;
+  for(const g of A.glow){ g.material.opacity=Math.min(1,(.20+.28*(1-day))*A.k*fk+A.fl*.5); g.scale.setScalar((2.8+2.2*(1-day))*(1+A.fl*.7)); }
+}
 // ústie kanóna GŠ-30-1 v modeli MiG-29 (ľavé = +x, z = 11,22 − vzdialenosť od hrotu sondy): ľavý koreň krídla ~5,25 m od hrotu
 const JET_GUN_MUZ={ x:.62, y:.03, z:11.22-5.25 };
 function buildJet(){
   const M=new THREE.MeshLambertMaterial({ map:jetSkinTex() }), dark=new THREE.MeshLambertMaterial({ color:0x2c3237 }),
     nose=new THREE.MeshLambertMaterial({ color:0x5f686e }), metal=new THREE.MeshLambertMaterial({ color:0x55585a }),
     glass=new THREE.MeshPhongMaterial({ color:0x4a626e, shininess:90, specular:0xb8c8d2, transparent:true, opacity:.34, depthWrite:false, side:THREE.DoubleSide }), tyre=new THREE.MeshLambertMaterial({ color:0x1c1d1e });
-  const nozzleM=new THREE.MeshLambertMaterial({ map:jetNozzleTex() });
+  const nozzleM=new THREE.MeshLambertMaterial({ map:jetNozzleTex() }); JET.nozM=nozzleM;
   // žeravé jadro motora vo vnútri dýzy (jas podľa plynu – jetNozzles); svieti aj v noci (glow)
   const coreM=new THREE.MeshBasicMaterial({ map:jetCoreTex(), color:0x202020, fog:false }); coreM.userData.glow=true; JET.coreM=coreM;
   for(const m of [M,dark,nose,metal,nozzleM]) m.side=THREE.DoubleSide;   // zrkadlené diely (−x) majú otočené trojuholníky
@@ -228,9 +285,7 @@ function buildJet(){
     const rim=add(new THREE.CylinderGeometry(.5,.5,.06,28,1,true).rotateX(Math.PI/2),dark,m=>m.position.set(X,-.42,Z(16.0)));   // okraj ústia
     JET.nozzles.push({ m:nz, rim });
     add(new THREE.CircleGeometry(.46,28).rotateY(Math.PI),coreM,m=>{ m.position.set(X,-.42,Z(15.55)); m.castShadow=false; });
-    const fl=new THREE.Group(); fl.position.set(X,-.42,Z(16.02)); G.add(fl); JET.flames.push(fl);
-    for(const [r,l,c,o] of [[.38,3.4,0xff7a20,.75],[.24,2.1,0xffe9b0,.9]]){ const cg=new THREE.ConeGeometry(r,l,14,1,true); cg.rotateX(-Math.PI/2); cg.translate(0,0,-l/2);
-      const fm=new THREE.MeshBasicMaterial({ color:c, transparent:true, opacity:o, blending:THREE.AdditiveBlending, depthWrite:false, side:THREE.DoubleSide, fog:false }); fm.userData.glow=true; fl.add(new THREE.Mesh(cg,fm)); }
+    const fl=jetFlameMake(X*9); fl.position.set(X,-.42,Z(16.02)); G.add(fl); JET.flames.push(fl);
   }
   // krídlo (šípový nábeh, takmer kolmá odtoková hrana, mierny záporný vzopär), stabilizátory, kýly na nosníkoch (vyklonené 6° von)
   for(const sx of [-1,1]){
@@ -705,7 +760,7 @@ function jetMesh(dt){
     const on=o>.02; JET.vapor.visible=on; JET.vapor.material.opacity=o*.8; JET.vapor.scale.set(1+(1-o)*.25,1+(1-o)*.25,1);
     if(on) JET.vapor.material.map.offset.x+=dt*.6;   // prúžky sa pohybujú
     for(const w of JET.wingVapor){ w.visible=on; w.material.opacity=o*.9; } }
-  for(const f of JET.flames){ f.visible=JET.ab; if(JET.ab){ const s=(.85+Math.random()*.3)*(f.userData.k||1); f.scale.set(s,s,.8+JET.thr*.4+Math.random()*.2); } }
+  jetFlameStep(dt);
   // svetlá automaticky (ako by ich prepínal pilot – polohy prepínačov podľa manuálu DCS MiG-29A):
   // navigačné: noc 100 %, súmrak / svitanie stlmené 10 %, deň vyp; pristávacie (len s podvozkom): pri rolovaní do ~60 km/h
   // len rolovacie, pri rozjazde, vzlete a pristávaní všetky
@@ -942,7 +997,6 @@ function jetNozzles(dt){
     const a=N.m.geometry.attributes.position, p0=N.m.userData.p0;
     for(let i=0;i<a.count;i++){ const x=p0[i*3], y=p0[i*3+1], z=p0[i*3+2]; if(z<0){ const L=Math.hypot(x,y)||1; a.setXYZ(i,x/L*R,y/L*R,z); } }
     a.needsUpdate=true; N.m.geometry.computeVertexNormals(); N.rim.scale.set(R/.5,R/.5,1); }
-  for(const f of JET.flames) f.userData.k=R/.5;
   // jas jadra: voľnobeh slabý žiar, s plynom silnie, pri forsáži naplno (jemné mihotanie)
   if(JET.coreM){ const tg= JET.ab? 1 : .14+.62*(JET.spool??JET.thr); JET.coreG=(JET.coreG??tg)+(tg-(JET.coreG??tg))*Math.min(1,dt*2.5);
     JET.coreM.color.setScalar(Math.min(1,JET.coreG*(.95+Math.random()*.08))); }
