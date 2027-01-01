@@ -40,12 +40,13 @@ function inPage(){
   const jetOn=gear=>{ JET.group.visible=true; JET.ab=true; JET.thr=1; JET.spool=1; JET.gear=gear; JET.ground=false; JET.V=200; for(const p of JET.gearParts) p.visible=gear; };
   // svetlomet vrtuľníka mieri na „hráča“ = kameru, preto má dist 999 (nesvieti)
   // scéna: { time, npc, warm (s rozbehu pred záberom), init(), frame(k, t) k = 0…1, over(ctx, w, h, t) kresba cez obraz, end() }
+  // time DN.T*.42 = popoludnie: kamera je na juhozápadnej strane, dopoludnia by pozerala na steny v tieni
   const S={
     mochovce:{ time:'day', at:[-10560,-4300], init(){ jetOn(false); }, end(){ JET.group.visible=false; JET.ab=false; },
       frame(k,t){ const h=2.75, s=-190+t*62, x=-10500+Math.cos(h)*s, z=-3720+Math.sin(h)*s, y=groundH(-10600,-4000)+118+t*4; jetAt(x,y,z,h,.05,lerp(-.3,.35,k));
         const a=lerp(1.05,1.75,k), q=lerp(30,24,k); cam(x+Math.cos(a)*q,y+lerp(4,1,k),z+Math.sin(a)*q,x,y+1,z); } },
     mochnoc:{ time:'night', at:[-10560,-4300], frame:k=>W.o(k), init(){ W.o=orbit(-10615,-4015,430,390,70,95,60,80,72); } },
-    levice:{ time:'day', npc:true, warm:14, at:[100,-594], init(){ W.o=orbit(100,-594,165,140,56,42,118,88,14); }, frame:k=>W.o(k) },
+    levice:{ time:DN.T*.42, npc:true, warm:14, at:[100,-594], init(){ W.o=orbit(100,-594,165,140,56,42,118,88,14); }, frame:k=>W.o(k) },
     zatva:{ time:'dusk', npc:true, warm:0, at:[-5200,2600], init(){ const C=FARM.combines[0]; for(const o of FARM.combines) if(o.active) farmCombineDespawn(o); const sv=farmHidden; farmHidden=()=>true;
           for(let q=0;q<12;q++){ if(C.active) farmCombineDespawn(C); for(let i=0;i<40 && !farmCombineSpawn(C,-5200,2600,0,2500);i++);      // hľadá zlaté pole (farba pred kamerou), nie zelené
             C.wantTractor=false; W.C=C; tilesEnsure(C.x,C.z,300); cam(C.x+30,groundH(C.x,C.z)+30,C.z,C.x,groundH(C.x,C.z),C.z); mute=false; step(); step(); g.drawImage(renderer.domElement,0,0,1280,720); mute=true;
@@ -71,19 +72,20 @@ function inPage(){
         H.group.position.set(bx,H.y,bz); H.group.rotation.set(.12,Math.PI/2-A.h,0,'YXZ'); H.rotor.rotation.y+=30*DT; H.tail.rotation.x+=50*DT;
         const c=along(W.r,s+lerp(12,8.5,k)); cam(c.x+Math.sin(c.h)*lerp(6,4,k),A.y+lerp(2.2,2.8,k),c.z-Math.cos(c.h)*lerp(6,4,k),A.x-Math.cos(A.h)*14,A.y+3.6,A.z-Math.sin(A.h)*14); },
       end(){ scene.remove(W.car.g); scene.remove(W.B.g); for(const K of W.K) K.group.visible=false; HELI.air=false; Object.assign(HELI,W.heli); HELI.group.position.set(HELI.x,HELI.y,HELI.z); HELI.group.rotation.set(0,Math.PI/2-HELI.h,0); } },
-    siklos:{ time:'day', at:[3194,3727], init(){ W.o=orbit(3194,3727,41,34,6,4,126,144,9); }, frame:k=>W.o(k) },
+    siklos:{ time:DN.T*.42, at:[3194,3727], init(){ W.o=orbit(3194,3727,41,34,6,4,126,144,9); }, frame:k=>W.o(k) },
     letisko:{ time:'dawn', at:[-4300,5040], init(){ jetOn(true); const R=lztLL(LZT_RWY); W.a=R[1]; W.h=Math.atan2(R[0].z-R[1].z,R[0].x-R[1].x); }, end(){ JET.group.visible=false; JET.ab=false; JET.gear=true; },
       frame(k,t){ const h=W.h, s=95+t*52+t*t*3, up=Math.max(0,t-1.7), x=W.a.x+Math.cos(h)*s, z=W.a.z+Math.sin(h)*s, gy=groundH(x,z)+.1, y=gy+JET.gearH+up*up*3.2;
         JET.V=70; jetAt(x,y,z,h,Math.min(.26,up*.22),0); const c=s+lerp(38,-2,k), q=lerp(20,27,k); cam(W.a.x+Math.cos(h)*c+Math.sin(h)*q,gy+2.4+up*1.2,W.a.z+Math.sin(h)*c-Math.cos(h)*q,x,y+.5,z); } },
-    ses:{ time:'day', npc:true, warm:8, at:[-4123,-8257], init(){ W.o=orbit(-4123,-8257,330,280,95,75,150,125,12); }, frame:k=>W.o(k) },
-    benadik:{ time:'day', at:[-3127,-14320], init(){ W.o=orbit(-3127,-14320,150,125,52,42,195,168,16); }, frame:k=>W.o(k) },
+    ses:{ time:DN.T*.42, npc:true, warm:8, at:[-4123,-8257], init(){ W.o=orbit(-4123,-8257,330,280,95,75,150,125,12); }, frame:k=>W.o(k) },
+    benadik:{ time:DN.T*.42, at:[-3127,-14320], init(){ W.o=orbit(-3127,-14320,150,125,52,42,195,168,16); }, frame:k=>W.o(k) },
     // Námestie hrdinov: ponad suchú fontánu k protestujúcim a pamätníku; obrazec fontány (SQR.t) sa počas záberu nemení
     namestie:{ time:'day', npc:true, warm:12, at:[500,-405], init(){ for(const l of LABELS) l.visible=false; }, end(){ for(const l of LABELS) l.visible=true; },
       frame(k,t){ SQR.t=W.sq0+t; const e=k*k*(3-2*k)*.35+k*.65, x=lerp(479.5,492.6,e), z=lerp(-384.8,-399.4,e); cam(x,groundH(x,z)+lerp(4.6,2.1,e),z,525,groundH(527,-443)+lerp(3.4,4.6,e),-440); } },
     deska:{ time:'dusk', npc:true, warm:10, at:[-349,-285], init(){ const F=DESKA_FRAME, a=Math.atan2(F.nz,F.nx)*180/Math.PI; W.o=orbit(-349,-285,30,22,6,3.5,a-26,a+10,3); }, frame:k=>W.o(k) },
     sidlisko:{ time:'dusk', npc:true, warm:12, at:[0,0], init(){ const p=project(48.2154082,18.6240723); W.o=orbit(p.x,p.z,150,130,46,38,72,96,12); }, frame:k=>W.o(k) },
+    // slnko v lete zapadá práve za Mochovcami, v zábere je preto skryté
     vybuch:{ time:'dusk', at:[0,0], init(){ const b=WORLD.buildings.find(b=>MOCH_REACTOR_IDS.has(b.id)); mochBoomStart(b); document.body.classList.remove('cutscene'); BOOM.t=BOOM.T0-.7; const c=BOOM.cam; W.c={ ...c }; DEV.x=c.x; DEV.y=c.y; DEV.z=c.z; },
-      frame(k){ mochBoomUpdate(DT); const c=W.c; DEV.x=c.x; DEV.y=c.y; DEV.z=c.z; }, post(){ BOOM.boomed=false; mochBoomCamera(DT); BOOM.boomed=true; camera.fov*=.68; camera.updateProjectionMatrix(); renderer.render(scene,camera); },
+      frame(k){ mochBoomUpdate(DT); const c=W.c; DEV.x=c.x; DEV.y=c.y; DEV.z=c.z; }, post(){ SKY.sun.visible=false; BOOM.boomed=false; mochBoomCamera(DT); BOOM.boomed=true; camera.fov*=.68; camera.updateProjectionMatrix(); renderer.render(scene,camera); },
       over(g,w,h){ const tau=BOOM.t-BOOM.T0; if(tau<0) return; const a=Math.max(0,1-tau/1.1); if(a>.02) g.fillStyle='rgba(255,255,250,'+a+')';
         else { const o=.32*Math.exp(-tau/3), q=g.createRadialGradient(w*.3,h*.55,0,w*.3,h*.55,w*.8); q.addColorStop(0,'rgba(255,170,90,'+o*1.6+')'); q.addColorStop(1,'rgba(255,140,60,'+o+')'); g.fillStyle=q; } g.fillRect(0,0,w,h); },
       end(){ BOOM.on=false; BOOM.grp.visible=false; if(SKY.clouds) for(const c of SKY.clouds) c.visible=true; camera.fov=60; camera.updateProjectionMatrix(); } },

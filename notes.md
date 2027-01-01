@@ -2713,3 +2713,11 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - Materiál je spoločný pre obe dýzy, polohu kamery dopĺňa `onBeforeRender` každej z nich; `clone()` túto funkciu neprenesie, na kópiách (polícia, online) je plameň skrytý ako doteraz.
 - Overené (GPU): snímky cez deň, za súmraku a v noci z viacerých strán, zapálenie a zhasnutie cez `jetUpdate`; čas snímky s plameňom a bez neho sa líši do 0,6 ms.
 - **Zostáva:** telefón; plameň v načítavacích videách je ešte starý.
+
+### 2027-01-01 – Claude Code: správna dráha slnka a nové načítavacie videá
+- **Chyba:** slnko šlo opačne – vychádzalo na juhu (187°), na poludnie bolo na juhovýchode a zapadalo na severovýchode (61°), v zime aj v lete. Mesiac na začiatku svitania preskočil skoro o 180°.
+- **Oprava:** `dnSunAt(f, dayU)` (`src/daynight.js`). Leto: východ 52°, západ 308°, na poludnie 58° nad obzorom; zima 126°, 234° a 25° (skutočných je asi 18°, zvýšené, aby neboli celé ulice v tieni). Na poludnie vždy juh, v noci azimut plynulo pokračuje cez sever a mesiac je oproti. Dĺžka dňa a noci (`DN_PH`) sa so sezónou nemení. Tiene, filmový obraz aj tepelná hlavica berú smer z `SKY.sunDir` a `DN.off`.
+- **Videá `media/nacitanie*.mp4`:** nanovo nahraných všetkých 15 scén v oboch sezónach (nové svetlo a plameň forsáže MiG-29). `levice`, `siklos`, `ses` a `benadik` sú popoludní (`DN.T*.42`), aby steny pred kamerou neboli v tieni; vo `vybuch` je slnko skryté, lebo v lete zapadá práve za Mochovcami.
+- Zimné video je spojené s `CRF=31` (pri predvolených 27 malo 17,6 MB pre padajúci sneh).
+- Overené (GPU): azimut a výška v 1000 bodoch dňa pre obe sezóny (bez skokov), snímky mesta v štyroch časoch, snímka z každej scény, obe videá sa celé dekódujú a na načítavacej obrazovke sa spustia.
+- **Zostáva:** v cutscéne výbuchu Mochoviec v hre môže byť za letného súmraku vidno slnko vedľa hríbu.

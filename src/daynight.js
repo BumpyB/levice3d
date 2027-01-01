@@ -349,6 +349,14 @@ function dnBusGlow(mesh){
 function dnInit(){
   dnBuildSky(); dnBuildHeadlight(); dnBuildTrainLights(); dnBuildHeliLights(); dnPatchBuildings(); dnPatchTrains(); dnScanTint();
 }
+// dráha slnka pre Levice (48,2° s. š.): kompasový azimut východu, na poludnie juh, západ súmerne; v zime 126° → 234° a nízko, v lete 52° → 308° a vysoko.
+// Zimná výška na poludnie je trochu väčšia než skutočná (18°), aby neboli celé ulice v tieni. V noci azimut plynulo pokračuje cez sever, mesiac je oproti slnku.
+// Vráti [az, el] v radiánoch; az je v osiach sveta: x = sin az (východ), z = cos az (juh)
+function dnSunAt(f, dayU){
+  const w=typeof ZIM!=='undefined' && ZIM.on, rise=w? 126 : 52, top=w? 25 : 58, night=f>DN_PH[1] && f<DN_PH[2];
+  const b= night? 360-rise+2*rise*(f-DN_PH[1])/(DN_PH[2]-DN_PH[1]) : rise+(360-2*rise)*Math.min(1,Math.max(0,dayU));
+  return [Math.PI-b*Math.PI/180, (-7+(top+7)*Math.sin(Math.PI*Math.min(1,Math.max(0,dayU))))*Math.PI/180];
+}
 function dnUpdate(dt, run){
   if(run) DN.t=(DN.t+dt)%DN.T;
   const f=DN.t/DN.T, [L,S]=dnPhase(f); DN.L=L; DN.S=S; DN.N=1-L;
@@ -359,7 +367,7 @@ function dnUpdate(dt, run){
   dnMix('sc',sun.color); sun.intensity=dnNum('si');
   // slnko: cez deň oblúk z východu na západ; svetlo nikdy nižšie ako 18° (dlhé tiene by blikali), v noci svieti mesiac z druhej strany
   const dayU=((f<DN_PH[2]? f : f-1)-(DN_PH[2]-1))/(DN_PH[1]-(DN_PH[2]-1));        // 0 = začiatok svitania, 1 = koniec súmraku
-  const el=(-7+52*Math.sin(Math.PI*Math.min(1,Math.max(0,dayU))))*Math.PI/180, az=Math.atan2(60,40)+(dayU-.5)*2.2;
+  const [az,el]=dnSunAt(f,dayU);
   const lightEl= N>.5? 38*Math.PI/180 : Math.max(18*Math.PI/180, el), lightAz= N>.5? az+Math.PI : az, R=117;
   DN.off.set(Math.sin(lightAz)*Math.cos(lightEl)*R, Math.sin(lightEl)*R, Math.cos(lightAz)*Math.cos(lightEl)*R);
   if(SKY.sunDir){ SKY.sunDir.set(Math.sin(az)*Math.cos(el),Math.sin(el),Math.cos(az)*Math.cos(el)); SKY.sun.visible=el>-.06; }
