@@ -193,7 +193,20 @@ function prsStatic(L, q, trousers){
   const G=new THREE.Group(); G.add(new THREE.Mesh(prsMerge(list),prsMat())); if(leg.length) G.add(new THREE.Mesh(prsMerge(leg),trousers));
   return G;
 }
-function prsMat(){ if(!PRS.mat){ PRS.mat=new THREE.MeshLambertMaterial({ vertexColors:true }); PRS.mat.userData.shared=true; } return PRS.mat; }
+/* Maskáče: farba dielu s červenou zložkou 3 (prsCamo) znamená lesnú maskovaciu látku, modrá nesie číslo vzoru. Škvrny počíta shader z polohy na diele, len v dave. */
+function prsCamo(n){ const c=new THREE.Color(); c.r=3; c.g=1; c.b=n; return c; }
+const PRS_CAMO_GLSL=`varying vec4 vCm;
+float cmH(vec3 p){ p=fract(p*.3183+.1); p*=17.; return fract(p.x*p.y*p.z*(p.x+p.y+p.z)); }
+float cmN(vec3 p){ vec3 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(mix(cmH(i),cmH(i+vec3(1,0,0)),f.x),mix(cmH(i+vec3(0,1,0)),cmH(i+vec3(1,1,0)),f.x),f.y),mix(mix(cmH(i+vec3(0,0,1)),cmH(i+vec3(1,0,1)),f.x),mix(cmH(i+vec3(0,1,1)),cmH(i+vec3(1,1,1)),f.x),f.y),f.z); }
+vec3 cmC(vec3 p, float n){ p=p*vec3(11.,8.5,11.)+n*vec3(3.7,5.3,2.9)+20.; float e=(cmN(p*2.7)-.5)*.3; vec3 c=vec3(.40,.44,.27);
+  c=mix(c,vec3(.21,.29,.15),step(.5,cmN(p)+e)); c=mix(c,vec3(.33,.23,.14),step(.6,cmN(p+7.3)+e)); return mix(c,vec3(.09,.10,.08),step(.68,cmN(p*1.25+13.1)+e)); }
+`;
+function prsMat(){
+  if(!PRS.mat){ const m=PRS.mat=new THREE.MeshLambertMaterial({ vertexColors:true }); m.userData.shared=true;
+    m.onBeforeCompile=s=>{ s.vertexShader='varying vec4 vCm;\n'+s.vertexShader.replace('#include <color_vertex>','#include <color_vertex>\nvCm=vec4(0.);\n#ifdef USE_INSTANCING_COLOR\nif(instanceColor.r>1.5){ vCm=vec4(position,1.+instanceColor.b); vColor=color; }\n#endif');
+      s.fragmentShader=PRS_CAMO_GLSL+s.fragmentShader.replace('#include <color_fragment>','#include <color_fragment>\nif(vCm.w>.5) diffuseColor.rgb*=cmC(vCm.xyz,floor(vCm.w+.5));'); }; }
+  return PRS.mat;
+}
 
 /* ---------- sukňa ---------- */
 /* Látka sleduje nohy: predok ide s nohou, ktorá je vpredu, zadok s tou vzadu, boky medzi nimi. Bod vo vzdialenosti s pod pásom leží na stehne alebo na lýtku

@@ -2681,8 +2681,15 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **MiGy pri 5 hviezdach** (`src/wanted.js`): dlhšie dávky z menšej vzdialenosti, menší rozptyl, kratšia prestávka medzi náletmi, nižšia škoda na zásah.
 - **Silvester:** nový `src/silvester.js`, háčiky v `jetBoomStart`, `armsFire`/`armsUpdate`/`armsTest`, `l39GunUpdate`, raketách MiG, `footShoot` a `footImpact`. Je to len obraz a zvuk. Strela do neba sa po 180 m rozprskne, ale letí ďalej. Na mobile 4 000 iskier, inak 18 000.
 - **Štvrtá hviezda:** `prdTalk` (`src/police-radio.js`, krokuje ho `wantStep`) prehrá vo vysielačke žiadosť policajta (hlas `pol0`) a po chvíli odpoveď vojaka (`goonA`, dve znenia náhodne); BVP vyrazí až potom. Vety sú nahraté cez OmniVoice, `scenar.md` zosúladený.
-- **Výsadok:** každé policajné BVP raz zastaví do 75 m od hráča (keď ide pod 50 km/h) a vyskočia z neho `MIL_N` vojaci (`copTroop`, `copMil`, `milShoot` v `src/police-cops.js`, prilba a samopal `K.helm`, `K.rifle` v `src/person.js`). Strieľajú pešo aj po vozidle, znesú 3 rany. Online ostatní vidia ich strely, postavy nie.
+- **Výsadok:** každé policajné BVP raz zastaví do 75 m od hráča (keď ide pod 50 km/h) a vyskočia z neho `MIL_N` vojaci (`copTroop`, `copMil`, `milShoot` v `src/police-cops.js`, prilba a samopal `K.helm`, `K.rifle` v `src/person.js`). Strieľajú pešo aj po vozidle, znesú 3 rany. Online ich vidia aj ostatní (záznam z 2027-01-01).
 - **BVP:** držaný medzerník stáča vaňu pod vežu (`bvpFace` v `src/bvp.js`), brzdí sa klávesom B alebo S.
 - **Načítavacie videá** (`tools/loadclips.js`, `media/*.mp4`) nahraté nanovo; v naháňačke uteká 4nuly A3 a ide aj policajné BVP.
 - Overené (GPU): pád prístrešku na všetkých 17 staniciach (3–29 ms), výbuch kanónom BVP, raketou a kanónom MiG-29, guľometom a raketami Mi-8 a nárazom auta, zhodný zoznam škôd u dvoch hráčov a u neskôr pripojeného v mobilnej emulácii, ohňostroj cez deň aj v noci, pištoľ do neba, vypnutie `?silvester=0`, obe videá sa v prehliadači prehrajú.
 - **Zostáva:** skutočný telefón, zvuky ohňostroja posúdiť sluchom, streľba MiGov po znížení škody, pád prístreškov v SES a v Kľačanoch na pohľad.
+
+### 2027-01-01 – Claude Code: vojaci z BVP online
+- Vojakov z policajného BVP vidia aj ostatní hráči: poloha, smer, postoj a sklon zbrane idú ako položka 8/11, zásah do cudzieho vojaka ako 8/12 (`src/mp-ruins.js`: `mprMilUpdate`, `mprMilHit`, `mprMilHumans`). Výdrž počíta hráč, po ktorom vojaci idú; zločin sa mu za cudzí zásah nepripíše (`copKnock(…,other)`), ani strelcovi.
+- Vojaci majú maskáče: farba dielu z `prsCamo(n)` zapne škvrny v shaderi davu (`prsMat`, `src/person.js`), uniformu skladá `milLook` (`src/police-cops.js`). Vzor je odhad.
+- Postavy majú 16 vlastných miest v dave (`MPR_MIL`, `initPeds`), jeden hráč posiela najviac 8 vojakov do 600 m. `MP_VER` ani server sa nemenia, staršia verzia hry položky ignoruje.
+- Overené (GPU, dvaja hráči na miestnom serveri): zhodná poloha a postoj 4 vojakov, tri zásahy, guľomet a zrazenie autom od druhého hráča, po odpojení postavy zmiznú.
+- **Zostáva:** obyčajných policajtov pešo ostatní hráči nevidia; skúška cez skutočný server a na telefóne.

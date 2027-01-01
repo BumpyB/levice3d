@@ -21,11 +21,16 @@ function copBlocked(x,z){ return inBuilding(x,z) || safeBlock(x,z) || (typeof wa
 // hliadka dobrzdila: vystúpia tí, čo ešte žijú (U.crew); vráti false, keď dvere nemajú kam
 /* ---------- vojaci z BVP (wantBvpStep): vyskočia zadnými dverami, sami dobiehajú hráča a strieľajú dávkami, aj po vozidle ---------- */
 const MIL_N=4, MIL_FOOT=45, MIL_CAR=70;      // počet v jednom BVP, dostrel na hráča pešo a vo vozidle (m) – odhad
+// uniforma v maskáčoch aj s poťahom na prilbe, každý vojak má inak posunuté škvrny
+function milLook(){
+  const L=prsLook({ shirt:0, pants:0, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), hs:null, shoe:0x1b1a17, torso:'torsoJ', ext:[['helm',1,0],['rifle',9,0x1e1f22]] }), n=Math.random()*30|0;
+  L.shirt=L.sleeve=prsCamo(n); L.pants=L.shin=L.bottom=prsCamo(n+1); L.vest=prsCamo(n+2); L.ext[0][2]=prsCamo(n+3); return L;
+}
 function copTroop(U, i){
   copFxInit(); const k=copFree(); if(k<0) return false; const c=Math.cos(U.h), s=Math.sin(U.h), w=i%2? .6 : -.6; let D=null; for(const [b,o] of [[-4.1,w],[-4.1,-w],[-1.5,w*3.8],[-1.5,-w*3.8]]){ const x=U.x+c*b-s*o, z=U.z+s*b+c*o; if(!copBlocked(x,z)){ D={ x, z }; break; } } if(!D) return false;
   const m={ k, i, U:null, mil:true, active:true, x:D.x, z:D.z, y:.35, gy:undefined, vx:0, vz:0, vy:0, h:U.h+Math.PI, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0, sc:rnd(.98,1.06), wd:rnd(1.02,1.12), lang:'sk',
     st:'out', t:.35, hp:3, cd:rnd(.5,1.4), losT:0, los:false, aim:0, side:i%2? 1 : -1, pit:0, stand:rnd(14,32), burst:0, sh:0 };
-  PRS.rec[k].L=prsLook({ shirt:0x565d40, pants:0x4b5138, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), hs:null, shoe:0x1b1a17, torso:'torsoJ', vest:0x3e4530, ext:[['helm',1,0x444b33],['rifle',9,0x1e1f22]] });
+  PRS.rec[k].L=milLook();
   COPS.push(m); if(!i){ thud(.4,'door'); showMsg('Z BVP vyskakujú vojaci so samopalmi',2400); } return true;
 }
 // vráti [mieri, beží rýchlosťou]
@@ -121,13 +126,14 @@ function copPush(c,dt){
       if(!c.slip) c.slip=(lx+tx)>0? 1 : -1;                                     // cez auto nie: popri boku k rohu, zvolený smer drží až za roh
       c.x+=-fz*s*ey+fx*c.slip*slip; c.z+=fx*s*ey+fz*c.slip*slip; } }
 }
-function copKnock(c,dir,k){   // strela 1, výbuch 3, päsť .9
-  if(k>=1) c.hp-=k; c.shot=c.hp<=0; if(c.shot) wantCrime(2);
+function copKnock(c,dir,k,other){   // strela 1, výbuch 3, päsť .9; other = zasiahol ho iný hráč online, zločin nie je môj
+  if(k>=1) c.hp-=k; c.shot=c.hp<=0; if(c.shot && !other) wantCrime(2);
   if(k>=1 && !c.shot){ c.cd=Math.max(c.cd,.9); c.flinch=.35; say(c,'Au! Som zasiahnutý!'); return; }       // prvý zásah zachytí vesta
   Object.assign(c,{ st:'fly', vx:dir.x*2.2*k, vz:dir.z*2.2*k, vy:1.6*k, y:Math.max(c.y,.05), spin:rnd(-1.5,1.5)*k, h:Math.atan2(-dir.z,-dir.x), t:2.4 });
 }
 function copHumans(L){   // ciele pre zbrane hráča (footHumans)
   for(const c of COPS) if(c.st!=='fly' && c.st!=='down' && c.gy!==undefined) L.push({ x:c.x, z:c.z, y:c.gy+ROAD_Y+c.y, ht:1.88*c.sc, who:c.mil? 'vojak' : 'policajt', hit:(d,k)=>copKnock(c,d,k) });
+  mprMilHumans(L);      // vojaci, ktorí idú po inom hráčovi (mp-ruins.js)
 }
 function copPose(c, aiming){
   drawPed(c);

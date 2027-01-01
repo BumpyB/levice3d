@@ -3,7 +3,7 @@
 /* Zásah vyhodnotí strelec podľa toho, čo vidí, a pošle zasiahnutému silu; výdrž si odpočíta zasiahnutý (pancier pozná len on) a zničenie oznámi všetkým.
    Hráč je preto medzi cieľmi zbraní (ARMS.targets), v zozname cieľov rakiet MiGu (jet-lock.js) aj kanóna (missions.js).
    Položka ide medzi položkami premávky, server ju len prepustí a staršia verzia hry ju nepozná (nedá sa v nej nikoho zničiť ani byť zničený):
-   [id, 1, 8, x, z, komu (0 = všetkým), druh, hodnota] · druh: 1 zásah (sila ako pri strelách, 1 = pištoľ), 2 zameral som ťa, 3 letí na teba raketa (vzdialenosť), 4 som zničený (hodnota = kto ma dostal), 5 vypúšťam klamné ciele, 6 som späť po zničení, 7–10 zbúrané budovy a policajné stíhačky (mp-ruins.js) */
+   [id, 1, 8, x, z, komu (0 = všetkým), druh, hodnota] · druh: 1 zásah (sila ako pri strelách, 1 = pištoľ), 2 zameral som ťa, 3 letí na teba raketa (vzdialenosť), 4 som zničený (hodnota = kto ma dostal), 5 vypúšťam klamné ciele, 6 som späť po zničení, 7–12 zbúrané budovy, policajné stíhačky a vojaci (mp-ruins.js) */
 const MPD={ q:[], live:[], add:new Map(), seen:new Map(), seq:0, safe:0, key:'', liveT:0, lockT:-1e9, lockSay:-1e9, misT:-1e9, misSay:-1e9, hitSay:0 };
 const MPD_ID=7e11, MPD_KEEP=500, MPD_SAFE=5000, MPD_CAR=6.5, MPD_FOOT=22, MPD_JET=2.2;      // sila 1 uberie autu 6,5 %, postave 22 %; MPD_JET = pancier lietadla. Všetko je odhad kvôli hrateľnosti
 const _mdP=new THREE.Vector3();
