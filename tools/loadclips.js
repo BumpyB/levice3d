@@ -6,6 +6,8 @@
 //   PLAYWRIGHT=… node tools/loadclips.js nahraj [scéna…]                                  → klipy (bez prelínania) do pracovného priečinka
 //   node tools/loadclips.js pripoj drift trhy                                             → klipy pripojí na koniec hotového videa bez zmeny ostatných
 //        (keď pôvodné klipy už nie sú; po každom pripojení treba pridať scénu aj do ORDER a LV.order, druhý raz tie isté nepripájať)
+//   node tools/loadclips.js vymen klacany                                                → v hotovom videu vymení jeden klip, ostatné ostanú bez zmeny
+//        (treba nahrať aj susedné scény kvôli prelínaniu: nahraj vybuch klacany letisko); výsledok je nacitanie-nove.mp4 v pracovnom priečinku
 //   node tools/loadclips.js spoj                                                          → z klipov media/nacitanie.mp4
 //        (VSTUP=/cesta/video.mp4 pripája k inému videu než k tomu v media/)
 // Pracovný priečinok: /tmp/levice/zab (premenná ZAB), zimné klipy majú v názve „zima-“. Poradie scén musí sedieť s LV.orders v src/load-video.js.
@@ -52,12 +54,13 @@ function inPage(){
       frame(k){ const C=W.C, a=C.h+lerp(.95,.45,k), r=lerp(17,13,k), g=groundH(C.x,C.z); cam(C.x+Math.cos(a)*r,g+lerp(4.6,2.6,k),C.z+Math.sin(a)*r,C.x,g+2,C.z); } },
     // zima namiesto žatvy: zasnežený kombajn zaparkovaný pri zastávke ul. M. Kukučína v Hronských Kľačanoch (klacany.js)
     kombajn:{ time:'day', npc:true, warm:4, at:[-2200,-3300], init(){ const C=KLC_COMBINE.at, q=C.h*180/Math.PI; tilesEnsure(C.x,C.z,400); W.o=orbit(C.x+Math.cos(C.h),C.z+Math.sin(C.h),13.5,11,6.2,5,q+W.ka0,q+W.ka1,1.7); }, frame:k=>W.o(k) },
-    klacany:{ time:'day', npc:true, warm:4, at:[-1325,-3396], init(){ const R=TRAINS.routes[0]; let b=1e9, s=0; for(const p of R.C){ const d=Math.hypot(p.x+1325,p.z+3396); if(d<b){ b=d; s=p.s; } }
-          W.p=curveAt(R.C,s-150); const q=curveAt(R.C,s-140); W.h=Math.atan2(q.z-W.p.z,q.x-W.p.x);
+    // vlak prichádza sprava cez priecestie popred stanicu; kamera je na opačnej strane trate (východ), za stanicou vidno cestu do dediny a dedinu na obzore
+    klacany:{ time:'day', npc:true, warm:4, at:[-1325,-3396], init(){ const R=TRAINS.routes[0]; let b=1e9, s=0; for(const p of R.C){ const d=Math.hypot(p.x+1337,p.z+3407); if(d<b){ b=d; s=p.s; } }
           for(const T of TRAINS.moving) for(const c of T.cars) scene.remove(c.mesh); TRAINS.moving.length=0; TRAINS.spawnT=999;
-          const T=makeTrain('861',trainConsist('861'),R,s-150-22*4-62); T.v=20; T.ns=99; TRAINS.moving.push(T); W.T=T; W.s0=s-150-58; },
-      frame(k){ const c=W.T.cars[0], h=W.h, g=W.p.y===undefined? groundH(W.p.x,W.p.z) : W.p.y, sx=W.p.x-Math.sin(h)*13+Math.cos(h)*20, sz=W.p.z+Math.cos(h)*13+Math.sin(h)*20;
-        const f=Math.min(1,k*1.0), tx=lerp(W.p.x-Math.cos(h)*70,W.p.x-Math.cos(h)*5,f), tz=lerp(W.p.z-Math.sin(h)*70,W.p.z-Math.sin(h)*5,f); cam(sx,g+3.4,sz,tx,g+2.2,tz); } },
+          W.s0=s-50; const T=makeTrain('861',trainConsist('861'),R,W.s0-80); T.v=20; T.ns=99; TRAINS.moving.push(T); W.T=T; },
+      pre(){ W.T.s=W.s0-80; W.T.v=20; W.T.state='run'; },             // počas rozbehu príde po W.s0, závory sú vtedy už dole
+      frame(k){ const x=lerp(-1302,-1307,k), z=lerp(-3422,-3420,k), g=groundH(-1302,-3422); cam(x,g+lerp(14,12.5,k),z,-1480,g+lerp(-17,-15,k),lerp(-3346,-3342,k)); },
+      post(){ camera.fov=44; camera.updateProjectionMatrix(); renderer.render(scene,camera); }, end(){ camera.fov=60; camera.updateProjectionMatrix(); } },
     // uteká 4nuly A3, za ním dve hliadky, policajné BVP a vrtuľník
     nahanacka:{ time:DN.T*.592, at:[850,-1100], init(){ const L=r=>r.pts.reduce((s,p,i)=>i? s+Math.hypot(p.x-r.pts[i-1].x,p.z-r.pts[i-1].z) : 0,0);
           const r=WORLD.roads.filter(r=>r.name==='Družstevnícka').sort((a,b)=>L(b)-L(a))[0]; W.r=r.pts; W.off=roadLane(r); W.K=[0,1].map(i=>policeUnitKit(i)); for(const K of W.K){ policeGlow(K); K.group.visible=true; }
@@ -109,6 +112,7 @@ function inPage(){
     begin(n,zima){ cur=S[n]; i=0; mute=true; zimSet(zima); DEV.time(cur.time); DEV.npc(!!cur.npc); tilesEnsure(cur.at[0],cur.at[1],500); DEV.x=cur.at[0]; DEV.z=cur.at[1]; DEV.y=groundH(DEV.x,DEV.z)+40; if(cur.npc) step();
       cur.init&&cur.init(); cur.frame(0,0); tilesEnsure(DEV.x,DEV.z,450);
       let last=-1, same=0; for(let q=0;q<700 && same<12;q++){ step(); if(TILES.built===last) same++; else { same=0; last=TILES.built; } }       // dostavba okolia
+      if(cur.pre) cur.pre();
       if(cur.warm){ for(let q=0;q<cur.warm*30;q++) step(); }                                          // premávka a chodci sa rozbehnú
       if(n==='vybuch') BOOM.t=BOOM.T0-.7; if(n==='klacany'){ W.T.s=W.s0; W.T.v=20; W.T.state='run'; }
       cur.frame(0,0); mute=false; for(let q=0;q<20;q++) step();   // skrývanie podľa vzdialenosti ide po častiach – nech je všetko viditeľné od prvej snímky
@@ -170,4 +174,30 @@ function attach(L){
   run(['-f','concat','-i',OUT+'/spolu.txt','-c','copy','-movflags','+faststart',OUT+'/nacitanie-nove.mp4']);
   const T=(total+L.length*SLOT*FPS)/FPS; console.log(OUT+'/nacitanie-nove.mp4',(fs.statSync(OUT+'/nacitanie-nove.mp4').size/1e6).toFixed(1)+' MB',T+' s, skopírované snímky 0 –',kf);
 }
-if(mode==='spoj') join(); else if(mode==='pripoj') attach(pick); else run().catch(e=>{ console.log('ZLYHALO',e.message); process.exit(1); });
+// výmena jedného klipu: prekóduje sa len úsek medzi najbližšími kľúčovými snímkami, zvyšok sa skopíruje. V prelínačkách sú susedia z nových
+// nahrávok, posunutí o rozdiel voči poslednej (prvej) čistej snímke starého videa, aby na ňu plynulo nadviazali.
+function swap(name){
+  const q=ORDER.indexOf(name), out=process.env.VSTUP||VIDEO, F=Math.round(FADE*FPS), SL=SLOT*FPS, SZ=1280*720*1.5, run=(a,o)=>execFileSync('ffmpeg',['-v','error','-y',...a],{ maxBuffer:2**31-1, ...o });
+  if(q<1 || q>ORDER.length-2) throw new Error('vymeniť sa dá len klip, ktorý nie je prvý ani posledný');
+  const keys=f=>execFileSync('ffprobe',['-v','error','-select_streams','v','-show_entries','packet=pts_time,flags','-of','csv=p=0',f]).toString().trim().split('\n').map(l=>l.split(','));
+  const K=keys(out), total=K.length, kn=K.filter(l=>l[1].includes('K')).map(l=>Math.round(l[0]*FPS)), s=q*SL-F, e=s+N, k0=Math.max(...kn.filter(n=>n<s)), k1=Math.min(total,...kn.filter(n=>n>e));
+  const raw=(f,a,b)=>run(['-i',f,'-vf',`trim=start_frame=${a}:end_frame=${b},setpts=PTS-STARTPTS`,'-fps_mode','passthrough','-f','rawvideo','-pix_fmt','yuv420p','-']), at=(b,n)=>b.subarray(n*SZ,(n+1)*SZ), clip=n=>`${OUT}/klip-${PRE}${n}.mp4`;
+  const old=raw(out,k0,k1), X=raw(clip(name),0,N), A=raw(clip(ORDER[q-1]),N-F-1,N), B=raw(clip(ORDER[q+1]),0,F+1), oA=at(old,s-1-k0), oB=at(old,e-k0), P=[];
+  if(old.length!==(k1-k0)*SZ || X.length!==N*SZ) throw new Error('počet snímok nesedí');
+  const mix=fn=>{ const o=Buffer.alloc(SZ); for(let i=0;i<SZ;i++) o[i]=Math.max(0,Math.min(255,Math.round(fn(i)))); return o; };
+  for(let n=k0;n<s;n++) P.push(at(old,n-k0));
+  const A0=at(A,0), B1=at(B,F);
+  for(let n=0;n<N;n++){ const x=at(X,n);
+    if(n<F){ const a=n/F, p=at(A,n+1); P.push(mix(i=>(p[i]+oA[i]-A0[i])*(1-a)+x[i]*a)); }
+    else if(n>=N-F){ const m=n-N+F, a=m/F, p=at(B,m); P.push(mix(i=>x[i]*(1-a)+(p[i]+oB[i]-B1[i])*a)); }
+    else P.push(x); }
+  for(let n=e;n<k1;n++) P.push(at(old,n-k0));
+  const rawF=OUT+'/stred.yuv', fd=fs.openSync(rawF,'w'); for(const b of P) fs.writeSync(fd,b); fs.closeSync(fd);
+  run(['-f','rawvideo','-pix_fmt','yuv420p','-s','1280x720','-r',String(FPS),'-i',rawF,'-c:v','libx264','-preset','slow','-crf',process.env.CRF||'27','-maxrate','3M','-bufsize','6M','-profile:v','high','-g','45',OUT+'/stred.mp4']);
+  run(['-i',out,'-c','copy','-frames:v',String(k0),OUT+'/hlava.mp4']); const L=[['hlava',k0],['stred',k1-k0]];
+  if(k1<total){ run(['-ss',String((k1+.1)/FPS),'-i',out,'-c','copy',OUT+'/chvost.mp4']); L.push(['chvost',total-k1]); }
+  fs.writeFileSync(OUT+'/spolu.txt',L.map(([f,n])=>`file '${f}.mp4'\nduration ${n/FPS}\n`).join(''));
+  const neu=`${OUT}/${PRE}nacitanie-nove.mp4`; run(['-f','concat','-i',OUT+'/spolu.txt','-c','copy','-movflags','+faststart',neu]);
+  const c=keys(neu).length; console.log(neu,(fs.statSync(neu).size/1e6).toFixed(1)+' MB',c+' snímok, prekódované',k0,'–',k1); if(c!==total) throw new Error('počet snímok výsledku nesedí: '+c+' namiesto '+total);
+}
+if(mode==='spoj') join(); else if(mode==='vymen') swap(pick[0]); else if(mode==='pripoj') attach(pick); else run().catch(e=>{ console.log('ZLYHALO',e.message); process.exit(1); });

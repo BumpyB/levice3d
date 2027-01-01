@@ -2701,3 +2701,8 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - **Dostrel:** čas letu strely je v `L39_GUN_SPEC.*.life` (`src/l39.js`): MiG-29 4,5 s, L-39 4 s (predtým spoločných 2,8 s). Rovnaké hodnoty má `MPS_T` (`src/mp-shots.js`), aby strely videli rovnako ďaleko aj ostatní online.
 - Overené (GPU, pevný krok 60 aj 30 snímok/s): držaná výškovka v troch letoch MiG – zmeny smeru klopenia zo 64–166 na najviac 1 za 14 s; dostrel zo stojaceho stroja 3,8 km (MiG) a 2,8 km (L-39), výpočet striel v priemere 0,04 ms na snímku.
 - **Zostáva:** posúdiť v hre pocit z pilotáže pri páde; online strely neboli skúšané s druhým hráčom.
+
+### 2027-01-01 – Claude Code: načítavacie video – vlak v Kľačanoch z druhej strany koľajníc
+- **Scéna `klacany`** (`tools/loadclips.js`): kamera stojí východne od trate vo výške asi 13 m, vidno stanicu Hronské Kľačany, cestu do dediny a dedinu na obzore; vlak 861 prechádza sprava doľava popred stanicu (sedí so zvukom v `load-sound.js`). Nové `pre()` scény sa volá tesne pred rozbehom, aby vlak prišiel plynulo.
+- **Nový režim `vymen <scéna>`:** vymení jeden klip v hotovom videu, keď pôvodné klipy v `/tmp/levice/zab` už nie sú. Treba nahrať aj susedné scény (`nahraj vybuch klacany letisko`), výsledok `nacitanie-nove.mp4` (v zime `zima-nacitanie-nove.mp4`) sa kopíruje do `media/` ručne.
+- Vymenené v `media/nacitanie.mp4` aj `media/nacitanie-zima.mp4`. Overené: 2025 snímok ako predtým, mimo snímok 774–988 sú všetky totožné s pôvodnými, prelínačky skontrolované na snímkach.
