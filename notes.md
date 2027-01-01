@@ -2695,3 +2695,9 @@ Hráč pešo a postavy príbehu majú IK; dav (`prsFlush`) a policajti pešo v d
 - Rovnako idú aj obyčajní policajti pešo (`copLook`, druh 1 alebo 2 na konci položky 8/11), ich výstrely (`mpsFoot` v `copShoot`) a opustené hliadkové auto (`POLICE.left` v `mpnItems`).
 - **Zostáva:** skúška cez skutočný server a na telefóne.
 - **Vchodová veža Riťúlie** (`namBuildDituria` v `src/namestie.js`) je postavená nanovo podľa starších fotiek od používateľa: predtým bola privysoká, s plochou strechou a hlavným priečelím do uličky. Overené na snímkach z oboch strán aj zhora. Schody sú len obraz, chodec ide po teréne.
+
+### 2027-01-01 – Claude Code: dostrel kanónov lietadiel, trhanie MiG-29 pri páde
+- **Trhanie:** v simulácii MiG-29 (`jetUpdate`, `src/jet.js`) obmedzovač uhla nábehu pri 0,95·`JET_AMAX` knipel natvrdo vypínal a ďalší snímok zapínal. Teraz jeho účinok slabne plynulo medzi 0,88 a 1,02·`JET_AMAX`. Arkáda a L-39 túto chybu nemali.
+- **Dostrel:** čas letu strely je v `L39_GUN_SPEC.*.life` (`src/l39.js`): MiG-29 4,5 s, L-39 4 s (predtým spoločných 2,8 s). Rovnaké hodnoty má `MPS_T` (`src/mp-shots.js`), aby strely videli rovnako ďaleko aj ostatní online.
+- Overené (GPU, pevný krok 60 aj 30 snímok/s): držaná výškovka v troch letoch MiG – zmeny smeru klopenia zo 64–166 na najviac 1 za 14 s; dostrel zo stojaceho stroja 3,8 km (MiG) a 2,8 km (L-39), výpočet striel v priemere 0,04 ms na snímku.
+- **Zostáva:** posúdiť v hre pocit z pilotáže pri páde; online strely neboli skúšané s druhým hráčom.

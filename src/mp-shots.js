@@ -18,8 +18,8 @@ const MPS_T=[
   { k:'wbd', col:0xffd890, len:16, life:1.7, snd:['mg',.8], fl:.55 },
   { k:'shell', col:0xff9a50, len:18, life:1.8, blast:2.2, snd:['bmg',1], fl:.8 },
   { k:'bomb', col:0, len:0, life:25, blast:12, bomb:1 },
-  { k:'gsh23', col:0xffc870, len:15, life:2.8, snd:['bmg',1.2], fl:.9 },
-  { k:'gsh30', col:0xffc870, len:17, life:2.8, snd:['cannon',1], fl:1.3 },
+  { k:'gsh23', col:0xffc870, len:15, life:4, snd:['bmg',1.2], fl:.9 },
+  { k:'gsh30', col:0xffc870, len:17, life:4.5, snd:['cannon',1], fl:1.3 },
   { k:'atgm', mis:1, big:0, sc:.55, blast:.8, snd:['launch',1] },
   { k:'r73', mis:1, big:0, sc:1, blast:1.4, snd:['launch',1.4] },
   { k:'r27', mis:1, big:1, sc:1, blast:1.4, snd:['launch',1.4] } ];

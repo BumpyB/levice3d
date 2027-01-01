@@ -1851,12 +1851,13 @@ function l39BoardHint(){
    ~3 400 rán/min, ~715 m/s. MiG-29: jednohlavňový 30 mm kanón v ľavom koreni krídla, kláves V (medzerník je zámok
    rakiet), 150 nábojov, ~1 650 rán/min, ~860 m/s. Verejne uvádzané údaje; rozptyl, stopovky a účinok sú odhad.
    Strely sú body s tiažou bez odporu vzduchu (na ~2 km stačí); doplnia sa po zastavení na letisku, MiG v arkáde aj sám. */
-const L39_GUN={ n:150, nMig:150, max:150, life:2.8, acc:0, rounds:[], ri:0, tr:null, flash:null, flashMig:null,
+const L39_GUN={ n:150, nMig:150, max:150, acc:0, rounds:[], ri:0, tr:null, flash:null, flashMig:null,
   booms:[], fx:[], fi:0, hits:new WeakMap(), emptyMsg:false, barrel:1, arcT:0 };
+// life = čas letu strely v s (dostrel ~2,9 km L-39, ~3,9 km MiG, k tomu rýchlosť stroja), rovnako v MPS_T (mp-shots.js)
 // k = počítadlo nábojov v L39_GUN, veh/sam = zásahy na zničenie vozidla / batérie PVO
 const L39_GUN_SPEC={
-  l39:{ k:'n', name:'GŠ-23', rate:3400/60, v0:715, disp:.007, veh:2, sam:4, boom:.8, key:'Space', lp:2400, f0:90 },
-  mig:{ k:'nMig', name:'GŠ-30', rate:1650/60, v0:860, disp:.004, veh:1, sam:2, boom:1.1, key:'KeyV', lp:1500, f0:60 } };
+  l39:{ k:'n', name:'GŠ-23', rate:3400/60, v0:715, life:4, disp:.007, veh:2, sam:4, boom:.8, key:'Space', lp:2400, f0:90 },
+  mig:{ k:'nMig', name:'GŠ-30', rate:1650/60, v0:860, life:4.5, disp:.004, veh:1, sam:2, boom:1.1, key:'KeyV', lp:1500, f0:60 } };
 function l39GunSpec(){ return L39_GUN_SPEC[JET.type==='l39'? 'l39' : 'mig']; }
 // ústie hlavne vo svete (barrel ±1 = ľavá / pravá hlaveň L-39, 0 = stred gondoly)
 function l39GunMuzzle(out,barrel){
@@ -1991,7 +1992,7 @@ function l39GunUpdate(dt){
       if(bh){ hit=bh; R.pos.lerpVectors(_lgB,R.pos,bt); } }
     if(R.tracer) slvFly(R,R.pos,R.vel,R.t,false,dt);
     if(hit){ R.on=false; slvHit(R.pos,1.4); _lgF.copy(R.vel).normalize(); if(hit.kind==='ground') R.pos.y=groundH(R.pos.x,R.pos.z)+.3; l39GunImpact(R.pos,hit,_lgF,R.S); continue; }
-    if(R.t>G.life){ R.on=false; continue; }
+    if(R.t>R.S.life){ R.on=false; continue; }
     if(R.tracer && R.t>.01){ const k=Math.min(.02,R.t*.5), o=nTr*6;      // pri ústí kratšia, aby nevychádzala spred hlavne
       P[o]=R.pos.x; P[o+1]=R.pos.y; P[o+2]=R.pos.z; P[o+3]=R.pos.x-R.vel.x*k; P[o+4]=R.pos.y-R.vel.y*k; P[o+5]=R.pos.z-R.vel.z*k; nTr++; } }
   G.tr.visible=nTr>0; G.tr.geometry.setDrawRange(0,nTr*2); if(nTr) G.tr.geometry.attributes.position.needsUpdate=true;

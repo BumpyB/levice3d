@@ -604,7 +604,7 @@ function jetUpdate(dt){
     const agl0=JET.pos.y-gH-JET.gearH;   // výška hlavných kolies nad zemou
     const kF=Math.max(0,Math.min(1,Math.max((V-80)/30,(agl0-12)/25))), aTrim=Math.min(JET_AMAX*.85, JET.aHold+(a1g-JET.aHold)*kF);   // α-hold len nízko a pomaly
     let noseUp=stickY*(.35+.8*kF)*eff;   // pri malej rýchlosti jemnejší knipel (vyrovnanie pri pristátí)
-    if(alpha>JET_AMAX*.95 && noseUp>0) noseUp=0;   // obmedzovač uhla nábehu
+    if(noseUp>0) noseUp*=Math.max(0,Math.min(1,(JET_AMAX*1.02-alpha)/(JET_AMAX*.14)));   // obmedzovač uhla nábehu: knipel slabne plynulo (tvrdé vypnutie striedalo klopenie každý snímok a stíhačka sa pri páde triasla)
     noseUp+=2.2*(aTrim-alpha)*eff;
     jetRot(1,0,0,-noseUp*dt,true);
     jetRot(0,0,1,stickX*2.6*eff*dt,true);
