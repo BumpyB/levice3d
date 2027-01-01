@@ -47,6 +47,7 @@ function milShoot(c, d, yh, sp){
   const R=armsFire({ x:_cpA.x, y:_cpA.y, z:_cpA.z, d:_cpD, v:V, g:0, dmg:1, own:'enemy', spr:(FOOT.on? .06 : .045)+Math.min(.05,sp*.0025), life:.4, col:0xffd890, len:6, who:'vojak' }); R.foot=2; R.car=1; mpsPolice('mg',R);
   armsSound('mg',c.x,c.z,.7); armsFlash(_cpA.x,_cpA.y,_cpA.z,.55,.05); footPanic(c.x,c.z,24);
 }
+function copLook(gun){ return prsLook({ shirt:0x1d2742, pants:0x161c2e, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), shoe:0x15161a, torso:'torsoJ', cap:0x161d33, vest:0xc9d820, gun }); }   // reflexná vesta – odhad
 function copsDeploy(U){
   copFxInit(); U.cops=[];
   for(let i=0;i<(U.crew===undefined? 2 : U.crew);i++){
@@ -54,7 +55,7 @@ function copsDeploy(U){
     let D=copDoor(U,i); if(copBlocked(D.x,D.z)) D=copDoor(U,1-i); if(copBlocked(D.x,D.z)) continue;
     const c={ k, i, U, active:true, x:D.x, z:D.z, y:0, gy:undefined, vx:0, vz:0, vy:0, h:U.h+(i? 1 : -1)*1.2, ph:Math.random()*7, sw:0, armS:.06, tilt:0, spin:0, sc:rnd(.98,1.06), wd:rnd(1,1.12), lang:'sk',
       st:'out', t:rnd(.4,.7), hp:COP_HP, cd:rnd(.7,1.3), losT:0, los:false, aim:0, side:i? 1 : -1, pit:0, stand:rnd(8,20) };
-    PRS.rec[k].L=prsLook({ shirt:0x1d2742, pants:0x161c2e, skin:pick(SKIN_VILLAGE), hair:pick(HAIR), shoe:0x15161a, torso:'torsoJ', cap:0x161d33, vest:0xc9d820, gun:!POLICE.caught });   // reflexná vesta – odhad
+    PRS.rec[k].L=copLook(!POLICE.caught);
     COPS.push(c); U.cops.push(c); }
   if(!U.cops.length){ U.cops=null; return false; }
   thud(.25,'door'); say(U.cops[0], COP_SAY[0]);
@@ -101,6 +102,7 @@ function copShoot(c){
   if(!hit && t>1) _cpB.addScaledVector(_cpD,12); else if(t<=1) _cpB.lerpVectors(_cpA,_cpB,t);      // minul – letí ďalej / zastavila ho prekážka
   const E=COP_FX.tr[COP_FX.ti]; COP_FX.ti=(COP_FX.ti+1)%COP_FX.tr.length;
   const P=E.l.geometry.attributes.position; P.setXYZ(0,_cpA.x,_cpA.y,_cpA.z); P.setXYZ(1,_cpB.x,_cpB.y,_cpB.z); P.needsUpdate=true; E.l.visible=E.s.visible=true; E.s.position.copy(_cpA); E.t=.05;
+  mpsFoot('pistol',_cpA,_cpB);      // výstrel uvidia aj ostatní online
   footShotSound({ rate:.92, vol:.5*Math.min(1,14/(d+6)) }); footPanic(c.x,c.z,22);
   if(hit){ footImpact(_cpB,_cpD,0x7a1612); footHurt(COP_DMG,'policajt'); }
   else if(t<=1) footImpact(_cpB,_cpD,0x8d806c);
@@ -133,7 +135,7 @@ function copKnock(c,dir,k,other){   // strela 1, výbuch 3, päsť .9; other = z
 }
 function copHumans(L){   // ciele pre zbrane hráča (footHumans)
   for(const c of COPS) if(c.st!=='fly' && c.st!=='down' && c.gy!==undefined) L.push({ x:c.x, z:c.z, y:c.gy+ROAD_Y+c.y, ht:1.88*c.sc, who:c.mil? 'vojak' : 'policajt', hit:(d,k)=>copKnock(c,d,k) });
-  mprMilHumans(L);      // vojaci, ktorí idú po inom hráčovi (mp-ruins.js)
+  mprMilHumans(L);      // policajti a vojaci, ktorí idú po inom hráčovi (mp-ruins.js)
 }
 function copPose(c, aiming){
   drawPed(c);

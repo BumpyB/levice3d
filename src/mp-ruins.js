@@ -9,11 +9,11 @@
    [id, 1, 8, stred budovy x, z, 0, 8, sila] zásah, aby budovu spolu zbúrali aj viacerí · [id, 1, 8, 0, 0, 0, 10, počet, súčet] odtlačok
    [id, 1, 8, x, z, 0, 9, číslo, y, vx, vy, vz, náklon, padá] stíhačka z hviezdičiek (wanted.js), ktorá ide po odosielateľovi;
    číslo 2 = policajný vrtuľník (helicopter.js), namiesto náklonu má smer letu
-   [id, 1, 8, x, z, 0, 11, číslo, smer, postoj, sklon zbrane] vojak z policajného BVP (police-cops.js), postoj 0 stojí, 1 beží, 2 mieri, 3 leží
-   [id, 1, 8, x, z, komu, 12, sila, číslo, smer x, smer z] zásah do cudzieho vojaka; výdrž mu odpočíta ten, po kom vojak ide */
+   [id, 1, 8, x, z, 0, 11, číslo, smer, postoj, sklon zbrane, druh] policajt alebo vojak pešo (police-cops.js), postoj 0 stojí, 1 beží, 2 mieri, 3 leží; druh 0 vojak, 1 policajt, 2 policajt bez zbrane
+   [id, 1, 8, x, z, komu, 12, sila, číslo, smer x, smer z] zásah do cudzieho policajta alebo vojaka; výdrž mu odpočíta ten, po kom ide */
 const MPR={ log:new Map(), sum:0, chT:-1e9, helloT:0, hm:[], snd:null, q:[], out:[], todo:[], hit:new Map(), hitT:0, idx:null, jm:[] };
 const MPR_MAX=800, MPR_REP=4, MPR_BATCH=10;      // najviac záznamov; koľkokrát sa položka zopakuje (server z hráča posiela ďalej len poslednú správu); položiek v správe
-const MPR_MIL=16;      // najviac cudzích vojakov naraz; miesta v dave za záchranármi (initPeds)
+const MPR_MIL=24;      // najviac cudzích policajtov a vojakov naraz; miesta v dave za záchranármi (initPeds)
 const mprC=v=>Math.round(v*100)/100;
 
 /* ---------- zoznam škôd ---------- */
@@ -38,7 +38,7 @@ function mprItems(out, now){
   if(now>MPR.helloT){ mprHello(20000); MPR.q.unshift({ q:[mpdItem(0,0,0)[0],1,8,0,0,0,10,MPR.log.size,MPR.sum], n:0 }); }
   MPR.out=MPR.q.slice(0,MPR_BATCH); for(const o of MPR.out) out.push(o.q);
   WANT.jets.forEach((J,i)=>{ if(J.st==='off' || !mpsSee(J.pos.x,J.pos.z)) return; const p=J.pos, v=J.vel, f=J.st==='fall'; out.push([mpdItem(0,0,0)[0],1,8,mprC(p.x),mprC(p.z),0,9,i,mprC(p.y),mpnR(v.x,10),mpnR(v.y,10),mpnR(v.z,10),f? mpnR((J.roll||0)%(Math.PI*2),100) : 0,f? 1 : 0]); });
-  let n=0; for(const c of COPS) if(c.mil && c.gy!==undefined && n<8 && mpnKeep(c.x,c.z,600)){ n++; out.push([mpdItem(0,0,0)[0],1,8,mprC(c.x),mprC(c.z),0,11,c.k-PED_N-PAX_N-CYC_N,mpnR(Math.atan2(Math.sin(c.h),Math.cos(c.h)),100),c.st==='fly' || c.st==='down'? 3 : c.mv? 1 : c.st==='act' && !c.run? 2 : 0,mpnR(c.pit,100)]); }
+  let n=0; for(const c of COPS) if(c.gy!==undefined && n<12 && mpnKeep(c.x,c.z,600)){ n++; out.push([mpdItem(0,0,0)[0],1,8,mprC(c.x),mprC(c.z),0,11,c.k-PED_N-PAX_N-CYC_N,mpnR(Math.atan2(Math.sin(c.h),Math.cos(c.h)),100),c.st==='fly' || c.st==='down'? 3 : c.mv? 1 : c.st==='act' && !c.run? 2 : 0,mpnR(c.pit,100),c.mil? 0 : PRS.rec[c.k].L.gun? 1 : 2]); }
   const H=HELI, f=H.phase==='fall'; if(H.air && H.phase!=='spool' && H.phase!=='spindown' && mpsSee(H.x,H.z)) out.push([mpdItem(0,0,0)[0],1,8,mprC(H.x),mprC(H.z),0,9,2,mprC(H.y),mpnR(H.vx||0,10),f? mpnR(H.vy||0,10) : 0,mpnR(H.vz||0,10),mpnR(Math.atan2(Math.sin(H.h),Math.cos(H.h)),100),f? 1 : 0]);
 }
 // správa naozaj odišla (volá mpSend)
@@ -53,8 +53,8 @@ function mprRecv(R, q, s, now){
   else if(k===9 && q.length>=14 && [0,1,2].includes(q[7]) && s){ const L=R.jets||(R.jets=[]), J=L[q[7]]||(L[q[7]]={ buf:[], g:null, em:0, at:0, pos:new THREE.Vector3(), vel:new THREE.Vector3() }), B=J.buf, l=B[B.length-1]; if(l && s[0]<=l.t) return;
     if(l && s[0]-l.t>1500) B.length=0; J.at=now; B.push({ t:s[0], x:q[3], z:q[4], y:q[8], vx:q[9], vy:q[10], vz:q[11], r:q[12], f:q[13] }); if(B.length>30) B.shift(); }
   else if(k===11 && q.length>=11 && s && Number.isInteger(q[7]) && q[7]>=0 && q[7]<COP_N){ const L=R.mil||(R.mil=new Map()); let m=L.get(q[7]); if(!m) L.set(q[7],m={ n:q[7], buf:[], k:-1, at:0 }); const B=m.buf, l=B[B.length-1]; if(l && s[0]<=l.t) return;
-    if(l && (s[0]-l.t>1500 || Math.hypot(q[3]-l.x,q[4]-l.z)>8)) B.length=0; m.at=now; B.push({ t:s[0], x:q[3], z:q[4], h:q[8], st:q[9], p:Math.max(-1.4,Math.min(1.4,q[10])) }); if(B.length>30) B.shift(); }
-  else if(k===12 && q.length>=11 && q[5]===MP.id){ const c=COPS.find(c=>c.mil && c.k===PED_N+PAX_N+CYC_N+q[8]), l=Math.hypot(q[9],q[10])||1; if(c && c.st!=='fly' && c.st!=='down' && q[7]>0) copKnock(c,{ x:q[9]/l, z:q[10]/l },Math.min(3,q[7]),true); }
+    if(l && (s[0]-l.t>1500 || Math.hypot(q[3]-l.x,q[4]-l.z)>8)) B.length=0; m.at=now; B.push({ t:s[0], x:q[3], z:q[4], h:q[8], st:q[9], ty:q[11]||0, p:Math.max(-1.4,Math.min(1.4,q[10])) }); if(B.length>30) B.shift(); }
+  else if(k===12 && q.length>=11 && q[5]===MP.id){ const c=COPS.find(c=>c.k===PED_N+PAX_N+CYC_N+q[8]), l=Math.hypot(q[9],q[10])||1; if(c && c.st!=='fly' && c.st!=='down' && q[7]>0) copKnock(c,{ x:q[9]/l, z:q[10]/l },Math.min(3,q[7]),true); }
   else if(k===10 && q.length>=9) mprSync(R,q[7],q[8],now);
 }
 function mprSync(R, n, sum, now){
@@ -99,7 +99,7 @@ function mprUpdate(dt, now){
   mprHeliSound(H); mprMilUpdate(dt,now);
 }
 function mprHeliSound(J){ let S=MPR.snd; if(!J || !audio.ctx){ if(S){ MPR.snd=null; S.g.gain.setTargetAtTime(0,audio.ctx.currentTime,.15); S.src.stop(audio.ctx.currentTime+.8); } return; } if(!S) S=MPR.snd=heliSoundMake(); heliSoundMix(S,J.pos.x,J.pos.y,J.pos.z,30); }      // najbližší z nich
-/* ---------- vojaci z BVP, ktorí idú po inom hráčovi ---------- */
+/* ---------- policajti pešo a vojaci z BVP, ktorí idú po inom hráčovi ---------- */
 function mprMilOff(m){ if(m.k>=0) hidePed(m.k); m.k=-1; }
 function mprMilSlot(){ const o=PED_N+PAX_N+CYC_N+COP_N+RES_N; for(let k=o;k<o+MPR_MIL;k++) if(!PRS.rec[k].on) return k; return -1; }
 function mprMilUpdate(dt, now){
@@ -107,7 +107,8 @@ function mprMilUpdate(dt, now){
     if(now-m.at>800){ mprMilOff(m); R.mil.delete(n); continue; } const B=m.buf, t=now-R.off-MP_LAG; if(!B.length || t<B[0].t) continue;      // kreslí sa s rovnakým oneskorením ako hráč
     while(B.length>1 && B[1].t<=t) B.shift(); const a=B[0], b=B[1], k=b? (t-a.t)/(b.t-a.t) : 0, x=b? a.x+(b.x-a.x)*k : a.x, z=b? a.z+(b.z-a.z)*k : a.z;
     if(Math.hypot(x-camera.position.x,z-camera.position.z)>500){ mprMilOff(m); continue; }
-    if(m.k<0){ const s=mprMilSlot(); if(s<0) continue; Object.assign(m,{ k:s, x, z, y:0, gy:undefined, h:a.h, ph:Math.random()*7, sw:0, ke:0, armS:.06, tilt:0, pit:0, sc:rnd(.98,1.06), wd:rnd(1.02,1.12), st:'act', hitT:0 }); PRS.rec[s].L=milLook(); }
+    if(m.k>=0 && m.ty!==a.ty) mprMilOff(m);      // číslo už patrí inému
+    if(m.k<0){ const s=mprMilSlot(); if(s<0) continue; Object.assign(m,{ k:s, ty:a.ty, x, z, y:0, gy:undefined, h:a.h, ph:Math.random()*7, sw:0, ke:0, armS:.06, tilt:0, pit:0, sc:rnd(.98,1.06), wd:rnd(1.02,1.12), st:'act', hitT:0 }); PRS.rec[s].L= a.ty? copLook(a.ty===1) : milLook(); }
     const lie=a.st===3, run=a.st===1, aim=a.st===2, e=Math.min(1,dt*10); m.x=x; m.z=z; m.h=b? mpnLerpA(a.h,b.h,k) : a.h; m.pit+=(a.p-m.pit)*e; m.tilt+=((lie? -Math.PI/2 : 0)-m.tilt)*e; m.armS+=((lie? 1.25 : .06)-m.armS)*e;
     if(run) m.ph+=COP_RUN*dt/1.9*Math.PI; m.sw+=((run? Math.sin(m.ph)*.85 : 0)-m.sw)*Math.min(1,dt*14); m.st=lie? 'down' : run? 'run' : 'act'; copPose(m,aim);
     // zrazím ho ja
@@ -115,7 +116,7 @@ function mprMilUpdate(dt, now){
 }
 function mprMilHit(R, m, d, k){ if(MP.ok) MPD.q.push({ t:performance.now(), q:[...mpdItem(12,R.id,k),m.n,mpnR(d.x,100),mpnR(d.z,100)] }); }
 // ciele pre moje zbrane (volá copHumans)
-function mprMilHumans(L){ if(MP.ok) for(const R of MP.P.values()) if(R.mil) for(const m of R.mil.values()) if(m.k>=0 && m.st!=='down' && m.gy!==undefined) L.push({ x:m.x, z:m.z, y:m.gy+ROAD_Y, ht:1.88*m.sc, who:'vojak', hit:(d,k)=>mprMilHit(R,m,d,k) }); }
+function mprMilHumans(L){ if(MP.ok) for(const R of MP.P.values()) if(R.mil) for(const m of R.mil.values()) if(m.k>=0 && m.st!=='down' && m.gy!==undefined) L.push({ x:m.x, z:m.z, y:m.gy+ROAD_Y, ht:1.88*m.sc, who:m.ty? 'policajt' : 'vojak', hit:(d,k)=>mprMilHit(R,m,d,k) }); }
 // najbližšia z nich pre hukot motora (volá wantJets)
 function mprJetNear(){ let d=1e9; if(MP.ok) for(const R of MP.P.values()) if(R.jets) for(const J of R.jets) if(J && J!==R.jets[2] && J.g && J.g.g.visible) d=Math.min(d,J.pos.distanceTo(camera.position)); return d; }
 // koniec spojenia: škody aj ich zoznam ostávajú

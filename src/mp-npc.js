@@ -56,7 +56,7 @@ function mpnItems(){
     out.push([mpnTag(C),C.mpE,0,mpnR(C.x,100),mpnR(C.z,100),mpnR(C.y,10),mpnR(C.h,1e3),mpnR(C.v,10),mpnR(C.steerA||0,100),C.brake? 1 : 0,mpnCarType(C),C.fixed && !C.recolor? 0 : C.paint.color.getHex()&0xffffff]); }
   if(busNet) for(const B of BUSES) if(B.active && !B.mpg && near(B,B.x,B.z)) out.push([mpnTag(B),B.mpE,1,mpnR(B.x,10),mpnR(B.z,10),busNet.lines.indexOf(B.L),mpnR(B.s,10),mpnR(B.v,100)]);
   if(TRUCKS.ok) for(const t of TRUCKS.list) if(t.active && !t.mpg && near(t,t.x,t.z)) out.push([mpnTag(t),t.mpE,2,mpnR(t.x,100),mpnR(t.z,100),mpnR(t.y,10),mpnR(t.h,1e3),mpnR(t.hT,1e3),mpnR(t.v,10),mpnR(t.steerA||0,100),t.brake? 1 : 0,t.M.style,t.M.M.paintHex]);
-  if(POLICE.on) for(const U of POLICE.units) if(near(U,U.x,U.z)) out.push([mpnTag(U),U.mpE,4,mpnR(U.x,100),mpnR(U.z,100),mpnR(U.y,10),mpnR(U.h,1e3),mpnR(U.v||0,10),mpnR(U.steer||0,100),...(U.bvp? [1,mpnR(U.ty,100),mpnR(U.gp,100)] : [])]);
+  for(const U of POLICE.on? POLICE.units.concat(POLICE.left) : POLICE.left) if(near(U,U.x,U.z)) out.push([mpnTag(U),U.mpE,4,mpnR(U.x,100),mpnR(U.z,100),mpnR(U.y,10),mpnR(U.h,1e3),mpnR(U.v||0,10),mpnR(U.steer||0,100),...(U.bvp? [1,mpnR(U.ty,100),mpnR(U.gp,100)] : [])]);
   return out.length? out.slice(0,60) : 0;
 }
 
@@ -154,7 +154,7 @@ function mpnUpdate(dt){
   const now=performance.now(); SIG.t=((Date.now()+MP.skew)/1000)%(SIG_T*1000);
   for(const [g,o] of MPN.obj){
     if(o.pol){ if(!o.mpg) MPN.obj.delete(g); }
-    else if(o.K && o.K.group && o.path!==undefined){ if(!POLICE.units.includes(o)) mpnUntag(o); continue; }      // moja hliadka, ktorá už nejde
+    else if(o.K && o.K.group && o.path!==undefined){ if(!POLICE.units.includes(o) && !POLICE.left.includes(o)) mpnUntag(o); continue; }      // moja hliadka, ktorá už nejde
     else if(!mpnAlive(o)){ mpnDrop(o); continue; }
     const G=o.mpg; if(!G || now-G.at<400) continue;
     const r=MPN.rec.get(g), P=r && MP.P.get(r.own); if(P && !P.pause){ mpnRemove(o); continue; }      // majiteľ ho už neposiela

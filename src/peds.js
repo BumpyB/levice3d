@@ -193,7 +193,7 @@ const SAY_LANGS=['rom','sk','hu'];
 const SKIN_VILLAGE=[0xf1c9a5,0xe3b48c,0xf5d5b8,0xecc19c];
 let pedIM=null;
 function initPeds(){
-  const NT=PED_N+PAX_N+CYC_N+COP_N+RES_N+MPR_MIL;   // za chodcami cestujúci na stanici, jazdci na bicykloch, policajti pešo, záchranári a vojaci iných hráčov
+  const NT=PED_N+PAX_N+CYC_N+COP_N+RES_N+MPR_MIL;   // za chodcami cestujúci na stanici, jazdci na bicykloch, policajti pešo, záchranári a policajti a vojaci iných hráčov
   pedIM={ group:prsCrowdInit(NT) };   // model postavy a kreslenie davu: person.js
   for(let k=0;k<PED_N;k++) PEDS.push({ k, active:false });
   initBubble();
